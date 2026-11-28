@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   QrCode, Copy, Check, MessageSquare, Printer,
@@ -16,6 +16,7 @@ import { createInfinitePayCheckout } from '../../services/infinitepay.service';
 import { paymentConfigService } from '../../services/paymentConfig.service';
 import { safeUUID } from '../../utils/uuid';
 import { toast } from 'sonner';
+import { escapeHtml, openPrintableDocument } from '../../utils/safeDocument';
 
 export type PixPaymentMode = 'DIRECT' | 'INFINITEPAY';
 
@@ -98,6 +99,8 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
   }, [loan, activeUser]);
 
   // Beneficiário padrão
+  // QR desenhado pelo app (sem script externo) e copiado para o comprovante impresso.
+  const printQrRef = useRef<HTMLDivElement>(null);
   const merchantName = activeUser?.businessName || activeUser?.fullName || activeUser?.name || 'CAPITALFLOW';
   const merchantCity = activeUser?.city || 'BRASIL';
 
@@ -274,8 +277,11 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
   };
 
   const handlePrintVoucher = () => {
-    const payloadToPrint = mode === 'DIRECT' ? directPixPayload : (checkoutUrl || '');
-    if (!payloadToPrint) return;
+    const rawPayload = mode === 'DIRECT' ? directPixPayload : (checkoutUrl || '');
+    if (!rawPayload) return;
+    // Texto e QR entram prontos e tratados: o documento impresso não roda código.
+    const payloadToPrint = escapeHtml(rawPayload);
+    const qrSvg = printQrRef.current?.innerHTML || '';
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('Permita pop-ups no navegador para imprimir o comprovante Pix.');
@@ -286,7 +292,7 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Cobrança - ${loan.debtorName}</title>
+        <title>Cobrança - ${escapeHtml(loan.debtorName)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; max-width: 480px; margin: 0 auto; }
           .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 16px; margin-bottom: 16px; }
@@ -308,18 +314,18 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
           <div class="subtitle">CapitalFlow • ${mode === 'DIRECT' ? 'Pix Direto' : 'InfinitePay'}</div>
         </div>
         <div class="details">
-          <div class="row"><span class="label">Cliente:</span><span class="val">${loan.debtorName}</span></div>
-          <div class="row"><span class="label">CPF/CNPJ:</span><span class="val">${loan.debtorDocument || '-'}</span></div>
+          <div class="row"><span class="label">Cliente:</span><span class="val">${escapeHtml(loan.debtorName)}</span></div>
+          <div class="row"><span class="label">CPF/CNPJ:</span><span class="val">${escapeHtml(loan.debtorDocument || '-')}</span></div>
           <div class="row"><span class="label">Parcela:</span><span class="val">#${installment.number || 1} de ${loan.installments?.length || 1}</span></div>
-          <div class="row"><span class="label">Vencimento:</span><span class="val">${dueDateStr}</span></div>
-          <div class="row"><span class="label">Beneficiário:</span><span class="val">${merchantName}</span></div>
+          <div class="row"><span class="label">Vencimento:</span><span class="val">${escapeHtml(dueDateStr)}</span></div>
+          <div class="row"><span class="label">Beneficiário:</span><span class="val">${escapeHtml(merchantName)}</span></div>
           <div class="row" style="margin-top: 8px; font-size: 15px; border-top: 1px solid #e2e8f0; padding-top: 6px;">
             <span class="label" style="color: #0f172a; font-weight: 800;">VALOR A PAGAR:</span>
             <span class="val" style="color: #059669; font-weight: 800;">${formatMoney(amountNumber)}</span>
           </div>
         </div>
         <div class="qr-box">
-          <div id="qrcode"></div>
+          <div>${qrSvg}</div>
         </div>
         <div class="code-box">
           <strong>${mode === 'DIRECT' ? 'Pix Copia e Cola:' : 'Link de Pagamento InfinitePay:'}</strong><br/>
@@ -328,21 +334,10 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
         <div class="footer">
           ${mode === 'DIRECT' ? 'Abra o app do seu banco e pague com Pix Copia e Cola ou QR Code.' : 'Acesse o link para pagar com Pix ou Cartão de Crédito pela InfinitePay.'}
         </div>
-        <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-        <script>
-          new QRCode(document.getElementById("qrcode"), {
-            text: "${payloadToPrint}",
-            width: 180,
-            height: 180,
-            correctLevel: QRCode.CorrectLevel.M
-          });
-          window.onload = function() { window.print(); }
-        </script>
       </body>
       </html>
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+    openPrintableDocument(html, { win: printWindow, delayMs: 400 });
   };
 
   if (!isOpen) return null;
@@ -355,6 +350,11 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
       icon={<QrCode className="text-cyan-400" size={20} />}
       compact
     >
+      <div ref={printQrRef} aria-hidden="true" className="hidden">
+        {(mode === 'DIRECT' ? directPixPayload : checkoutUrl) && (
+          <QRCodeSVG value={(mode === 'DIRECT' ? directPixPayload : checkoutUrl) || ''} size={180} level="M" includeMargin={false} />
+        )}
+      </div>
       <div className="space-y-4">
         {/* Abas de Escolha: Pix Direto vs InfinitePay */}
         <div className="cf-seg">

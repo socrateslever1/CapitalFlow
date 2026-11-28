@@ -1,5 +1,15 @@
 # Changelog
 
+## 29/11/2026 — Documentos impressos não executam código do cadastro
+
+**Correção de segurança (só app; sem migração, RPC ou RLS).** Antes, nome, endereço e documento do cliente (inclusive do link público de cadastro) entravam sem tratamento nos documentos jurídicos, recibos e cobrança Pix, abertos numa janela do próprio app; um nome com código podia rodar com acesso à sessão.
+- Novo `utils/safeDocument.ts`: `escapeHtml`/`escapeTemplateData` (texto tratado na entrada dos modelos), `sanitizePrintableDocument` (DOMPurify no documento final, também em HTML antigo salvo), `sanitizeEditableDocument` (editor de minuta, mantém estilos) e `openPrintableDocument` (o app imprime e liga botões `data-cf-print`, sem script dentro do documento).
+- Aplicado em nota promissória, confissão (com assinaturas), mútuo, notificação, quitação, promissória do sistema, relatório DRE, recibo, cobrança Pix (QR agora desenhado pelo app, sem script externo), impressão de documentos salvos (Jurídico e Portal), assinatura pública e prévias em `iframe` (com `sandbox`, sem scripts).
+- Cadastro pelo link público recusa `< > { }` e caracteres de controle em nome e endereço (reforço no navegador).
+- O hash SHA-256 dos documentos usa os dados (snapshot), não o HTML: documentos já assinados não mudam.
+- **Testes:** `tests/security/print-document-xss.test.ts` (nome malicioso em todos os modelos, limpeza do HTML salvo e varredura de toda saída de HTML; falha no código antigo e passa no novo), dentro de `test:ai-security`. Conferido no navegador local: o nome malicioso aparece como texto, nenhum código roda, estilos, QR e botão de imprimir são mantidos. Revisão independente: aprovado com ressalvas baixas, depois de corrigir duas saídas apontadas na primeira rodada. Não validado em celular físico.
+- **Pendente:** validação do cadastro público também na função do servidor (`client-registration`), que exige publicar a função.
+
 ## 28/11/2026 — Carteira: fatura atual em destaque, saldo previsto nas contas e navegação por mês
 
 **Novidade (só interface, somente leitura; sem migração, RPC, RLS ou ledger).**

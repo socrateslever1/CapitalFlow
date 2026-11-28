@@ -1,10 +1,15 @@
+import { escapeHtml, escapeTemplateData } from '../../../utils/safeDocument';
 import { formatBRDate } from '../../../utils/dateHelpers';
 
 import { LegalDocumentParams } from "../../../types";
 import { formatMoney } from "../../../utils/formatters";
 import { buildConfissaoDividaVM } from "../viewModels/confissaoVM";
 
-export const generateNotaPromissoriaHTML = (data: LegalDocumentParams, docId?: string, hash?: string) => {
+export const generateNotaPromissoriaHTML = (rawData: LegalDocumentParams, rawDocId?: string, rawHash?: string) => {
+    // Todo texto do cadastro entra como texto, nunca como código.
+    const data = escapeTemplateData(rawData);
+    const docId = rawDocId == null ? rawDocId : escapeHtml(rawDocId);
+    const hash = rawHash == null ? rawHash : escapeHtml(rawHash);
     const vm = buildConfissaoDividaVM(data);
     const installments = Array.isArray(data.installments) ? data.installments : [];
     const principalAmount = Number(data.principalAmount ?? data.amount ?? 0);

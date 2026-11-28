@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { sanitizePrintableDocument } from '../../../utils/safeDocument';
 import { MessageCircle, Send, ShieldAlert, AlertTriangle, FileText, Download, UserX } from 'lucide-react';
 import { SystemBackButton } from '../../../components/ui/SystemBackButton';
 import { Loan, UserProfile } from '../../../types';
@@ -43,7 +44,7 @@ export const NotificacaoCobrancaView: React.FC<NotificacaoCobrancaViewProps> = (
         });
 
         const win = window.open('', '_blank');
-        win?.document.write(html);
+        win?.document.write(sanitizePrintableDocument(html));
         win?.document.close();
         setTimeout(() => win?.print(), 500);
     };

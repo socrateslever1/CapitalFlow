@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sanitizeEditableDocument, sanitizePrintableDocument } from '../../../utils/safeDocument';
 import {
     Save,
     Info,
@@ -248,7 +249,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({ initialContent, 
         printWindow.opener = null;
 
         printWindow.document.open();
-        printWindow.document.write(`<!doctype html>
+        printWindow.document.write(sanitizePrintableDocument(`<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
@@ -272,7 +273,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({ initialContent, 
   <main class="print-document">${printable.innerHTML}</main>
   <style>@page { size: A4 portrait; margin: ${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm; }</style>
 </body>
-</html>`);
+</html>`));
         printWindow.document.close();
         printWindow.focus();
         window.setTimeout(() => printWindow.print(), 300);
@@ -295,7 +296,8 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({ initialContent, 
     useEffect(() => {
         if (!editorRef.current || !lastContentRef.current || lastContentRef.current === 'Gerando minuta...') return;
         if (!editorRef.current.innerHTML.trim()) {
-            editorRef.current.innerHTML = lastContentRef.current;
+            // HTML salvo antes da correção pode ter texto malicioso: limpar antes de exibir.
+            editorRef.current.innerHTML = sanitizeEditableDocument(lastContentRef.current);
         }
     }, []);
 
@@ -303,7 +305,7 @@ export const DocumentEditor: React.FC<DocumentEditorProps> = ({ initialContent, 
         if (!editorRef.current) return;
         if (initialContent && initialContent !== 'Gerando minuta...' && initialContent !== lastContentRef.current) {
             lastContentRef.current = initialContent;
-            editorRef.current.innerHTML = initialContent;
+            editorRef.current.innerHTML = sanitizeEditableDocument(initialContent);
             setIsDirty(false);
             rememberSelection();
         }

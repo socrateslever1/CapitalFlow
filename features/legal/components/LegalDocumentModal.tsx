@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { sanitizePrintableDocument } from '../../../utils/safeDocument';
 import { Modal } from "../../../components/ui/Modal";
 import { Agreement, Loan, UserProfile, LegalDocumentRecord } from "../../../types";
 import { generateConfissaoDividaHTML } from "../templates/ConfissaoDividaTemplate";
@@ -129,7 +130,7 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({ agreemen
                             <Loader2 className="animate-spin text-indigo-600" />
                         </div>
                     ) : viewMode === 'DOC' ? (
-                        <iframe srcDoc={htmlContent} className="w-full h-full border-none" title="Visualização do documento jurídico" />
+                        <iframe sandbox="allow-same-origin" srcDoc={sanitizePrintableDocument(htmlContent)} className="w-full h-full border-none" title="Visualização do documento jurídico" />
                     ) : viewMode === 'SIGNATURES' ? (
                         <div className="bg-slate-900 h-full p-6 space-y-4 overflow-y-auto custom-scrollbar">
                             <div className="bg-slate-950 p-5 rounded-lg border border-slate-800">
@@ -210,7 +211,7 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({ agreemen
                     <button onClick={() => {
                         const win = window.open('', '_blank');
                         if (win) {
-                            win.document.write(htmlContent);
+                            win.document.write(sanitizePrintableDocument(htmlContent));
                             win.document.close();
                             setTimeout(() => win.print(), 500);
                         }

@@ -1,3 +1,14 @@
+## 29/11/2026 — Correção de XSS em documentos impressos
+
+- Escopo: só aplicativo (sem migração, RPC, RLS ou edge function). Pedido do proprietário após a auditoria de segurança (item A2).
+- Camadas: texto tratado na entrada dos modelos (`escapeTemplateData`), limpeza do documento final com DOMPurify em toda janela de impressão e prévia (`sanitizePrintableDocument`), limpeza do editor que mantém estilos (`sanitizeEditableDocument`), impressão feita pelo app sem script no documento (`openPrintableDocument`) e `iframe` com `sandbox` sem scripts.
+- Hash SHA-256 dos documentos é calculado sobre o snapshot de dados, não sobre o HTML: documentos já assinados não mudam.
+- Revisão independente (agente separado): primeira rodada reprovou por duas saídas não cobertas (relatório DRE com `innerHTML` e editor de minuta abrindo HTML antigo salvo) e três ajustes baixos; todos corrigidos. Segunda rodada: aprovado com ressalvas baixas (varredura de `innerHTML` por padrão de nome; regras do DOMPurify testadas no navegador local, não em teste automatizado; CSS do modelo vale na tela enquanto o editor está aberto, como antes; validação do cadastro público só no navegador).
+- Evidências: `tests/security/print-document-xss.test.ts` (5 testes; falha no código antigo e passa no novo), no `test:ai-security`. No navegador local (Vite): nome malicioso aparece como texto, nenhum código executou, `<style>`, SVG do QR, botão de imprimir e `viewport` preservados, `http-equiv` removido, editor mantém estilos e texto. Gates: `lint`, `test:quality`, `test:ai-security`, `test:legal-lifecycle`, `test:wallet-visual-next`, `test:i18n`, `test:ui-copy`, `test:financial`, `build`, `git diff --check`.
+- Não conferido: impressão real em celular e as telas com documentos de clientes reais (sessão local sem login).
+- Pendente: validar `< >` também na edge function `client-registration` (exige publicar a função).
+- Rollback: `git revert` do commit.
+
 ## 28/11/2026 — Onda 1: fatura atual, saldo previsto nas contas e navegação por mês
 
 - Escopo: somente leitura na Minha Carteira (sem migração, RPC, RLS, ledger ou regra de pagamento/estorno).

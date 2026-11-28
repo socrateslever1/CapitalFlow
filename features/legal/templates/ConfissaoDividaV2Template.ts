@@ -1,3 +1,4 @@
+import { escapeHtml, escapeTemplateData } from '../../../utils/safeDocument';
 import { LegalDocumentParams } from "../../../types";
 import { numberToWordsBRL } from "../../../utils/formatters";
 import { buildConfissaoDividaVM } from "../viewModels/confissaoVM";
@@ -35,11 +36,16 @@ const translateBillingCycle = (cycle?: string): string => {
 };
 
 export const generateConfissaoDividaV2HTML = (
-  data: LegalDocumentParams & { templateId?: string },
-  _docId?: string,
-  _hash?: string,
-  signatures: any[] = []
+  rawData: LegalDocumentParams & { templateId?: string },
+  rawDocId?: string,
+  rawHash?: string,
+  rawSignatures: any[] = []
 ) => {
+  // Todo texto do cadastro e das assinaturas entra como texto, nunca como código.
+  const data = escapeTemplateData(rawData);
+  const signatures = escapeTemplateData(rawSignatures || []);
+  const _docId = rawDocId == null ? rawDocId : escapeHtml(rawDocId);
+  const _hash = rawHash == null ? rawHash : escapeHtml(rawHash);
   const vm = buildConfissaoDividaVM(data);
 
   const findSig = (role: string) =>

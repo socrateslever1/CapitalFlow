@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { sanitizePrintableDocument } from '../../../utils/safeDocument';
 import { ShieldCheck, FileSignature, Loader2, AlertTriangle, CheckCircle2, Lock, CheckSquare, Info, Scale, Gavel, UserCheck } from 'lucide-react';
 import { legalPublicService } from '../services/legalPublic.service';
 import { generateConfissaoDividaHTML } from '../templates/ConfissaoDividaTemplate';
@@ -141,7 +142,7 @@ export const PublicLegalSignPage: React.FC<PublicLegalSignPageProps> = ({ token 
                             </div>
                         </div>
                     )}
-                    <iframe srcDoc={htmlContent} className="w-full h-[900px] border-none" title="Visualização do contrato" />
+                    <iframe sandbox="allow-same-origin" srcDoc={sanitizePrintableDocument(htmlContent)} className="w-full h-[900px] border-none" title="Visualização do contrato" />
                 </div>
             </div>
 

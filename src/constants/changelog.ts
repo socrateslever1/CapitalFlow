@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Documentos impressos protegidos',
+    summary: 'Nome e endereço do cliente aparecem só como texto nos documentos, recibos e cobranças.',
+    items: [
+      { kind: 'CORRECAO', text: 'Segurança: documentos jurídicos, recibos e cobranças Pix impressos não executam mais código digitado no nome ou endereço do cliente.' },
+      { kind: 'MELHORIA', text: 'O cadastro pelo link público recusa símbolos como < e > no nome e no endereço.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '28/11/2026',
     title: 'Proteção de credenciais e verificação em duas etapas',
     summary: 'Credenciais antigas protegidas e autenticação reforçada para administração da plataforma.',

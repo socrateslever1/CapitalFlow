@@ -1,3 +1,4 @@
+import { escapeTemplateData } from '../../../utils/safeDocument';
 
 import { generateNotaPromissoriaHTML } from "./NotaPromissoriaTemplate";
 import { generateConfissaoDividaV2HTML } from "./ConfissaoDividaV2Template";
@@ -20,7 +21,7 @@ export const DocumentTemplates = {
      */
     confissaoDivida: (data: any) => generateConfissaoDividaV2HTML(data),
 
-    notificacao: (data: any) => `
+    notificacao: (rawData: any) => { const data = escapeTemplateData(rawData); return `
         <div style="font-family: Arial, sans-serif; padding: 40px; line-height: 1.5; color: #000; max-width: 800px; margin: auto;">
             <h2 style="text-align: center; text-transform: uppercase;">Notificação Extrajudicial</h2>
             <p style="text-align: right;">${data.city}, ${new Date().toLocaleDateString('pt-BR')}</p>
@@ -33,9 +34,9 @@ export const DocumentTemplates = {
             
             <p style="margin-top: 50px; text-align: center;">Atenciosamente,<br/><strong>${data.creditorName}</strong></p>
         </div>
-    `,
+    `; },
 
-    quitacao: (data: any) => `
+    quitacao: (rawData: any) => { const data = escapeTemplateData(rawData); return `
         <div style="font-family: serif; padding: 50px; line-height: 1.8; color: #000; max-width: 850px; margin: auto; border: 1px solid #ccc;">
             <h1 style="text-align: center; text-transform: uppercase;">Termo de Quitação</h1>
             
@@ -49,7 +50,7 @@ export const DocumentTemplates = {
                 <strong>${data.creditorName}</strong><br/>Credor
             </div>
         </div>
-    `,
+    `; },
 
     notaPromissoria: (data: any) => generateNotaPromissoriaHTML(data as any)
 };

@@ -1,3 +1,4 @@
+import { escapeHtml, openPrintableDocument } from './safeDocument';
 
 // Promissória do sistema (fallback): abre uma janela de impressão para o cliente salvar em PDF.
 export const openSystemPromissoriaPrint = (args: {
@@ -11,15 +12,16 @@ export const openSystemPromissoriaPrint = (args: {
   totalToPay?: number;
 }) => {
   const {
-    clientName,
-    clientPhone,
-    loanId,
     loanCreatedAt,
     principal,
     interestRate,
-    debtorDocument,
     totalToPay,
   } = args;
+  // Texto do cadastro entra como texto, nunca como código.
+  const clientName = escapeHtml(args.clientName);
+  const clientPhone = args.clientPhone == null ? args.clientPhone : escapeHtml(args.clientPhone);
+  const loanId = escapeHtml(args.loanId);
+  const debtorDocument = args.debtorDocument == null ? args.debtorDocument : escapeHtml(args.debtorDocument);
 
   const fmtMoney = (v?: number) =>
     typeof v === 'number' && !Number.isNaN(v)
@@ -68,7 +70,7 @@ export const openSystemPromissoriaPrint = (args: {
         Documento gerado automaticamente com base no contrato. Você pode imprimir ou salvar como PDF.
       </div>
       <div style="margin: 10px 0 16px 0;">
-        <button onclick="window.print()" style="background:#0f172a;color:#fff;border:0;padding:10px 14px;border-radius:10px;font-weight:800;cursor:pointer;">Imprimir / Salvar PDF</button>
+        <button type="button" data-cf-print style="background:#0f172a;color:#fff;border:0;padding:10px 14px;border-radius:10px;font-weight:800;cursor:pointer;">Imprimir / Salvar PDF</button>
       </div>
 
       <div class="box">
@@ -114,16 +116,12 @@ export const openSystemPromissoriaPrint = (args: {
           <div class="line"></div>
         </div>
       </div>
-      <script>setTimeout(() => window.print(), 250);</script>
     </body>
   </html>
   `;
 
-  const win = window.open('', '_blank', 'noopener,noreferrer');
-  if (!win) return;
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  // Abre, limpa e imprime pelo próprio app (a janela não recebe código do documento).
+  openPrintableDocument(html, { delayMs: 250 });
 };
 
 import { jsPDF } from 'jspdf';
@@ -152,8 +150,8 @@ export const openDreReportPrint = async (args: {
     container.innerHTML = `
         <div style="text-align: center; margin-bottom: 30px; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px;">
             <h1 style="margin: 0; font-size: 24px; text-transform: uppercase;">Relatório de Fechamento</h1>
-            <p style="margin: 5px 0 0; color: #64748b;">${businessName}</p>
-            <p style="margin: 5px 0 0;">Período: <strong>${period}</strong></p>
+            <p style="margin: 5px 0 0; color: #64748b;">${escapeHtml(businessName)}</p>
+            <p style="margin: 5px 0 0;">Período: <strong>${escapeHtml(period)}</strong></p>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px;">
@@ -189,7 +187,7 @@ export const openDreReportPrint = async (args: {
                 ${transactions.map(t => `
                     <tr>
                         <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${new Date(t.date).toLocaleDateString()}</td>
-                        <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>${t.clientName}</strong></td>
+                        <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;"><strong>${escapeHtml(t.clientName)}</strong></td>
                         <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${t.type === 'LEND_MORE' || t.type === 'NOVO_APORTE' ? 'Aporte' : 'Pagamento'}</td>
                         <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${t.type === 'LEND_MORE' || t.type === 'NOVO_APORTE' ? '#f43f5e' : '#10b981'}">
                             ${t.type === 'LEND_MORE' || t.type === 'NOVO_APORTE' ? '-' : '+'} ${fmt(t.amount)}

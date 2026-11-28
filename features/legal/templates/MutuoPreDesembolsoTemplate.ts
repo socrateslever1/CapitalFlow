@@ -1,3 +1,4 @@
+import { escapeHtml, escapeTemplateData } from '../../../utils/safeDocument';
 import { LegalDocumentParams } from '../../../types';
 import { numberToWordsBRL } from '../../../utils/formatters';
 
@@ -19,7 +20,7 @@ const dateBR = (value: unknown): string => {
 };
 
 export const generateMutuoPreDesembolsoHTML = (
-  data: LegalDocumentParams & {
+  rawData: LegalDocumentParams & {
     clientId?: string;
     witness1Name?: string;
     witness1Doc?: string;
@@ -30,9 +31,13 @@ export const generateMutuoPreDesembolsoHTML = (
     tipoGarantia?: string;
     descricaoGarantia?: string;
   },
-  docId?: string,
-  hash?: string,
+  rawDocId?: string,
+  rawHash?: string,
 ) => {
+  // Todo texto do cadastro entra como texto, nunca como código.
+  const data = escapeTemplateData(rawData);
+  const docId = rawDocId == null ? rawDocId : escapeHtml(rawDocId);
+  const hash = rawHash == null ? rawHash : escapeHtml(rawHash);
   const principal = Number(data.principalAmount ?? data.amount ?? 0);
   const installments = Array.isArray(data.installments) ? data.installments : [];
   const firstDueDate = installments[0]?.dueDate;

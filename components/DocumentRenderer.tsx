@@ -1,4 +1,5 @@
 import React from 'react';
+import { sanitizePrintableDocument } from '../utils/safeDocument';
 
 interface DocumentRendererProps {
   htmlContent?: string | null;
@@ -25,10 +26,10 @@ export const DocumentRenderer: React.FC<DocumentRendererProps> = ({
       style={{ minHeight: '600px' }}
     >
       <iframe
-        srcDoc={safeHtml}
+        srcDoc={sanitizePrintableDocument(safeHtml)}
         className="w-full h-full border-none"
         title="Documento Jurídico"
-        sandbox="allow-scripts"
+        sandbox="allow-same-origin"
       />
     </div>
   );

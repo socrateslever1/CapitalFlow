@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { sanitizePrintableDocument } from '../../utils/safeDocument';
 import { ShieldCheck, FileSignature, Loader2, AlertTriangle, CheckCircle2, Lock, Info, Scale, Gavel, Download, Eraser, Type, Upload, Image, Printer } from 'lucide-react';
 import SignatureCanvas from 'react-signature-canvas';
 import { SystemBackButton } from '../../components/ui/SystemBackButton';
@@ -429,7 +430,7 @@ export const PublicSignaturePage = () => {
     const handleDownload = () => {
         const win = window.open('', '_blank');
         if (win) {
-            win.document.write(htmlContent);
+            win.document.write(sanitizePrintableDocument(htmlContent));
             win.document.close();
             setTimeout(() => win.print(), 500);
         }
@@ -500,7 +501,8 @@ export const PublicSignaturePage = () => {
                             </div>
                         )}
                         <iframe
-                            srcDoc={`<html><body style="margin:0;padding:0;background:#fff;">${htmlContent}</body></html>`}
+                            sandbox="allow-same-origin"
+                            srcDoc={sanitizePrintableDocument(`<html><body style="margin:0;padding:0;background:#fff;">${htmlContent}</body></html>`)}
                             className="w-full h-[1122px] border-none"
                             title="Visualização do contrato"
                         />

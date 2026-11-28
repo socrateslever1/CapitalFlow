@@ -1,4 +1,5 @@
 import { AppIcon } from '../components/icons/AppIcons';
+import { sanitizePrintableDocument } from '../utils/safeDocument';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, Edit3, Bell, Trash2, Archive, ArchiveRestore, Loader2 } from 'lucide-react';
 import { Scale, Scroll, Printer, User, MessageCircle, ShieldCheck } from '../components/icons/brandIcons';
@@ -171,7 +172,7 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
     }
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
-    printWindow.document.write(html);
+    printWindow.document.write(sanitizePrintableDocument(html));
     printWindow.document.close();
     printWindow.focus();
     setTimeout(() => {

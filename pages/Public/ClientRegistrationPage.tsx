@@ -89,6 +89,10 @@ export const ClientRegistrationPage: React.FC<{ token: string }> = ({ token }) =
       setBusy(false);
       return;
     }
+    // Nome e endereço vão para contratos e documentos impressos: só texto, sem símbolos de código.
+    if ([form.name, form.address, form.city, form.state, form.email].some(value => /[<>{}\u0000-\u001f]/.test(value))) {
+      setError('Use apenas letras, números e pontuação comum no nome e no endereço (sem < > { }).'); setBusy(false); return;
+    }
     if (!isValidCPF(form.document)) { setError('Informe um CPF verdadeiro e válido.'); setBusy(false); return; }
     if (!profilePhoto) { setError('A foto de perfil é obrigatória.'); setBusy(false); return; }
     if (!documents.rg || (!cpfInIdentity && !documents.cpf) || !documents.residence) { setError('Envie RG, CPF e comprovante de residência, ou indique que o CPF consta no novo RG.'); setBusy(false); return; }

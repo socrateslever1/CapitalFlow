@@ -90,6 +90,7 @@ export const ptBR = {
   'auth.invite.fullName': 'Nome Completo',
   'auth.invite.document': 'CPF',
   'auth.invite.pin': 'Crie um PIN de 4 dígitos',
+  'auth.invite.strongPassword': 'Use uma senha de pelo menos 12 caracteres.',
   'auth.invite.activate': 'Ativar e Entrar',
   'auth.invite.invalid': 'Convite inválido ou expirado.',
   'auth.invite.invalidEmail': 'Digite um e-mail válido para ativar o convidado, sem aspas ou espaços ocultos.',

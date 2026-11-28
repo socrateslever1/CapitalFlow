@@ -1,5 +1,9 @@
 # Changelog
 
+## 28/11/2026 — Isolamento de administração e reforço da segurança Web
+
+**Segurança:** acesso global reservado ao administrador da plataforma; demais perfis mantêm escopo próprio e vínculos autorizados. Login legado limitado a oito tentativas por perfil em 15 minutos, com contador persistente protegido. Cabeçalhos Web contra enquadramento, MIME sniffing, objetos ativos e referência excessiva; CSP parcial, sem restringir scripts, redes ou imagens nesta etapa. Corrigidas duas mensagens de senha que quebraram o teste i18n da publicação anterior, com dicionários PT/EN/ES, sem remover testes. Migração `20261128201341_p0_scope_global_admin_and_limit_legacy_login` aplicada. Testes SQL transacionais passaram para isolamento, acesso global legítimo, limitação de tentativas e proteção do contador. Sem mudanças permanentes em dados financeiros. Gates locais e revisão independente indisponíveis; validar CI, deploy e APK. Rotação de chaves, MFA, eliminação de PINs legados, CSP completa e webhooks dependem de validação adicional.
+
 ## 28/11/2026 — Contenção de segurança P0
 
 **Segurança:** privilégios administrativos não são mais concedidos automaticamente no cadastro ou na recuperação do perfil. Campos de identidade protegidos no servidor. RPCs legadas restritas ao serviço; ajuste de saldo preserva RLS. API administrativa não redefine senhas. Convites validados sem expor lista e vinculados por token e sessão autenticada, com e-mail confirmado. Novos membros usam senha do Auth; o login legado apenas resolve uma identidade já vinculada, sem provisionar ou redefinir senha. Nenhuma movimentação financeira alterada. Testes transacionais iniciais e permissões verificados; testes integrados, entrega Web/APK e fluxo completo de novos convites ainda devem ser verificados. Rotação de credenciais, MFA e migração completa de PINs pendentes.

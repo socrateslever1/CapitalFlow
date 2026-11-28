@@ -1,3 +1,9 @@
+## 28/11/2026 — Isolamento de administração e segurança Web
+
+- A publicação anterior falhou em `test:i18n` por dois textos fixos do convite; corrigidos via dicionários nos três idiomas, sem enfraquecer testes. CSP inicial inclui apenas `frame-ancestors`, `object-src` e `base-uri`; não restringe integrações de rede/scripts nesta etapa. Mantido cache PWA.
+- Migração aplicada `20261128201341_p0_scope_global_admin_and_limit_legacy_login`: somente `platform_admins` concede visão global; contas comuns mantêm acesso ao próprio perfil, vínculo direto com dono/supervisor e subordinados. Contador privado de oito tentativas em 15 minutos para login legado, sem armazenar PIN ou documento. Testes SQL com rollback comprovam isolamento entre contas, preservação do acesso global do administrador da plataforma, teto de tentativas e ausência de permissão pública no contador. Não alterados saldos, pagamentos, perfis ou PINs existentes.
+- Limitações: CI integrado e revisão independente não executados localmente; verificar workflows e publicação. Rotação externa de segredos, MFA, senhas antigas, webhooks e proteção da main dependem de configuração e testes adicionais. Rollback seguro por migração corretiva que não restaure acesso global indevido.
+
 ## 28/11/2026 — Contenção P0
 
 - Contenção de privilégios, autorização e funções legadas aplicada no Supabase. Não se concedem privilégios Master por cadastro automático. Os perfis Master existentes foram preservados. Convites exigem token e identidade confirmada; os clientes não listam convites pendentes. A API de sincronização de identidade não cria nem redefine senhas. O saldo segue as políticas RLS existentes, e funções legadas sem consumidores conhecidos foram restritas. Nenhuma mutação financeira persistente.

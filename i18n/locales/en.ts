@@ -88,6 +88,7 @@ export const en: Record<MessageKey, string> = {
   'auth.invite.fullName': 'Full Name',
   'auth.invite.document': 'CPF (Brazilian tax ID)',
   'auth.invite.pin': 'Create a 4-digit PIN',
+  'auth.invite.strongPassword': 'Use a password with at least 12 characters.',
   'auth.invite.activate': 'Activate and Sign in',
   'auth.invite.invalid': 'Invalid or expired invitation.',
   'auth.invite.invalidEmail': 'Enter a valid e-mail to activate the invitee, without quotes or hidden spaces.',

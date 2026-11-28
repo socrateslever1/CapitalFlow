@@ -210,7 +210,7 @@ const useMemberActivation = (
       }
 
       const authPass = form.accessCode;
-      if (authPass.length < 12) throw new Error('Use uma senha de pelo menos 12 caracteres.');
+      if (authPass.length < 12) throw new Error(translate('auth.invite.strongPassword'));
 
       let authUid = '';
 
@@ -454,7 +454,7 @@ const InviteActivationView = ({ form, setForm, onConfirm, isLoading, errorText, 
         autoComplete="new-password"
         minLength={12}
         className="w-full bg-slate-800/50 p-4 rounded-lg text-white outline-none border border-slate-700 text-sm font-bold"
-        placeholder="Senha (mínimo 12 caracteres)"
+        placeholder={t('auth.invite.strongPassword')}
         value={form.accessCode || ''}
         onChange={(e) => setForm({ ...form, accessCode: e.target.value })}
       />

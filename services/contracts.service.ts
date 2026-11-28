@@ -8,6 +8,7 @@ import { validateFundingAllocations } from '../domain/finance/fundingAllocations
 import { calculateAdditionalCapital, isPrincipalReduction } from '../domain/finance/capitalAdvance';
 import { adjustSourceBalanceSafe } from './payments/paymentWallets';
 import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/domain/cardFundingSource';
+import type { CapitalAdvanceOrigin, CapitalAdvanceOriginKind } from '../domain/finance/capitalAdvanceOrigins';
 
 /* =========================
    Helpers de Sanitização
@@ -551,42 +552,50 @@ export const contractsService = {
     }
   },
 
+  async listAporteOrigins(profileId: string): Promise<CapitalAdvanceOrigin[]> {
+    const ownerId = safeUUID(profileId);
+    if (!ownerId) throw new Error('Perfil inválido.');
+    const { data, error } = await supabase.rpc('list_capital_advance_origins_v1', { p_profile_id: ownerId });
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error('Não foi possível consultar as origens.');
+    return (data as CapitalAdvanceOrigin[]).map(origin => {
+      const available = origin.available == null ? null : Number(origin.available);
+      return { ...origin, available: available != null && Number.isFinite(available) ? available : null };
+    });
+  },
+
   async addAporte(params: {
     loanId: string;
     amount: number;
-    sourceId?: string;
+    originKind: CapitalAdvanceOriginKind;
+    originId: string;
+    cardTotal?: number;
     installmentId?: string;
     notes?: string;
     activeUser: UserProfile;
   }) {
-    const { loanId, amount, sourceId, installmentId, notes, activeUser } = params;
-
-    const ownerId = safeUUID((activeUser as any).supervisor_id) || safeUUID(activeUser.id);
-    if (!ownerId) throw new Error('Perfil inválido.');
-
-    const safeAmount = safeFloat(amount);
-    if (safeAmount <= 0) throw new Error('Valor inválido.');
-
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      throw new Error('Conecte-se à internet para registrar este aporte com segurança.');
-    }
-
-    const stableRequest = getStableFinancialRequestKey(`capital-advance:${loanId}:${installmentId || 'auto'}:${sourceId || 'contract'}:${safeAmount.toFixed(2)}:NOVO_APORTE`);
-    const { error } = await supabase.rpc('process_lend_more_atomic', {
+    const { loanId, amount, originKind, originId, cardTotal, installmentId, notes, activeUser } = params;
+    const ownerId = safeUUID(activeUser.supervisor_id) || safeUUID(activeUser.id);
+    const targetId = safeUUID(originId);
+    const contractId = safeUUID(loanId);
+    if (!ownerId || !targetId || !contractId || !['SOURCE', 'ACCOUNT', 'CARD'].includes(originKind)) throw new Error('Origem ou perfil inválido.');
+    const total = originKind === 'CARD' ? (cardTotal ?? amount) : amount;
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(total) || total < amount) throw new Error('Valor inválido.');
+    if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Conecte-se à internet para registrar este aporte com segurança.');
+    const stableRequest = getStableFinancialRequestKey(`capital-advance:wallet-v1:${contractId}:${installmentId || 'auto'}:${originKind}:${targetId}:${amount.toFixed(2)}:${total.toFixed(2)}`);
+    const { data, error } = await supabase.rpc('process_wallet_capital_advance_v1', {
       p_idempotency_key: stableRequest.idempotencyKey,
-      p_loan_id: safeUUID(loanId),
-      p_profile_id: safeUUID(ownerId),
-      p_amount: safeAmount,
-      p_source_id: safeUUID(sourceId),
+      p_loan_id: contractId,
       p_installment_id: safeUUID(installmentId),
+      p_profile_id: ownerId,
+      p_origin_kind: originKind,
+      p_origin_id: targetId,
+      p_amount: amount,
+      p_card_total: originKind === 'CARD' ? total : null,
       p_notes: notes || null,
-      p_operator_id: safeUUID(activeUser.id),
-      p_operation_type: 'NOVO_APORTE',
     });
-
-    if (error) {
-      throw new Error(`Erro ao aplicar aporte: ${error.message}`);
-    }
+    if (error) throw new Error(`Erro ao aplicar aporte: ${error.message}`);
+    if (data?.success !== true) throw new Error('Não foi possível confirmar o aporte. Confira o contrato antes de tentar novamente.');
     clearStableFinancialRequestKey(stableRequest.storageKey);
     return true;
   },

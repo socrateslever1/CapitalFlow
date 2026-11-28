@@ -561,8 +561,12 @@ for (const required of [
 if (contractsService.includes("rpc('apply_new_aporte_atomic'")) {
   failures.push('contracts.service.ts -> RPC legada de aporte não idempotente');
 }
-if (!contractsService.includes("rpc('process_lend_more_atomic'")) {
-  failures.push('contracts.service.ts -> RPC V4 de aporte ausente');
+if (!contractsService.includes("rpc('process_wallet_capital_advance_v1'")) {
+  failures.push('contracts.service.ts -> RPC transacional de aporte integrado à Carteira ausente');
+}
+const walletAdvanceMigration = read('supabase', 'migrations', '20261128223029_wallet_routed_capital_advance_v1.sql');
+for (const required of ['private.financial_actor_can_access', 'pg_advisory_xact_lock', 'for update', 'personal_wallet_create_expense', 'capital_advance_wallet_routes', 'reverse_capital_advance_v4', 'idempotency_key']) {
+  if (!walletAdvanceMigration.toLowerCase().includes(required.toLowerCase())) failures.push(`aporte da Carteira -> garantia obrigatória ausente: ${required}`);
 }
 if (contractsService.includes('applyDirectPrincipalReductionFallback')) failures.push('edição de capital -> fallback financeiro não atômico proibido');
 if (contractsService.indexOf("rpc('process_contract_capital_edit_v1'") > contractsService.indexOf("let finalClientId =")) failures.push('edição de capital -> RPC deve preceder gravação de cliente e contrato');

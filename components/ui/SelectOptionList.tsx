@@ -7,7 +7,9 @@ export interface SelectOptionItem {
   label: string;
   subtitle?: string;
   rightValue?: string;
-  rightTone?: 'emerald' | 'slate';
+  rightTone?: 'emerald' | 'slate' | 'rose';
+  group?: string;
+  disabled?: boolean;
   icon?: React.ReactNode;
 }
 
@@ -44,6 +46,7 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const selectedOption = options.find((item) => item.value === value);
   const displayRightValue = (rightValue: string) => privacyHidden && /R\$/.test(rightValue) ? 'R$ ••••' : rightValue;
+  const rightValueTone = (option: SelectOptionItem) => privacyHidden || option.rightTone === 'slate' ? 'text-slate-300' : option.rightTone === 'rose' ? 'text-rose-300' : 'text-emerald-300';
 
   useEffect(() => {
     if (!open) return;
@@ -75,13 +78,16 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
         >
           <span className="flex min-w-0 items-center gap-2">
             {selectedOption?.icon ?? triggerIcon}
-            <span className="truncate">{selectedOption?.label || placeholder}</span>
+            <span className="min-w-0">
+              <span className="block truncate">{selectedOption?.label || placeholder}</span>
+              {selectedOption?.group && selectedOption.subtitle && <span className="block truncate text-[11px] font-medium text-slate-400">{selectedOption.subtitle}</span>}
+            </span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
             {selectedOption?.rightValue && (
               <span
                 className={`text-xs font-semibold tabular-nums ${
-                  selectedOption.rightTone === 'slate' ? 'text-slate-300' : 'text-emerald-300'
+                  rightValueTone(selectedOption)
                 }`}
               >
                 {displayRightValue(selectedOption.rightValue)}
@@ -119,15 +125,16 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
           aria-label={ariaLabel}
           className="grid gap-1.5 rounded-xl border border-slate-700 bg-slate-900 p-2"
         >
-          {options.map((option) => {
+          {options.map((option, index) => {
             const selected = option.value === value;
             return (
+              <React.Fragment key={option.value}>
+                {option.group && option.group !== options[index - 1]?.group && <div className="px-2 pt-2 pb-1 text-[11px] font-semibold text-slate-400">{option.group}</div>}
               <button
-                key={option.value}
                 type="button"
                 role="radio"
                 aria-checked={selected}
-                disabled={disabled}
+                disabled={disabled || option.disabled}
                 onClick={() => {
                   onChange(option.value);
                   setOpen(false);
@@ -148,7 +155,7 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
                 {option.rightValue && (
                   <span
                     className={`shrink-0 text-right text-xs font-semibold tabular-nums ${
-                      option.rightTone === 'slate' ? 'text-slate-300' : 'text-emerald-300'
+                      rightValueTone(option)
                     }`}
                   >
                     {displayRightValue(option.rightValue)}
@@ -156,6 +163,7 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
                 )}
                 {selected && <Check size={15} className="shrink-0 text-blue-300" />}
               </button>
+              </React.Fragment>
             );
           })}
         </div>

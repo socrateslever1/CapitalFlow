@@ -22,6 +22,12 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '28/11/2026',
+    title: 'Novo aporte integrado à Carteira',
+    summary: 'Escolha contas, cartões e fontes de capital com os valores corretos.',
+    items: [{ kind: 'CORRECAO', text: 'O aporte distingue saldo em conta, limite do cartão e saldo de capital, sem debitar duas vezes.' }, { kind: 'MELHORIA', text: 'Origens agrupadas com logotipos, valores negativos destacados e previsão após o aporte.' }],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Documentos impressos protegidos',
     summary: 'Nome e endereço do cliente aparecem só como texto nos documentos, recibos e cobranças.',

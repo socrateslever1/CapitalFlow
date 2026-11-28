@@ -1,0 +1,40 @@
+export type CapitalAdvanceOriginKind = 'SOURCE' | 'ACCOUNT' | 'CARD';
+export type CapitalAdvanceOrigin = {
+  kind: CapitalAdvanceOriginKind;
+  origin_id: string;
+  source_id: string | null;
+  label: string;
+  institution: string;
+  logo_url: string | null;
+  available: number | null;
+  selectable: boolean;
+  detail: string;
+};
+
+export function advanceOriginKey(origin: Pick<CapitalAdvanceOrigin,'kind'|'origin_id'>): string {
+  return origin.kind + ':' + origin.origin_id;
+}
+
+export function chooseAdvanceOrigin(origins: readonly CapitalAdvanceOrigin[], sourceId: string | undefined, method?: string): string {
+  if (!sourceId) return '';
+  const matches = origins.filter(o => o.selectable && o.source_id === sourceId);
+  if (method === 'CREDIT_CARD') {
+    const cards = matches.filter(o => o.kind === 'CARD');
+    return cards.length === 1 ? advanceOriginKey(cards[0]) : '';
+  }
+  if (method === 'BANK_ACCOUNT_DEBIT') {
+    const cash = matches.filter(o => o.kind !== 'CARD');
+    return cash.length === 1 ? advanceOriginKey(cash[0]) : '';
+  }
+  return matches.length === 1 ? advanceOriginKey(matches[0]) : '';
+}
+
+const cents = (value: number) => Number.isFinite(value) && value > 0 && value <= 999999999999.99 && Math.abs(value * 100 - Math.round(value * 100)) < 0.02;
+export function validateAdvanceOrigin(origin: CapitalAdvanceOrigin | undefined, amount: number, total: number): string | null {
+  if (!cents(amount)) return 'Informe um valor de aporte válido.';
+  if (!origin?.selectable || origin.available == null || !Number.isFinite(origin.available)) return 'Selecione uma origem disponível.';
+  if (!cents(total) || total < amount || (origin.kind !== 'CARD' && total !== amount)) return 'Confira o valor total da origem.';
+  if (origin.kind === 'CARD' && Math.round(total * 100) > Math.round(origin.available * 100)) return 'Limite disponível do cartão insuficiente.';
+  if (origin.kind === 'ACCOUNT' && Math.round(amount * 100) > Math.round(origin.available * 100)) return 'Saldo insuficiente na conta de origem.';
+  return null;
+}

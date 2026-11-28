@@ -15,12 +15,7 @@ export const InvitePage = () => {
         return;
       }
 
-      // 1. Verifica se o token existe na team_members
-      const { data: member, error } = await supabase
-        .from('team_members')
-        .select('*')
-        .eq('invite_token', token)
-        .single();
+      const { data: member, error } = await supabase.rpc('validate_team_invite_v1', { p_token: token });
 
       if (error || !member) {
         setStatus('error');
@@ -30,11 +25,11 @@ export const InvitePage = () => {
       // 2. Aqui simulamos o login automático
       // Em um sistema real, você usaria o token para criar uma sessão.
       // Por enquanto, vamos redirecionar ela para definir a senha.
-      localStorage.setItem('pending_invite_token', token);
+      localStorage.setItem('cm_invite_token', token);
       setStatus('success');
       
       setTimeout(() => {
-        window.location.href = '/setup-password'; // Redirecionamento nativo
+        window.location.href = '/setup-password?invite_token=' + encodeURIComponent(token); // Redirecionamento nativo
       }, 2000);
     };
 

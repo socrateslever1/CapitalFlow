@@ -1,3 +1,8 @@
+## 28/11/2026 — Contenção P0
+
+- Contenção de privilégios, autorização e funções legadas aplicada no Supabase. Não se concedem privilégios Master por cadastro automático. Os perfis Master existentes foram preservados. Convites exigem token e identidade confirmada; os clientes não listam convites pendentes. A API de sincronização de identidade não cria nem redefine senhas. O saldo segue as políticas RLS existentes, e funções legadas sem consumidores conhecidos foram restritas. Nenhuma mutação financeira persistente.
+- Verificação: testes transacionais de autorização e consulta de privilégios passaram para primeira migração; validar onboarding, convites e login em ambiente integrado. Nenhuma credencial foi rotacionada. MFA, rate limiting persistente, webhooks, segredos de integração e auditoria das demais RPCs permanecem pendentes. A alteração de privilégios é intencional; novos usuários recebem nível 2 até autorização administrativa. Login legado de contas não vinculadas exige migração assistida. Rollback não deve reabrir permissões vulneráveis; corrigir regressões com migração específica.
+
 ## 28/11/2026 — Notificação de fatura fechada
 
 - Pedido: substituir o alerta de fechamento no próprio dia por confirmação do estado interno e silenciar até a janela do vencimento. Escopo: central, lembretes da Carteira, gerador push e Edge Function. `CLOSED` tem identidade distinta de `CLOSE`, expira após o dia de fechamento e não é gerado sem saldo em aberto; vencimento volta na janela de três dias. Data de Manaus e ciclo já existente; não implica confirmação direta da instituição. Sem alterações nos valores, contratos, pagamentos ou RLS.

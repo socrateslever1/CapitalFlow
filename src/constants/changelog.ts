@@ -25,6 +25,14 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     version: '3.7.6',
     codeOnly: true,
     date: '28/11/2026',
+    title: 'Proteção de acesso',
+    summary: 'Reforço de autorização, identidade e convites.',
+    items: [{ kind: 'CORRECAO', text: 'Proteção adicional contra alterações indevidas de perfis, convites e operações financeiras.' }],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
     title: 'Faturas fechadas',
     summary: 'Aviso de fechamento concluído e lembretes apenas perto do vencimento.',
     items: [

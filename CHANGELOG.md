@@ -1,5 +1,9 @@
 # Changelog
 
+## 28/11/2026 — Contenção de segurança P0
+
+**Segurança:** privilégios administrativos não são mais concedidos automaticamente no cadastro ou na recuperação do perfil. Campos de identidade protegidos no servidor. RPCs legadas restritas ao serviço; ajuste de saldo preserva RLS. API administrativa não redefine senhas. Convites validados sem expor lista e vinculados por token e sessão autenticada, com e-mail confirmado. Novos membros usam senha do Auth; o login legado apenas resolve uma identidade já vinculada, sem provisionar ou redefinir senha. Nenhuma movimentação financeira alterada. Testes transacionais iniciais e permissões verificados; testes integrados, entrega Web/APK e fluxo completo de novos convites ainda devem ser verificados. Rotação de credenciais, MFA e migração completa de PINs pendentes.
+
 ## 28/11/2026 — Aviso de fatura fechada e intervalo até o vencimento
 
 **Melhoria:** o fechamento do ciclo gera um evento próprio (`CLOSED`) na data de fechamento, substituindo o aviso antecipado. O evento expira no dia seguinte e a cobrança volta a ser lembrada somente na janela de três dias do vencimento, se houver saldo a pagar. A Carteira, a central e o gerador de push utilizam a mesma distinção. O push de fechamento reutiliza a tag do aviso antecipado para substituí-lo. Fechamento determinado pelo ciclo cadastrado, sem confirmação de horário bancário. Sem alterações financeiras.

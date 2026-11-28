@@ -36,17 +36,8 @@ const isDev = window.location.hostname === 'localhost' || window.location.hostna
  * 1. CAMADA DE DADOS (QUERIES)
  */
 const fetchInviteByToken = async (token: string) => {
-  return await supabase
-    .from('team_members')
-    .select(
-      'id, team_id, invite_status, invite_token, profile_id, linked_profile_id, full_name, username_or_email, expires_at, created_at, teams(owner_profile_id)'
-    )
-    .eq('invite_token', token)
-    .maybeSingle();
-};
-
-const finalizeInvite = async (id: string, status: 'ACCEPTED' | 'EXPIRED') => {
-  return await supabase.from('team_members').update({ invite_status: status }).eq('id', id);
+  const { data, error } = await supabase.rpc('validate_team_invite_v1', { p_token: token });
+  return { data: data === true ? { token } : null, error };
 };
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -191,8 +182,7 @@ const useInviteFlow = (showToast: any) => {
 };
 
 const useMemberActivation = (
-  inviteData: any,
-  submitTeamLogin: any,
+  inviteData: { token: string } | null,
   showToast: any
 ) => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -219,12 +209,8 @@ const useMemberActivation = (
         throw new Error(translate('auth.invite.invalidEmail'));
       }
 
-      // PIN real do app (4 dígitos).
-      const pin = onlyDigits(form.accessCode.trim());
-
-      // Senha do Supabase Auth (mínimo 6 caracteres).
-      const pinToAuthPassword = (p: string) => p.length < 6 ? p.padEnd(6, '0') : p;
-      const authPass = pinToAuthPassword(pin);
+      const authPass = form.accessCode;
+      if (authPass.length < 12) throw new Error('Use uma senha de pelo menos 12 caracteres.');
 
       let authUid = '';
 
@@ -236,8 +222,6 @@ const useMemberActivation = (
         options: {
           data: {
             full_name: form.name,
-            owner_id: inviteData.teams?.owner_profile_id,
-            supervisor_id: inviteData.teams?.owner_profile_id,
             origin: 'TEAM_INVITE'
           }
         }
@@ -275,33 +259,12 @@ const useMemberActivation = (
         throw new Error(translate('auth.invite.sessionPending'));
       }
 
-      const profileUpdated = await updateExistingProfileRow(authUid, {
-        supervisor_id: inviteData.teams?.owner_profile_id,
-        owner_profile_id: inviteData.teams?.owner_profile_id,
-        nome_operador: form.name.trim().split(' ')[0],
-        nome_completo: form.name.trim(),
-        email,
-        usuario_email: email,
-
-        // Mantém PIN 4 no app.
-        senha_acesso: pin,
-        access_code: pin,
-
-        document: cleanDoc,
-        phone: cleanPhone,
-        access_level: 1
+      const { data: linkedProfile, error: claimError } = await supabase.rpc('claim_team_invite_v1', {
+        p_token: inviteData.token, p_name: form.name.trim(), p_document: cleanDoc, p_phone: cleanPhone,
       });
-
-      if (!profileUpdated) {
-        throw new Error(translate('auth.invite.profilePreparing'));
-      }
-
-      await finalizeInvite(inviteData.id, 'ACCEPTED');
+      if (claimError || !linkedProfile) throw new Error(claimError?.message || translate('auth.invite.profilePreparing'));
       localStorage.removeItem('cm_invite_token');
       showToast(translate('auth.invite.activated'), 'success');
-
-      // Login do fluxo de equipe continua com PIN 4.
-      await submitTeamLogin({ document: cleanDoc, phone: cleanPhone, code: pin }, showToast);
 
       const cleanUrl = window.location.origin + window.location.pathname;
       window.history.replaceState({}, document.title, cleanUrl);
@@ -363,14 +326,8 @@ const useCreateProfile = (setLoginUser: any, setIsCreatingProfile: any, showToas
 
       if (hasSessionForProfileWrite) {
         const profileUpdated = await updateExistingProfileRow(authData.user.id, {
-          owner_profile_id: authData.user.id,
           nome_operador: form.name.trim(),
-          usuario_email: email,
-          email,
           nome_empresa: form.businessName.trim(),
-          senha_acesso: form.password.trim(),
-          recovery_phrase: form.recoveryPhrase.trim(),
-          access_level: 1,
           terms_accepted_at: acceptedAt,
           terms_version: CURRENT_TERMS_VERSION,
         });
@@ -493,12 +450,13 @@ const InviteActivationView = ({ form, setForm, onConfirm, isLoading, errorText, 
         onChange={(e) => setForm({ ...form, document: maskDocument(e.target.value) })}
       />
       <input
-        type="text"
-        maxLength={4}
+        type="password"
+        autoComplete="new-password"
+        minLength={12}
         className="w-full bg-slate-800/50 p-4 rounded-lg text-white outline-none border border-slate-700 text-sm font-bold"
-        placeholder={t('auth.invite.pin')}
+        placeholder="Senha (mínimo 12 caracteres)"
         value={form.accessCode || ''}
-        onChange={(e) => setForm({ ...form, accessCode: onlyDigits(e.target.value) })}
+        onChange={(e) => setForm({ ...form, accessCode: e.target.value })}
       />
     </div>
 
@@ -668,7 +626,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   loginPassword,
   setLoginPassword,
   submitLogin,
-  submitTeamLogin,
   isLoading,
   savedProfiles,
   handleSelectSavedProfile,
@@ -688,7 +645,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const { inviteToken, inviteData, isProcessing: isProcessingInvite, cancelInvite } = useInviteFlow(showToast);
   const { form: memberForm, setForm: setMemberForm, handleActivate: handleActivateMember, errorText, isProcessing: isActivatingMember } = useMemberActivation(
     inviteData,
-    submitTeamLogin,
     showToast
   );
   const { form: createForm, setForm: setCreateForm, validateCreateForm, handleCreate: handleCreateProfile } = useCreateProfile(

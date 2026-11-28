@@ -214,17 +214,10 @@ export const useAuth = () => {
       if (isDev) console.warn('[AUTH_BOOT] Perfil não encontrado. Iniciando criação de emergência...');
       
       try {
-        const { data: newProfile, error: createError } = await supabase.from('perfis').insert({
-          id: user.id, // ✅ ID do perfil = ID do Auth (Garante consistência total)
-          user_id: user.id,
-          email: user.email,
-          usuario_email: user.email || '',
-          nome_operador: user.email?.split('@')[0] || 'Gestor',
-          nome_exibicao: user.email?.split('@')[0] || 'Gestor',
-          access_level: 1, // Admin
-          perfil: 'MASTER',
-          created_at: new Date().toISOString()
-        }).select().single();
+        const { data: profileId, error: provisionError } = await supabase.rpc('ensure_profile_for_auth_user');
+        if (provisionError) throw provisionError;
+        const { data: newProfile, error: createError } = await supabase.from('perfis')
+          .select('id').eq('id', profileId).eq('user_id', user.id).single();
 
         if (createError) throw createError;
 
@@ -548,20 +541,18 @@ export const useAuth = () => {
       if (loginError) throw loginError;
       if (!loginData) throw new Error(translate('auth.teamInvalid'));
 
-      const profile = loginData as any;
-      const authEmail = (loginData as any).auth_email;
+      const authEmail = loginData.auth_email;
       if (!authEmail) throw new Error(translate('auth.noLinkedEmail'));
-
       const authPass = cleanCode.length < 6 ? cleanCode.padEnd(6, '0') : cleanCode;
 
-      const { data: fnData, error: fnError } = await supabase.functions.invoke('ensure_auth_user', {
-        body: { profile_id: profile.id, email: authEmail, password: authPass },
+      // A senha e a identidade são verificadas pelo Auth, nunca alteradas por uma RPC.
+      const { data: signed, error: signError } = await supabase.auth.signInWithPassword({
+        email: authEmail, password: authPass,
       });
-
-      if (fnError) throw new Error(translate('auth.serviceUnavailable'));
-      if (!fnData?.ok) throw new Error(fnData?.error || translate('auth.syncFailed'));
-
-      await ensureAuthSession(authEmail, authPass);
+      if (signError || !signed.user) throw new Error(translate('auth.teamInvalid'));
+      const { data: profile, error: profileError } = await supabase.from('perfis')
+        .select('*').eq('user_id', signed.user.id).single();
+      if (profileError || !profile) throw new Error(translate('auth.invalidSession'));
       handleLoginSuccess(profile, showToast);
     } catch (err: any) {
       showToast(mapLoginError(err), 'error');

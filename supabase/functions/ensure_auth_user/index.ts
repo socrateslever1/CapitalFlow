@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 declare const Deno: any;
 
-const APP_ORIGIN = Deno.env.get("APP_ORIGIN") || "https://capflow.pages.dev";
+const APP_ORIGIN = Deno.env.get("APP_ORIGIN") || "https://capitalflow.app";
 
 const baseCorsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -47,7 +47,7 @@ serve(async (req) => {
       return json(req, { ok: false, error: "Unauthorized: missing bearer token" }, 401);
     }
 
-    // Cliente com contexto do usuário autenticado
+    // Cliente com contexto do usuÃ¡rio autenticado
     const supabaseUser = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
@@ -79,7 +79,7 @@ serve(async (req) => {
     if (!profile_id || !email || !password) {
       return json(
         req,
-        { ok: false, error: "Parâmetros obrigatórios ausentes: profile_id, email, password." },
+        { ok: false, error: "ParÃ¢metros obrigatÃ³rios ausentes: profile_id, email, password." },
         400,
       );
     }
@@ -88,14 +88,14 @@ serve(async (req) => {
     const cleanPassword = String(password).trim();
 
     if (!cleanEmail.includes("@")) {
-      return json(req, { ok: false, error: "E-mail inválido." }, 400);
+      return json(req, { ok: false, error: "E-mail invÃ¡lido." }, 400);
     }
 
     if (cleanPassword.length < 6) {
       return json(req, { ok: false, error: "Senha deve ter ao menos 6 caracteres." }, 400);
     }
 
-    // Regra segura: só pode sincronizar o próprio profile_id
+    // Regra segura: sÃ³ pode sincronizar o prÃ³prio profile_id
     if (String(profile_id) !== String(callerProfile.id)) {
       return json(req, { ok: false, error: "Forbidden: profile mismatch." }, 403);
     }
@@ -107,45 +107,20 @@ serve(async (req) => {
       .maybeSingle();
 
     if (targetErr || !targetProfile?.id) {
-      return json(req, { ok: false, error: "Perfil de destino não encontrado." }, 404);
+      return json(req, { ok: false, error: "Perfil de destino nÃ£o encontrado." }, 404);
     }
 
-    const { data: userData, error: getError } = await supabaseAdmin.auth.admin.getUserByEmail(cleanEmail);
-    if (getError && !getError.message?.toLowerCase().includes("user not found")) {
-      throw new Error(`Erro ao consultar Auth: ${getError.message}`);
+    // This endpoint is no longer a password provisioning/reset mechanism.
+    // Only an already authenticated identity can confirm its existing binding.
+    const caller = authData.user;
+    if (targetProfile.user_id !== caller.id || !caller.email ||
+        caller.email.toLowerCase().trim() !== cleanEmail) {
+      return json(req, { ok: false, error: "Identidade não autorizada." }, 403);
     }
-
-    let authUserId = "";
-
-    if (userData?.user?.id) {
-      const { data: updated, error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-        userData.user.id,
-        { password: cleanPassword, email: cleanEmail },
-      );
-      if (updateError) throw new Error(`Erro ao atualizar usuário: ${updateError.message}`);
-      authUserId = updated.user.id;
-    } else {
-      const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
-        email: cleanEmail,
-        password: cleanPassword,
-        email_confirm: true,
-      });
-      if (createError) throw new Error(`Erro ao criar usuário: ${createError.message}`);
-      authUserId = created.user.id;
-    }
-
-    const { error: profileError } = await supabaseAdmin
-      .from("perfis")
-      .update({ user_id: authUserId })
-      .eq("id", profile_id);
-
-    if (profileError) {
-      throw new Error(`Auth OK, mas falha ao vincular perfil: ${profileError.message}`);
-    }
-
-    return json(req, { ok: true, user_id: authUserId }, 200);
+    return json(req, { ok: true, user_id: caller.id }, 200);
   } catch (error: any) {
     console.error("[ensure_auth_user] error:", error?.message || error);
-    return json(req, { ok: false, error: error?.message || "Internal error" }, 500);
+    return json(req, { ok: false, error: "Falha interna." }, 500);
   }
 });
+

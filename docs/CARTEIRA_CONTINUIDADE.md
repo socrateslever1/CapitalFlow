@@ -1,3 +1,9 @@
+## 28/11/2026 — Correção de gate e fechamento de caminhos legados
+
+- CI do commit a02aea3 avançou após i18n e build Web, mas falhou em `test:ui-copy` por interpretar a regex de e-mail como texto. Extração literal do normalizador/validador para `utils/authEmail.ts`, sem modificar a regex ou o verificador.
+- Migração aplicada `20261128201712_p0_close_unused_legacy_login_paths`; duas RPCs sem consumidor no código atual restringidas a service_role. Confirmados privilégios efetivos. O login legado limitado continua disponível. Nenhum dado alterado.
+- Gates completos e APK ainda devem ser verificados. Permanecem pendentes credenciais antigas, rotação de segredos, MFA, assinatura de webhooks e proteção administrativa do repositório. Não declarar blindagem completa. Rollback somente por alteração específica, sem reabrir caminhos vulneráveis.
+
 ## 28/11/2026 — Isolamento de administração e segurança Web
 
 - A publicação anterior falhou em `test:i18n` por dois textos fixos do convite; corrigidos via dicionários nos três idiomas, sem enfraquecer testes. CSP inicial inclui apenas `frame-ancestors`, `object-src` e `base-uri`; não restringe integrações de rede/scripts nesta etapa. Mantido cache PWA.

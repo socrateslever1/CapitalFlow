@@ -1,5 +1,9 @@
 # Changelog
 
+## 28/11/2026 — Fechamento de rotas legadas e validação de interface
+
+**Correção:** duas RPCs legadas de login sem consumidores ativos identificados foram restringidas ao serviço, evitando caminhos paralelos ao limitador. Extraída a validação de e-mail para utilitário sem mudar a expressão regular, corrigindo falso positivo de `test:ui-copy` após a aprovação de i18n e build Web no pipeline anterior. Migração `20261128201712_p0_close_unused_legacy_login_paths` aplicada e permissões verificadas. Gates locais/revisão independente indisponíveis; confirmar CI e APK. Nenhum dado ou credencial alterado.
+
 ## 28/11/2026 — Isolamento de administração e reforço da segurança Web
 
 **Segurança:** acesso global reservado ao administrador da plataforma; demais perfis mantêm escopo próprio e vínculos autorizados. Login legado limitado a oito tentativas por perfil em 15 minutos, com contador persistente protegido. Cabeçalhos Web contra enquadramento, MIME sniffing, objetos ativos e referência excessiva; CSP parcial, sem restringir scripts, redes ou imagens nesta etapa. Corrigidas duas mensagens de senha que quebraram o teste i18n da publicação anterior, com dicionários PT/EN/ES, sem remover testes. Migração `20261128201341_p0_scope_global_admin_and_limit_legacy_login` aplicada. Testes SQL transacionais passaram para isolamento, acesso global legítimo, limitação de tentativas e proteção do contador. Sem mudanças permanentes em dados financeiros. Gates locais e revisão independente indisponíveis; validar CI, deploy e APK. Rotação de chaves, MFA, eliminação de PINs legados, CSP completa e webhooks dependem de validação adicional.

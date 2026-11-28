@@ -13,8 +13,9 @@ import type {
 import { formatMoney } from '../../../utils/formatters';
 import { BankLogo } from '../../../components/wallet/BankLogo';
 import { buildInvoiceReminders } from '../utils/invoiceReminders';
-import { calculateAccountProjections, calculateWalletBalance, describeWalletBalanceFact } from '../../../components/wallet/walletBalanceDomain';
-import { getEffectiveInvoiceCycles, getInvoiceCycleDates, getPurchaseInvoiceMonth } from '../../../components/wallet/invoiceStatementDomain';
+import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel, type WalletMonthItem } from '../domain/walletMonthView';
+import { WalletMonthSelector } from '../components/WalletMonthSelector';
+import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 import { getBankVisual, getCreditSummary } from '../../../components/wallet/walletPresentation';
 import { walletRepository, type WalletOverviewSnapshot } from '../services/walletRepository';
 import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
@@ -70,7 +71,7 @@ const sourceAccount = (
 const isOpenPayable = (payable: PersonalWalletPayable) =>
   !['PAID', 'CANCELED'].includes(payable.status) && Number(payable.outstanding_balance) > 0;
 
-const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
+const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selectedMonth: string = today.slice(0, 7)) => {
   const month = today.slice(0, 7);
   const accounts = snapshot.accounts;
   const cards = snapshot.cards.filter(card => card.status !== 'CANCELED');
@@ -80,66 +81,50 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
   ));
   const credit = getCreditSummary(cards);
   const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || []);
-  const exactDueDates = new Map((snapshot.cardInvoiceDates || [])
-    .map(item => [item.card_id + ':' + item.due_month.slice(0, 7), item.due_date] as const));
-  const invoiceList: Commitment[] = cards.flatMap(card =>
-    getEffectiveInvoiceCycles(card.id, snapshot.expenses, snapshot.installments)
-      .filter(cycle => cycle.amount > 0)
-      .flatMap(cycle => {
-        const explicitDate=exactDueDates.get(card.id + ':' + cycle.dueMonth.slice(0, 7));
-        if (!card.due_day && !explicitDate) return [];
-        const { closingDate, dueDate } = getInvoiceCycleDates(
-          cycle.dueMonth, card.closing_day, card.due_day, explicitDate, card,
-        );
-        const competence = closingDate.slice(5,7) + '/' + closingDate.slice(0,4);
-        return [{
-          id: card.id + ':' + cycle.dueMonth,
-          title: 'Fatura ' + card.nickname + ' · competência ' + competence,
-          institution: card.issuer || card.nickname,
-          dueDate,
-          amount: cycle.amount,
-          accountLabel: sourceAccount(accounts, cards, card.account_id),
-          category: 'CARD' as const,
-        }];
-      }),
-  );
-  // A projeção do mês inclui faturas do mês e faturas vencidas ainda não pagas:
-  // dívida atrasada não some da previsão.
-  // Compromissos: tudo que vence nos próximos 30 dias, mais o que já venceu e não foi pago.
-  const horizon = new Date(today + 'T12:00:00Z');
-  horizon.setUTCDate(horizon.getUTCDate() + 30);
-  const horizonDate = horizon.toISOString().slice(0, 10);
-  const currentInvoiceTotal = sum(
-    invoiceList.filter(invoice => invoice.dueDate <= horizonDate),
-    invoice => invoice.amount,
-  );
-  const receivedIds = new Set(snapshot.recurringReceipts
-    .filter(receipt => String(receipt.reference_month).slice(0, 7) === month)
-    .map(receipt => receipt.income_id));
-
-  const balance = calculateWalletBalance({
-    accounts,
-    recurringIncomes: snapshot.recurringIncomes,
-    receivedIncomeIds: receivedIds,
-    openCardInvoices: currentInvoiceTotal,
-    payables: snapshot.payables,
-    month,
-    pendingOperations: snapshot.pendingOperations || [],
-    horizonDate,
+  const invoiceCommitments = buildWalletInvoiceCommitments({
+    cards, expenses: snapshot.expenses, installments: snapshot.installments,
+    exactDueDates: snapshot.cardInvoiceDates || [],
   });
-  // Saldo previsto por conta: mesmas parcelas do total, distribuídas pela conta de cada item.
-  const accountProjections = calculateAccountProjections({
-    accounts,
-    recurringIncomes: snapshot.recurringIncomes,
-    receivedIncomeIds: receivedIds,
+  const invoiceList: Commitment[] = invoiceCommitments.map(invoice => ({
+    id: invoice.id,
+    title: invoice.title,
+    institution: invoice.institution,
+    dueDate: invoice.dueDate,
+    amount: invoice.amount,
+    accountLabel: sourceAccount(accounts, cards, invoice.accountId),
+    category: 'CARD' as const,
+  }));
+  // Mês atual: próximos 30 dias + vencidos. Mês futuro: acumulado até o fim do mês escolhido.
+  // Mês passado: sem previsão (balance null). Mesmos cálculos de saldo, só muda a data limite.
+  const projection = buildWalletMonthProjection({
+    month: selectedMonth, today, accounts,
+    invoices: invoiceCommitments,
     payables: snapshot.payables,
-    invoices: invoiceList.filter(invoice => invoice.dueDate <= horizonDate).map(invoice => ({
-      accountId: cards.find(card => card.id === invoice.id.split(':')[0])?.account_id || null,
-      amount: invoice.amount,
-    })),
+    recurringIncomes: snapshot.recurringIncomes,
+    recurringReceipts: snapshot.recurringReceipts,
     pendingOperations: snapshot.pendingOperations || [],
-    month,
-    horizonDate,
+  });
+  // Resumo do topo e indicadores de hoje continuam no horizonte do mês atual.
+  const currentProjection = selectedMonth === month ? projection : buildWalletMonthProjection({
+    month, today, accounts,
+    invoices: invoiceCommitments,
+    payables: snapshot.payables,
+    recurringIncomes: snapshot.recurringIncomes,
+    recurringReceipts: snapshot.recurringReceipts,
+    pendingOperations: snapshot.pendingOperations || [],
+  });
+  const currentInvoiceTotal = sum(currentProjection.invoicesInHorizon, invoice => invoice.amount);
+  const balance = projection.balance;
+  const accountProjections = projection.accountProjections;
+  const monthItems: WalletMonthItem[] = selectedMonth === month ? [] : listWalletMonthItems({
+    month: selectedMonth, today, cards,
+    invoices: invoiceCommitments,
+    invoicePayments: snapshot.invoicePayments || [],
+    exactDueDates: snapshot.cardInvoiceDates || [],
+    payables: snapshot.payables,
+    recurringIncomes: snapshot.recurringIncomes,
+    recurringReceipts: snapshot.recurringReceipts,
+    pendingOperations: snapshot.pendingOperations || [],
   });
 
   const openPayables: Commitment[] = snapshot.payables.filter(isOpenPayable)
@@ -188,8 +173,8 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
     accounts, cards, invoiceList, bankAvailableReferences: snapshot.bankAvailableReferences || [],
     cardMovements: { expenses: snapshot.expenses },
     accountBalance, institutionCount: institutionKeys.size,
-    credit, currentInvoiceTotal, balance, accountProjections, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
-    timelineEvents,
+    credit, currentInvoiceTotal, balance, currentBalance: currentProjection.balance!, accountProjections, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
+    timelineEvents, selectedMonth, relation: projection.relation, monthItems,
   };
 };
 
@@ -201,6 +186,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [today, setToday] = useState(() => businessDateInManaus());
+  const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
   const [quickModal, setQuickModal] = useState<{
     mode: QuickActionMode;
     cardId?: string | null;
@@ -245,8 +231,8 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
   }, [refresh]);
 
   const overview = useMemo(
-    () => snapshot ? deriveOverview(snapshot, today) : null,
-    [snapshot, today],
+    () => snapshot ? deriveOverview(snapshot, today, selectedMonth) : null,
+    [snapshot, today, selectedMonth],
   );
   const retry = async () => {
     if (refreshing) return;
@@ -272,8 +258,34 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     </section>;
   }
 
-  const { accounts, cards, balance, credit, upcoming, accountProjections } = overview;
-  const deficit = balance.projectedBalance < 0;
+  const { accounts, cards, balance, currentBalance, credit, upcoming, accountProjections, relation, monthItems } = overview;
+  const deficit = Boolean(balance && balance.projectedBalance < 0);
+  const monthTitle = walletMonthLabel(selectedMonth);
+  const horizonEnd = relation === 'FUTURE' && balance ? selectedMonth : null;
+  const statusTone = (item: WalletMonthItem) => item.status === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+    : item.status === 'PAID' || item.status === 'RECEIVED' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+      : 'border-slate-700 bg-slate-950 text-slate-300';
+  const monthItemList = <div className="mt-2 divide-y divide-slate-800">
+    {monthItems.length ? monthItems.map(item => {
+      const incoming = item.kind === 'INCOME' || item.kind === 'PENDING_IN';
+      return <div key={item.id} className="flex items-center justify-between gap-2.5 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
+          <p className="truncate text-[11px] text-slate-400">{dateLabel(item.date)}{item.accountId ? ' · ' + sourceAccount(accounts, cards, item.accountId) : ''}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <strong className={`block text-xs sm:text-sm font-bold tabular-nums ${incoming ? 'text-emerald-300' : 'text-white'}`}>
+            {incoming ? '+ ' : ''}<PrivateMoney value={money(item.amount)} />
+          </strong>
+          <span className={`mt-0.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusTone(item)}`}>
+            {walletMonthItemStatusLabel[item.status]}
+          </span>
+        </div>
+      </div>;
+    }) : <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
+      Nada vence ou entra em {monthTitle.toLowerCase()}.
+    </p>}
+  </div>;
 
   return <section aria-label="Visão geral da carteira"
     className="w-full min-w-0 space-y-4 pb-24 lg:pb-8">
@@ -285,11 +297,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
 
-    <WalletSpendingGuide projectedBalance={balance.projectedBalance} creditPercent={credit.percentage}
+    <WalletSpendingGuide projectedBalance={currentBalance.projectedBalance} creditPercent={credit.percentage}
       cardCount={cards.length} pendingCount={upcoming.length}
       overdueCount={overview.overdueCount} overdueInvoiceCount={overview.overdueInvoiceCount}
       dueSoonCount={overview.dueSoonCount}
-      pendingIncome={balance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
+      pendingIncome={currentBalance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
 
     {(() => {
       // Lembrete no app: fatura que fecha ou vence em até 3 dias (regra de ciclo de cada cartão).
@@ -305,40 +317,66 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       </aside>;
     })()}
 
+    <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+
     {/* 1. SEÇÃO BALANÇO DO MÊS */}
     <article className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-base sm:text-lg font-bold text-white">
-            <Scale size={18} className="text-blue-400"/> Balanço do mês ({today.slice(5, 7)}/{today.slice(0, 4)})
+            <Scale size={18} className="text-blue-400"/> Balanço de {monthTitle.toLowerCase()}
           </h3>
           <p className="mt-1 text-xs sm:text-sm text-slate-300">
-            Saldo atual e previsão do mês. Não confunda receitas esperadas com dinheiro já recebido.
+            {relation === 'PAST'
+              ? 'O que venceu ou entrou neste mês e a situação de hoje.'
+              : 'Saldo atual e previsão do mês. Não confunda receitas esperadas com dinheiro já recebido.'}
           </p>
         </div>
         <span className={'inline-flex h-7 items-center rounded-md border px-2.5 text-[11px] font-semibold ' +
-          (privacyHidden ? 'border-slate-700 bg-slate-950/50 text-slate-300' :
+          (privacyHidden || !balance ? 'border-slate-700 bg-slate-950/50 text-slate-300' :
            deficit ? 'border-rose-500/30 bg-rose-500/10 text-rose-300' :
              'border-emerald-500/30 bg-emerald-500/10 text-emerald-300')}>
-          {privacyHidden ? 'Indicador oculto' : deficit ? 'Falta prevista' : 'Sobra prevista'}
+          {!balance ? 'Mês encerrado' : privacyHidden ? 'Indicador oculto' : deficit ? 'Falta prevista' : 'Sobra prevista'}
         </span>
       </div>
 
+      {!balance && (() => {
+        const incoming = (item: WalletMonthItem) => item.kind === 'INCOME' || item.kind === 'PENDING_IN';
+        const total = (filter: (item: WalletMonthItem) => boolean) => sum(monthItems.filter(filter), item => item.amount);
+        const received = total(item => incoming(item) && item.status === 'RECEIVED');
+        const paid = total(item => !incoming(item) && item.status === 'PAID');
+        const open = total(item => !incoming(item) && (item.status === 'OPEN' || item.status === 'OVERDUE'));
+        return <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
+          <div className="min-w-0 border-r border-slate-800 p-3 sm:p-4">
+            <dt className="text-xs font-medium text-slate-300">Receitas recebidas</dt>
+            <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg"><PrivateMoney value={money(received)} /></dd>
+          </div>
+          <div className="min-w-0 p-3 sm:border-r sm:border-slate-800 sm:p-4">
+            <dt className="text-xs font-medium text-slate-300">Pago no mês</dt>
+            <dd className="mt-1 break-words text-base font-bold tabular-nums text-slate-100 sm:text-lg"><PrivateMoney value={money(paid)} /></dd>
+          </div>
+          <div className="col-span-2 min-w-0 border-t border-slate-800 p-3 sm:col-span-1 sm:border-t-0 sm:p-4">
+            <dt className="text-xs font-semibold text-white">Ainda em aberto</dt>
+            <dd className={`mt-1 break-words text-lg font-bold tabular-nums ${open > 0 && !privacyHidden ? 'text-rose-300' : 'text-slate-200'}`}><PrivateMoney value={money(open)} /></dd>
+          </div>
+        </dl>;
+      })()}
+      {!balance && <p className="mt-2 text-[11px] text-slate-500">{describeWalletMonthHorizon(selectedMonth, today)}</p>}
       {/* Resumo compacto: valores do domínio sem nova lógica financeira. */}
-      <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
+      {balance && <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
         <div className="min-w-0 border-r border-slate-800 p-3 sm:p-4">
-          <dt className="text-xs font-medium text-slate-300">Recursos do mês</dt>
+          <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Recursos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Recursos do mês'}</dt>
           <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg"><PrivateMoney value={money(balance.totalResources)} /></dd>
         </div>
         <div className="min-w-0 p-3 sm:border-r sm:border-slate-800 sm:p-4">
-          <dt className="text-xs font-medium text-slate-300">Compromissos (próx. 30 dias)</dt>
+          <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Compromissos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Compromissos (próx. 30 dias)'}</dt>
           <dd className="mt-1 break-words text-base font-bold tabular-nums text-rose-300 sm:text-lg"><PrivateMoney value={money(balance.totalLiabilities)} /></dd>
         </div>
         <div className={`col-span-2 min-w-0 border-t border-slate-800 p-3 sm:col-span-1 sm:border-t-0 sm:p-4 ${privacyHidden ? 'bg-slate-950/30' : deficit ? 'bg-rose-950/15' : 'bg-emerald-950/10'}`}>
           <dt className="text-xs font-semibold text-white">Sobra prevista após compromissos</dt>
           <dd className={`mt-1 break-words text-lg font-bold tabular-nums ${privacyHidden ? 'text-slate-300' : deficit ? 'text-rose-300' : 'text-emerald-300'}`}><PrivateMoney value={money(balance.projectedBalance)} /></dd>
         </div>
-      </dl>
+      </dl>}
       {accountProjections.length > 0 && <details className="mt-3 rounded-xl border border-slate-800 bg-slate-950/40">
         <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold text-blue-200">Saldo previsto por conta</summary>
         <ul className="divide-y divide-slate-800 border-t border-slate-800">
@@ -355,7 +393,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           </li>)}
         </ul>
         <p className="border-t border-slate-800 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-          Próximos 30 dias, incluindo o que já venceu. Faturas entram na conta vinculada ao cartão.
+          {describeWalletMonthHorizon(selectedMonth, today)} Faturas entram na conta vinculada ao cartão.
         </p>
       </details>}
     </article>
@@ -363,14 +401,14 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     {/* 2. SEÇÃO COMPROMISSOS PRÓXIMOS */}
     <article className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white"><AppIcon name="calendar" size={20} /> Compromissos próximos</h2>
+        <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white"><AppIcon name="calendar" size={20} /> {relation === 'CURRENT' ? 'Compromissos próximos' : 'Vencimentos de ' + monthTitle.toLowerCase()}</h2>
         <button type="button" onClick={() => go('dividas')} className="flex min-h-9 items-center gap-1 text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200">
           <span>Ver contas a pagar</span> <ArrowRight size={14}/>
         </button>
       </div>
       {privacyHidden ? <p className="mt-2.5 rounded-lg border border-slate-800 bg-slate-950/40 p-2.5 text-xs text-slate-300">
         Detalhes e vencimentos ocultos pelo controle de privacidade.
-      </p> : <div className="mt-2 divide-y divide-slate-800">
+      </p> : relation !== 'CURRENT' ? monthItemList : <div className="mt-2 divide-y divide-slate-800">
         {upcoming.length ? upcoming.map(item => {
           const overdue = item.dueDate < today;
           const subtitle = item.accountLabel && item.accountLabel !== item.institution

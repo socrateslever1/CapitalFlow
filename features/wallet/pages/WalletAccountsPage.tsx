@@ -9,8 +9,12 @@ import { WalletPageFrame } from '../components/WalletPageFrame';
 import { CreateAccountModal } from '../../../components/wallet/CreateAccountModal';
 import { buildAccountStatementEntries } from '../../../components/wallet/accountStatementDomain';
 import { formatMoney } from '../../../utils/formatters';
-import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
+import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { createFinancialSearchMatcher } from '../utils/financialSearch';
+import { businessDateInManaus } from '../../../utils/businessDate';
+import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, walletMonthLabel } from '../domain/walletMonthView';
+import { WalletMonthSelector } from '../components/WalletMonthSelector';
+import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 
 export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onNavigate: (path: string) => void }> = ({ activeUser }) => {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -60,6 +64,24 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
     }, [searchParams, setSearchParams]);
 
     const selected = data?.accounts.find(account => account.id === selectedId);
+    const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
+    const privacyHidden = useFinancialPrivacy();
+    const today = businessDateInManaus();
+    // Previsão do mês escolhido (somente leitura): mesmos cálculos da Visão geral.
+    const projection = useMemo(() => data ? buildWalletMonthProjection({
+        month: selectedMonth, today, accounts: data.accounts,
+        invoices: buildWalletInvoiceCommitments({
+            cards: data.cards, expenses: data.expenses, installments: data.installments,
+            exactDueDates: data.cardInvoiceFacts || [],
+        }),
+        payables: data.payables, recurringIncomes: data.recurringIncomes,
+        recurringReceipts: data.recurringReceipts, pendingOperations: data.pendingOperations || [],
+    }) : null, [data, selectedMonth, today]);
+    const forecastLabel = projection?.relation === 'CURRENT' ? 'Previsto (30 dias)' : 'Previsto em ' + walletMonthLabel(selectedMonth).toLowerCase();
+    const forecast = projection?.balance ? {
+        label: forecastLabel,
+        byAccountId: new Map(projection.accountProjections.filter(item => item.accountId).map(item => [item.accountId as string, item.projected])),
+    } : null;
   const generalStatement = useMemo(() => {
     if (!data?.accounts?.length) return [];
     const merged = data.accounts.flatMap(account =>
@@ -100,9 +122,31 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
             canTransferCapital={canTransferCapital} profileId={activeUser?.profile_id || activeUser?.id}
             onCreateAccount={() => startCreate('CHECKING')} /> : <>
             <div className="min-w-0 space-y-2.5">
+                {data.accounts.length > 0 && <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />}
+                {data.accounts.length > 0 && projection && <section aria-label="Saldo atual e previsto" className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+                    <dl className="grid grid-cols-2 gap-3">
+                        <div className="min-w-0">
+                            <dt className="text-xs font-medium text-slate-300">Saldo atual (hoje)</dt>
+                            <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg">
+                                <PrivateMoney value={formatMoney(data.accounts.reduce((sum, account) => sum + Number(account.balance || 0), 0))} />
+                            </dd>
+                        </div>
+                        <div className="min-w-0 border-l border-slate-800 pl-3">
+                            <dt className="text-xs font-medium text-slate-300">{projection.balance ? forecastLabel : 'Previsto'}</dt>
+                            <dd className={`mt-1 break-words text-base font-bold tabular-nums sm:text-lg ${!projection.balance ? 'text-slate-400' : privacyHidden ? 'text-slate-300' : projection.balance.projectedBalance < 0 ? 'text-rose-300' : 'text-sky-300'}`}>
+                                {projection.balance ? <PrivateMoney value={formatMoney(projection.balance.projectedBalance)} /> : 'Mês encerrado'}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                        O saldo atual é o dinheiro nas contas hoje. {describeWalletMonthHorizon(selectedMonth, today)}
+                        {projection.balance && projection.accountProjections.some(item => !item.accountId) ? ' Itens sem conta definida entram só no total.' : ''}
+                    </p>
+                </section>}
                 <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
                     <AccountCardStack
                         accounts={data.accounts}
+                        forecast={forecast}
                         showTotal={false}
                         onOpen={account => openAccount(account.id)}
                     />

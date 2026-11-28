@@ -12,11 +12,14 @@ import { WalletPageFrame } from '../components/WalletPageFrame';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { parseWalletMoney } from '../utils/parseWalletMoney';
 import { formatMoney } from '../../../utils/formatters';
-import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
+import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { buildWalletTimeline } from '../domain/walletTimeline';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { useWalletDraft } from '../hooks/useWalletDraft';
 import { businessDateInManaus } from '../../../utils/businessDate';
+import { buildWalletInvoiceCommitments, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel } from '../domain/walletMonthView';
+import { WalletMonthSelector } from '../components/WalletMonthSelector';
+import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 
 const emptyPayableForm = {
   description: '', creditor_name: '', creditor_type: 'COMPANY' as 'COMPANY' | 'PERSON',
@@ -33,6 +36,22 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
   const [notice, setNotice] = useState('');
   const [form, setForm, clearFormDraft] = useWalletDraft('payables:new', emptyPayableForm, activeUser?.id);
 
+  const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
+  const privacyHidden = useFinancialPrivacy();
+  const today = businessDateInManaus();
+  // Saídas que vencem no mês escolhido (faturas, contas e saídas pendentes), com a situação de hoje.
+  const monthDue = useMemo(() => data ? listWalletMonthItems({
+    month: selectedMonth, today, cards: data.cards,
+    invoices: buildWalletInvoiceCommitments({
+      cards: data.cards, expenses: data.expenses, installments: data.installments,
+      exactDueDates: data.cardInvoiceFacts || [],
+    }),
+    invoicePayments: data.invoicePayments || [], payables: data.payables,
+    exactDueDates: data.cardInvoiceFacts || [],
+    recurringIncomes: [], recurringReceipts: [], pendingOperations: data.pendingOperations || [],
+  }).filter(item => item.kind === 'INVOICE' || item.kind === 'PAYABLE' || item.kind === 'PENDING_OUT') : [], [data, selectedMonth, today]);
+  const monthOpen = monthDue.filter(item => item.status === 'OPEN' || item.status === 'OVERDUE').reduce((total, item) => total + item.amount, 0);
+  const monthPaid = monthDue.filter(item => item.status === 'PAID').reduce((total, item) => total + item.amount, 0);
   const timelineEvents = useMemo(() => {
     if (!data) return [];
     return buildWalletTimeline({
@@ -81,6 +100,36 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><Plus size={17} /> Novo compromisso</button>}
     loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
     {data && <div className="space-y-5">
+      <div className="space-y-2.5">
+        <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+        <section aria-label={'Vencimentos de ' + walletMonthLabel(selectedMonth).toLowerCase()} className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-white">Vencimentos de {walletMonthLabel(selectedMonth).toLowerCase()}</h3>
+            <span className="text-xs text-slate-400">{monthDue.length} {monthDue.length === 1 ? 'item' : 'itens'}</span>
+          </div>
+          <dl className="mt-2 grid grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
+            <div><dt className="text-[11px] text-slate-400">Em aberto</dt>
+              <dd className={`text-sm font-bold tabular-nums ${monthOpen > 0 && !privacyHidden ? 'text-rose-300' : 'text-slate-200'}`}><PrivateMoney value={formatMoney(monthOpen)} /></dd></div>
+            <div className="border-l border-slate-800 pl-3"><dt className="text-[11px] text-slate-400">Pago</dt>
+              <dd className="text-sm font-bold tabular-nums text-emerald-300"><PrivateMoney value={formatMoney(monthPaid)} /></dd></div>
+          </dl>
+          {monthDue.length ? <ul className="mt-1 divide-y divide-slate-800">
+            {monthDue.map(item => <li key={item.id} className="flex items-center justify-between gap-2.5 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
+                <p className="text-[11px] text-slate-400">Vence {item.date.split('-').reverse().join('/')}</p>
+              </div>
+              <div className="shrink-0 text-right">
+                <strong className="block text-xs sm:text-sm font-bold tabular-nums text-white"><PrivateMoney value={formatMoney(item.amount)} /></strong>
+                <span className={`mt-0.5 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.status === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300' : item.status === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 bg-slate-950 text-slate-300'}`}>
+                  {walletMonthItemStatusLabel[item.status]}
+                </span>
+              </div>
+            </li>)}
+          </ul> : <p className="mt-2 rounded-lg border border-dashed border-slate-700 p-3 text-center text-xs text-slate-400">Nada vence neste mês.</p>}
+          <p className="mt-2 text-[11px] text-slate-500">Faturas, contas a pagar e saídas pendentes com vencimento no mês. Despesas recorrentes aparecem quando já geradas como conta a pagar.</p>
+        </section>
+      </div>
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
           <WalletPayablesPanel payables={data.payables} accounts={data.accounts} cards={data.cards}

@@ -14,3 +14,11 @@ test('Suas contas lista o maior saldo primeiro e desempata pelo nome', () => {
   assert.ok(order.every(index => index >= 0));
   assert.deepEqual([...order].sort((x, y) => x - y), order);
 });
+
+test('Suas contas mostra o previsto com rótulo próprio, separado do saldo de hoje', () => {
+  const html = renderToStaticMarkup(<AccountCardStack onOpen={() => {}} accounts={[account('a', 'Conta Um', 100)] as any}
+    forecast={{ label: 'Previsto em janeiro de 2027', byAccountId: new Map([['a', -25.5]]) }} />);
+  assert.ok(html.includes('Saldo disponível'));
+  assert.ok(html.includes('Previsto em janeiro de 2027'));
+  assert.ok(html.includes('100,00') && html.includes('25,50'));
+});

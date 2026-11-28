@@ -1,3 +1,13 @@
+## 28/11/2026 — Onda 1: fatura atual, saldo previsto nas contas e navegação por mês
+
+- Escopo: somente leitura na Minha Carteira (sem migração, RPC, RLS, ledger ou regra de pagamento/estorno).
+- Decisões do proprietário: mês futuro = previsão acumulada até o fim do mês; mês passado = sem previsão, lista do que venceu/entrou com situação; mês atual = mantém próximos 30 dias + vencidos.
+- Novo `features/wallet/domain/walletMonthView.ts`; seletor compartilhado `WalletMonthSelector`/`useWalletSelectedMonth`; Visão geral, Contas, Pagar e bloco "Fatura atual" em Cartões.
+- Revisão independente (agente com contexto separado): aprovado com ressalvas, nenhum problema alto ou médio. Ressalvas corrigidas: cor que revelava sinal com privacidade ligada (Contas, Pagar), rótulo "Recursos até <mês>" no mês futuro, parte paga de fatura parcialmente paga e vencimento informado em faturas pagas e na próxima fatura. Ressalva aceita: o mês escolhido fica na sessão do navegador; na virada do mês com a aba aberta, o antigo mês atual aparece como encerrado até tocar em "Hoje".
+- Testes passando: `lint`, `test:quality`, `test:wallet-visual-next`, `test:i18n`, `test:ui-copy`, `test:wallet-overview`, `test:wallet-pages`, `test:wallet-invoice-cycle`, `test:financial`, `test:wallet-statement-import`, `build` e `git diff --check`. Três testes de texto do código (`wallet-overview.test.mjs`, `invoice-due-cycle-correction.test.ts`, `wallet-credit-phase3-ui.test.ts`) passaram a conferir o cálculo no novo domínio, sem afrouxar o que exigem.
+- Não conferido no navegador com dados: a sessão local estava sem login e o modo demonstração não abre a Carteira. Não validado em celular físico.
+- Limitação: despesas recorrentes entram na previsão quando já geradas como conta a pagar (até 3 meses à frente).
+- Rollback: `git revert` do commit (só interface e funções puras).
 ## 28/11/2026 — Credenciais legadas e MFA do administrador da plataforma
 
 - Escopo: mover os verificadores de senhas e códigos legados para hashes bcrypt em tabela privada, preservar comparação e limitação de tentativas; restringir a gestão de credenciais ao administrador global. Não alterar senha do Auth, contratos ou saldos. Credenciais não foram lidas no cliente. O administrador da plataforma ativa TOTP somente após verificar o fator e obter AAL2; o requisito persistente não é removido ao excluir o fator. O acesso global via `is_platform_super_admin` fica condicionado à sessão AAL2 após ativação. O status próprio é consultável sem privilégios globais, e a interface de desafio fica fora do App.

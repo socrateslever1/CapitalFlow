@@ -7,10 +7,12 @@ const summary = readFileSync('features/wallet/components/WalletOverviewSummary.t
 const shell = readFileSync('layout/AppShell.tsx','utf8');
 test('overview uses independent summary and the canonical wallet snapshot',()=>{
   assert.match(overview,/walletRepository\.loadOverview\(\{ force: true \}\)/);
-  assert.match(overview,/calculateWalletBalance/);
+  // O cálculo do saldo do mês fica no domínio por mês, usado pela Visão geral.
+  assert.match(overview,/buildWalletMonthProjection/);
+  assert.match(readFileSync(new URL('../../features/wallet/domain/walletMonthView.ts', import.meta.url),'utf8'),/calculateWalletBalance/);
   assert.match(overview,/getCreditSummary/);
   assert.match(overview,/Sobra prevista após compromissos/);
-  for(const label of ['Contas','Cartões','Balanço do mês','Compromissos próximos']) assert.ok((overview+summary).includes(label),label);
+  for(const label of ['Contas','Cartões','Balanço de','Compromissos próximos']) assert.ok((overview+summary).includes(label),label);
   for(const route of ["onNavigate('contas')","onNavigate('cartoes')"]) assert.ok(summary.includes(route),route);
   assert.ok(overview.includes("go('dividas')"));
   assert.doesNotMatch(overview,/<BankStack/);

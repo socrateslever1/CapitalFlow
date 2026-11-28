@@ -58,8 +58,11 @@ test('the editor changes the SAME invoice via one transactional RPC, never a sec
 test('overview shows competence by closing date and respects the actual payment date',()=>{
   const overview=readFileSync('features/wallet/pages/WalletOverviewPage.tsx','utf8');
   const service=readFileSync('services/personalWallet.service.ts','utf8');
-  assert.match(overview,/title: 'Fatura ' \+ card\.nickname \+ ' · competência ' \+ competence/);
-  assert.match(overview,/getInvoiceCycleDates\(/);
+  // A lista de faturas é montada no domínio por mês (competência pela data de fechamento).
+  const monthView=readFileSync('features/wallet/domain/walletMonthView.ts','utf8');
+  assert.match(monthView,/title: 'Fatura ' \+ card\.nickname \+ ' · competência ' \+ closingDate\.slice\(5, 7\) \+ '\/' \+ closingDate\.slice\(0, 4\)/);
+  assert.match(monthView,/getInvoiceCycleDates\(/);
+  assert.match(overview,/buildWalletInvoiceCommitments/);
   assert.match(overview,/snapshot\.cardInvoiceDates/);
   assert.match(service,/select\('card_id,due_month,due_date,closing_date,available_limit,updated_at'\)/);
 });

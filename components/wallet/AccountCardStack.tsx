@@ -12,10 +12,12 @@ type Props = {
   compact?: boolean;
   showTotal?: boolean;
   headerActions?: React.ReactNode;
+  /** Previsão por conta (somente leitura). Fica separada do saldo de hoje, com rótulo próprio. */
+  forecast?: { label: string; byAccountId: Map<string, number> } | null;
 };
 
 /** Uma superfície consistente por instituição, sem simular cartões de crédito. */
-export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = false, showTotal = true, headerActions }) => {
+export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = false, showTotal = true, headerActions, forecast = null }) => {
   const privacyHidden = useFinancialPrivacy();
   const [showHint, setShowHint] = useState(false);
   const total = useMemo(() => accounts.reduce((sum, account) => sum + Number(account.balance || 0), 0), [accounts]);
@@ -85,6 +87,12 @@ export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = 
                     <strong className={`block break-words font-bold tabular-nums ${compact ? 'text-sm sm:text-base' : 'text-sm sm:text-base'} ${privacyHidden ? 'text-slate-300' : balanceValue < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
                       <PrivateMoney value={formatMoney(balanceValue)} />
                     </strong>
+                    {!compact && forecast && forecast.byAccountId.has(account.id) && (() => {
+                      const projected = forecast.byAccountId.get(account.id) || 0;
+                      return <span className="mt-0.5 block text-[11px] text-slate-400">
+                        {forecast.label}: <span className={`font-semibold tabular-nums ${privacyHidden ? 'text-slate-300' : projected < 0 ? 'text-rose-300' : 'text-sky-300'}`}><PrivateMoney value={formatMoney(projected)} /></span>
+                      </span>;
+                    })()}
                   </span>
                   <ArrowUpRight size={16} aria-hidden="true" className="shrink-0 text-slate-500 transition-colors group-hover:text-blue-300" />
                 </span>

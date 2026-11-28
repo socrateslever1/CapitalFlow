@@ -101,6 +101,9 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     title: 'Carteira completa e visual novo',
     summary: 'Pendentes, previsto por conta, aviso de fatura no celular, exclusão definitiva, unificação com juros e ícones novos no app.',
     items: [
+      { kind: 'NOVIDADE', text: 'Carteira: escolha o mês e veja a previsão de saldo, faturas, contas e receitas daquele mês. Meses passados mostram o que foi pago e o que ficou em aberto.' },
+      { kind: 'NOVIDADE', text: 'Contas mostram o saldo de hoje e o previsto, separados.' },
+      { kind: 'MELHORIA', text: 'Cartões: a fatura atual aparece em destaque, com situação, fechamento, vencimento e a próxima fatura.' },
       { kind: 'MELHORIA', text: 'Na fatura do cartão, os gastos por categoria aparecem em lista legível, sem texto cortado no celular.' },
       { kind: 'CORRECAO', text: 'Em Cartões, Próximas faturas passa a incluir as parcelas futuras informadas na abertura do cartão, fechando com o limite utilizado.' },
       { kind: 'CORRECAO', text: 'Juros, multa e demais taxas aceitam decimais como 25,5% sem deslocar a vírgula como nos valores em reais.' },

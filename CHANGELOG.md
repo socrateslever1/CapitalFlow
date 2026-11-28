@@ -1,5 +1,16 @@
 # Changelog
 
+## 28/11/2026 — Carteira: fatura atual em destaque, saldo previsto nas contas e navegação por mês
+
+**Novidade (só interface, somente leitura; sem migração, RPC, RLS ou ledger).**
+- `features/wallet/domain/walletMonthView.ts` (novo, funções puras): navegação de meses, horizonte da previsão e itens do mês. Mês atual mantém os próximos 30 dias mais vencidos (comportamento anterior). Mês futuro: previsão acumulada de hoje até o fim do mês escolhido, com receitas fixas uma vez por mês a partir do cadastro e sem repetir mês já recebido. Mês passado: sem previsão; lista o que venceu ou entrou no mês com a situação (pago, em aberto, vencido, recebido). Reaproveita `calculateWalletBalance` e `calculateAccountProjections`.
+- Seletor mensal compartilhado (`WalletMonthSelector`, `useWalletSelectedMonth`, guardado na sessão do navegador) na Visão geral, Contas e Pagar, com atalho "Hoje".
+- Visão geral: balanço e vencimentos do mês escolhido; indicadores de hoje (guia de gastos, resumo do topo) continuam no mês atual.
+- Contas: "Saldo atual (hoje)" e "Previsto" no topo e em cada conta (`AccountCardStack` com `forecast`), com legenda de origem e período.
+- Pagar: vencimentos do mês escolhido (faturas, contas a pagar e saídas pendentes) com total em aberto e pago.
+- Cartões: bloco "Fatura atual" abaixo da pilha de cartões com valor, situação, fechamento, vencimento, prévia da próxima fatura e ação "Pagar fatura"; fluxos existentes preservados.
+- **Testes:** `tests/wallet/wallet-month-view.test.ts` (7), `wallet-month-selector-render.test.tsx`, novo caso em `account-card-stack-order.test.tsx` e em `wallet-overview-account-identity.test.ts`, só com dados fictícios. Gates passando: lint, test:quality, test:wallet-visual-next, test:i18n, test:ui-copy, test:wallet-overview, test:wallet-pages, test:wallet-invoice-cycle, test:financial, test:wallet-statement-import e build. Revisão independente: aprovado com ressalvas (corrigidas). Render no navegador não conferido com dados reais (sessão sem login; modo demonstração não abre a Carteira). Não validado em celular físico.
+- **Limitação:** despesas recorrentes entram na previsão quando já geradas como conta a pagar (hoje até 3 meses à frente).
 ## 28/11/2026 — Credenciais privadas e MFA seletivo
 
 **Segurança:** senhas e códigos legados passam a hashes bcrypt em tabela privada com RLS e sem acesso dos clientes. Valores antigos verificados antes da remoção do texto claro; novas escritas legadas são capturadas e protegidas. Login legado mantém a verificação e o limite persistente. A gestão de credencial legada exige administrador da plataforma e não altera a senha do Supabase Auth. Preparada verificação em duas etapas TOTP apenas para SUPER_ADMIN, com ativação voluntária após comprovação do fator e da sessão AAL2. Depois da ativação, os privilégios globais que consultam `is_platform_super_admin` exigem AAL2 e fator verificado. O fluxo de desafio fica fora do App. Sem bloqueio prévio à inscrição. Nenhuma alteração de saldos/contratos.

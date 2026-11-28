@@ -31,8 +31,11 @@ test('wallet service dispatches all phase 3 financial writes through RPCs with r
 
 test('both balance views consume effective invoice cycle math', () => {
   const modern = readFileSync('features/wallet/pages/WalletOverviewPage.tsx', 'utf8');
+  const monthView = readFileSync('features/wallet/domain/walletMonthView.ts', 'utf8');
   const legacy = readFileSync('pages/PersonalWalletPage.tsx', 'utf8');
-  assert.match(modern, /getEffectiveInvoiceCycles/);
+  // A Visão geral monta as faturas pelo domínio por mês, que usa os ciclos efetivos.
+  assert.match(modern, /buildWalletInvoiceCommitments/);
+  assert.match(monthView, /getEffectiveInvoiceCycles/);
   assert.match(legacy, /getEffectiveInvoiceCycles/);
 });
 

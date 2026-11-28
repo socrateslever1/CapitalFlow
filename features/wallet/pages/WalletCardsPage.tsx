@@ -382,6 +382,25 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
   const selectedCycle = selected && data
     ? getSelectedInvoiceCycle(selected.id, statementMonth, data.expenses, data.installments)
     : null;
+  // Fatura atual (a que se paga agora): mesma referência que abre o extrato por padrão.
+  const currentInvoiceMonth = creditPosition?.dueMonth || suggestedNewInvoiceMonth;
+  const currentInvoice = (() => {
+    if (!selected || !data) return null;
+    const cycle = getSelectedInvoiceCycle(selected.id, currentInvoiceMonth, data.expenses, data.installments);
+    const fact = invoiceFacts.find(item => item.card_id === selected.id && item.due_month.slice(0, 7) === currentInvoiceMonth.slice(0, 7));
+    const dates = getInvoiceCycleDates(currentInvoiceMonth, selected.closing_day, selected.due_day, fact?.due_date, selected);
+    const amount = Number(cycle?.amount || 0);
+    const paid = amount <= 0 && data.invoicePayments.some(payment => payment.card_id === selected.id
+      && payment.due_month.slice(0, 7) === currentInvoiceMonth.slice(0, 7));
+    const state = amount <= 0 && !paid ? 'EMPTY' : resolveInvoiceCycleState({
+      dueMonth: currentInvoiceMonth, closingDay: selected.closing_day, dueDay: selected.due_day,
+      outstanding: amount, hasCycle: true, paid, exactDueDate: fact?.due_date, card: selected,
+    });
+    const next = invoiceCycles.find(cycle => cycle.dueMonth.slice(0, 7) > currentInvoiceMonth.slice(0, 7) && cycle.amount > 0) || null;
+    const nextFact = next ? invoiceFacts.find(item => item.card_id === selected.id && item.due_month.slice(0, 7) === next.dueMonth.slice(0, 7)) : null;
+    const nextDates = next ? getInvoiceCycleDates(next.dueMonth, selected.closing_day, selected.due_day, nextFact?.due_date, selected) : null;
+    return { amount, dates, state, next, nextDates };
+  })();
   const savedInvoiceTotalCents = savedInvoiceFacts?.invoice_total == null
     ? null : Math.round(Number(savedInvoiceFacts.invoice_total) * 100);
   // Compare o saldo líquido do ciclo, incluindo créditos e estornos.
@@ -707,6 +726,49 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
             onPayInvoice={card => { setSelectedId(card.id); setPaying(card); }} />
         </div>
         <div className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-span-12">
+          {selected && currentInvoice && (
+            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-300">Fatura atual · {selected.nickname}</p>
+                  <p className={`mt-1 break-words text-2xl font-extrabold tabular-nums ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
+                    <PrivateMoney value={formatMoney(currentInvoice.amount)} />
+                  </p>
+                </div>
+                <span className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2.5 text-[11px] font-semibold ${
+                  hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
+                    : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                      : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                        : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                          : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
+                  {hideFinancialValues ? 'Situação protegida'
+                    : currentInvoice.state === 'OVERDUE' ? 'Vencida'
+                      : currentInvoice.state === 'PAID' ? 'Paga'
+                        : currentInvoice.state === 'CLOSED' ? 'Fechada'
+                          : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
+                </span>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5 text-xs">
+                <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
+                <div className="border-l border-slate-800 pl-3"><dt className="text-[11px] text-slate-400">Vencimento</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
+              </dl>
+              {currentInvoice.next && currentInvoice.nextDates && (
+                <p className="mt-2 text-[11px] text-slate-400">
+                  Próxima fatura ({invoiceDueMonthLabel(currentInvoice.nextDates.dueDate)}): <span className="font-semibold tabular-nums text-slate-200"><PrivateMoney value={formatMoney(currentInvoice.next.amount)} /></span>
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {currentInvoice.amount > 0 && <button type="button"
+                  onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
+                  className="min-h-10 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500">Pagar fatura</button>}
+                {statementMonth !== currentInvoiceMonth && <button type="button"
+                  onClick={() => { setStatementMonth(currentInvoiceMonth); setActionMenuOpen(false); }}
+                  className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Ver lançamentos da fatura atual</button>}
+              </div>
+            </section>
+          )}
           {selected && (
             <details className="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs">
               <summary className="cursor-pointer font-medium text-slate-400 hover:text-slate-200">Valores do banco</summary>

@@ -1,3 +1,9 @@
+## 28/11/2026 — Ciclo de vida dos alertas, etapa 1
+
+- Pedido: revisar e corrigir avisos antigos de fechamento, duplicidades e cobranças quitadas. Escopo restrito a notificações; sem mutações financeiras. A RPC `sync_wallet_notification_lifecycle` usa a data de Manaus, os ciclos reais do banco e saldo efetivo; verifica o proprietário e o módulo autorizado. Atualiza um registro ativo por evento, marca os demais e os expirados como resolvidos, sem apagar histórico. Trigger serializa inserções do mesmo perfil e impede duplicidade por cartão/evento/data ou parcela/marco/data. Realtime UPDATE, retorno ao app, foco e polling a cada minuto. A identidade de dispensa é por evento, não por parcela inteira.
+- Testes: SQL transacional comprovou atualização do dia de fechamento, ausência de duplicatas ativas, expiração de marcos, idempotência, rejeição de outro perfil e rollback; 8 casos isolados do helper passaram. Regressões incluídas na suíte. EXECUTE anônimo revogado. Gates completos locais e revisão independente não executados; publicação web/APK depende da CI e não deve ser declarada sem confirmação.
+- Limites: a data do ciclo não certifica fechamento bancário. Push nativo (entrega, retry, tags), atualização imediata após mutação financeira e reativação após estorno ainda precisam de etapa própria. Nenhuma exclusão de registros. Rollback via revert e migração corretiva das rotinas; preservar histórico.
+
 ## 28/11/2026 — Indicadores de valores e taxas no formulário
 
 - **Pedido:** integrar % ao número, ampliar o campo de juros e avaliar o indicador de valores monetários.

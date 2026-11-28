@@ -40,6 +40,14 @@ const invalidateProfileCache = (profileId?: string | null) => {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const notificationCenterService = {
+  async syncWalletLifecycle(profileId: string): Promise<NotificationRow[]> {
+    if (!profileId || profileId === 'DEMO') return [];
+    const { data, error } = await supabase.rpc('sync_wallet_notification_lifecycle', { p_profile_id: profileId });
+    if (error) throw error;
+    invalidateProfileCache(profileId);
+    return (data || []) as NotificationRow[];
+  },
+
   async listUnread(profileId: string) {
     if (!profileId || profileId === 'DEMO') return [];
 
@@ -88,7 +96,7 @@ export const notificationCenterService = {
 
       const { data, error } = await supabase
         .from('notificacoes')
-        .select('id,item_type,item_id,read_at')
+        .select('id,item_type,item_id,read_at,metadata')
         .eq('profile_id', profileId)
         .not('read_at', 'is', null)
         .gte('read_at', sinceIso)

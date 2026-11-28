@@ -79,3 +79,10 @@ test('compromissos dos próximos 30 dias entram mesmo vencendo no mês seguinte'
   assert.equal(calculateWalletBalance({ ...base, payables, horizonDate: '2026-12-26' }).projectedBalance, 1100);
   assert.equal(calculateWalletBalance({ ...base, payables, horizonDate: '2026-12-01' }).projectedBalance, 1200, 'fora do horizonte');
 });
+
+
+test('lembrete conserva o fechamento no dia da virada do ciclo', () => {
+  const card = { id: 'fixture', nickname: 'Cartão fictício', closing_day: 28, due_day: 7, status: 'ACTIVE' };
+  assert.ok(buildInvoiceReminders([card], '2026-11-28').some(r => r.kind === 'CLOSE' && r.date === '2026-11-28' && r.days === 0));
+  assert.ok(!buildInvoiceReminders([card], '2026-11-29').some(r => r.kind === 'CLOSE' && r.date === '2026-11-28'));
+});

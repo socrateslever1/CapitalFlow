@@ -48,11 +48,13 @@ export function buildInvoiceReminders(cards: InvoiceReminderCard[], today: strin
       const previousMonth = new Date(Date.UTC(Number(open.slice(0, 4)), Number(open.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
       const previous = getInvoiceCycleDates(previousMonth, card.closing_day, card.due_day, null, card);
       const items: InvoiceReminder[] = [];
-      const toClose = daysUntil(dates.closingDate);
-      if (toClose >= 0 && toClose <= windowDays) items.push({
-        key: `${card.id}:close:${dates.closingDate}`, cardId: card.id, kind: 'CLOSE', date: dates.closingDate, days: toClose,
-        text: `${card.nickname}: fatura fecha ${when(toClose)} (${dates.closingDate.slice(8, 10)}/${dates.closingDate.slice(5, 7)}).`,
-      });
+      for (const closingDate of new Set([previous.closingDate, dates.closingDate])) {
+        const toClose = daysUntil(closingDate);
+        if (toClose >= 0 && toClose <= windowDays) items.push({
+          key: `${card.id}:close:${closingDate}`, cardId: card.id, kind: 'CLOSE', date: closingDate, days: toClose,
+          text: `${card.nickname}: fatura fecha ${when(toClose)} (${closingDate.slice(8, 10)}/${closingDate.slice(5, 7)}).`,
+        });
+      }
       const toDue = daysUntil(previous.dueDate);
       if (toDue >= 0 && toDue <= windowDays) items.push({
         key: `${card.id}:due:${previous.dueDate}`, cardId: card.id, kind: 'DUE', date: previous.dueDate, days: toDue,

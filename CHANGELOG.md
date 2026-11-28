@@ -1,5 +1,12 @@
 # Changelog
 
+## 28/11/2026 — Ciclo de vida dos alertas (etapa 1)
+
+**Correção:** o sino consulta o ciclo e saldo em aberto no servidor, atualiza a contagem diária, encerra avisos expirados ou quitados e preserva o histórico. Duplicidades de fatura e marcos de cobrança passam a ser bloqueadas por identidade do evento, com serialização no banco. Dispensa de um marco não silencia o seguinte. Atualização a cada minuto em primeiro plano, foco/retorno ao app e tratamento de UPDATE em Realtime. Fechamento no dia da virada do ciclo também aparece na Carteira. Nenhuma mudança em saldos, pagamentos ou contratos.
+- Migração aplicada: `20261128185138_notification_event_lifecycle_and_deduplication`. Testes SQL transacionais passaram para atualização de texto, duplicidade, expiração, repetição, isolamento por perfil e rollback; 8 verificações isoladas do helper passaram. Regressões adicionadas. Execução anônima revogada. Revisão independente e gates completos locais não realizados; verificar CI, deploy e APK separadamente.
+- Limitações: entrega push nativa, retry de envio, atualização imediata por mutação de pagamento e reativação após estorno permanecem para etapa posterior. A data prevista de fechamento não comprova fechamento oficial do banco. Sem exclusão de histórico.
+- Rollback: reverter frontend e, se necessário, retirar trigger/RPC por migração corretiva, preservando histórico e metadados de resolução.
+
 ## 28/11/2026 — Campos financeiros com indicadores integrados
 
 **Melhoria de interface.** Percentuais confirmados exibem o símbolo junto ao número (30%, 30,5%), sem casas decimais desnecessárias. A edição aceita vírgula, ponto e símbolo percentual; o valor entregue aos cálculos permanece numérico. O campo de juros ganha largura com colunas equilibradas e empilhamento abaixo de 360 px. O capital exibe R$ junto ao valor confirmado, preservando a máscara por centavos durante a edição. Calculadora mantida. Rótulos mais legíveis e orientação de ajuste de capital em toda a largura. Nenhum cálculo financeiro, RPC ou dado alterado.

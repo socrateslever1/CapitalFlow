@@ -10,8 +10,7 @@ import { playNotificationSound } from '../utils/notificationSound';
 import { formatMoney } from '../utils/formatters';
 import { formatBRDate } from '../utils/dateHelpers';
 import { repairMojibake } from '../utils/textEncoding';
-import { personalWalletService } from '../services/personalWallet.service';
-import { buildInvoiceReminders, stableReminderUuid, type InvoiceReminderCard } from '../features/wallet/utils/invoiceReminders';
+import { notificationEventKey, isWalletInvoiceNotification, isCurrentInvoiceNotification } from '../utils/notificationLifecycle';
 
 export interface InAppNotification {
   id: string;
@@ -121,9 +120,9 @@ export const useAppNotifications = ({
     }
   });
 
-  const isDismissed = (type?: string, id?: string) => {
-    if (!type || !id) return false;
-    const key = `${type}_${id}`;
+  const isDismissed = (type?: string, id?: string, metadata?: InAppNotification['metadata']) => {
+    const key = notificationEventKey({ item_type: type, item_id: id, metadata });
+    if (!key) return false;
     const dismissedAt = dismissedMap[key];
     if (!dismissedAt) return false;
     
@@ -136,6 +135,16 @@ export const useAppNotifications = ({
     notificationsRef.current = notifications;
   }, [notifications]);
   const notificationProfileId = activeUser ? activeUser.id : null;
+  const activeNotificationProfile = useRef(notificationProfileId);
+  activeNotificationProfile.current = notificationProfileId;
+  const scanInFlight = useRef(new Set<string>());
+  useEffect(() => {
+    setNotifications([]);
+    notificationsRef.current = [];
+    queueRef.current = [];
+    if (queueTimer.current) clearTimeout(queueTimer.current);
+    isQueueRunning.current = false;
+  }, [notificationProfileId]);
 
   const todayISO = () => currentManausDateISO();
 
@@ -150,8 +159,9 @@ export const useAppNotifications = ({
       return true;
     }
     const metadata = item.metadata || {};
+    if (isWalletInvoiceNotification(item)) return !isCurrentInvoiceNotification(item, todayISO());
     const targetLoanId = metadata.loan_id || (item.item_type === 'documento' ? item.item_id : null);
-    if (targetLoanId) {
+    if (targetLoanId && (item.item_type === 'parcela' || item.item_type === 'documento')) {
       const loan = loansRef.current.find((candidate) => candidate.id === targetLoanId);
       if (loan) {
         const rawStatus = String(loan.status || '').toUpperCase();
@@ -177,7 +187,7 @@ export const useAppNotifications = ({
     }
 
     if (!LEGACY_RECURRING_TITLES.has(item.title)) return false;
-    const createdDate = item.createdAt ? new Date(item.createdAt).toISOString().split('T')[0] : null;
+    const createdDate = item.createdAt ? currentManausDateISO(new Date(item.createdAt)) : null;
     return createdDate !== todayISO();
   };
 
@@ -186,7 +196,7 @@ export const useAppNotifications = ({
     dbId: row.id,
     title: repairMojibake(row.titulo || 'CapitalFlow'),
     message: repairMojibake(row.mensagem || ''),
-    type: typeByItem[String(row.item_type || '')] || 'info',
+    type: row.metadata?.notification_rule === 'wallet_invoice_reminder' && row.metadata?.kind === 'DUE' && Number(row.metadata?.days) <= 1 ? 'warning' : row.metadata?.notification_rule === BILLING_NOTIFICATION_RULE && row.metadata?.milestone === 'overdue_15' ? 'error' : row.metadata?.notification_rule === BILLING_NOTIFICATION_RULE && row.metadata?.milestone === 'overdue' ? 'warning' : typeByItem[String(row.item_type || '')] || 'info',
     createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
     action_url: row.action_url || undefined,
     item_type: row.item_type || undefined,
@@ -194,8 +204,8 @@ export const useAppNotifications = ({
     metadata: row.metadata || undefined,
   }), []);
 
-  const buildFingerprint = (notif: Pick<InAppNotification, 'title' | 'message' | 'item_type' | 'item_id'>) =>
-    [notif.item_type || 'none', notif.item_id || 'none', notif.title, notif.message].join('::');
+  const buildFingerprint = (notif: Pick<InAppNotification, 'title' | 'message' | 'item_type' | 'item_id' | 'metadata'>) =>
+    (isWalletInvoiceNotification(notif) || notif.metadata?.notification_rule === BILLING_NOTIFICATION_RULE ? notificationEventKey(notif) : null) || [notif.item_type || 'none', notif.item_id || 'none', notif.title, notif.message].join('::');
 
   const flushQueue = useCallback(() => {
     if (isQueueRunning.current) return;
@@ -233,7 +243,7 @@ export const useAppNotifications = ({
   }, []);
 
   const addNotification = useCallback((notif: Omit<InAppNotification, 'id' | 'createdAt'>) => {
-    if (isDismissed(notif.item_type, notif.item_id)) return;
+    if (isDismissed(notif.item_type, notif.item_id, notif.metadata)) return;
     const fingerprint = buildFingerprint(notif);
 
     const duplicateInState = notificationsRef.current.some((n) => {
@@ -271,10 +281,8 @@ export const useAppNotifications = ({
       const now = Date.now();
       
       prev.forEach((target) => {
-        if (target.item_type && target.item_id) {
-          const key = `${target.item_type}_${target.item_id}`;
-          newMap[key] = now;
-        }
+        const key = notificationEventKey(target);
+        if (key) newMap[key] = now;
         const targetDbId = target.dbId || (target.id && target.id.length === 36 ? target.id : null);
         if (targetDbId) {
           void notificationCenterService.markAsRead(targetDbId);
@@ -295,13 +303,13 @@ export const useAppNotifications = ({
   const removeNotification = useCallback((id: string) => {
     setNotifications(prev => {
       const target = prev.find(n => n.id === id);
-      if (target?.item_type && target?.item_id) {
-        const key = `${target.item_type}_${target.item_id}`;
+      const key = target ? notificationEventKey(target) : null;
+      if (target && key) {
         const newMap = { ...dismissedMap, [key]: Date.now() };
         setDismissedMap(newMap);
         localStorage.setItem('cm_dismissed_notifications', JSON.stringify(newMap));
 
-        if (notificationProfileId && notificationProfileId !== 'DEMO') {
+        if (notificationProfileId && notificationProfileId !== 'DEMO' && target.item_type && target.item_id && target.metadata?.notification_rule !== BILLING_NOTIFICATION_RULE && !isWalletInvoiceNotification(target)) {
           void notificationCenterService.markItemAsRead(notificationProfileId, target.item_type, target.item_id);
         }
       }
@@ -335,15 +343,15 @@ export const useAppNotifications = ({
       // Filter out notifications that were dismissed within 48h
       const mapped = rows.map(mapDbNotification).filter(item => {
         if (isStaleLoadedNotification(item)) return false;
-        if (!item.item_type || !item.item_id) return true;
-        const key = `${item.item_type}_${item.item_id}`;
+        const key = notificationEventKey(item);
+        if (!key) return true;
         const dismissedAt = dismissedMap[key];
         if (!dismissedAt) return true;
         return (Date.now() - dismissedAt) >= READ_SUPPRESSION_MS;
       });
 
       setNotifications((prev) => {
-        const next = [...mapped, ...prev];
+        const next = [...mapped, ...prev.filter(item => !isStaleLoadedNotification(item))];
         const seen = new Set<string>();
         return next.filter((item) => {
           const key = buildFingerprint(item);
@@ -359,10 +367,14 @@ export const useAppNotifications = ({
       if (cancelled || !rows.length) return;
       setDismissedMap((prev) => {
         const next = { ...prev };
+        let changed = false;
         rows.forEach((row: any) => {
-          if (!row.item_type || !row.item_id || !row.read_at) return;
-          next[`${row.item_type}_${row.item_id}`] = new Date(row.read_at).getTime();
+          if (!row.read_at || row.metadata?.auto_resolved) return;
+          const key = notificationEventKey(row);
+          const readAt = new Date(row.read_at).getTime();
+          if (key && Number.isFinite(readAt) && (next[key] || 0) < readAt) { next[key] = readAt; changed = true; }
         });
+        if (!changed) return prev;
         localStorage.setItem('cm_dismissed_notifications', JSON.stringify(next));
         return next;
       });
@@ -381,7 +393,7 @@ export const useAppNotifications = ({
         (payload) => {
           const mapped = mapDbNotification(payload.new);
           if (isStaleLoadedNotification(mapped)) return;
-          if (isDismissed(mapped.item_type, mapped.item_id)) return;
+          if (isDismissed(mapped.item_type, mapped.item_id, mapped.metadata)) return;
           queueRef.current.push(mapped);
           flushQueue();
           if (mapped.item_type === 'pagamento' && mapped.metadata?.urgent) {
@@ -398,6 +410,17 @@ export const useAppNotifications = ({
           }
         }
       )
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notificacoes', filter: `profile_id=eq.${notificationProfileId}` }, (payload) => {
+        if (cancelled || activeNotificationProfile.current !== notificationProfileId) return;
+        const mapped = mapDbNotification(payload.new);
+        const key = buildFingerprint(mapped);
+        if (payload.new.read_at || isStaleLoadedNotification(mapped)) {
+          queueRef.current = queueRef.current.filter(item => item.dbId !== mapped.dbId && item.id !== mapped.id);
+          setNotifications(prev => prev.filter(item => item.dbId !== mapped.dbId && item.id !== mapped.id));
+        } else {
+          setNotifications(prev => prev.map(item => item.dbId === mapped.dbId || item.id === mapped.id || buildFingerprint(item) === key ? mapped : item));
+        }
+      })
       .subscribe();
 
     return () => {
@@ -564,7 +587,12 @@ export const useAppNotifications = ({
 
   // 2. Monitoramento Periódico (Vencimentos e Saldo)
   const runScan = async () => {
-    if (disabled || !activeUser) return;
+    if (disabled || !activeUser || !notificationProfileId || activeNotificationProfile.current !== notificationProfileId) return;
+    const scanProfile = String(notificationProfileId);
+    if (scanInFlight.current.has(scanProfile)) return;
+    scanInFlight.current.add(scanProfile);
+    try {
+    setNotifications(prev => prev.filter(item => !isStaleLoadedNotification(item)));
 
     if (!permissionAsked.current) {
       permissionAsked.current = true;
@@ -591,7 +619,7 @@ export const useAppNotifications = ({
             const notificationItemId = inst.id;
             const runtimeKey = `${inst.id}:${milestone.key}:${milestoneDate}`;
             if (notifiedDueLoans.current.has(runtimeKey)) return;
-            if (isDismissed('parcela', notificationItemId)) return;
+            if (isDismissed('parcela', notificationItemId, { notification_rule: BILLING_NOTIFICATION_RULE, installment_id: inst.id, milestone: milestone.key, milestone_date: milestoneDate })) return;
             notifiedDueLoans.current.add(runtimeKey);
             const onClick = () => {
                 setActiveTab('CONTRACT_DETAILS');
@@ -629,32 +657,18 @@ export const useAppNotifications = ({
       });
     }
 
-    // C) Carteira: fatura que fecha ou vence em até 3 dias (uma vez por cartão/data).
-    try {
-      const reminderCards = await personalWalletService.loadInvoiceReminderCards();
-      const since = new Date(Date.now() - 4 * 86400000).toISOString();
-      for (const reminder of buildInvoiceReminders(reminderCards as InvoiceReminderCard[], todayISO())) {
-        const itemId = stableReminderUuid(reminder.key);
-        if (notifiedDueLoans.current.has('fatura:' + itemId)) continue;
-        notifiedDueLoans.current.add('fatura:' + itemId);
-        if (isDismissed('fatura', itemId)) continue;
-        // Outro aparelho ou recarga já avisou: não repete.
-        if (notificationProfileId && await notificationCenterService.existsForItem(notificationProfileId, 'fatura', itemId, since)) continue;
-        const card = (reminderCards as Array<{ id: string; issuer?: string | null; nickname?: string }>).find(item => item.id === reminder.cardId);
-        const title = reminder.kind === 'CLOSE' ? 'Fatura vai fechar' : 'Fatura vai vencer';
-        addNotification({
-          title,
-          message: reminder.text,
-          type: reminder.kind === 'DUE' && reminder.days <= 1 ? 'warning' : 'info',
-          item_type: 'fatura',
-          item_id: itemId,
-          action_url: '/carteira/cartoes',
-          metadata: { card_id: reminder.cardId, kind: reminder.kind, date: reminder.date, notification_rule: 'wallet_invoice_reminder',
-            bank: card?.issuer || card?.nickname || null },
-        });
+    // A central consulta o saldo em aberto e o ciclo no servidor, sem inferir pelo cache local.
+    if (scanProfile !== 'DEMO') {
+      try {
+        const rows = await notificationCenterService.syncWalletLifecycle(scanProfile);
+        if (activeNotificationProfile.current !== scanProfile) return;
+        const mapped = rows.map(mapDbNotification).filter(item => !isStaleLoadedNotification(item) && !isDismissed(item.item_type, item.item_id, item.metadata));
+        queueRef.current = queueRef.current.filter(item => !isWalletInvoiceNotification(item));
+        setNotifications(prev => [...mapped, ...prev.filter(item => !isWalletInvoiceNotification(item) && !isStaleLoadedNotification(item))].slice(0, MAX_VISIBLE_NOTIFICATIONS));
+      } catch (error) {
+        console.warn('[NotificationCenter] Falha ao sincronizar alertas de fatura:', error);
+        // Sem confirmação do servidor, não fabricar novos avisos de vencimento.
       }
-    } catch {
-      // Lembrete da Carteira é auxiliar: falha de leitura não interrompe os demais avisos.
     }
 
     // B) Jurídico: Vencidos sem assinatura (Notificação de Cobrança)
@@ -696,8 +710,11 @@ export const useAppNotifications = ({
         }
       });
     }
+    } finally { scanInFlight.current.delete(scanProfile); }
   };
 
+  const runScanRef = useRef(runScan);
+  useEffect(() => { runScanRef.current = runScan; });
   useEffect(() => {
     if (!activeUser || disabled) return;
 
@@ -708,14 +725,18 @@ export const useAppNotifications = ({
       permissionAsked.current = false;
     }
 
-    const delay = setTimeout(runScan, 5000);
-    checkTimer.current = setInterval(runScan, 600000);
-
+    const scan = () => { if (!document.hidden) void runScanRef.current(); };
+    const delay = setTimeout(scan, 1000);
+    checkTimer.current = setInterval(scan, 60000);
+    document.addEventListener('visibilitychange', scan);
+    window.addEventListener('focus', scan);
     return () => {
       clearTimeout(delay);
       if (checkTimer.current) clearInterval(checkTimer.current);
+      document.removeEventListener('visibilitychange', scan);
+      window.removeEventListener('focus', scan);
     };
-  }, [activeUser, disabled, loans.length]);
+  }, [notificationProfileId, disabled, loans.length]);
 
   useEffect(() => {
     return () => {

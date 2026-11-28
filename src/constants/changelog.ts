@@ -25,6 +25,17 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     version: '3.7.6',
     codeOnly: true,
     date: '28/11/2026',
+    title: 'Alertas atualizados',
+    summary: 'Avisos de faturas e cobranças acompanham a data e evitam duplicidades.',
+    items: [
+      { kind: 'CORRECAO', text: 'Alertas de faturas são atualizados conforme o dia e deixam de aparecer quando expiram ou quando a fatura é quitada.' },
+      { kind: 'CORRECAO', text: 'O mesmo evento não gera registros repetidos, e dispensar um aviso de cobrança não silencia o próximo marco.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
     title: 'Valores e taxas mais legíveis',
     summary: 'Campos financeiros com símbolos integrados e melhor distribuição do espaço.',
     items: [

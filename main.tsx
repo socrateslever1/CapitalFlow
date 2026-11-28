@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { App } from './App';
+import { PlatformAdminMfaGate } from './features/auth/PlatformAdminMfa';
 import { AppErrorBoundary } from './components/system/AppErrorBoundary';
 import { Capacitor } from '@capacitor/core';
 import { hasIncomingWalletFile } from './features/wallet/walletFileInboxBridge';
@@ -99,8 +100,10 @@ if (isDevCacheResetting) {
     <React.StrictMode>
       <AppErrorBoundary>
         <BrowserRouter>
-          <NativeWalletImportRouter />
-          <App />
+          <PlatformAdminMfaGate>
+            <NativeWalletImportRouter />
+            <App />
+          </PlatformAdminMfaGate>
         </BrowserRouter>
       </AppErrorBoundary>
     </React.StrictMode>

@@ -1,3 +1,9 @@
+## 28/11/2026 — Credenciais legadas e MFA do administrador da plataforma
+
+- Escopo: mover os verificadores de senhas e códigos legados para hashes bcrypt em tabela privada, preservar comparação e limitação de tentativas; restringir a gestão de credenciais ao administrador global. Não alterar senha do Auth, contratos ou saldos. Credenciais não foram lidas no cliente. O administrador da plataforma ativa TOTP somente após verificar o fator e obter AAL2; o requisito persistente não é removido ao excluir o fator. O acesso global via `is_platform_super_admin` fica condicionado à sessão AAL2 após ativação. O status próprio é consultável sem privilégios globais, e a interface de desafio fica fora do App.
+- Migrações `20261128204920_p0_hash_legacy_profile_credentials` e `20261128205004_p0_stage_platform_admin_mfa_activation` aplicadas; testes transacionais e privilégios verificados. Nenhum fator real ativado. Registro de ativação simulado revertido. Login fictício validado. A migração é unidirecional (hash não é reversível); rollback não pode restaurar senhas em texto claro. Corrigir problemas via redefinição segura. A recuperação do autenticador precisa de procedimento administrativo seguro; não habilitar obrigatoriedade sem testar o aplicativo atualizado. Gate global protege funções que usam a autorização central; não afirmar cobertura total de RPCs. Frases de recuperação antigas, conta sem vínculo Auth, webhooks e rotação externa pendentes.
+- Gates locais e revisão independente indisponíveis; verificar CI e versão publicada, inclusive desafio real antes de declarar MFA ativo. Nenhum segredo real no repositório.
+
 ## 28/11/2026 — Correção de gate e fechamento de caminhos legados
 
 - CI do commit a02aea3 avançou após i18n e build Web, mas falhou em `test:ui-copy` por interpretar a regex de e-mail como texto. Extração literal do normalizador/validador para `utils/authEmail.ts`, sem modificar a regex ou o verificador.

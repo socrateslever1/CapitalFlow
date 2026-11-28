@@ -13,6 +13,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { platformAdminService, PlatformProfileSummary } from '../services/platformAdmin.service';
+import { PlatformAdminMfaEnrollment } from '../features/auth/PlatformAdminMfa';
 
 type AdminTab = 'USERS' | 'DIAGNOSTICS';
 
@@ -130,8 +131,8 @@ export const PlatformAdminPage: React.FC = () => {
       setError('E-mail do operador não encontrado.');
       return;
     }
-    if (newPassword.trim().length < 4) {
-      setError('A nova senha deve ter pelo menos 4 caracteres.');
+    if (newPassword.trim().length < 12) {
+      setError('A credencial legada deve ter pelo menos 12 caracteres.');
       return;
     }
 
@@ -139,7 +140,7 @@ export const PlatformAdminPage: React.FC = () => {
     setError('');
     try {
       await platformAdminService.resetUserPassword(passwordModalProfile.email, newPassword.trim());
-      setSuccessMsg(`Senha de ${passwordModalProfile.name || passwordModalProfile.email} alterada com sucesso.`);
+      setSuccessMsg('Credencial legada atualizada. A senha de login permanece inalterada.');
       setPasswordModalProfile(null);
       setNewPassword('');
       setTimeout(() => setSuccessMsg(''), 4000);
@@ -152,6 +153,7 @@ export const PlatformAdminPage: React.FC = () => {
 
   return (
     <section className="space-y-4">
+      <PlatformAdminMfaEnrollment />
       {/* Cabeçalho */}
       <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
@@ -455,7 +457,7 @@ export const PlatformAdminPage: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-400">
-              Defina uma nova senha de acesso para o operador{' '}
+              Atualize a credencial legada do operador (não altera a senha de login){' '}
               <strong className="text-white">{passwordModalProfile.name || passwordModalProfile.email}</strong>.
             </p>
 
@@ -466,7 +468,7 @@ export const PlatformAdminPage: React.FC = () => {
                 autoFocus
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Digite a nova senha (mínimo 4 caracteres)..."
+                placeholder="Credencial legada (mínimo 12 caracteres)..."
                 className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-sm font-bold text-white outline-none focus:border-amber-500/50"
               />
             </div>
@@ -481,7 +483,7 @@ export const PlatformAdminPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={isChangingPassword || newPassword.trim().length < 4}
+                disabled={isChangingPassword || newPassword.trim().length < 12}
                 onClick={handleConfirmPasswordChange}
                 className="flex-[2] rounded-xl bg-amber-500 py-3 text-xs font-black uppercase text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
               >

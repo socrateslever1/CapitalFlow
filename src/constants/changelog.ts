@@ -22,6 +22,12 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '28/11/2026',
+    title: 'Proteção de credenciais e verificação em duas etapas',
+    summary: 'Credenciais antigas protegidas e autenticação reforçada para administração da plataforma.',
+    items: [{ kind: 'CORRECAO', text: 'Senhas e códigos antigos deixam de ser exibidos nos dados dos perfis.' }, { kind: 'MELHORIA', text: 'O administrador da plataforma pode configurar um aplicativo autenticador, sem afetar os demais usuários.' }],
+  },
+  {
     version: '3.7.6',
     codeOnly: true,
     date: '28/11/2026',

@@ -1,3 +1,12 @@
+## 29/11/2026 — Ajustar contrato: aumento de capital como aporte com origem e custo do cartão
+
+- **Pedido:** ao aumentar o capital na edição do contrato, somar o custo do cartão e dividir "valor no contrato / valor + taxa no cartão", como no novo contrato; o botão Novo Aporte fica como atalho.
+- **Causa:** o aumento de capital pela edição usava `process_contract_capital_edit_v1`, que debita a fonte do contrato e não conhece origem da Carteira nem custo do cartão. O aporte roteado (`process_wallet_capital_advance_v1`, commit `a770edc6`) já fazia isso, mas só pelo modal Novo Aporte.
+- **Mudança (só cliente):** a edição mostra origem e custo (`CapitalAdvanceOriginFields`) quando o capital aumenta e salva por `addAporte`; origem e custo ficam fora de `formData`, para não contar como outra alteração. Reduções seguem pela RPC antiga. Sem migration, RPC, RLS ou ledger.
+- **Limitações:** o aporte no cartão é uma compra à vista (parcelar a compra exigiria nova versão da RPC); o custo digitado é descartado se o valor do aporte muda; sem validação em celular físico nem no navegador com dados.
+- **Testes:** `capital-advance-origins.test.ts` (5), `test:quality`, `test:financial`, `test:wallet-visual-next`; revisão independente por agente separado (aprovado com ressalvas, corrigidas).
+- **Rollback:** reverter o commit; aportes já registrados seguem o estorno V4.
+
 ## 28/11/2026 — Novo aporte integrado à Carteira
 
 - Escopo solicitado: modal Novo Aporte após commit do Claude. Base verificada na main, preservando mudanças de documentos. Separação de origem `SOURCE`, `ACCOUNT`, `CARD` por chave composta; lista autenticada traz recursos ativos, saldos da conta e posição de crédito persistida, fontes independentes e vínculo indisponível sinalizado. O seletor reutiliza BankLogo, grupos e privacidade financeira. Consulta falha fechada, sem fallback de saldo antigo. Taxas opcionais no total da compra à vista, registradas na Carteira e meta do aporte; não alteram automaticamente as condições originais do contrato.

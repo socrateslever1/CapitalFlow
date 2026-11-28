@@ -11,6 +11,15 @@ export type CapitalAdvanceOrigin = {
   detail: string;
 };
 
+export type CapitalAdvanceDraft = {
+  originKey: string;
+  origin: CapitalAdvanceOrigin | null;
+  /** Total cobrado no cartão (com custo); vazio = mesmo valor do aporte. */
+  total: string;
+  fee: string;
+};
+export const EMPTY_CAPITAL_ADVANCE_DRAFT: CapitalAdvanceDraft = { originKey: '', origin: null, total: '', fee: '' };
+
 export function advanceOriginKey(origin: Pick<CapitalAdvanceOrigin,'kind'|'origin_id'>): string {
   return origin.kind + ':' + origin.origin_id;
 }

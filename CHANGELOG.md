@@ -1,5 +1,14 @@
 # Changelog
 
+## 29/11/2026 — Ajustar contrato: aumento de capital vira aporte com origem e custo do cartão
+
+**Correção.** Na janela "Ajustar Contrato", quando o capital aumenta, a diferença já era registrada como aporte, mas pela RPC antiga (`process_contract_capital_edit_v1`), que debitava a fonte do contrato e ignorava o custo do cartão. Agora a janela mostra a origem do aporte (contas e cartões da Carteira e fontes independentes, mesma lista do Novo Aporte) e, no cartão, custo, taxa e total cobrado (`LoanFundingCostFields`). Ao salvar, `contractsService.saveLoan` chama `addAporte` (`process_wallet_capital_advance_v1`, sem alteração): o contrato recebe o valor do aporte e o cartão a compra com o custo (ex.: 500 no contrato, 500 + taxa no cartão). Redução de capital segue pela RPC antiga. O botão Novo Aporte do contrato permanece como atalho.
+- **Arquivos:** `components/forms/CapitalAdvanceOriginFields.tsx` (novo), `LoanFormFinancialSection.tsx`, `LoanForm.tsx`, `features/loans/hooks/useLoanForm.ts`, `services/contracts.service.ts`, `domain/finance/capitalAdvanceOrigins.ts`.
+- **Sem alteração** em migration, RPC, RLS ou ledger. Parcelamento da compra no cartão do aporte não foi incluído (exigiria nova versão da RPC).
+- **Revisão independente** (agente separado): aprovado com ressalvas; corrigidos o total do cartão desatualizado ao mudar o valor e o rascunho entre contratos.
+- **Testes:** `test:quality` 1225/1235 (10 TODO conhecidos), `test:financial` 66/66, `test:wallet-visual-next` 74/74, build. Não validado em celular físico nem no navegador com dados reais.
+- **Rollback:** reverter o commit.
+
 ## 28/11/2026 — Novo aporte integrado à Minha Carteira
 
 **Correção:** origem do aporte separa contas, cartões e fontes independentes; consulta saldo/limite do banco, reutiliza logotipos, identifica negativos e não permite escolher cartão sem vínculo válido. Contas e cartões elegíveis sem fonte anterior ganham vínculo somente na operação confirmada. A RPC transacional atualiza o contrato e parcela, registra uma única saída na conta ou compra à vista no cartão (total com taxa opcional), ou debita somente a fonte independente. Saldo independente pode ficar negativo; saldo em conta e limite do cartão são validados no servidor. Estorno segue a origem real, protegido contra duplicidade e edição/exclusão avulsa; compra paga ou conciliada exige tratamento próprio. Nenhum saldo histórico reconciliado, nenhuma compra antiga relançada. O custo do cartão fica registrado no lançamento e na auditoria do aporte, sem reescrever condições originais do contrato. O fluxo de edição de capital antigo e clientes desatualizados não foram migrados neste escopo.

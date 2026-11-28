@@ -8,6 +8,8 @@ import { formatMoney, cleanNumberStr } from '../../utils/formatters';
 import { LoanTotalPreview } from './LoanFormFinancialSection.preview';
 import { LoanFundingCostFields } from './LoanFundingCostFields';
 import { FinancialCalculatorInput } from './FinancialCalculatorInput';
+import { CapitalAdvanceOriginFields } from './CapitalAdvanceOriginFields';
+import type { CapitalAdvanceDraft } from '../../domain/finance/capitalAdvanceOrigins';
 import { supabase } from '../../lib/supabase';
 import { personalWalletService } from '../../services/personalWallet.service';
 import { buildSourceReferenceDisplay } from '../../domain/sources/sourceReferenceDisplay';
@@ -66,10 +68,19 @@ interface LoanFormFinancialSectionProps {
   manualFirstDueDate: string;
   setManualFirstDueDate: (v: string) => void;
   isEditing?: boolean;
+  /** Só na edição: origem e custo do aporte quando o capital aumenta. */
+  capitalAdvance?: {
+    profileId: string;
+    currentPrincipal: number;
+    loanSourceId?: string;
+    fundingPaymentMethod?: string;
+    draft: CapitalAdvanceDraft;
+    onDraft: (next: CapitalAdvanceDraft) => void;
+  };
 }
 
 export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> = ({
-  sources, formData, setFormData, isDailyModality, fixedDuration, setFixedDuration, manualFirstDueDate, setManualFirstDueDate, isEditing
+  sources, formData, setFormData, isDailyModality, fixedDuration, setFixedDuration, manualFirstDueDate, setManualFirstDueDate, isEditing, capitalAdvance
 }) => {
   const [editingCustomerInstallment, setEditingCustomerInstallment] = useState(false);
   const [customerInstallmentDraft, setCustomerInstallmentDraft] = useState('');
@@ -404,6 +415,22 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             <FinancialCalculatorInput rate required type="text" step="0.01" value={formData.interestRate || ''} onChange={e => setFormData({ ...formData, interestRate: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-3 sm:px-5 py-4 text-white font-bold tabular-nums outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
           </div>}
           {isEditing && <p className="col-span-full text-xs leading-relaxed text-slate-400">O aumento registra apenas a diferença como aporte. A redução preserva os recebimentos já registrados.</p>}
+          {isEditing && capitalAdvance && capitalAdvance.profileId && (() => {
+            const requested = Number(String(formData.principal || '').replace(',', '.')) || 0;
+            const advanceAmount = Math.round((requested - capitalAdvance.currentPrincipal) * 100) / 100;
+            return advanceAmount > 0 ? (
+              <div className="col-span-full">
+                <CapitalAdvanceOriginFields
+                  profileId={capitalAdvance.profileId}
+                  loanSourceId={capitalAdvance.loanSourceId}
+                  fundingPaymentMethod={capitalAdvance.fundingPaymentMethod}
+                  amount={advanceAmount}
+                  draft={capitalAdvance.draft}
+                  onDraft={capitalAdvance.onDraft}
+                />
+              </div>
+            ) : null;
+          })()}
         </div>
 
         {!isInstallmentFixed && <LoanTotalPreview formData={formData} setFormData={setFormData} />}

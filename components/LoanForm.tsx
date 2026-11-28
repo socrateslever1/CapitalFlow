@@ -30,6 +30,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
     attachments, customDocuments,
     showCamera, videoRef, fileInputRef,
     manualFirstDueDate, setManualFirstDueDate, formNotice, setFormNotice, isDailyModality,
+    capitalAdvance, setCapitalAdvance,
     startCamera, takePhoto, stopCamera,
     handleClientSelect, handlePickContact,
     handleFileUpload, toggleDocVisibility, removeDoc,
@@ -98,6 +99,14 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                         manualFirstDueDate={manualFirstDueDate}
                         setManualFirstDueDate={setManualFirstDueDate}
                         isEditing={!!props.initialData}
+                        capitalAdvance={props.initialData ? {
+                          profileId: props.userProfile?.supervisor_id || props.userProfile?.id || '',
+                          currentPrincipal: Number(props.initialData.principal || 0),
+                          loanSourceId: props.initialData.sourceId,
+                          fundingPaymentMethod: props.initialData.fundingPaymentMethod,
+                          draft: capitalAdvance,
+                          onDraft: setCapitalAdvance,
+                        } : undefined}
                     />
                 </div>
 

@@ -48,3 +48,35 @@ test('new advance uses one server mutation and routes reversal through the origi
   assert.match(sql, /private\.capital_advance_wallet_routes/);
   assert.match(sql, /revoke all on function public\.process_wallet_capital_advance_v1\([^)]*\) from public,anon/);
 });
+
+test('aumento de capital na edição: contrato recebe o aporte e o cartão a compra com custo', () => {
+  const cardWithLimit = makeOrigin({ kind: 'CARD', origin_id: 'card-edit', source_id: 'card-source', available: 600 });
+  assert.equal(validateAdvanceOrigin(cardWithLimit, 500, 524.95), null); // 500 no contrato, 524,95 no cartão
+  assert.ok(validateAdvanceOrigin({ ...cardWithLimit, available: 520 }, 500, 524.95)); // limite considera o custo
+  assert.ok(validateAdvanceOrigin(cardWithLimit, 500, 499.99)); // o cartão nunca cobra menos que o aporte
+});
+
+test('edição de contrato: aumento usa a RPC do aporte roteado e a redução segue a RPC antiga', () => {
+  const service = readFileSync('services/contracts.service.ts', 'utf8');
+  const routed = service.indexOf('routedAdvance');
+  const legacy = service.indexOf("rpc('process_contract_capital_edit_v1'");
+  assert.ok(routed > 0 && legacy > routed, 'aporte roteado deve ser decidido antes da RPC antiga');
+  assert.match(service.slice(routed, legacy), /additionalCapital > 0 && routedAdvance[\s\S]*contractsService\.addAporte\(/);
+  assert.match(service.slice(legacy, legacy + 400), /p_target_principal: requestedPrincipal/);
+
+  const hook = readFileSync('features/loans/hooks/useLoanForm.ts', 'utf8');
+  assert.match(hook, /validateAdvanceOrigin\(origin \?\? undefined, delta, cardTotal\)/);
+  assert.match(hook, /capitalAdvance: \{ originKind: origin\.kind, originId: origin\.origin_id/);
+  // origem e custo ficam fora de formData: não contam como "outra alteração" do contrato.
+  assert.match(hook, /useState<CapitalAdvanceDraft>/);
+
+  const section = readFileSync('components/forms/LoanFormFinancialSection.tsx', 'utf8');
+  assert.match(section, /advanceAmount > 0 \?[\s\S]*<CapitalAdvanceOriginFields/);
+  const fields = readFileSync('components/forms/CapitalAdvanceOriginFields.tsx', 'utf8');
+  assert.match(fields, /listAporteOrigins/);
+  assert.match(fields, /<LoanFundingCostFields/);
+  assert.match(fields, /<BankLogo/);
+  // O custo do cartão não sobrevive a uma mudança do valor do aporte, e o rascunho não vaza entre contratos.
+  assert.match(fields, /lastAmount\.current === amount[\s\S]*total: '', fee: ''/);
+  assert.match(hook, /setCapitalAdvance\(EMPTY_CAPITAL_ADVANCE_DRAFT\); \}, \[initialData\?\.id\]\)/);
+});

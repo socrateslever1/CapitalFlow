@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loan, Client, CapitalSource, UserProfile, LoanDocument } from '../../../types';
 import { supabase } from '../../../lib/supabase';
 import { generateUUID } from '../../../utils/generators';
-import { maskDocument, maskPhone, normalizeBrazilianPhone } from '../../../utils/formatters';
+import { maskDocument, maskPhone, normalizeBrazilianPhone, parseCurrency } from '../../../utils/formatters';
 import { safeFileFirst } from '../utils/formHelpers';
 import { toStorageReference } from '../../../utils/storageUrl';
 import { isTestSource } from '../../../utils/testSource';
@@ -13,6 +13,7 @@ import { usesSingleCardSource } from '../domain/cardFundingSource';
 import { formatContractSaveError } from '../domain/contractSaveError';
 import { addDaysUTC, addMonthsUTC, toISODateOnlyUTC } from '../../../utils/dateHelpers';
 import { calculateAdditionalCapital, isPrincipalReduction } from '../../../domain/finance/capitalAdvance';
+import { EMPTY_CAPITAL_ADVANCE_DRAFT, validateAdvanceOrigin, type CapitalAdvanceDraft } from '../../../domain/finance/capitalAdvanceOrigins';
 import { deriveFundingValues, FundingCalculationMode } from '../../../domain/finance/installmentFunding';
 
 interface UseLoanFormProps {
@@ -35,9 +36,13 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
   const [showCamera, setShowCamera] = useState<{ active: boolean; type: 'guarantee' | 'document' }>({ active: false, type: 'guarantee' });
   const [manualFirstDueDate, setManualFirstDueDate] = useState('');
   const [formNotice, setFormNotice] = useState<{ type: 'error' | 'info' | 'success'; message: string } | null>(null);
+  // Origem e custo do aporte feito ao aumentar o capital na edição; fora de formData para não contar como outra alteração.
+  const [capitalAdvance, setCapitalAdvance] = useState<CapitalAdvanceDraft>(EMPTY_CAPITAL_ADVANCE_DRAFT);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submissionInFlightRef = useRef(false);
+  // Outro contrato na mesma janela: a origem sugerida e o custo do aporte anterior não valem mais.
+  useEffect(() => { setCapitalAdvance(EMPTY_CAPITAL_ADVANCE_DRAFT); }, [initialData?.id]);
   const pendingNewLoanIdRef = useRef<string | null>(null);
   const originalEditRef = useRef<{ form: Record<string, unknown>; dueDate: string; attachments: string; documents: string } | null>(null);
 
@@ -256,12 +261,42 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
         return;
       }
       const delta = Math.round((requestedPrincipal - currentPrincipal) * 100) / 100;
+      const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      if (delta > 0) {
+        // Aumento de capital = novo aporte: origem escolhida na janela e custo do cartão no mesmo lançamento.
+        const origin = capitalAdvance.origin;
+        const cardTotal = origin?.kind === 'CARD' && capitalAdvance.total.trim() ? parseCurrency(capitalAdvance.total) : delta;
+        const problem = validateAdvanceOrigin(origin ?? undefined, delta, cardTotal);
+        if (problem || !origin) {
+          setFormNotice({ type: 'error', message: problem || 'Selecione a origem do aporte.' });
+          return;
+        }
+        const confirmedAdvance = window.confirm('Novo aporte de ' + money(delta) + '.'
+          + '\n\nNo contrato: ' + money(currentPrincipal) + ' → ' + money(requestedPrincipal)
+          + (origin.kind === 'CARD' ? '\nNo cartão ' + origin.label + ': ' + money(cardTotal)
+            + (cardTotal > delta ? ' (custo ' + money(Math.round((cardTotal - delta) * 100) / 100) + ')' : '')
+            : '\nOrigem: ' + origin.label)
+          + '\n\nConfirma o aporte?');
+        if (!confirmedAdvance) return;
+        submissionInFlightRef.current = true;
+        setIsSubmitting(true);
+        try {
+          await onAdd({ ...initialData, principal: requestedPrincipal,
+            capitalAdvance: { originKind: origin.kind, originId: origin.origin_id, cardTotal: origin.kind === 'CARD' ? cardTotal : undefined } } as Loan);
+        } catch (err: unknown) {
+          console.error('Erro ao registrar aporte:', err);
+          setFormNotice({ type: 'error', message: formatContractSaveError(err, true) });
+        } finally {
+          submissionInFlightRef.current = false;
+          setIsSubmitting(false);
+        }
+        return;
+      }
       const source = sources.find(item => item.id === initialData.sourceId);
       if (!source) {
         setFormNotice({ type: 'error', message: 'A fonte de capital selecionada não está disponível.' });
         return;
       }
-      const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       const projected = Math.round((Number(source.balance) - delta) * 100) / 100;
       const action = delta > 0
         ? 'Novo aporte de ' + money(delta) + '.'
@@ -368,6 +403,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     manualFirstDueDate, setManualFirstDueDate,
     formNotice, setFormNotice,
     isDailyModality,
+    capitalAdvance, setCapitalAdvance,
     startCamera, takePhoto, stopCamera,
     handleClientSelect, handlePickContact,
     handleFileUpload, toggleDocVisibility, removeDoc,

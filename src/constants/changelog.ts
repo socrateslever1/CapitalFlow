@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Aporte na edição do contrato',
+    summary: 'Ao aumentar o capital em Ajustar Contrato, escolha a origem e some o custo do cartão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao aumentar o capital em Ajustar Contrato, você escolhe a origem do aporte (conta, cartão ou fonte) e, no cartão, o custo é somado: o contrato recebe o valor e o cartão a compra com a taxa.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '28/11/2026',
     title: 'Novo aporte integrado à Carteira',
     summary: 'Escolha contas, cartões e fontes de capital com os valores corretos.',

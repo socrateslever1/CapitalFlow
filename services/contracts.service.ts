@@ -9,6 +9,7 @@ import { calculateAdditionalCapital, isPrincipalReduction } from '../domain/fina
 import { adjustSourceBalanceSafe } from './payments/paymentWallets';
 import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/domain/cardFundingSource';
 import type { CapitalAdvanceOrigin, CapitalAdvanceOriginKind } from '../domain/finance/capitalAdvanceOrigins';
+import { notifyFinancialDataChanged } from '../utils/appSyncEvents';
 
 /* =========================
    Helpers de Sanitização
@@ -102,6 +103,16 @@ export const contractsService = {
       const currentPrincipal = safeFloat(editingLoan.principal);
       if (!Number.isFinite(requestedPrincipal) || requestedPrincipal <= 0 || Math.abs(requestedPrincipal * 100 - Math.round(requestedPrincipal * 100)) > 0.000001) throw new Error('Informe um capital maior que zero, com até duas casas decimais.');
       const additionalCapital = calculateAdditionalCapital(requestedPrincipal, currentPrincipal);
+      const routedAdvance = (loan as Loan & { capitalAdvance?: { originKind: CapitalAdvanceOriginKind; originId: string; cardTotal?: number } }).capitalAdvance;
+      if (additionalCapital > 0 && routedAdvance) {
+        // Aumento de capital pela edição = novo aporte: mesma RPC, origem escolhida e custo do cartão no mesmo lançamento.
+        await contractsService.addAporte({
+          loanId: editingLoan.id, amount: additionalCapital, originKind: routedAdvance.originKind, originId: routedAdvance.originId,
+          cardTotal: routedAdvance.cardTotal, notes: 'Aporte registrado na edição do contrato', activeUser,
+        });
+        notifyFinancialDataChanged({ wallet: true, capital: true });
+        return true;
+      }
       if (additionalCapital > 0 || isPrincipalReduction(requestedPrincipal, currentPrincipal)) {
         const loanId = safeUUID(editingLoan.id);
         const sourceId = safeUUID(editingLoan.sourceId);

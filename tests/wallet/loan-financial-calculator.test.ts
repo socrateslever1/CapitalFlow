@@ -126,3 +126,24 @@ test('taxas aceitam casas fracionárias e símbolo percentual sem escala indevid
   assert.match(component, /if \(!rate && centsEntry && e\.key === 'Backspace'\)/);
   assert.ok(component.includes('const inserted = !rate &&'));
 });
+
+
+test('indicadores acompanham valor confirmado sem alterar rascunho ou escala financeira', () => {
+  const component = readFileSync('components/forms/FinancialCalculatorInput.tsx', 'utf8');
+  const section = readFileSync('components/forms/LoanFormFinancialSection.tsx', 'utf8');
+  assert.ok(component.includes('value={editing ? draft : displayValue(true)}'));
+  assert.ok(component.includes("return withIndicator ? formatted + '%' : formatted"));
+  assert.ok(component.includes("return currencyIndicator && withIndicator ? 'R$ ' + formatted : formatted"));
+  assert.ok(component.includes('const current = displayValue();'));
+  assert.ok(!component.includes('right-11 top-1/2'));
+  assert.ok(!component.includes('pr-20'));
+  assert.ok(section.includes('grid-cols-1 min-[360px]:grid-cols-2'));
+  assert.ok(section.includes('centsEntry currencyIndicator'));
+  for (const [raw, expected] of [['30','30%'],['30,5%','30,5%'],['0,5','0,5%'],['25.555','25,555%'],['1234','1234%'],['4,999999','4,999999%']] as const) {
+    const formatted = parseWalletRate(raw).toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 6 });
+    assert.equal(formatted + '%', expected);
+    assert.equal(parseWalletRate(formatted), parseWalletRate(raw));
+    assert.equal(parseWalletRate(formatted + '%'), parseWalletRate(raw));
+  }
+  assert.equal(formatLiveBrazilianCents('200')?.value, '2,00');
+});

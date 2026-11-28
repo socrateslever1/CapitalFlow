@@ -1,3 +1,10 @@
+## 28/11/2026 — Indicadores de valores e taxas no formulário
+
+- **Pedido:** integrar % ao número, ampliar o campo de juros e avaliar o indicador de valores monetários.
+- **Escopo:** `FinancialCalculatorInput`, `LoanFormFinancialSection` e regressão. Percentual confirmado sem zeros decimais desnecessários; digitação explícita com vírgula ou ponto, símbolo literal aceito. Na edição, o rascunho fica livre para números e operações; no commit, apenas o valor numérico. R$ opt-in no capital, não aplicado globalmente a outros campos monetários. Colunas equilibradas, empilhamento em telas estreitas, calculadora preservada. Nenhuma alteração de banco, regras financeiras ou rotas.
+- **Testes:** 21 casos isolados de exibição, reinterpretação e entradas inválidas passaram com função candidata extraída do blob e parser existente sem anotações de tipos. Testes de regressão adicionados. Sem checkout local por falha DNS, portanto sem gates integrados, revisão independente ou renderização em dispositivo físico. Integração direta na main conforme preferência do proprietário; CI, deploy e APK devem ser verificados separadamente.
+- **Rollback:** revert do commit.
+
 ## 28/11/2026 — Ajuste de capital sem bloqueio por fonte negativa
 
 - **Pedido:** permitir saldo negativo e corrigir a falha na edição manual. A regra de outubro estava no código, mas não na função ativa; a redução geral estava ausente no banco. A edição gravava contrato/parcelas antes da operação financeira.

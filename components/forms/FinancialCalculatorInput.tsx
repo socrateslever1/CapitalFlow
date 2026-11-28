@@ -11,6 +11,8 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChan
   onChange?: (event: { target: { value: string } }) => void;
   onBlur?: () => void;
   rate?: boolean;
+  /** Exibe R$ junto ao valor confirmado; o rascunho continua numérico. */
+  currencyIndicator?: boolean;
   signed?: boolean;
   /** Digitação monetária por centavos, padrão dos campos financeiros. */
   centsEntry?: boolean;
@@ -19,7 +21,7 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChan
 
 /** Mantém a expressão local enquanto o usuário digita, sem alimentar fórmulas com texto parcial. */
 export const FinancialCalculatorInput: React.FC<Props> = ({
-  value, onCommit, onDraftChange, onChange, onBlur, type: _type, rate = false, signed = false, centsEntry = true, fieldLabel = 'valor', className = '',
+  value, onCommit, onDraftChange, onChange, onBlur, type: _type, rate = false, currencyIndicator = false, signed = false, centsEntry = true, fieldLabel = 'valor', className = '',
   onFocus, onKeyDown, onPaste, disabled, ...rest
 }) => {
   const [editing, setEditing] = useState(false);
@@ -30,7 +32,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
   useEffect(() => {
     if (editing) onDraftChange?.(draft);
   }, [draft, editing, onDraftChange]);
-  const displayValue = () => {
+  const displayValue = (withIndicator = false) => {
     const raw = String(value ?? '');
     if (!raw) return raw;
     if (signed) {
@@ -39,14 +41,17 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
       catch { return raw; }
     }
     if (rate) {
-      if (!centsEntry) return raw;
-      try { return parseWalletRate(raw, fieldLabel).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 }); }
-      catch { return raw; }
+      try {
+        const formatted = parseWalletRate(raw, fieldLabel).toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 6 });
+        return withIndicator ? formatted + '%' : formatted;
+      } catch { return raw; }
     }
     // Zero is the empty initial state for optional financial fields.
     if (Number(raw.replace(',', '.')) === 0) return '';
-    try { return parseWalletMoney(raw, fieldLabel).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-    catch { return raw; }
+    try {
+      const formatted = parseWalletMoney(raw, fieldLabel).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return currencyIndicator && withIndicator ? 'R$ ' + formatted : formatted;
+    } catch { return raw; }
   };
 
   const commit = () => {
@@ -106,7 +111,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
           type="text"
           inputMode="decimal"
           disabled={disabled}
-          value={editing ? draft : displayValue()}
+          value={editing ? draft : displayValue(true)}
           onChange={e => {
             const input = e.currentTarget;
             const raw = input.value;
@@ -183,9 +188,11 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
             if (!centsEntry && !rate) { onPaste?.(e); return; }
             e.preventDefault();
             try {
-              const normalized = !rate && !signed && /[+×÷*/()%]/.test(pasted)
-                ? normalizePastedMoneyExpression(pasted)
-                : formatPastedBrazilianMoney(pasted, rate, signed);
+              const normalized = rate
+                ? parseWalletRate(strippedCurrency, fieldLabel).toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 6 })
+                : !signed && /[+×÷*/()%]/.test(pasted)
+                  ? normalizePastedMoneyExpression(pasted)
+                  : formatPastedBrazilianMoney(pasted, false, signed);
               setDraft(normalized);
               setError('');
               e.currentTarget.setCustomValidity('');
@@ -263,9 +270,8 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
             onKeyDown?.(e);
           }}
           aria-invalid={!!error}
-          className={className + (rate ? ' pr-20' : ' pr-12')}
+          className={className + ' pr-12'}
         />
-        {rate && <span aria-hidden="true" className="pointer-events-none absolute right-11 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">%</span>}
         <button type="button" disabled={disabled} aria-label="Operadores de cálculo"
           onPointerDown={e => e.preventDefault()}
           onClick={() => { if (!editing) { setDraft(displayValue()); setEditing(true); } setOperatorsOpen(v => !v); ref.current?.focus(); }}

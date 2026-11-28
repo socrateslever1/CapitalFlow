@@ -373,9 +373,9 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           </div>
         )}
 
-        <div className={`grid ${isInstallmentFixed ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_7.5rem] sm:grid-cols-2'} gap-3 sm:gap-4`}>
-          <div className="space-y-1">
-            <label className="text-[9px] text-slate-500 font-black uppercase ml-2">{isEditing ? 'Capital atual' : 'Principal'}</label>
+        <div className={`grid ${isInstallmentFixed ? 'grid-cols-1' : 'grid-cols-1 min-[360px]:grid-cols-2'} gap-3 sm:gap-4`}>
+          <div className="min-w-0 space-y-1">
+            <label className="ml-1 text-xs font-medium text-slate-300">{isEditing ? 'Capital atual' : 'Principal'}</label>
             <FinancialCalculatorInput required type="text" min="0.01" step="0.01" value={formData.principal || ''} onChange={e => {
               const principal = cleanNumberStr(e.target.value);
               setFormData((current: any) => {
@@ -397,13 +397,13 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                 }
                 return { ...current, principal };
               });
-            }} centsEntry className="w-full border rounded-lg px-5 py-4 font-bold outline-none transition-all bg-slate-950/50 border-slate-800/80 text-white focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10" />
-            {isEditing && <p className="text-[8px] text-slate-500 font-bold ml-2">Ao aumentar o capital, somente a diferença será registrada como aporte na parcela em aberto. Para corrigir um valor menor, é necessário preservar os recebimentos já registrados.</p>}
+            }} centsEntry currencyIndicator className="w-full border rounded-lg px-3 sm:px-5 py-4 font-bold tabular-nums outline-none transition-all bg-slate-950/50 border-slate-800/80 text-white focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10" />
           </div>
-          {!isInstallmentFixed && <div className="space-y-1">
-            <label className="text-[9px] text-slate-500 font-black uppercase ml-2">{periodicRateLabel}</label>
-            <FinancialCalculatorInput rate required type="text" step="0.01" value={formData.interestRate || ''} onChange={e => setFormData({ ...formData, interestRate: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white font-bold outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
+          {!isInstallmentFixed && <div className="min-w-0 space-y-1">
+            <label className="ml-1 text-xs font-medium text-slate-300">{periodicRateLabel}</label>
+            <FinancialCalculatorInput rate required type="text" step="0.01" value={formData.interestRate || ''} onChange={e => setFormData({ ...formData, interestRate: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-3 sm:px-5 py-4 text-white font-bold tabular-nums outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
           </div>}
+          {isEditing && <p className="col-span-full text-xs leading-relaxed text-slate-400">O aumento registra apenas a diferença como aporte. A redução preserva os recebimentos já registrados.</p>}
         </div>
 
         {!isInstallmentFixed && <LoanTotalPreview formData={formData} setFormData={setFormData} />}

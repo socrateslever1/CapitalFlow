@@ -25,6 +25,17 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     version: '3.7.6',
     codeOnly: true,
     date: '28/11/2026',
+    title: 'Valores e taxas mais legíveis',
+    summary: 'Campos financeiros com símbolos integrados e melhor distribuição do espaço.',
+    items: [
+      { kind: 'MELHORIA', text: 'Juros exibem 30% ou 30,5% junto ao número, com campo mais amplo e digitação decimal.' },
+      { kind: 'MELHORIA', text: 'Capital exibe R$ junto ao valor confirmado, preservando a digitação por centavos e a calculadora.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
     title: 'Ajuste seguro de capital',
     summary: 'Edição de capital com saldo negativo permitido e registro financeiro seguro.',
     items: [

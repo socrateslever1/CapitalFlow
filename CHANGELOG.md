@@ -1,5 +1,11 @@
 # Changelog
 
+## 28/11/2026 — Campos financeiros com indicadores integrados
+
+**Melhoria de interface.** Percentuais confirmados exibem o símbolo junto ao número (30%, 30,5%), sem casas decimais desnecessárias. A edição aceita vírgula, ponto e símbolo percentual; o valor entregue aos cálculos permanece numérico. O campo de juros ganha largura com colunas equilibradas e empilhamento abaixo de 360 px. O capital exibe R$ junto ao valor confirmado, preservando a máscara por centavos durante a edição. Calculadora mantida. Rótulos mais legíveis e orientação de ajuste de capital em toda a largura. Nenhum cálculo financeiro, RPC ou dado alterado.
+- **Validação:** 21 casos isolados passaram usando a função de exibição candidata e o parser existente com sintaxe de tipos removida. Regressões estáticas e de percentuais adicionadas à suíte. Checkout local indisponível por DNS; suíte React, gates completos, revisão independente e validação visual em aparelho físico não executados. Verificar CI e deploy separadamente.
+- **Rollback:** reverter o commit; nenhuma migração necessária.
+
 ## 28/11/2026 — Ajuste atômico de capital e fontes negativas
 
 **Correção:** restaura a regra de saldo negativo nas fontes, que havia regredido no Supabase. O ajuste manual de capital usa uma RPC transacional, com confirmação do saldo negativo, validação do capital anterior e idempotência. Redução corrige o desembolso, sem simular um recebimento. Juros de ciclos mensal, semanal e quinzenal sem ajustes parciais são recalculados sobre o principal em aberto; demais modalidades preservam os encargos já contratados. Ciclos parcialmente liquidados e operações com acordo/proposta ativos são protegidos. Alterações cadastrais simultâneas devem ser salvas separadamente. Estorno do aporte restaura também os juros quando recalculados. Removido o fallback de redução com múltiplas escritas independentes.

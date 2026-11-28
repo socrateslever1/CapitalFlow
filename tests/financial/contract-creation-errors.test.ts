@@ -28,3 +28,13 @@ test('preserva alerta de registro financeiro parcialmente concluído', () => {
   const message = 'O contrato pode ter sido gravado, mas a movimentação inicial falhou. Confira o contrato e a fonte de capital antes de tentar novamente.';
   assert.equal(formatContractSaveError(new Error(message)), message);
 });
+
+
+test('diferencia erro de ajuste e saldo negativo de erro de emissão', () => {
+  assert.match(formatContractSaveError(new Error('Saldo insuficiente na fonte de capital.'), true), /saldo negativo/i);
+  assert.match(formatContractSaveError(new Error('Confirme o saldo negativo da fonte antes de continuar.'), true), /confirme/i);
+  assert.match(formatContractSaveError(new Error('O capital mudou desde a abertura.'), true), /atualize/i);
+  assert.match(formatContractSaveError(new Error('O ciclo tem juros parcialmente liquidados ou ajustados.'), true), /parcialmente pagos/i);
+  assert.match(formatContractSaveError(new Error('unknown error'), true), /salvar o ajuste/i);
+  assert.match(formatContractSaveError({code:'PGRST202',message:'Could not find the function public.process_contract_capital_edit_v1'}, true), /indisponível/i);
+});

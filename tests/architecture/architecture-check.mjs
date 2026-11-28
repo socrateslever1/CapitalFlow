@@ -498,7 +498,7 @@ if (!loanFormHook.includes('isPrincipalReduction(requestedPrincipal, currentPrin
 if (!contractsService.includes('validateFundingAllocations(requestedPrincipal, loan.fundingAllocations)')) {
   failures.push('contracts.service.ts -> edição com aporte deve validar a distribuição pelo capital solicitado, não pelo saldo anterior');
 }
-for (const required of ['calculateAdditionalCapital(requestedPrincipal, currentPrincipal)', 'EDIT_CONTRACT', "rpc('process_lend_more_atomic'"]) {
+for (const required of ['calculateAdditionalCapital(requestedPrincipal, currentPrincipal)', 'EDIT_CONTRACT', "rpc('process_contract_capital_edit_v1'"]) {
   if (!contractsService.includes(required) && !loanFormHook.includes(required)) {
     failures.push(`edição de capital -> integração obrigatória ausente: ${required}`);
   }
@@ -564,6 +564,8 @@ if (contractsService.includes("rpc('apply_new_aporte_atomic'")) {
 if (!contractsService.includes("rpc('process_lend_more_atomic'")) {
   failures.push('contracts.service.ts -> RPC V4 de aporte ausente');
 }
+if (contractsService.includes('applyDirectPrincipalReductionFallback')) failures.push('edição de capital -> fallback financeiro não atômico proibido');
+if (contractsService.indexOf("rpc('process_contract_capital_edit_v1'") > contractsService.indexOf("let finalClientId =")) failures.push('edição de capital -> RPC deve preceder gravação de cliente e contrato');
 if (!ledgerReverse.includes('reverse_capital_advance_v4')) {
   failures.push('ledgerReverse.ts -> estorno atômico de aporte ausente');
 }

@@ -5,7 +5,7 @@ import { generateUUID } from '../utils/generators';
 import { isUUID, safeUUID } from '../utils/uuid';
 import { clearStableFinancialRequestKey, getStableFinancialRequestKey } from './payments/paymentEngineV4';
 import { validateFundingAllocations } from '../domain/finance/fundingAllocations';
-import { calculateAdditionalCapital, canReceiveCapitalAdvance } from '../domain/finance/capitalAdvance';
+import { calculateAdditionalCapital, isPrincipalReduction } from '../domain/finance/capitalAdvance';
 import { adjustSourceBalanceSafe } from './payments/paymentWallets';
 import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/domain/cardFundingSource';
 
@@ -79,111 +79,8 @@ const runContractMutationWithSchemaFallback = async (
   throw new Error('Falha ao salvar contrato por incompatibilidade de schema.');
 };
 
-async function applyDirectPrincipalReductionFallback({
-  loanId,
-  ownerId,
-  operatorId,
-  sourceId,
-  currentPrincipal,
-  requestedPrincipal,
-  reductionAmount,
-  editingLoan,
-  idempotencyKey,
-}: {
-  loanId: string;
-  ownerId: string;
-  operatorId: string | null;
-  sourceId: string | null;
-  currentPrincipal: number;
-  requestedPrincipal: number;
-  reductionAmount: number;
-  editingLoan: any;
-  idempotencyKey: string;
-}) {
-  if (!sourceId) throw new Error('Fonte de capital obrigatória para o abatimento.');
-
-  // 1. Credit the source balance with the reduced amount
-  await adjustSourceBalanceSafe(sourceId, reductionAmount);
-
-  // 2. Update contract principal and totalToReceive
-  const totalBefore = Number(editingLoan?.totalToReceive ?? editingLoan?.principal ?? currentPrincipal);
-  const totalAfter = Math.max(0, Math.round((totalBefore - reductionAmount) * 100) / 100);
-  await supabase
-    .from('contratos')
-    .update({
-      principal: requestedPrincipal,
-      total_to_receive: totalAfter,
-    })
-    .eq('id', loanId);
-
-  // 3. Distribute reduction across open installments from last to first
-  const openInstallments = (editingLoan?.installments || [])
-    .filter((inst: any) => {
-      const status = String(inst.status || '').toUpperCase();
-      const pRem = Number(inst.principalRemaining ?? inst.principal_remaining ?? 0);
-      return !['PAID', 'PAGO', 'QUITADO', 'QUITADA', 'CANCELADO', 'RENEGOCIADO'].includes(status) && pRem > 0.005;
-    })
-    .sort((a: any, b: any) => {
-      const numA = Number(a.number ?? a.numero_parcela ?? 0);
-      const numB = Number(b.number ?? b.numero_parcela ?? 0);
-      return numB - numA;
-    });
-
-  let remainingReduction = reductionAmount;
-  const firstInstId = openInstallments[0]?.id || null;
-
-  for (const inst of openInstallments) {
-    if (remainingReduction <= 0.005) break;
-    const instPrincipal = Number(inst.principalRemaining ?? inst.principal_remaining ?? 0);
-    const alloc = Math.min(remainingReduction, instPrincipal);
-    const newPrincipalRem = Math.max(0, Math.round((instPrincipal - alloc) * 100) / 100);
-    const schedP = Math.max(0, Math.round((Number(inst.scheduledPrincipal ?? inst.scheduled_principal ?? instPrincipal) - alloc) * 100) / 100);
-    const amt = Math.max(0, Math.round((Number(inst.amount ?? inst.valor_parcela ?? 0) - alloc) * 100) / 100);
-
-    await supabase
-      .from('parcelas')
-      .update({
-        principal_remaining: newPrincipalRem,
-        scheduled_principal: schedP,
-        amount: amt,
-        valor_parcela: amt,
-      })
-      .eq('id', inst.id);
-
-    remainingReduction = Math.round((remainingReduction - alloc) * 100) / 100;
-  }
-
-  // 4. Record ledger transaction
-  const txPayload: any = {
-    id: generateUUID(),
-    profile_id: ownerId,
-    loan_id: loanId,
-    installment_id: safeUUID(firstInstId),
-    source_id: sourceId,
-    date: new Date().toISOString(),
-    type: 'PRINCIPAL_CORRECTION_REDUCTION',
-    amount: 0,
-    principal_delta: -reductionAmount,
-    interest_delta: 0,
-    late_fee_delta: 0,
-    notes: 'Abatimento de capital registrado na edição do contrato',
-    category: 'CORRECAO',
-    idempotency_key: idempotencyKey,
-    operator_id: operatorId,
-    payment_type: 'CORRECAO',
-    meta: {
-      engine: 'CONTRACT_PRINCIPAL_REDUCTION_FALLBACK',
-      reduction_amount: reductionAmount,
-      principal_before: currentPrincipal,
-      principal_after: requestedPrincipal,
-    },
-  };
-
-  await supabase.from('transacoes').insert(txPayload);
-}
-
 export const contractsService = {
-  async saveLoan(loan: Loan, activeUser: UserProfile, _sources: CapitalSource[], editingLoan: Loan | null, options?: { skipTransaction?: boolean }) {
+  async saveLoan(loan: Loan & { capitalEditAllowNegative?: boolean }, activeUser: UserProfile, _sources: CapitalSource[], editingLoan: Loan | null, options?: { skipTransaction?: boolean }) {
     if (!activeUser?.id) throw new Error('Usuário não autenticado.');
 
     // ✅ ownerId = dono da conta (supervisor) ou o próprio usuário
@@ -195,6 +92,40 @@ export const contractsService = {
     }
     if (!editingLoan && !_sources.some(source => safeUUID(source.id) === safeUUID(loan.sourceId))) {
       throw new Error('A fonte de capital selecionada não está disponível. Atualize a lista e escolha uma fonte válida.');
+    }
+
+    // Capital changes are a separate financial operation. No client, contract or
+    // installment write may precede the authoritative, idempotent RPC.
+    if (editingLoan) {
+      const requestedPrincipal = safeFloat(loan.principal);
+      const currentPrincipal = safeFloat(editingLoan.principal);
+      if (!Number.isFinite(requestedPrincipal) || requestedPrincipal <= 0 || Math.abs(requestedPrincipal * 100 - Math.round(requestedPrincipal * 100)) > 0.000001) throw new Error('Informe um capital maior que zero, com até duas casas decimais.');
+      const additionalCapital = calculateAdditionalCapital(requestedPrincipal, currentPrincipal);
+      if (additionalCapital > 0 || isPrincipalReduction(requestedPrincipal, currentPrincipal)) {
+        const loanId = safeUUID(editingLoan.id);
+        const sourceId = safeUUID(editingLoan.sourceId);
+        if (!loanId || !sourceId || safeUUID(loan.sourceId) !== sourceId) {
+          throw new Error('Para ajustar o capital, mantenha a fonte atual do contrato.');
+        }
+        if (loan.fundingAllocations?.length && 'error' in validateFundingAllocations(requestedPrincipal, loan.fundingAllocations)) {
+          throw new Error('A distribuição deve coincidir com o capital solicitado.');
+        }
+        const requestKey = ['EDIT_CONTRACT', loanId, sourceId, currentPrincipal.toFixed(2), requestedPrincipal.toFixed(2)].join(':');
+        const stableRequest = getStableFinancialRequestKey(requestKey);
+        const { data, error } = await supabase.rpc('process_contract_capital_edit_v1', {
+          p_idempotency_key: stableRequest.idempotencyKey,
+          p_loan_id: loanId,
+          p_profile_id: ownerId,
+          p_expected_principal: currentPrincipal,
+          p_target_principal: requestedPrincipal,
+          p_source_id: sourceId,
+          p_allow_negative: loan.capitalEditAllowNegative === true,
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error('Não foi possível confirmar o ajuste de capital. Atualize o contrato antes de tentar novamente.');
+        clearStableFinancialRequestKey(stableRequest.storageKey);
+        return true;
+      }
     }
 
     let finalClientId = safeUUID(loan.clientId);
@@ -272,25 +203,10 @@ export const contractsService = {
 
     const loanId = editingLoan ? loan.id : ensureUUID(loan.id);
     const requestedPrincipal = safeFloat(loan.principal);
-    const currentPrincipal = editingLoan
-      ? safeFloat(editingLoan.principal)
-      : requestedPrincipal;
     const originalPrincipal = editingLoan
       ? safeFloat(editingLoan.originalPrincipal || editingLoan.principal)
       : requestedPrincipal;
-    const additionalCapital = editingLoan
-      ? calculateAdditionalCapital(requestedPrincipal, currentPrincipal)
-      : 0;
-    const principalReduction = editingLoan
-      ? Math.max(0, Math.round((currentPrincipal - requestedPrincipal + Number.EPSILON) * 100) / 100)
-      : 0;
-    const isDailyFreePrincipalReduction = !!editingLoan
-      && principalReduction > 0.005
-      && String(editingLoan.billingCycle || '').toUpperCase() === 'DAILY_FREE';
-    if (principalReduction > 0.005 && safeUUID(loan.sourceId) !== safeUUID(editingLoan?.sourceId)) {
-      throw new Error('Para reduzir o capital, mantenha a fonte atual do contrato. A fonte pode ser alterada em uma operação separada.');
-    }
-    const principal = (additionalCapital > 0 || principalReduction > 0.005) ? currentPrincipal : requestedPrincipal;
+    const principal = requestedPrincipal;
     const interestRate = safeFloat(loan.interestRate);
     const finePercent = safeFloat(loan.finePercent);
     const dailyInterestPercent = safeFloat(loan.dailyInterestPercent);
@@ -332,7 +248,7 @@ export const contractsService = {
       billing_cycle: loan.billingCycle,
       amortization_type: loan.amortizationType,
       start_date: loan.startDate,
-      total_to_receive: isDailyFreePrincipalReduction ? safeFloat(editingLoan?.totalToReceive) : safeFloat(loan.totalToReceive),
+      total_to_receive: safeFloat(loan.totalToReceive),
 
       notes: loan.notes,
       guarantee_description: loan.guaranteeDescription,
@@ -370,21 +286,8 @@ export const contractsService = {
         supabase.from('contratos').update(payload).eq('id', safeUUID(loanId))
       );
 
-      // ✅ parcelas = profile_id (conforme seu schema)
-      // Na redução da Diária Livre, os valores financeiros ficam sob responsabilidade
-      // da RPC atômica. Aqui persistimos somente eventual mudança de vencimento.
-      if (isDailyFreePrincipalReduction && loan.installments?.length) {
-        for (const inst of loan.installments) {
-          const safeInstId = safeUUID(inst.id);
-          if (!safeInstId) continue;
-          const { error: dueDateError } = await supabase
-            .from('parcelas')
-            .update({ due_date: inst.dueDate, data_vencimento: inst.dueDate })
-            .eq('id', safeInstId)
-            .eq('loan_id', safeUUID(loanId));
-          if (dueDateError) throw dueDateError;
-        }
-      } else if (loan.installments?.length) {
+      // Edição sem mudança de capital: preservar o fluxo cadastral existente.
+      if (loan.installments?.length) {
         const instPayload = loan.installments.map((inst, index) => ({
           id: ensureUUID(inst.id),
           loan_id: loanId,
@@ -426,84 +329,6 @@ export const contractsService = {
 
         const { error: upsertErr } = await supabase.from('parcelas').upsert(instPayload, { onConflict: 'id' });
         if (upsertErr) throw upsertErr;
-      }
-
-      if (principalReduction > 0.005) {
-        const stableRequest = getStableFinancialRequestKey(
-          ['contract-principal-reduction', loanId, requestedPrincipal.toFixed(2), currentPrincipal.toFixed(2)].join(':')
-        );
-        const rpcPayload = {
-          p_idempotency_key: stableRequest.idempotencyKey,
-          p_loan_id: safeUUID(loanId),
-          p_profile_id: safeUUID(ownerId),
-          p_target_principal: requestedPrincipal,
-          p_operator_id: safeUUID(activeUser.id),
-          p_reason: isDailyFreePrincipalReduction
-            ? 'Ajuste de capital pela edição da Diária Livre'
-            : 'Abatimento de capital registrado na edição do contrato',
-        };
-
-        let reductionError: any = null;
-        const { error: primaryErr } = await supabase.rpc('process_contract_principal_reduction_v1', rpcPayload);
-        if (primaryErr) {
-          if (isDailyFreePrincipalReduction) {
-            const { error: dailyFreeErr } = await supabase.rpc('process_daily_free_principal_correction_v1', rpcPayload);
-            reductionError = dailyFreeErr;
-          } else {
-            reductionError = primaryErr;
-          }
-        }
-
-        if (reductionError) {
-          const isRpcMissing = String(reductionError?.message || '').toLowerCase().includes('not found')
-            || String(reductionError?.message || '').toLowerCase().includes('does not exist')
-            || String(reductionError?.message || '').toLowerCase().includes('could not find');
-
-          if (isRpcMissing) {
-            await applyDirectPrincipalReductionFallback({
-              loanId,
-              ownerId,
-              operatorId: safeUUID(activeUser.id),
-              sourceId: safeUUID(loan.sourceId || editingLoan?.sourceId),
-              currentPrincipal,
-              requestedPrincipal,
-              reductionAmount: principalReduction,
-              editingLoan,
-              idempotencyKey: stableRequest.idempotencyKey,
-            });
-          } else {
-            throw new Error(`Não foi possível ajustar o capital com segurança: ${reductionError.message}`);
-          }
-        }
-        clearStableFinancialRequestKey(stableRequest.storageKey);
-      }
-
-      if (additionalCapital > 0) {
-        const targetInstallment = (editingLoan?.installments || []).find((installment: any) => {
-          const status = String(installment.status || '').toUpperCase();
-          const balance = Number(installment.principalRemaining ?? installment.principal_remaining ?? 0)
-            + Number(installment.interestRemaining ?? installment.interest_remaining ?? 0)
-            + Number(installment.lateFeeAccrued ?? installment.late_fee_accrued ?? 0);
-          return canReceiveCapitalAdvance(status, balance);
-        });
-        const aporteSourceId = safeUUID(loan.sourceId || editingLoan?.sourceId);
-        const aporteInstallmentId = safeUUID(targetInstallment?.id);
-        if (!aporteSourceId || !aporteInstallmentId) throw new Error('Não foi possível identificar a fonte ou a parcela do aporte.');
-        const requestKey = ['capital-advance', loanId, aporteInstallmentId, aporteSourceId, additionalCapital.toFixed(2), 'EDIT_CONTRACT'].join(':');
-        const stableRequest = getStableFinancialRequestKey(requestKey);
-        const { error: aporteError } = await supabase.rpc('process_lend_more_atomic', {
-          p_idempotency_key: stableRequest.idempotencyKey,
-          p_loan_id: safeUUID(loanId),
-          p_profile_id: safeUUID(ownerId),
-          p_amount: additionalCapital,
-          p_source_id: aporteSourceId,
-          p_installment_id: aporteInstallmentId,
-          p_notes: 'Novo aporte incluído no ajuste do contrato',
-          p_operator_id: safeUUID(activeUser.id),
-          p_operation_type: 'NOVO_APORTE',
-        });
-        if (aporteError) throw new Error(`Erro ao registrar o novo aporte: ${aporteError.message}`);
-        clearStableFinancialRequestKey(stableRequest.storageKey);
       }
 
     } else if (multiSourceAllocations.length > 1) {

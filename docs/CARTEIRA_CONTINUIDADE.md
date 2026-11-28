@@ -1,3 +1,10 @@
+## 28/11/2026 — Ajuste de capital sem bloqueio por fonte negativa
+
+- **Pedido:** permitir saldo negativo e corrigir a falha na edição manual. A regra de outubro estava no código, mas não na função ativa; a redução geral estava ausente no banco. A edição gravava contrato/parcelas antes da operação financeira.
+- **Escopo:** duas migrações registradas no banco, RPC `process_contract_capital_edit_v1`, serviço e formulário. Capital passa a ser operação separada das alterações cadastrais. Aumento registra aporte; redução corrige capital sem registrar entrada do cliente. Fonte permanece vinculada. Confirmação de saldo negativo, capital esperado e isolamento no servidor. Ciclos mensal/semanal/quinzenal sem juros parcialmente ajustados recalculam juros; não reprecificar parcelas fixas, pagamentos já liquidados ou outras modalidades. Não alterar saldos de cartão, faturas ou RLS.
+- **Testes:** SQL transacional com aumento, recusa sem confirmação, juros, redução, repetição, divergência de capital, estorno, rollback completo; isolamento entre perfis, bloqueio de NaN, EXECUTE anônimo revogado. Supabase advisor consultado: alertas preexistentes e funções autenticadas SECURITY DEFINER requerem revisão contínua; nenhuma permissão anônima nas funções novas/corrigidas. Testes de regressão do frontend adicionados; checkout local indisponível por DNS, suíte integrada e revisão independente pendentes.
+- **Limitações:** edição cadastral sem ajuste de capital permanece no fluxo existente. Contratos com várias fontes, propostas ativas e ciclos recorrentes parcialmente liquidados exigem conciliação ou fluxo próprio. APK e deploy não confirmados pelo commit. Rollback por revert do frontend e migração corretiva da definição SQL, nunca apagando histórico.
+
 ## 28/11/2026 — Cartão: gastos por categoria em lista e composição das próximas faturas
 
 - **Pedido:** melhorar a apresentação dos gastos do cartão e investigar por que um cartão não bate com a fatura do banco.

@@ -24,6 +24,17 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6',
     codeOnly: true,
+    date: '28/11/2026',
+    title: 'Ajuste seguro de capital',
+    summary: 'Edição de capital com saldo negativo permitido e registro financeiro seguro.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ajustes de capital podem deixar a fonte negativa após confirmação, sem bloquear a operação indevidamente.' },
+      { kind: 'CORRECAO', text: 'Aumentos e reduções de capital são gravados em uma única operação, com juros do ciclo recalculados quando aplicável e mensagens claras de erro.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
     date: '27/11/2026',
     title: 'Carteira completa e visual novo',
     summary: 'Pendentes, previsto por conta, aviso de fatura no celular, exclusão definitiva, unificação com juros e ícones novos no app.',

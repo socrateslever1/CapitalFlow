@@ -1,5 +1,12 @@
 # Changelog
 
+## 28/11/2026 — Ajuste atômico de capital e fontes negativas
+
+**Correção:** restaura a regra de saldo negativo nas fontes, que havia regredido no Supabase. O ajuste manual de capital usa uma RPC transacional, com confirmação do saldo negativo, validação do capital anterior e idempotência. Redução corrige o desembolso, sem simular um recebimento. Juros de ciclos mensal, semanal e quinzenal sem ajustes parciais são recalculados sobre o principal em aberto; demais modalidades preservam os encargos já contratados. Ciclos parcialmente liquidados e operações com acordo/proposta ativos são protegidos. Alterações cadastrais simultâneas devem ser salvas separadamente. Estorno do aporte restaura também os juros quando recalculados. Removido o fallback de redução com múltiplas escritas independentes.
+- Migrações aplicadas: `20261128180800_restore_negative_capital_and_atomic_contract_edit` e `20261128181018_validate_contract_capital_edit_finite_values`.
+- **Validação real:** testes transacionais no Supabase (aumento com confirmação, recusa sem confirmação, juros, redução, repetição, conflito de capital anterior, estorno e rollback), isolamento de outro perfil, rejeição de NaN e ausência de EXECUTE para anon nas três RPCs. Nenhum contrato ou movimentação financeira de teste permaneceu alterado. Gates completos do frontend e revisão independente não executados localmente (checkout indisponível); verificar CI antes de declarar release.
+- **Rollback:** reverter o commit de frontend e, se necessário, restaurar as definições anteriores das RPCs por migração corretiva, sem apagar lançamentos realizados durante a vigência.
+
 ## 28/11/2026 — Fatura do cartão: categorias legíveis e "Próximas faturas" que fecha com o limite
 
 **Melhoria (só interface).** `features/wallet/pages/WalletCardsPage.tsx`: "Gastos da fatura por categoria" passa a usar a lista (`layout="list"` de `CategoryBreakdownPanel`) no lugar do carrossel de anéis, que cortava nomes e valores no celular. O quadro "Próximas faturas" passa a somar também as parcelas futuras informadas na abertura do cartão (`initial_future_installments_balance`), só na fatura atual, com a legenda do que está incluído. Antes ele mostrava só as faturas lançadas, e a soma fatura + próximas faturas não fechava com o limite utilizado, que já incluía essa abertura (`invoiceStatementDomain.ts`, `futureCommitments`).

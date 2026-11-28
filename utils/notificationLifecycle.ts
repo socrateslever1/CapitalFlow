@@ -18,5 +18,8 @@ export function isCurrentInvoiceNotification(item: NotificationIdentity, today: 
   const date = item.metadata?.date;
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
   const days = Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000);
-  return Number.isFinite(days) && days >= 0 && days <= 3 && item.metadata?.days === days;
+  if (!Number.isFinite(days) || days < 0 || days > 3 || item.metadata?.days !== days) return false;
+  if (item.metadata?.kind === 'CLOSED') return days === 0;
+  if (item.metadata?.kind === 'CLOSE') return days > 0;
+  return item.metadata?.kind === 'DUE';
 }

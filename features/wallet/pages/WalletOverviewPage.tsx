@@ -185,7 +185,7 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
   });
 
   return {
-    accounts, cards, bankAvailableReferences: snapshot.bankAvailableReferences || [],
+    accounts, cards, invoiceList, bankAvailableReferences: snapshot.bankAvailableReferences || [],
     cardMovements: { expenses: snapshot.expenses },
     accountBalance, institutionCount: institutionKeys.size,
     credit, currentInvoiceTotal, balance, accountProjections, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
@@ -294,9 +294,9 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     {(() => {
       // Lembrete no app: fatura que fecha ou vence em até 3 dias (regra de ciclo de cada cartão).
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
-      // Vencimento só avisa se a fatura ainda tem valor a pagar.
+      // Fechamento concluído e vencimento só avisam sobre ciclos com saldo em aberto.
       const reminders = buildInvoiceReminders(cards, today)
-        .filter(item => item.kind === 'CLOSE' || overview.upcoming.some(invoice => invoice.id.startsWith(item.cardId + ':') && invoice.dueDate === item.date))
+        .filter(item => item.kind === 'CLOSE' || overview.invoiceList.some(invoice => invoice.id.startsWith(item.cardId + ':') && invoice.dueDate === item.dueDate))
         .map(item => ({ key: item.key, text: item.text }));
       if (!reminders.length) return null;
       return <aside aria-label="Lembretes de fatura" className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3">

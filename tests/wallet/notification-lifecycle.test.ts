@@ -7,7 +7,11 @@ test('evento de fatura mantém identidade entre aparelhos e expira texto antigo'
   assert.equal(notificationEventKey(item), notificationEventKey({...item, item_id: 'other'}));
   assert.equal(isCurrentInvoiceNotification(item, '2026-11-26'), true);
   assert.equal(isCurrentInvoiceNotification(item, '2026-11-28'), false);
-  assert.equal(isCurrentInvoiceNotification({...item, metadata: {...item.metadata, days: 0}}, '2026-11-28'), true);
+  assert.equal(isCurrentInvoiceNotification({...item, metadata: {...item.metadata, days: 0}}, '2026-11-28'), false);
+  const closed = {...item, metadata: {...item.metadata, kind: 'CLOSED', days: 0}};
+  assert.equal(isCurrentInvoiceNotification(closed, '2026-11-28'), true);
+  assert.equal(isCurrentInvoiceNotification(closed, '2026-11-29'), false);
+  assert.notEqual(notificationEventKey(closed), notificationEventKey(item));
   assert.equal(isCurrentInvoiceNotification(item, '2026-11-29'), false);
 });
 test('dispensar um marco não suprime outro do mesmo contrato', () => {

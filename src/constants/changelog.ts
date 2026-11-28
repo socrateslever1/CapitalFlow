@@ -25,6 +25,16 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     version: '3.7.6',
     codeOnly: true,
     date: '28/11/2026',
+    title: 'Faturas fechadas',
+    summary: 'Aviso de fechamento concluído e lembretes apenas perto do vencimento.',
+    items: [
+      { kind: 'MELHORIA', text: 'No dia do fechamento, o aviso informa que a fatura está fechada pelo ciclo cadastrado. Depois, só volta a lembrar perto do vencimento se houver saldo a pagar.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
     title: 'Alertas atualizados',
     summary: 'Avisos de faturas e cobranças acompanham a data e evitam duplicidades.',
     items: [

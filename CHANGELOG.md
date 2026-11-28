@@ -1,5 +1,11 @@
 # Changelog
 
+## 28/11/2026 — Aviso de fatura fechada e intervalo até o vencimento
+
+**Melhoria:** o fechamento do ciclo gera um evento próprio (`CLOSED`) na data de fechamento, substituindo o aviso antecipado. O evento expira no dia seguinte e a cobrança volta a ser lembrada somente na janela de três dias do vencimento, se houver saldo a pagar. A Carteira, a central e o gerador de push utilizam a mesma distinção. O push de fechamento reutiliza a tag do aviso antecipado para substituí-lo. Fechamento determinado pelo ciclo cadastrado, sem confirmação de horário bancário. Sem alterações financeiras.
+- Migração `20261128190629_invoice_closed_distinct_notification_event` aplicada e Edge Function de lembretes atualizada (versão 2; JWT mantido). Teste SQL transacional passou para transição, retirada do aviso anterior, idempotência e rollback; consulta do gerador push comprovou fechamento, intervalo sem alertas e vencimento. Regressões de frontend incluídas; gates integrados e revisão independente não executados localmente. Entrega efetiva ao aparelho e deploy web/APK não confirmados. Retry e reativação após estorno continuam pendentes.
+- Rollback: revert do frontend, restaurar código e SQL anteriores por migração corretiva compatível com histórico CLOSED, sem excluir notificações.
+
 ## 28/11/2026 — Ciclo de vida dos alertas (etapa 1)
 
 **Correção:** o sino consulta o ciclo e saldo em aberto no servidor, atualiza a contagem diária, encerra avisos expirados ou quitados e preserva o histórico. Duplicidades de fatura e marcos de cobrança passam a ser bloqueadas por identidade do evento, com serialização no banco. Dispensa de um marco não silencia o seguinte. Atualização a cada minuto em primeiro plano, foco/retorno ao app e tratamento de UPDATE em Realtime. Fechamento no dia da virada do ciclo também aparece na Carteira. Nenhuma mudança em saldos, pagamentos ou contratos.

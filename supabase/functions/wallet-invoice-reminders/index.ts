@@ -4,7 +4,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import webpush from 'npm:web-push@3.6.7';
 
-type Reminder = { r_owner: string; r_card: string; r_card_name: string; r_kind: 'CLOSE' | 'DUE'; r_event_date: string; r_days: number };
+type Reminder = { r_owner: string; r_card: string; r_card_name: string; r_kind: 'CLOSE' | 'CLOSED' | 'DUE'; r_event_date: string; r_days: number };
 
 const when = (days: number) => (days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`);
 const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -37,10 +37,10 @@ Deno.serve(async (req) => {
       ? await admin.from('push_subscriptions').select('id,endpoint,p256dh,auth').in('profile_id', profileIds)
       : { data: [] };
     const payload = JSON.stringify({
-      title: reminder.r_kind === 'CLOSE' ? 'Fatura vai fechar' : 'Fatura vai vencer',
-      body: `${reminder.r_card_name}: fatura ${reminder.r_kind === 'CLOSE' ? 'fecha' : 'vence'} ${when(reminder.r_days)} (${shortDate(reminder.r_event_date)}).`,
+      title: reminder.r_kind === 'CLOSED' ? 'Fatura fechada' : reminder.r_kind === 'CLOSE' ? 'Fatura vai fechar' : 'Fatura vai vencer',
+      body: reminder.r_kind === 'CLOSED' ? `${reminder.r_card_name}: sua fatura está fechada pelo ciclo cadastrado (${shortDate(reminder.r_event_date)}).` : `${reminder.r_card_name}: fatura ${reminder.r_kind === 'CLOSE' ? 'fecha' : 'vence'} ${when(reminder.r_days)} (${shortDate(reminder.r_event_date)}).`,
       url: '/carteira/cartoes',
-      tag: `wallet-invoice-${reminder.r_card}-${reminder.r_kind}-${reminder.r_event_date}`,
+      tag: `wallet-invoice-${reminder.r_card}-${reminder.r_kind === 'CLOSED' ? 'CLOSE' : reminder.r_kind}-${reminder.r_event_date}`,
     });
     await Promise.allSettled(((subscriptions || []) as Array<{ id: string; endpoint: string; p256dh: string; auth: string }>).map(async (subscription) => {
       try {

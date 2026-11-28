@@ -83,6 +83,10 @@ test('compromissos dos próximos 30 dias entram mesmo vencendo no mês seguinte'
 
 test('lembrete conserva o fechamento no dia da virada do ciclo', () => {
   const card = { id: 'fixture', nickname: 'Cartão fictício', closing_day: 28, due_day: 7, status: 'ACTIVE' };
-  assert.ok(buildInvoiceReminders([card], '2026-11-28').some(r => r.kind === 'CLOSE' && r.date === '2026-11-28' && r.days === 0));
-  assert.ok(!buildInvoiceReminders([card], '2026-11-29').some(r => r.kind === 'CLOSE' && r.date === '2026-11-28'));
+  const closed = buildInvoiceReminders([card], '2026-11-28');
+  assert.ok(closed.some(r => r.kind === 'CLOSED' && r.date === '2026-11-28' && r.dueDate === '2026-12-07' && r.days === 0));
+  assert.ok(closed.every(r => r.kind !== 'CLOSE'));
+  assert.deepEqual(buildInvoiceReminders([card], '2026-11-29'), []);
+  assert.deepEqual(buildInvoiceReminders([card], '2026-12-03'), []);
+  assert.ok(buildInvoiceReminders([card], '2026-12-04').some(r => r.kind === 'DUE' && r.days === 3));
 });

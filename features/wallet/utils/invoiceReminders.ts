@@ -11,7 +11,8 @@ export type InvoiceReminderCard = CardCycleSource & {
 export type InvoiceReminder = {
   key: string;
   cardId: string;
-  kind: 'CLOSE' | 'DUE';
+  kind: 'CLOSE' | 'CLOSED' | 'DUE';
+  dueDate: string;
   date: string;
   days: number;
   text: string;
@@ -48,18 +49,33 @@ export function buildInvoiceReminders(cards: InvoiceReminderCard[], today: strin
       const previousMonth = new Date(Date.UTC(Number(open.slice(0, 4)), Number(open.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
       const previous = getInvoiceCycleDates(previousMonth, card.closing_day, card.due_day, null, card);
       const items: InvoiceReminder[] = [];
-      for (const closingDate of new Set([previous.closingDate, dates.closingDate])) {
-        const toClose = daysUntil(closingDate);
-        if (toClose >= 0 && toClose <= windowDays) items.push({
-          key: `${card.id}:close:${closingDate}`, cardId: card.id, kind: 'CLOSE', date: closingDate, days: toClose,
-          text: `${card.nickname}: fatura fecha ${when(toClose)} (${closingDate.slice(8, 10)}/${closingDate.slice(5, 7)}).`,
-        });
+      const seen = new Set<string>();
+      const short = (day: string) => day.slice(8, 10) + '/' + day.slice(5, 7);
+      for (const cycle of [previous, dates]) {
+        const toClose = daysUntil(cycle.closingDate);
+        if (toClose >= 0 && toClose <= windowDays) {
+          const kind = toClose === 0 ? 'CLOSED' : 'CLOSE';
+          const key = card.id + ':' + kind.toLowerCase() + ':' + cycle.closingDate;
+          if (!seen.has(key)) {
+            seen.add(key);
+            items.push({
+              key, cardId: card.id, kind, date: cycle.closingDate, dueDate: cycle.dueDate, days: toClose,
+              text: kind === 'CLOSED'
+                ? card.nickname + ': sua fatura está fechada pelo ciclo cadastrado. Vencimento em ' + short(cycle.dueDate) + '.'
+                : card.nickname + ': fatura fecha ' + when(toClose) + ' (' + short(cycle.closingDate) + ').',
+            });
+          }
+        }
+        const toDue = daysUntil(cycle.dueDate);
+        const key = card.id + ':due:' + cycle.dueDate;
+        if (toDue >= 0 && toDue <= windowDays && !seen.has(key)) {
+          seen.add(key);
+          items.push({
+            key, cardId: card.id, kind: 'DUE', date: cycle.dueDate, dueDate: cycle.dueDate, days: toDue,
+            text: card.nickname + ': fatura vence ' + when(toDue) + ' (' + short(cycle.dueDate) + ').',
+          });
+        }
       }
-      const toDue = daysUntil(previous.dueDate);
-      if (toDue >= 0 && toDue <= windowDays) items.push({
-        key: `${card.id}:due:${previous.dueDate}`, cardId: card.id, kind: 'DUE', date: previous.dueDate, days: toDue,
-        text: `${card.nickname}: fatura vence ${when(toDue)} (${previous.dueDate.slice(8, 10)}/${previous.dueDate.slice(5, 7)}).`,
-      });
       return items;
     } catch {
       return [];

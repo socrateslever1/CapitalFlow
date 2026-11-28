@@ -1,3 +1,9 @@
+## 28/11/2026 — Notificação de fatura fechada
+
+- Pedido: substituir o alerta de fechamento no próprio dia por confirmação do estado interno e silenciar até a janela do vencimento. Escopo: central, lembretes da Carteira, gerador push e Edge Function. `CLOSED` tem identidade distinta de `CLOSE`, expira após o dia de fechamento e não é gerado sem saldo em aberto; vencimento volta na janela de três dias. Data de Manaus e ciclo já existente; não implica confirmação direta da instituição. Sem alterações nos valores, contratos, pagamentos ou RLS.
+- Validação: SQL transacional com atualização do evento, retirada do anterior, idempotência, rollback e consulta do gerador push em quatro datas (fechamento, intervalo e janela de vencimento). Edge Function ativa versão 2 conferida, mantendo JWT e segredo. Regressões de frontend incluídas; gates completos locais e revisão independente pendentes. Não foi realizado teste de entrega real em aparelho, build integrado ou APK. Retry e reativação após estorno permanecem pendentes.
+- Rollback: revert de código e migração corretiva das rotinas, mantendo registros históricos de CLOSED; restaurar Edge Function anterior em conjunto com o gerador SQL.
+
 ## 28/11/2026 — Ciclo de vida dos alertas, etapa 1
 
 - Pedido: revisar e corrigir avisos antigos de fechamento, duplicidades e cobranças quitadas. Escopo restrito a notificações; sem mutações financeiras. A RPC `sync_wallet_notification_lifecycle` usa a data de Manaus, os ciclos reais do banco e saldo efetivo; verifica o proprietário e o módulo autorizado. Atualiza um registro ativo por evento, marca os demais e os expirados como resolvidos, sem apagar histórico. Trigger serializa inserções do mesmo perfil e impede duplicidade por cartão/evento/data ou parcela/marco/data. Realtime UPDATE, retorno ao app, foco e polling a cada minuto. A identidade de dispensa é por evento, não por parcela inteira.

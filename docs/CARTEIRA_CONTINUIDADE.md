@@ -1,3 +1,10 @@
+## 29/11/2026 — Gate de homologação do código candidato e concorrência real
+
+- Confirmados Quality Gates, AI Routing e APK do commit f65339b; log de `build-finance-architecture` confirma o teste SQL PGlite de transferência negativa, autorização, replay e rollback.
+- Candidata integral de interface e domínio reconstruída sobre essa base: `68d736a7d0ab068ca866c3513172598faff26ceb`. O workflow Financial Candidate Validation faz checkout do SHA exato em runner descartável, executa lint, Quality Gates e testes visuais, sem publicar ambiente ou alterar branch de produção.
+- O segundo job utiliza PostgreSQL 17.6 (mesma versão do servidor consultado), com dados inteiramente fictícios, duas conexões reais e verificação explícita de espera por lock. Cobre replay simultâneo, chaves distintas e rollback concorrente. Teste preparado, execução do novo workflow ainda não confirmada.
+- Nenhuma mudança funcional ativa, migration aplicada ou alteração de dados históricos. Revisão independente continua pendente. Não liberar a candidata até concluir validação e publicação coordenada do backend e frontend.
+
 ## 29/11/2026 — Homologação isolada da transferência negativa
 
 - Adicionados SQL candidato, snapshot da definição remota (somente código, sem dados) e teste executável em PostgreSQL descartável PGlite, na suíte de transferência existente. O teste cobre débito a partir de zero, saldo negativo, replay, rejeição de chave conflitante, autorização master, isolamento, entradas inválidas, espelho, conta oculta e rollback por falha após as escritas.

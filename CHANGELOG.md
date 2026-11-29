@@ -1,5 +1,13 @@
 # Changelog
-
+## 29/11/2026 — Aportes diretos pela Carteira e disponibilidade negativa
+
+**Melhoria.** Aportes roteados para conta ou cartão agora alteram diretamente o recurso escolhido, sem criar novas fontes-espelho e sem bloquear uma posição negativa.
+- A migration remota `20261129183842_wallet_capital_advance_v1_direct_origins` atualizou `process_wallet_capital_advance_v1` para preservar `source_id` nulo nas rotas diretas; rotas históricas com espelho continuam reversíveis.
+- `list_capital_advance_origins_v1` passou a exibir a disponibilidade líquida negativa do cartão, sem converter o valor para zero.
+- Validações do domínio deixaram de tratar saldo/limite insuficiente como autorização bancária; valores da operação continuam positivos, com centavos e custos do cartão validados.
+- Testes focados de aportes e cartão: 17/17 aprovados. Sem publicação web/Android nesta etapa; sem commit por solicitação.
+
+
 ## 29/11/2026 — Telas de contratos e capital sem seletores nativos
 
 **Melhoria.** As listas do sistema nas telas de contratos e capital passaram para o seletor padrão do CapitalFlow ou para botões lado a lado.

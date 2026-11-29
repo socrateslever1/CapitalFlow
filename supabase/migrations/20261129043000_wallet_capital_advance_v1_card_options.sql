@@ -158,51 +158,27 @@ begin
     if not found then
       raise exception 'Conta indisponível.';
     end if;
-    if v_account.balance < p_amount then
-      raise exception 'Saldo insuficiente na conta de origem.';
-    end if;
-    v_mirror := v_account.capital_source_id;
-    v_source_id := v_mirror;
-    if v_source_id is null then
-      select r.source_id into v_source_id from public.capital_source_wallet_references r where r.owner_user_id = v_user and r.target_kind = 'ACCOUNT' and r.target_id = p_origin_id;
-    end if;
-    if v_source_id is null then
-      v_source_id := public.personal_wallet_ensure_capital_source(p_origin_id);
-      v_mirror := v_source_id;
-    end if;
   else
     select * into v_card from public.personal_wallet_cards where id = p_origin_id and owner_user_id = v_user and status = 'ACTIVE' for update;
     if not found then
       raise exception 'Cartão ativo indisponível.';
     end if;
-    if round(v_card.credit_limit - v_card.used_limit, 2) < v_total then
-      raise exception 'Limite disponível do cartão insuficiente.';
+  end if;
+
+  if v_kind = 'SOURCE' then
+    select * into v_source from public.fontes where id = v_source_id and profile_id = p_profile_id and archived_at is null for update;
+    if not found then
+      raise exception 'Fonte indisponível ou vínculo divergente.' using errcode = '42501';
     end if;
-    select r.source_id into v_source_id from public.capital_source_wallet_references r where r.owner_user_id = v_user and r.target_kind = 'CARD' and r.target_id = p_origin_id;
-    if v_source_id is null then
-      insert into public.fontes(profile_id, name, type, balance) values(p_profile_id, left(v_card.nickname || ' · cartão', 100), 'CARD', 0) returning id into v_source_id;
-      insert into public.capital_source_wallet_references(source_id, owner_user_id, target_kind, target_id) values(v_source_id, v_user, 'CARD', p_origin_id);
+    if v_source.type = 'CARD' or exists(select 1 from public.capital_source_wallet_references r where r.source_id = v_source.id) or exists(select 1 from public.personal_wallet_accounts a where a.capital_source_id = v_source.id and a.archived_at is null) then
+      raise exception 'Escolha diretamente a conta ou o cartão vinculado.';
     end if;
   end if;
 
-  select * into v_source from public.fontes where id = v_source_id and profile_id = p_profile_id and archived_at is null for update;
-  if not found then
-    raise exception 'Fonte indisponível ou vínculo divergente.' using errcode = '42501';
-  end if;
-  if v_kind = 'CARD' and v_source.type not in ('CARD', 'MISTO') then
-    raise exception 'Vínculo do cartão incompatível.';
-  end if;
-  if v_kind = 'SOURCE' and (v_source.type = 'CARD' or exists(select 1 from public.capital_source_wallet_references r where r.source_id = v_source.id) or exists(select 1 from public.personal_wallet_accounts a where a.capital_source_id = v_source.id and a.archived_at is null)) then
-    raise exception 'Escolha diretamente a conta ou o cartão vinculado.';
-  end if;
-
-  v_before := v_source.balance;
+  v_before := case when v_kind = 'SOURCE' then v_source.balance else null end;
   if v_kind = 'SOURCE' then
     update public.fontes set balance = round(coalesce(balance, 0) - p_amount, 2) where id = v_source_id;
   elsif v_kind = 'ACCOUNT' then
-    if v_mirror is not null and v_before is distinct from v_account.balance then
-      raise exception 'Saldo espelhado divergente; confira a conta antes de aportar.';
-    end if;
     v_wallet_request := md5('capital-advance-account:' || p_idempotency_key::text)::uuid;
     update public.personal_wallet_accounts set balance = round(balance - p_amount, 2), updated_at = now() where id = p_origin_id and owner_user_id = v_user;
     insert into public.personal_wallet_account_operations(owner_user_id, request_id, operation_type, from_account_id, amount, description, category, operation_date, contract_id, installment_id)
@@ -246,7 +222,7 @@ begin
       valor_parcela = round(coalesce(valor_parcela, 0) + v_contract_total_delta, 2)
   where id = v_inst_id;
 
-  select balance into v_after from public.fontes where id = v_source_id;
+  v_after := case when v_kind = 'SOURCE' then (select balance from public.fontes where id = v_source_id) else null end;
 
   v_result := jsonb_build_object(
     'success', true,
@@ -441,8 +417,10 @@ begin
     perform pg_advisory_xact_lock(hashtextextended(v_route.owner_user_id::text,19283));
     perform pg_advisory_xact_lock(hashtextextended(v_route.owner_user_id::text,18273));
   end if;
-  perform 1 from public.fontes where id = v_original.source_id and profile_id = v_original.profile_id for update;
-  if not found then raise exception 'Fonte do aporte nao encontrada.'; end if;
+  if v_original.source_id is not null then
+    perform 1 from public.fontes where id = v_original.source_id and profile_id = v_original.profile_id for update;
+    if not found then raise exception 'Fonte do aporte nao encontrada.'; end if;
+  end if;
 
   select coalesce(principal, 0), coalesce(total_to_receive, 0)
   into v_current_contract_principal, v_current_contract_total
@@ -482,7 +460,7 @@ begin
   elsif v_route.reversed_at is not null then raise exception 'Origem do aporte já estornada.';
   elsif v_route.origin_kind='ACCOUNT' then
     select * into v_account from public.personal_wallet_accounts where id=v_route.origin_id and owner_user_id=v_route.owner_user_id and archived_at is null for update;
-    if not found or v_account.capital_source_id is distinct from v_route.mirror_source_id then raise exception 'Conta original ou vínculo indisponível.'; end if;
+    if not found or (v_route.mirror_source_id is not null and v_account.capital_source_id is distinct from v_route.mirror_source_id) then raise exception 'Conta original ou vínculo indisponível.'; end if;
     if not exists(select 1 from public.personal_wallet_account_operations o where o.id=v_route.operation_id and o.owner_user_id=v_route.owner_user_id and o.from_account_id=v_account.id and o.amount=v_route.wallet_amount and o.voided_at is null and o.contract_id=v_original.loan_id and o.installment_id=v_original.installment_id) then raise exception 'Movimentação original divergente.'; end if;
     update private.capital_advance_wallet_routes set reversed_at=now() where transaction_id=v_original.id;
     update public.personal_wallet_accounts set balance=round(balance+v_route.wallet_amount,2),updated_at=now() where id=v_account.id;

@@ -2,7 +2,7 @@
 -- Guarda contra alterações concorrentes da RPC. Nenhuma alteração de registros existentes.
 DO $guard$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.oid=to_regprocedure('public.capital_source_transfer_to_wallet(uuid,uuid,uuid,numeric,uuid)') AND md5(p.prosrc) IN ('cd6eca0aee23739b29f810f94fbd5087','e296ab461f94eddfa4ce3f71bcdb8ce7')) THEN
+ IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.oid=to_regprocedure('public.capital_source_transfer_to_wallet(uuid,uuid,uuid,numeric,uuid)') AND md5(p.prosrc) IN ('5ce9c7ebe60669f99b86b8ce2394b822','cd6eca0aee23739b29f810f94fbd5087','e296ab461f94eddfa4ce3f71bcdb8ce7','e1ea6bb90f98b2476d9f22a22368949f')) THEN
    RAISE EXCEPTION 'Definição remota da transferência mudou; revisar antes de aplicar.';
  END IF;
 END $guard$;

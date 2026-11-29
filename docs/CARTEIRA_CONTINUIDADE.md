@@ -15,7 +15,7 @@
 - A RPC `reverse_capital_advance_v4` foi compatibilizada com rotas diretas cujo `mirror_source_id` é nulo; rotas históricas com espelho continuam usando a validação de conciliação original.
 - Aplicada a correção `allow_negative_card_availability` para `list_capital_advance_origins_v1`: cartões passam a retornar `credit_limit - used_limit` arredondado, inclusive negativo, sem alterar saldos históricos.
 - Privilégios verificados: execução negada a `anon` e concedida a `authenticated`; a função de seleção preserva RLS/autorização e recursos arquivados continuam fora da lista.
-- Testes executados: `npx tsx --test tests/financial/capital-advance-origins.test.ts tests/financial/card-funded-loan-wallet-charge.test.ts` — 17/17 aprovados. `git diff --check` e `npm run test:financial` ainda devem ser executados antes de integrar/commitar.
+- Testes executados: `npx tsx --test tests/financial/capital-advance-origins.test.ts tests/financial/card-funded-loan-wallet-charge.test.ts` — 17/17 aprovados; `npm run test:financial` — concluído sem falhas; `node --test tests/architecture/capital-source-wallet-transfer.test.mjs` — 6/6 aprovados. `git diff --check` permanece com avisos de CRLF/trailing whitespace no `CHANGELOG.md`; não foi normalizado para evitar uma alteração ampla de formatação.
 - Nenhum registro financeiro histórico foi reclassificado. Rollback exige migration corretiva; não remover a função atual sem restaurar primeiro a assinatura e os caminhos diretos.
 
 ## Estado atual e migrations pendentes no Supabase remoto

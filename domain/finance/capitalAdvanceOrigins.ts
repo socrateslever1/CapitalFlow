@@ -57,8 +57,9 @@ export function validateAdvanceOrigin(
   if (!cents(amount)) return 'Informe um valor de aporte válido.';
   if (!origin?.selectable || origin.available == null || !Number.isFinite(origin.available)) return 'Selecione uma origem disponível.';
   if (!cents(total) || total < amount || (origin.kind !== 'CARD' && total !== amount)) return 'Confira o valor total da origem.';
-  if (origin.kind === 'CARD' && Math.round(total * 100) > Math.round(origin.available * 100)) return 'Limite disponível do cartão insuficiente.';
-  if (origin.kind === 'ACCOUNT' && Math.round(amount * 100) > Math.round(origin.available * 100)) return 'Saldo insuficiente na conta de origem.';
+  // Disponibilidade insuficiente é uma posição contábil negativa, não uma
+  // autorização bancária. Recurso inválido ou não autorizado continua sendo
+  // bloqueante; a operação válida apenas informa o saldo projetado negativo.
   if (options?.operationDate) {
     if (!isoDate(options.operationDate) || options.operationDate < '2000-01-01') return 'Informe uma data válida para o aporte.';
     if (options.maxDate && options.operationDate > options.maxDate) return 'A data do aporte não pode ser futura.';

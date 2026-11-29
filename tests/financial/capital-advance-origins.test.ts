@@ -22,9 +22,9 @@ test('separates a bank account and card even if they share a legacy source', () 
 test('validates cash, credit with costs and independent negative capital separately', () => {
   assert.equal(validateAdvanceOrigin(source, 100, 100), null);
   assert.equal(validateAdvanceOrigin(account, 200, 200), null);
-  assert.ok(validateAdvanceOrigin(account, 200.01, 200.01));
+  assert.equal(validateAdvanceOrigin(account, 200.01, 200.01), null);
   assert.equal(validateAdvanceOrigin(card, 40, 45), null);
-  assert.ok(validateAdvanceOrigin(card, 50, 50.01));
+  assert.equal(validateAdvanceOrigin(card, 50, 50.01), null);
   assert.ok(validateAdvanceOrigin(card, 40, 30));
   assert.ok(validateAdvanceOrigin(card, NaN, 45));
   assert.ok(validateAdvanceOrigin({...card, selectable: false}, 40, 40));
@@ -46,17 +46,24 @@ test('new advance uses one server mutation and routes reversal through the origi
   assert.match(modal, /<BankLogo/);
   assert.match(modal, /listAporteOrigins/);
   assert.match(modal, /validateAdvanceOrigin/);
-  const sql = readFileSync('supabase/migrations/20261128223029_wallet_routed_capital_advance_v1.sql','utf8');
-  assert.match(sql, /v_kind='SOURCE' then\s+update public\.fontes/);
+  const sql = readFileSync('supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql','utf8');
+  assert.match(sql, /v_kind\s*=\s*'SOURCE'\s+then\s+update public\.fontes/);
   assert.match(sql, /personal_wallet_create_expense/);
   assert.match(sql, /private\.capital_advance_wallet_routes/);
-  assert.match(sql, /revoke all on function public\.process_wallet_capital_advance_v1\([^)]*\) from public,anon/);
+  assert.match(sql, /revoke all on function public\.process_wallet_capital_advance_v1\([\s\S]*?\)\s+from public, anon/);
+  assert.doesNotMatch(sql, /v_account\.balance < p_amount/);
+  assert.doesNotMatch(sql, /credit_limit-v_card\.used_limit,2\) < v_total/);
+  assert.doesNotMatch(sql, /personal_wallet_ensure_capital_source\(p_origin_id\)/);
+  assert.doesNotMatch(sql, /insert into public\.fontes\(profile_id, name, type, balance\) values\(p_profile_id, left\(v_card\.nickname/);
+  const selector = readFileSync('supabase/migrations/20261129184500_allow_negative_card_availability.sql', 'utf8');
+  assert.match(selector, /round\(c\.credit_limit-c\.used_limit,2\)/);
+  assert.doesNotMatch(selector, /greatest\(0/);
 });
 
 test('aumento de capital na edição: contrato recebe o aporte e o cartão a compra com custo', () => {
   const cardWithLimit = makeOrigin({ kind: 'CARD', origin_id: 'card-edit', source_id: 'card-source', available: 600 });
   assert.equal(validateAdvanceOrigin(cardWithLimit, 500, 524.95), null); // 500 no contrato, 524,95 no cartão
-  assert.ok(validateAdvanceOrigin({ ...cardWithLimit, available: 520 }, 500, 524.95)); // limite considera o custo
+  assert.equal(validateAdvanceOrigin({ ...cardWithLimit, available: 520 }, 500, 524.95), null); // posição negativa é permitida
   assert.ok(validateAdvanceOrigin(cardWithLimit, 500, 499.99)); // o cartão nunca cobra menos que o aporte
 });
 

@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Aportes diretos pela Carteira',
+    summary: 'Contas e cartões podem registrar aportes diretamente, inclusive quando a disponibilidade fica negativa.',
+    items: [
+      { kind: 'MELHORIA', text: 'A conta ou cartão escolhido não cria uma nova fonte de capital espelho.' },
+      { kind: 'MELHORIA', text: 'A disponibilidade líquida negativa do cartão permanece visível no seletor.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Contratos e capital no padrão novo',
     summary: 'Pagamento de parcela, fontes, resgate, renegociação e acordo usam as listas e botões do CapitalFlow.',
     items: [

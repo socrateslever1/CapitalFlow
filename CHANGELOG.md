@@ -1,5 +1,12 @@
 # Changelog
 
+## 29/11/2026 — Corrigir registro das notificações locais no APK
+
+- A dependência `@capacitor/local-notifications@8.3.1` já estava instalada, mas a lista explícita de plugins do Capacitor permitia apenas `@capacitor/app`. Isso interrompia a sincronização Android antes da montagem do APK.
+- Incluído `@capacitor/local-notifications` em `capacitor.config.json`, mantendo o plugin de navegação, o identificador do pacote, a assinatura permanente e todas as verificações obrigatórias do workflow. Acrescentado teste de regressão no gate Android.
+- Verificação isolada da configuração: falha na configuração anterior e aprovação na nova, sem outras mudanças de configuração. Checkout local indisponível por DNS; gates completos e revisão independente deste commit pendentes. A integração direta solicitada serve para reexecutar a validação e a compilação protegida pelo CI; não comprova publicação.
+- Sem alteração de dependências, regras financeiras, RPCs, RLS ou migrations. Rollback: reverter o commit, sabendo que a configuração anterior impede a publicação do APK com notificações locais.
+
 ## 29/11/2026 — Redução de requisições automáticas no Supabase e correção de notificações push (Web/Mobile)
 
 **Correção.** Eliminados loops contínuos de consultas/reconexões Realtime no Supabase e corrigido o disparo de notificações push na versão web mobile e no APK Android:

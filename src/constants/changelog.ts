@@ -23,6 +23,12 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Correção da compilação do Android',
+    summary: 'Ajustado o registro dos avisos de vencimento no aplicativo Android.',
+    items: [{ kind: 'CORRECAO', text: 'Corrigida a configuração que impedia a geração do instalador com notificações locais.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Menos consumo de rede e push ajustado no celular',
     summary: 'Eliminadas consultas automáticas repetidas no servidor e corrigido o envio de alertas no navegador mobile e no app Android.',
     items: [

@@ -164,3 +164,15 @@ test('official CapitalFlow CF icon is packaged into Android installer on every b
   assert(yaml.includes('python" scripts/android/install_launcher_icon.py'));
   assert(yaml.includes("'public/**'"), 'icon asset changes must trigger main APK release');
 });
+
+// A dependency in package.json alone does not bypass Capacitor's explicit allowlist.
+test('Android plugin allowlist preserves navigation and registers local notifications', () => {
+  const config = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.ok(config.includePlugins.includes('@capacitor/app'), 'native back navigation must remain registered');
+  assert.ok(config.includePlugins.includes('@capacitor/local-notifications'), 'local notifications must be explicitly allowed by Capacitor');
+  assert.equal(pkg.dependencies['@capacitor/local-notifications'], '8.3.1');
+  assert.ok(yaml.includes('Capacitor LocalNotifications plugin not registered on Android'), 'native sync must still fail if the plugin is missing');
+  assert.ok(yaml.includes('Capacitor App plugin not registered on Android'));
+  assert.ok(yaml.includes('Publish update-compatible APK with immutable signing identity'));
+});

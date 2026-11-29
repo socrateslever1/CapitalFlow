@@ -142,6 +142,7 @@ export function mapLoanFromDB(
       paidInterest: asNumber(inst?.paid_interest ?? inst?.paidInterest),
       paidLateFee: asNumber(inst?.paid_late_fee ?? inst?.paidLateFee),
       paidTotal: asNumber(inst?.paid_total ?? inst?.paidTotal),
+      lastPaymentDate: safeDateOnlyString(inst?.last_payment_date ?? inst?.lastPaymentDate) || null,
       status,
       paidDate: safeDateOnlyString(inst?.paid_date ?? inst?.paidDate),
       paidAmount: asNumber(inst?.paid_amount ?? inst?.valor_pago ?? inst?.paidAmount),

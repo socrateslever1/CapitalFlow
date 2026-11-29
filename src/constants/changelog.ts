@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Multa e mora no contrato renovado',
+    summary: 'Contratos mensais renovados e em atraso voltam a mostrar multa e mora.',
+    items: [
+      { kind: 'CORRECAO', text: 'Contrato mensal renovado e em atraso volta a mostrar multa e mora no painel, igual ao valor cobrado no recebimento.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Formulário de contrato renovado',
     summary: 'Modalidade, forma de lançamento e juros com ícones próprios e texto mais legível.',
     items: [

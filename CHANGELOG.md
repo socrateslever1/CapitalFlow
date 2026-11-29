@@ -1,5 +1,11 @@
 # Changelog
 
+## 29/11/2026 — Multa e mora voltam a aparecer no contrato mensal renovado
+
+**Correção (exibição; sem migração ou RPC).** No mensal renovado a mesma parcela é reaproveitada e os valores pagos acumulam ciclos anteriores; `isRecordedPartialMonthlyInstallment` tratava esses pagamentos como recebimento parcial do atraso atual e mostrava o saldo salvo, sem multa nem mora. Agora `last_payment_date` é lido (`lastPaymentDate`) e, quando o último pagamento é anterior ao vencimento atual, a tela usa o cálculo pelo vencimento, mantendo a multa guardada na renovação quando ela for maior — a mesma regra do servidor (`prepare_installment_for_online_payment`). O caso de recebimento parcial depois do vencimento continua com o saldo salvo.
+- **Impacto:** 8 contratos mensais atrasados apareciam sem encargos; o valor cobrado no recebimento já vinha do servidor e não muda.
+- **Testes:** 4 casos novos em `tests/financial/partial-payment-display.test.ts`; lint, test:quality, test:financial, test:i18n, test:ui-copy e build passaram numa cópia limpa da main. Revisão independente: a 1ª rodada apontou a multa guardada na renovação, corrigida. Conferido no painel local. Não validado em celular físico.
+
 ## 29/11/2026 — Formulário de contrato no padrão do app
 
 **Melhoria (só interface).** `components/forms/LoanFormFinancialSection.tsx` e `.preview.tsx`: modalidade (Mensal, Quinzenal, Semanal, Parcelado, Diário), forma de lançamento (cartão ou débito), modo de cálculo do cartão e juros em % ou R$ usam o seletor padrão `cf-seg-tab` com ícones próprios; títulos "Condições" e "Condições do parcelamento" e ícones de prazo, vencimento, recebimento e fonte de capital trocados de ícones genéricos para os próprios; rótulos em letra miúda e caixa alta passam a texto normal legível. A melhoria anterior (0a65863) tinha sido desfeita pela reversão dd3a00a e usava ícones genéricos. Nenhuma regra de cálculo alterada.

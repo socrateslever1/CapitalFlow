@@ -1,3 +1,7 @@
+## 29/11/2026 — Multa e mora no mensal renovado
+
+- `domain/finance/displayedBalance.ts`: saldo salvo só quando o último pagamento é no vencimento atual ou depois; antes disso, estimativa com `max(estimativa, late_fee_accrued)` (regra do servidor). Mapeado `last_payment_date`. Revisão independente reprovou a 1ª versão (multa guardada na renovação); corrigido e coberto por teste.
+
 ## 29/11/2026 — Formulário de contrato no padrão do app
 
 - Reaplicada a padronização visual que a reversão `dd3a00a` tinha desfeito, agora com ícones próprios (`AppIcon`) e o seletor `cf-seg-tab`, sem ícones genéricos. Só interface; regras de cálculo, aporte e fonte preservadas. `LoanFormClientSection.tsx` estava sendo alterado por outra sessão e ficou fora deste commit.

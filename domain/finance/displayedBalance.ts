@@ -20,8 +20,38 @@ export function isRecordedPartialMonthlyInstallment(loan: Loan, installment: Ins
   if (!validBalance(installment.paidTotal) || installment.paidTotal <= 0.005) return false;
   if (![installment.paidPrincipal, installment.paidInterest, installment.paidLateFee]
       .some(value => validBalance(value) && value > 0.005)) return false;
+  // O mensal renovado reaproveita a mesma parcela: os valores pagos acumulam ciclos anteriores.
+  // Pagamento feito antes do vencimento atual não é recebimento parcial deste atraso; nesse caso
+  // vale a estimativa (com multa e mora do ciclo atual), não o saldo salvo do ciclo passado.
+  const lastPayment = String(installment.lastPaymentDate || '').slice(0, 10);
+  const dueDate = String(installment.dueDate || '').slice(0, 10);
+  if (lastPayment && dueDate && lastPayment < dueDate) return false;
   return [installment.principalRemaining, installment.interestRemaining, installment.lateFeeAccrued]
     .every(validBalance);
+}
+
+/**
+ * Renovação mensal: o servidor guarda em `late_fee_accrued` a multa não paga e
+ * cobra o maior valor entre ela e o cálculo a partir do vencimento atual
+ * (`prepare_installment_for_online_payment`). A tela segue a mesma regra.
+ */
+function withPreservedRenewalLateFee(loan: Loan, installment: Installment, estimated: CalculationResult): CalculationResult {
+  if (loan.billingCycle !== 'MONTHLY' || hasActiveAgreement(loan)) return estimated;
+  if (isInstallmentPaid(installment, loan.status)) return estimated;
+  const lastPayment = String(installment.lastPaymentDate || '').slice(0, 10);
+  const dueDate = String(installment.dueDate || '').slice(0, 10);
+  if (!lastPayment || !dueDate || lastPayment >= dueDate) return estimated;
+  if (!validBalance(installment.lateFeeAccrued)) return estimated;
+  const preserved = cents(installment.lateFeeAccrued);
+  if (preserved <= cents(estimated.lateFee)) return estimated;
+  return {
+    ...estimated,
+    lateFee: fromCents(preserved),
+    // O valor guardado não se divide com segurança entre multa e mora.
+    finePart: 0,
+    moraPart: 0,
+    total: fromCents(cents(estimated.principal) + cents(estimated.interest) + preserved),
+  };
 }
 
 export function getDisplayedInstallmentDebt(
@@ -29,7 +59,7 @@ export function getDisplayedInstallmentDebt(
 ): { debt: CalculationResult; recorded: boolean } {
   const estimated = calculateTotalDue(loan, installment);
   if (!isRecordedPartialMonthlyInstallment(loan, installment)) {
-    return { debt: estimated, recorded: false };
+    return { debt: withPreservedRenewalLateFee(loan, installment, estimated), recorded: false };
   }
   const principal = cents(installment.principalRemaining);
   const interest = cents(installment.interestRemaining);
@@ -61,7 +91,17 @@ export function getDisplayedLoanBalance(loan: Loan): RemainingBalance {
   let changed = false;
 
   for (const installment of loan.installments || []) {
-    if (!isRecordedPartialMonthlyInstallment(loan, installment)) continue;
+    if (!isRecordedPartialMonthlyInstallment(loan, installment)) {
+      const status = String(installment.status || '').toUpperCase();
+      if (status === 'RENEGOCIADO' || status === 'CANCELADO') continue;
+      const estimated = calculateTotalDue(loan, installment);
+      const adjusted = withPreservedRenewalLateFee(loan, installment, estimated);
+      if (adjusted !== estimated) {
+        lateFeeCents += cents(adjusted.lateFee) - cents(estimated.lateFee);
+        changed = true;
+      }
+      continue;
+    }
     const estimated = calculateTotalDue(loan, installment);
     const recorded = getDisplayedInstallmentDebt(loan, installment).debt;
     principalCents += cents(recorded.principal) - cents(estimated.principal);

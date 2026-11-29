@@ -238,6 +238,8 @@ export interface Installment {
   paidPrincipal: number;
   paidInterest: number;
   paidLateFee: number;
+  /** Data do último recebimento nesta parcela (contrato mensal renovado reaproveita a parcela). */
+  lastPaymentDate?: string | null;
   renewalCount?: number;
   paidDate?: string;
   avApplied?: number;

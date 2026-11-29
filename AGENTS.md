@@ -13,6 +13,9 @@
 1. Consulte `PRODUCT.md`, `DESIGN.md`, `docs/CARTEIRA_CONTINUIDADE.md` e o código atual na `main`. Não trabalhe a partir da memória do chat.
 2. Determine o escopo exato, os testes relacionados e os contratos afetados. Reutilize componentes compartilhados; preserve recursos existentes.
 3. Para interface da Carteira, consulte `.agents/skills/impeccable/SKILL.md` e `.agents/skills/capitalflow-wallet-ux/SKILL.md`. Para ciclo de fatura, limite e novas ferramentas da Carteira, siga `docs/PLANO_CARTEIRA_PARIDADE.md`.
+4. **Isolamento entre agentes:** nunca editar em paralelo na mesma pasta (`main`) quando houver arquivos sujos de outra sessão; para trabalho paralelo, usar `git worktree` em branch própria e fazer merge somente após os gates.
+5. **Compatibilidade banco ↔ frontend:** nunca publicar frontend exigindo parâmetro/RPC novo sem aplicar a migration ou manter o fluxo padrão funcional na assinatura remota atual (ver topo de `docs/CARTEIRA_CONTINUIDADE.md`).
+6. **Padrão no código, não só em texto:** toda correção de padrão visual ou de fluxo (ex.: separação de Contas/Cartões/Fontes, feedback em modais) deve ficar travada em componente compartilhado e teste de arquitetura (`tests/architecture/`).
 
 ## Proteção financeira
 - Não modifique RPCs, Supabase migrations, ledger, regras de fatura, liquidação, pagamento, estorno ou RLS sem pedido explícito.

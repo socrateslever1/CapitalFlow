@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+test('CLAUDE.md e AGENTS.md compartilham uma única fonte de verdade e regras de isolamento', () => {
+  const claude = readFileSync('CLAUDE.md', 'utf8');
+  const agents = readFileSync('AGENTS.md', 'utf8');
+  assert.match(claude, /AGENTS\.md/);
+  assert.match(claude, /git worktree/);
+  assert.match(agents, /git worktree/);
+  assert.match(agents, /Compatibilidade banco ↔ frontend/);
+});
+
+test('docs/CARTEIRA_CONTINUIDADE.md permanece enxuto e lista migrations pendentes no topo', () => {
+  const doc = readFileSync('docs/CARTEIRA_CONTINUIDADE.md', 'utf8');
+  const lineCount = doc.split(/\r?\n/).length;
+  assert.ok(lineCount <= 400, `CARTEIRA_CONTINUIDADE.md deve ficar abaixo de 400 linhas (atual: ${lineCount})`);
+  assert.match(doc, /Estado atual e migrations pendentes no Supabase remoto/);
+});
+
+test('LoanFormFinancialSection separa Contas, Cartões de crédito e Fontes de capital independentes', () => {
+  const src = readFileSync('components/forms/LoanFormFinancialSection.tsx', 'utf8');
+  assert.match(src, /ACCOUNT:\s*'Contas'/);
+  assert.match(src, /CARD:\s*'Cartões de crédito'/);
+  assert.match(src, /SOURCE:\s*'Fontes de capital independentes'/);
+  assert.match(src, /group:\s*groupLabel\[kind\]/);
+  assert.match(src, /rightTone:\s*detail\.tone/);
+});
+
+test('NewAporteModal exibe erro fixo no rodapé, fecha imediatamente após RPC e não envia data de hoje como retroativa', () => {
+  const modal = readFileSync('components/modals/NewAporteModal.tsx', 'utf8');
+  assert.match(modal, /operationDate:\s*operationDate && operationDate !== todayManaus \? operationDate : undefined/);
+  assert.match(modal, /footer=\{\s*<div className="w-full space-y-2">\s*\{err \?/);
+  assert.doesNotMatch(modal, /disabled=\{loading \|\| originState !== 'ready' \|\| Boolean\(validationError\)\}/);
+  assert.doesNotMatch(modal, /await onSuccess\?\.\(\)/);
+});
+
+test('contractsService.addAporte usa 1 única chamada de 9 parâmetros quando não há opções estendidas', () => {
+  const service = readFileSync('services/contracts.service.ts', 'utf8');
+  const advance = service.slice(service.indexOf('async addAporte'), service.indexOf('async markAsBilled'));
+  assert.match(advance, /normalizedDate !== businessDateInManaus\(\)/);
+  assert.match(advance, /usesExtendedOptions\s*\?\s*await supabase\.rpc\('process_wallet_capital_advance_v1',\s*routedParams\)\s*:\s*await supabase\.rpc\('process_wallet_capital_advance_v1',\s*baseParams\)/);
+});

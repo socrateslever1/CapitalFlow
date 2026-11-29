@@ -228,14 +228,15 @@ export const CardInitialBalancesModal: React.FC<CardInitialBalancesModalProps> =
               value={month} onChange={(e) => { changed(); setMonth(e.target.value); }}
               className={field} />
           </label>
-          <label className="text-xs text-slate-300">
-            Situação da fatura
-            <select value={state} className={field}
-              onChange={(e) => { changed(); setState(e.target.value as 'OPEN' | 'CLOSED'); }}>
-              <option value="OPEN">Aberta</option>
-              <option value="CLOSED">Fechada</option>
-            </select>
-          </label>
+          <div className="text-xs text-slate-300">
+            <span className="block">Situação da fatura</span>
+            <div className="cf-seg mt-1" role="group" aria-label="Situação da fatura">
+              {([['OPEN', 'Aberta'], ['CLOSED', 'Fechada']] as const).map(([value, label]) => (
+                <button key={value} type="button" data-active={state === value} aria-pressed={state === value}
+                  onClick={() => { changed(); setState(value); }} className="cf-seg-tab flex-1">{label}</button>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
           <span>{bankAvailableEntered ? 'Disponível informado pelo banco: ' : 'Disponível estimado para compras: '}</span>

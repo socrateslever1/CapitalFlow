@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Landmark, Link2, Loader2, QrCode, Wallet } from 'lucide-react';
+import { CheckCircle2, Landmark, Link2, Loader2, Wallet } from 'lucide-react';
 import type { CapitalSource, UserProfile } from '../../types';
 import { useWalletOwnerDefaults } from '../../features/wallet/hooks/useWalletOwnerDefaults';
 import { PersonalWalletAccount, PersonalWalletCard, personalWalletService } from '../../services/personalWallet.service';
@@ -13,6 +13,9 @@ import { BankAccountDetailsFields } from './BankAccountDetailsFields';
 import { bankDetailsDraft, normalizeBankDetails } from '../../features/wallet/domain/bankAccountDetails';
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { AppIcon } from '../icons/AppIcons';
+import { WalletOptionGlyph } from './WalletAccountLogo';
 
 export interface CreateAccountModalProps {
   capitalSources?: CapitalSource[];
@@ -38,6 +41,14 @@ const PRESET_INSTITUTIONS = [
   'PicPay',
   'Dinheiro Físico / Carteira Manual',
 ];
+const PIX_KEY_OPTIONS = [
+  { value: 'CPF', label: 'CPF' },
+  { value: 'CNPJ', label: 'CNPJ' },
+  { value: 'PHONE', label: 'Celular' },
+  { value: 'EMAIL', label: 'E-mail' },
+  { value: 'RANDOM', label: 'Chave Aleatória' },
+];
+
 const INSTITUTION_OPTIONS = [...new Set([
   ...PRESET_INSTITUTIONS.filter(name => !/dinheiro físico/i.test(name)),
   ...BANK_CATALOG.map(bank => bank.name),
@@ -379,30 +390,29 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className={labelClass}>
+            <div className={labelClass}>
               Instituição / Banco {isPhysicalWallet && <span className="text-slate-500">(opcional)</span>}
-              <select
+              <SelectOptionList
                 disabled={isPhysicalWallet}
+                ariaLabel="Selecionar instituição bancária"
+                placeholder="Selecione seu banco"
                 value={customBank || (bankName && !INSTITUTION_OPTIONS.includes(bankName)) ? '__other__' : bankName}
-                onChange={(event) => {
-                  const value = event.target.value;
+                options={[
+                  ...INSTITUTION_OPTIONS.map(item => ({ value: item, label: item, icon: <BankLogo name={item} size="sm" /> })),
+                  { value: '__other__', label: 'Outro banco ou instituição', icon: <WalletOptionGlyph name="bank" /> },
+                ]}
+                onChange={(value) => {
                   setCustomBank(value === '__other__');
                   handleBankChange(value === '__other__' ? '' : value);
                 }}
-                className={inputClass}
-                aria-label="Selecionar instituição bancária"
-              >
-                <option value="">Selecione seu banco</option>
-                {INSTITUTION_OPTIONS.map(item => <option key={item} value={item}>{item}</option>)}
-                <option value="__other__">Outro banco ou instituição</option>
-              </select>
+              />
               {customBank && !isPhysicalWallet && <input
                 type="text" autoComplete="off" maxLength={120}
                 required value={bankName} onChange={event => handleBankChange(event.target.value)}
                 placeholder="Nome da instituição"
                 aria-label="Nome de outro banco" className={inputClass}/>}
 
-            </label>
+            </div>
 
             <label className={labelClass}>
               Apelido da Conta / Carteira
@@ -417,30 +427,26 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
             </label>
 
             <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-              <label className={`${labelClass} min-w-0`}>
+              <div className={`${labelClass} min-w-0`}>
                 Tipo de Conta
-                <select
+                <SelectOptionList
                   disabled={isPhysicalWallet}
+                  ariaLabel="Tipo de conta"
                   value={accountType}
-                  onChange={(e) => {
-                    const next = e.target.value;
+                  options={isPhysicalWallet
+                    ? [{ value: 'CASH', label: 'Carteira Física (Dinheiro)', icon: <WalletOptionGlyph name="walletGreen" /> }]
+                    : [
+                      { value: 'CHECKING', label: 'Conta Corrente', icon: <WalletOptionGlyph name="bank" /> },
+                      { value: 'PAYMENT', label: 'Conta de Pagamento', icon: <WalletOptionGlyph name="pix" /> },
+                      { value: 'SAVINGS', label: 'Poupança', icon: <WalletOptionGlyph name="goals" /> },
+                      { value: 'INVESTMENT', label: 'Investimento', icon: <WalletOptionGlyph name="growth" /> },
+                    ]}
+                  onChange={(next) => {
                     setAccountType(next);
                     if (next === 'CASH' && !nickname) setNickname('Carteira física');
                   }}
-                  className={inputClass}
-                >
-                  {isPhysicalWallet ? (
-                    <option value="CASH">Carteira Física (Dinheiro)</option>
-                  ) : (
-                    <>
-                      <option value="CHECKING">Conta Corrente</option>
-                      <option value="PAYMENT">Conta de Pagamento</option>
-                      <option value="SAVINGS">Poupança</option>
-                      <option value="INVESTMENT">Investimento</option>
-                    </>
-                  )}
-                </select>
-              </label>
+                />
+              </div>
 
               <label className={`${labelClass} min-w-0`}>
                 Saldo Inicial (R$)
@@ -459,22 +465,17 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
 
             {!isPhysicalWallet ? (
               <>
-                <label className={labelClass}>
-                  <QrCode size={12} className="mr-1 inline text-emerald-400" />
-                  Tipo da Chave PIX
-                  <select
+                <div className={labelClass}>
+                  <span className="mb-1 flex items-center gap-1"><AppIcon name="pix" size={14} />Tipo da Chave PIX</span>
+                  <SelectOptionList
+                    ariaLabel="Tipo da chave PIX"
                     value={pixKeyType}
-                    onChange={(e) => setPixKeyType(e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="">Sem chave PIX</option>
-                    <option value="CPF">CPF</option>
-                    <option value="CNPJ">CNPJ</option>
-                    <option value="PHONE">Celular</option>
-                    <option value="EMAIL">E-mail</option>
-                    <option value="RANDOM">Chave Aleatória</option>
-                  </select>
-                </label>
+                    placeholder="Sem chave PIX"
+                    clearable
+                    options={PIX_KEY_OPTIONS}
+                    onChange={setPixKeyType}
+                  />
+                </div>
 
                 <label className={labelClass}>
                   Chave PIX Padrão (opcional)
@@ -493,12 +494,25 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
               </div>
             )}
 
-            <label className={`${labelClass} sm:col-span-2`}>
+            <div className={`${labelClass} sm:col-span-2`}>
               Vínculo com Fonte de Capital (opcional)
-              <select
+              <SelectOptionList
+                ariaLabel="Vínculo com fonte de capital"
                 value={capitalSourceId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
+                placeholder="Não vincular a uma fonte de empréstimos"
+                clearable
+                options={eligibleCapitalSources.map((source) => {
+                  const linkedAccount = existingAccounts.find(account => account.capital_source_id === source.id);
+                  const isCardOrMixed = ['CARD', 'MISTO'].includes(source.type);
+                  return {
+                    value: source.id,
+                    label: source.name,
+                    subtitle: [isCardOrMixed ? (source.type === 'CARD' ? 'Cartão' : 'Misto') : 'Fonte de capital', linkedAccount ? `vinculada a ${linkedAccount.nickname}` : ''].filter(Boolean).join(' · '),
+                    rightValue: formatMoney(Number(source.balance || 0)),
+                    icon: <BankLogo name={source.name} alternateName={source.name} size="sm" />,
+                  };
+                })}
+                onChange={(nextId) => {
                   setCapitalSourceId(nextId);
                   const chosen = eligibleCapitalSources.find(source => source.id === nextId);
                   if (chosen) {
@@ -506,21 +520,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                     if (!nickname.trim()) setNickname(chosen.name);
                   }
                 }}
-                className={inputClass}
-              >
-                <option value="">Não vincular a uma fonte de empréstimos</option>
-                {eligibleCapitalSources.map((source) => {
-                  const linkedAccount = existingAccounts.find(account => account.capital_source_id === source.id);
-                  const isCardOrMixed = ['CARD', 'MISTO'].includes(source.type);
-                  return (
-                    <option key={source.id} value={source.id}>
-                      {source.name} · Saldo: {formatMoney(Number(source.balance || 0))}
-                      {isCardOrMixed ? ` · ${source.type === 'CARD' ? 'Cartão' : 'Misto'}` : ''}
-                      {linkedAccount ? ` (vinculada a ${linkedAccount.nickname})` : ''}
-                    </option>
-                  );
-                })}
-              </select>
+              />
               <span className="mt-1 block text-[11px] font-normal text-slate-400">
                 Sincroniza automaticamente desembolsos de empréstimos e recebimentos de parcelas com esta conta. Fontes de cartão de crédito ficam separadas por representarem limite, não saldo em conta.
               </span>
@@ -538,7 +538,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                   </button>
                 </div>
               )}
-            </label>
+            </div>
           </div>
 
           {!isPhysicalWallet && <details className="rounded-xl border border-slate-800 bg-slate-950/50" open={thirdPartyAccount}>
@@ -586,11 +586,13 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                     {label}
                   </button>)}
               </div>
-              {mode === 'existing' && <select value={linkedCardId} onChange={event => setLinkedCardId(event.target.value)} className={inputClass} aria-label="Cartão vinculado à conta">
-                {freeCards.map(card => (
-                  <option key={card.id} value={card.id}>{card.nickname}{card.last_four ? ` · •••• ${card.last_four}` : ''}</option>
-                ))}
-              </select>}
+              {mode === 'existing' && <SelectOptionList ariaLabel="Cartão vinculado à conta" value={linkedCardId} onChange={setLinkedCardId}
+                options={freeCards.map(card => ({
+                  value: card.id,
+                  label: card.nickname,
+                  subtitle: card.last_four ? `•••• ${card.last_four}` : undefined,
+                  icon: <BankLogo name={card.institution_key || card.issuer || card.nickname} alternateName={card.nickname} variant="card" size="sm" />,
+                }))} />}
               {mode === 'create' && <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>Nome do cartão
                   <input required maxLength={120} value={newCardNickname} onChange={event => setNewCardNickname(event.target.value)} placeholder="Ex.: Cartão principal" className={inputClass}/>
@@ -607,12 +609,10 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                   </label>
                 </div>
                 <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3 sm:col-span-2 sm:grid-cols-2">
-                  <label className={`${labelClass} min-w-0`}>Bandeira (opcional)
-                    <select value={newCardBrand} onChange={event => setNewCardBrand(event.target.value)} className={inputClass}>
-                      <option value="">Não informada</option>
-                      {['Mastercard', 'Visa', 'Elo', 'American Express', 'Hipercard'].map(brand => <option key={brand} value={brand}>{brand}</option>)}
-                    </select>
-                  </label>
+                  <div className={`${labelClass} min-w-0`}>Bandeira (opcional)
+                    <SelectOptionList ariaLabel="Bandeira do cartão" value={newCardBrand} placeholder="Não informada" clearable onChange={setNewCardBrand}
+                      options={['Mastercard', 'Visa', 'Elo', 'American Express', 'Hipercard'].map(brand => ({ value: brand, label: brand }))} />
+                  </div>
                   <label className={`${labelClass} min-w-0`}>Final (4 díg.)
                     <input inputMode="numeric" maxLength={4} aria-label="Final do cartão (opcional)" value={newCardLastFour} onChange={event => setNewCardLastFour(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="1234" className={inputClass}/>
                   </label>

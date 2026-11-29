@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Carteira inteira no padrão novo',
+    summary: 'As listas e escolhas das janelas da Carteira agora seguem o mesmo visual, com logo de banco e ícones.',
+    items: [
+      { kind: 'MELHORIA', text: 'Criar conta, editar conta, contas a pagar, recorrentes, cartões e importação de extrato sem listas do sistema: seletor padrão com logo de cada banco.' },
+      { kind: 'MELHORIA', text: 'Escolhas de dois valores (despesa ou dívida, pessoa ou empresa, fatura aberta ou fechada) viraram botões lado a lado.' },
+      { kind: 'MELHORIA', text: 'Categoria de cada linha do extrato importado aparece com o ícone da categoria.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Contas com logo do banco nas listas',
     summary: 'O pagamento de fatura e outras janelas da Carteira mostram o logo de cada conta ao escolher a origem ou o destino.',
     items: [

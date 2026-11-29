@@ -11,6 +11,8 @@ import {
 } from '../../../services/personalWallet.service';
 import { formatMoney } from '../../../utils/formatters';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
+import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { WalletCardLogo } from '../../../components/wallet/WalletAccountLogo';
 import { generateUUID } from '../../../utils/generators';
 import { getCardCreditPosition, getSettledInvoiceMonths, resolvePurchaseInvoiceMonth } from '../../../components/wallet/invoiceStatementDomain';
 import { CardOpeningFields, freshCardOpening, validateCardOpening } from './CardOpeningFields';
@@ -575,20 +577,20 @@ export const QuickWalletActionsModal: React.FC<QuickWalletActionsModalProps> = (
               ) : (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="text-xs font-semibold text-slate-300">
-                      Selecione o Cartão
-                      <select
+                    <div className="text-xs font-semibold text-slate-300">
+                      <span className="mb-1 block">Selecione o Cartão</span>
+                      <SelectOptionList
+                        ariaLabel="Selecione o cartão"
                         value={selectedCardId}
-                        onChange={(e) => setSelectedCardId(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm font-bold text-white outline-none focus:border-emerald-500"
-                      >
-                        {activeCards.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.nickname} ({c.issuer || 'Cartão'})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        onChange={setSelectedCardId}
+                        options={activeCards.map((c) => ({
+                          value: c.id,
+                          label: c.nickname,
+                          subtitle: c.issuer || 'Cartão',
+                          icon: <WalletCardLogo card={c} />,
+                        }))}
+                      />
+                    </div>
 
                     <label className="text-xs font-semibold text-slate-300">
                       Limite Total do Cartão (R$)

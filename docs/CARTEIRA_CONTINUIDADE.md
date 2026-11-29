@@ -1,3 +1,9 @@
+## 29/11/2026 — Janelas da Carteira convertidas para o seletor padrão
+
+- 16 arquivos da Carteira sem `<select>` ou rádio nativo (lista no CHANGELOG). `PersonalWalletPage` fica de fora por não ter rota.
+- Testes: `test:quality` verde em cópia limpa só com estas mudanças; falha local de hash em `capital-source-wallet-transfer` é quebra de linha CRLF no Windows (CI verde). Harness de `wallet-statement-confirmation` e guarda de `wallet-native-file-inbox` ajustados ao componente novo.
+- Pendência: contratos (ModalGroups, PaymentManagerModal, RenegotiationModal, AgreementView) e administração/portal ainda com `<select>` nativo. Celular físico não testado.
+
 ## 29/11/2026 — Logo do banco nas listas de seleção de conta
 
 - Componente `WalletAccountLogo` aplicado em PayInvoiceModal, QuickIncomeModal, CapitalSourceTransferModal, AccountMovementModal e CardEditModal. Escolha do restante da fatura passou de rádio nativo para lista com ícones.

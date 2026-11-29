@@ -23,6 +23,9 @@ interface SelectOptionListProps {
   clearable?: boolean;
   emptyHint?: string;
   triggerIcon?: React.ReactNode;
+  /** Mantém a validação nativa do formulário (campo obrigatório) sem usar <select>. */
+  required?: boolean;
+  name?: string;
 }
 
 /**
@@ -39,6 +42,8 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
   clearable = false,
   emptyHint,
   triggerIcon,
+  required = false,
+  name,
 }) => {
   const [open, setOpen] = useState(false);
   const privacyHidden = useFinancialPrivacy();
@@ -66,7 +71,21 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
         triggerRef.current?.focus();
       }
     }}>
-      <div className="flex items-center gap-1.5">
+      <div className="relative flex items-center gap-1.5">
+        {(required || name) && (
+          <input
+            tabIndex={-1}
+            aria-hidden="true"
+            name={name}
+            required={required}
+            disabled={disabled}
+            autoComplete="off"
+            value={value}
+            onChange={() => {}}
+            onFocus={() => triggerRef.current?.focus()}
+            className="pointer-events-none absolute bottom-0 left-4 h-px w-px opacity-0"
+          />
+        )}
         <button
           ref={triggerRef}
           type="button"

@@ -9,6 +9,8 @@ import {derivePayableStatus,summarizePayables} from './payablesDomain';
 import {WalletMetricStrip} from './WalletMetricStrip';
 import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
+import {SelectOptionList} from '../ui/SelectOptionList';
+import {walletOriginOptions} from './WalletAccountLogo';
 type Props={
  payables:PersonalWalletPayable[];accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];
  saving:boolean;onCreate?:()=>void;showCreateButton?:boolean;onPay:(input:{
@@ -140,20 +142,20 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
       </div>
       <div className="space-y-2">
       {splitSources.map((line,index)=>{ const base=parseWalletMoney(line.amount||'0'); const rate=Number(String(line.interestRate||'0').replace(',','.')); const charge=line.kind==='CARD'&&Number.isFinite(rate)?base+base*rate/100:base; return <div key={index} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-        <div className="flex items-center gap-2"><select aria-label={`Tipo da fonte ${index+1}`} value={line.kind} onChange={e=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,kind:e.target.value as 'ACCOUNT'|'CARD',id:'',interestRate:e.target.value==='CARD'?row.interestRate:''}:row))} className="w-28 shrink-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"><option value="ACCOUNT">Conta</option><option value="CARD">Cartão</option></select><select aria-label={`Fonte ${index+1}`} value={line.id} onChange={e=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,id:e.target.value}:row))} className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"><option value="">Escolha a fonte</option>{(line.kind==='ACCOUNT'?accounts:cards.filter(c=>c.status==='ACTIVE')).map(item=><option key={item.id} value={item.id}>{item.nickname}</option>)}</select>{splitSources.length>1&&<button type="button" onClick={()=>setSplitSources(rows=>rows.filter((_,i)=>i!==index))} className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/30" aria-label={`Remover fonte ${index+1}`}>×</button>}</div>
+        <div className="flex items-center gap-2"><div className="cf-seg flex-1" role="group" aria-label={`Tipo da fonte ${index+1}`}>{(['ACCOUNT','CARD'] as const).map(kind=><button key={kind} type="button" data-active={line.kind===kind} aria-pressed={line.kind===kind} onClick={()=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,kind,id:row.kind===kind?row.id:'',interestRate:kind==='CARD'?row.interestRate:''}:row))} className="cf-seg-tab">{kind==='ACCOUNT'?'Conta':'Cartão'}</button>)}</div>{splitSources.length>1&&<button type="button" onClick={()=>setSplitSources(rows=>rows.filter((_,i)=>i!==index))} className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/30" aria-label={`Remover fonte ${index+1}`}>×</button>}</div>
+        <div className="mt-2"><SelectOptionList ariaLabel={`Fonte ${index+1}`} value={line.id} placeholder="Escolha a fonte" onChange={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,id:next}:row))}
+          options={line.kind==='ACCOUNT'?walletOriginOptions({accounts,accountValue:a=>a.id}):walletOriginOptions({accounts:[],cards,accountValue:a=>a.id,cardValue:c=>c.id})}/></div>
         <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-2 sm:grid-cols-2"><label className="min-w-0 text-[11px] text-slate-400">Valor<FinancialCalculatorInput value={line.amount} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,amount:next}:row))} fieldLabel="parte do pagamento" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>{line.kind==='CARD'?<label className="min-w-0 text-[11px] text-slate-400">Juros (%)<FinancialCalculatorInput rate value={line.interestRate} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,interestRate:next}:row))} fieldLabel="juros do cartão" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"/></label>:<div className="self-end rounded-lg border border-slate-800 bg-slate-900 p-2 text-xs text-slate-400">Sem juros</div>}</div>
         {line.kind==='CARD'&&<div className="mt-2 flex items-center justify-between rounded-lg bg-amber-950/30 px-2 py-1.5 text-xs text-amber-200"><span>Total na fatura</span><strong><PrivateMoney value={formatMoney(charge)} /></strong></div>}
       </div>; })}
       </div>
       {splitSources.length<4&&<button type="button" onClick={()=>setSplitSources(rows=>[...rows,{kind:'ACCOUNT',id:'',amount:'',interestRate:''}])} className="w-full rounded-lg border border-dashed border-slate-700 p-2 text-xs font-semibold text-blue-300">+ Adicionar outra conta/cartão</button>}
     </div>}
-    {!splitMode && <label className="block text-xs text-slate-300">Origem do pagamento
-     <select required={(!splitMode || parseWalletMoney(accountAmount || '0') > 0)} value={splitMode ? accountSource : source} onChange={e=>{splitMode ? setAccountSource(e.target.value) : setSource(e.target.value);request.current=generateUUID();}} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white">
-      <option value="">Selecione conta ou cartão</option>
-      <optgroup label="Contas bancárias">{accounts.map(a=><option key={a.id} value={'account:'+a.id}>{a.nickname} · {hideFinancialValues ? 'R$ ••••' : formatMoney(a.balance)}</option>)}</optgroup>
-      {!splitMode && <optgroup label="Cartões de crédito">{cards.filter(c=>c.status==='ACTIVE').map(c=><option key={c.id} value={'card:'+c.id}>{c.nickname} · disponível {hideFinancialValues ? 'R$ ••••' : formatMoney(Math.max(0,Number(c.credit_limit)-Number(c.used_limit)))}</option>)}</optgroup>}
-     </select>
-    </label>}
+    {!splitMode && <div className="block space-y-1 text-xs text-slate-300"><span className="block">Origem do pagamento</span>
+     <SelectOptionList required ariaLabel="Origem do pagamento" value={source} placeholder="Selecione conta ou cartão"
+      onChange={next=>{setSource(next);request.current=generateUUID();}}
+      options={walletOriginOptions({accounts,cards,accountValue:a=>'account:'+a.id,cardValue:c=>'card:'+c.id})}/>
+    </div>}
     {!splitMode && source.startsWith('card:')&&<p className="rounded-lg border border-amber-600/30 bg-amber-950/20 p-3 text-xs text-amber-200">A parte do pagamento será lançada na fatura do cartão. Ela representa crédito, não uma retirada da conta bancária.</p>}
     <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-700 p-3 text-xs text-slate-300"><FileUp size={16}/><span className="flex-1 truncate">{receipt?.name||'Comprovante (opcional)'}</span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={e=>setReceipt(e.target.files?.[0]||null)}/></label>
     {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}

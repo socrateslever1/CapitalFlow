@@ -1,6 +1,6 @@
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarDays, FastForward, Pencil, ReceiptText, Search, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, FastForward, Pencil, ReceiptText, Search, Tag, Trash2, X } from 'lucide-react';
 import type { PersonalWalletExpense, PersonalWalletExpenseInstallment, UpdatePersonalWalletExpense } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
@@ -533,36 +533,23 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
           {onScopedInstallmentDelete && Number(confirmingDelete.installment_count || 1) > 1 && confirmingDeleteInstallment && (
             <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
               <span className="block font-bold text-slate-300">Como deseja excluir este parcelamento?</span>
-              <label className="flex cursor-pointer items-center gap-2 py-1 text-slate-200">
-                <input
-                  type="radio"
-                  name="delete-installment-scope"
-                  checked={deleteScope === 'ONLY_CURRENT'}
-                  onChange={() => setDeleteScope('ONLY_CURRENT')}
-                  className="accent-rose-500"
-                />
-                <span>Apenas esta parcela ({formatInstallmentBadgeLabel(confirmingDelete, confirmingDeleteInstallment)})</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 py-1 text-slate-200">
-                <input
-                  type="radio"
-                  name="delete-installment-scope"
-                  checked={deleteScope === 'CURRENT_AND_NEXT'}
-                  onChange={() => setDeleteScope('CURRENT_AND_NEXT')}
-                  className="accent-rose-500"
-                />
-                <span>Esta e as próximas parcelas</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 py-1 text-slate-200">
-                <input
-                  type="radio"
-                  name="delete-installment-scope"
-                  checked={deleteScope === 'ALL'}
-                  onChange={() => setDeleteScope('ALL')}
-                  className="accent-rose-500"
-                />
-                <span>Todas as parcelas da compra</span>
-              </label>
+              <div role="radiogroup" aria-label="Como deseja excluir este parcelamento" className="grid gap-1.5 pt-1">
+                {([
+                  { scope: 'ONLY_CURRENT', label: `Apenas esta parcela (${formatInstallmentBadgeLabel(confirmingDelete, confirmingDeleteInstallment)})` },
+                  { scope: 'CURRENT_AND_NEXT', label: 'Esta e as próximas parcelas' },
+                  { scope: 'ALL', label: 'Todas as parcelas da compra' },
+                ] as { scope: typeof deleteScope; label: string }[]).map(option => {
+                  const selected = deleteScope === option.scope;
+                  return (
+                    <button key={option.scope} type="button" role="radio" aria-checked={selected} onClick={() => setDeleteScope(option.scope)}
+                      className={`cf-motion-press flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-rose-400 ${selected ? 'border-rose-500/60 bg-rose-500/10 text-white' : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'}`}>
+                      <Trash2 size={14} className={selected ? 'shrink-0 text-rose-300' : 'shrink-0 text-slate-500'} />
+                      <span className="min-w-0 flex-1">{option.label}</span>
+                      {selected && <Check size={15} className="shrink-0 text-rose-300" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
           <div className="flex flex-col gap-2 sm:flex-row-reverse">

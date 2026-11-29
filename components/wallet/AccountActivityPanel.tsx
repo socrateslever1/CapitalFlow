@@ -546,16 +546,22 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
               <input required className={input} type="date" max={localToday()} value={date} onChange={e=>setDate(e.target.value)}/>
             </label>}
             {isMonthlyExpense && <>
-              <label className="text-xs text-slate-300">Tipo
-                <select className={input} value={obligationKind} onChange={e => setObligationKind(e.target.value === 'DEBT' ? 'DEBT' : 'EXPENSE')}>
-                  <option value="EXPENSE">Despesa fixa</option><option value="DEBT">Dívida recorrente</option>
-                </select>
-              </label>
-              <label className="text-xs text-slate-300">Tipo de credor
-                <select className={input} value={creditorType} onChange={e => setCreditorType(e.target.value === 'PERSON' ? 'PERSON' : 'COMPANY')}>
-                  <option value="COMPANY">Empresa</option><option value="PERSON">Pessoa física</option>
-                </select>
-              </label>
+              <div className="space-y-1 text-xs text-slate-300"><span className="block">Tipo</span>
+                <div className="cf-seg" role="group" aria-label="Tipo">
+                  {([['EXPENSE', 'Despesa fixa'], ['DEBT', 'Dívida']] as const).map(([value, label]) => (
+                    <button key={value} type="button" data-active={obligationKind === value} aria-pressed={obligationKind === value}
+                      onClick={() => setObligationKind(value)} className="cf-seg-tab flex-1">{label}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1 text-xs text-slate-300"><span className="block">Tipo de credor</span>
+                <div className="cf-seg" role="group" aria-label="Tipo de credor">
+                  {([['COMPANY', 'Empresa'], ['PERSON', 'Pessoa']] as const).map(([value, label]) => (
+                    <button key={value} type="button" data-active={creditorType === value} aria-pressed={creditorType === value}
+                      onClick={() => setCreditorType(value)} className="cf-seg-tab flex-1">{label}</button>
+                  ))}
+                </div>
+              </div>
               <label className="text-xs text-slate-300 sm:col-span-2">Nome do credor
                 <input required className={input} maxLength={240} value={creditorName} onChange={e => setCreditorName(e.target.value)} />
               </label>

@@ -22,6 +22,8 @@ import { CategoryBreakdownPanel } from './CategoryBreakdownPanel';
 import { elapsedDaysInPeriod, getAccountCategoryBreakdown } from '../../features/wallet/domain/walletCategoryBreakdown';
 import { WalletPixCharge } from './WalletPixCharge';
 import { BankLogo } from './BankLogo';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletOptionGlyph } from './WalletAccountLogo';
 import { BANK_CATALOG } from '../../utils/bankLogoRegistry';
 import { pixKeyTypeLabel } from './walletPresentation';
 import { AccountMovementModal } from './AccountMovementModal';
@@ -564,27 +566,27 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
               </label>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-              <label className={`${labelClass} min-w-0`}>Tipo de conta
-                <select className={inputClass} value={form.account_type} onChange={e => update('account_type', e.target.value)}>
-                  <option value="CHECKING">Conta corrente</option>
-                  <option value="PAYMENT">Conta de pagamento</option>
-                  <option value="SAVINGS">Poupança</option>
-                  <option value="CASH">Carteira física</option>
-                  <option value="INVESTMENT">Investimento</option>
-                </select>
-              </label>
-              <label className={`${labelClass} min-w-0`}>Tipo da chave PIX
-                <select className={inputClass} value={form.pix_key_type} onChange={e => {
-                  update('pix_key_type', e.target.value);
-                }}>
-                  <option value="">Sem PIX</option>
-                  <option value="CPF">CPF</option>
-                  <option value="CNPJ">CNPJ</option>
-                  <option value="EMAIL">E-mail</option>
-                  <option value="PHONE">Telefone</option>
-                  <option value="RANDOM">Aleatória</option>
-                </select>
-              </label>
+              <div className={`${labelClass} min-w-0`}>Tipo de conta
+                <SelectOptionList ariaLabel="Tipo de conta" value={form.account_type} onChange={value => update('account_type', value)}
+                  options={[
+                    { value: 'CHECKING', label: 'Conta corrente', icon: <WalletOptionGlyph name="bank" /> },
+                    { value: 'PAYMENT', label: 'Conta de pagamento', icon: <WalletOptionGlyph name="pix" /> },
+                    { value: 'SAVINGS', label: 'Poupança', icon: <WalletOptionGlyph name="goals" /> },
+                    { value: 'CASH', label: 'Carteira física', icon: <WalletOptionGlyph name="walletGreen" /> },
+                    { value: 'INVESTMENT', label: 'Investimento', icon: <WalletOptionGlyph name="growth" /> },
+                  ]} />
+              </div>
+              <div className={`${labelClass} min-w-0`}>Tipo da chave PIX
+                <SelectOptionList ariaLabel="Tipo da chave PIX" value={form.pix_key_type} placeholder="Sem PIX" clearable
+                  onChange={value => update('pix_key_type', value)}
+                  options={[
+                    { value: 'CPF', label: 'CPF' },
+                    { value: 'CNPJ', label: 'CNPJ' },
+                    { value: 'EMAIL', label: 'E-mail' },
+                    { value: 'PHONE', label: 'Telefone' },
+                    { value: 'RANDOM', label: 'Aleatória' },
+                  ]} />
+              </div>
             </div>
             <label className={labelClass}>Chave PIX
               <input className={inputClass} maxLength={255} value={form.pix_key} onChange={e => update('pix_key', e.target.value)} />
@@ -604,20 +606,21 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
             <label className={`${labelClass} sm:col-span-2`}>Observações
               <textarea className={inputClass} rows={3} maxLength={2000} value={form.notes} onChange={e => update('notes', e.target.value)} />
             </label>
-            <label className={`${labelClass} sm:col-span-2`}>Fonte de capital vinculada (opcional)
-              <select className={inputClass} value={form.capital_source_id} onChange={e => update('capital_source_id', e.target.value)}>
-                <option value="">Nenhuma conta de origem vinculada</option>
-                {eligibleSources.map(source => (
-                  <option key={source.id} value={source.id}>
-                    {source.name} · <PrivateMoney value={formatMoney(Number(source.balance || 0))} />
-                    {Math.round(Number(source.balance || 0) * 100) !== Math.round(Number(account.balance || 0) * 100) ? ' (saldos divergentes)' : ''}
-                  </option>
-                ))}
-              </select>
+            <div className={`${labelClass} sm:col-span-2`}>Fonte de capital vinculada (opcional)
+              <SelectOptionList ariaLabel="Fonte de capital vinculada" value={form.capital_source_id} placeholder="Nenhuma conta de origem vinculada" clearable
+                onChange={value => update('capital_source_id', value)}
+                options={eligibleSources.map(source => ({
+                  value: source.id,
+                  label: source.name,
+                  subtitle: Math.round(Number(source.balance || 0) * 100) !== Math.round(Number(account.balance || 0) * 100) ? 'Saldos divergentes' : 'Mesmo saldo da conta',
+                  rightValue: formatMoney(Number(source.balance || 0)),
+                  rightTone: Math.round(Number(source.balance || 0) * 100) !== Math.round(Number(account.balance || 0) * 100) ? 'rose' as const : 'emerald' as const,
+                  icon: <BankLogo name={source.name} alternateName={source.name} size="sm" />,
+                }))} />
               <span className="text-[11px] font-normal text-slate-400">
                 Apenas fontes disponíveis e com o mesmo saldo (<PrivateMoney value={formatMoney(Number(account.balance || 0))} />) podem ser vinculadas.
               </span>
-            </label>
+            </div>
           </div>
           {form.account_type!=='CASH'&&linkedCards.length>0&&<div className="rounded-xl border border-slate-800 bg-slate-800/30 p-3">
             <p className="text-sm font-semibold text-slate-200">{linkedCards.length>1?'Cartões vinculados a esta conta':'Cartão vinculado a esta conta'}</p>

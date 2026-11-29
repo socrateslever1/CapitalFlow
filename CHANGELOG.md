@@ -1,5 +1,13 @@
 # Changelog
 
+## 29/11/2026 — Janelas da Carteira sem seletores nativos
+
+**Melhoria.** As janelas da Carteira que ainda usavam a lista suspensa nativa do sistema ou bolinhas de rádio passaram para o seletor padrão do CapitalFlow (`SelectOptionList`) ou para botões segmentados (`cf-seg`), com logo do banco em contas e cartões.
+- Convertidas: criar conta (instituição com logos, tipo, PIX, fonte de capital, cartão vinculado, bandeira), detalhes da conta, contas a pagar (painel e página), despesas e receitas recorrentes, saldos iniciais do cartão, exclusão de parcelas no extrato da fatura, cadastro de cartão (conta vinculada e bandeira), importação e leitor de extrato (modo e categoria por linha, com ícone da categoria), arquivo recebido no celular, ações rápidas e atividade da conta.
+- `SelectOptionList` ganhou `required`/`name` opcionais (campo oculto mantém a validação nativa do formulário). Novo `walletOriginOptions` padroniza a lista "conta ou cartão" com grupos e logos.
+- `pages/PersonalWalletPage.tsx` não foi alterada: não é usada por nenhuma rota.
+- Somente visual: valores enviados, RPCs, migrations e regras financeiras inalterados. Testes de harness ajustados para acionar o seletor novo pelo nome (mesma verificação). `npm run test:quality` passou numa cópia limpa da `main` só com estas mudanças (fixtures SQL com LF, como no CI). Conferido no navegador local; celular físico não testado. Rollback: `git revert` do commit.
+
 ## 29/11/2026 — Listas de contas com logo do banco no padrão novo
 
 **Melhoria.** O pagamento de fatura e outras janelas da Carteira passam a mostrar o logo da instituição em cada conta das listas de seleção, como já acontecia no lançamento rápido.

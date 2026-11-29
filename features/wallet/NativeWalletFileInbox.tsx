@@ -6,6 +6,8 @@ import { consumeIncomingWalletFile, hasIncomingWalletFile, suggestWalletDestinat
   type WalletDestination } from './walletFileInboxBridge';
 import type { PersonalWalletAccount, PersonalWalletCard } from '../../services/personalWallet.service';
 import { getCardCreditPosition } from '../../components/wallet/invoiceStatementDomain';
+import { SelectOptionList } from '../../components/ui/SelectOptionList';
+import { WalletAccountLogo, WalletCardLogo } from '../../components/wallet/WalletAccountLogo';
 
 const FlatStatementReader = React.lazy(() => import('../../components/wallet/FlatSmartStatementReader')
   .then(module => ({ default: module.FlatSmartStatementReader })));
@@ -72,21 +74,24 @@ const WalletFileReview: React.FC<{ file: File; onClose: () => void }> = ({ file,
           {!suggested && <p className="mb-3 text-xs leading-relaxed text-amber-200">
             O arquivo não identifica uma conta ou cartão de forma inequívoca. Selecione o destino correto.
           </p>}
-          <label className="block text-xs font-medium text-slate-300">Tipo de documento
-            <select value={kind} onChange={event => {
-              setKind(event.target.value as 'CARD' | 'ACCOUNT'); setSelection('');
-            }} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-white">
-              <option value="CARD">Fatura de cartão de crédito</option>
-              <option value="ACCOUNT">Extrato de conta bancária</option>
-            </select>
-          </label>
-          <label className="mt-3 block text-xs font-medium text-slate-300">Conta ou cartão de destino
-            <select value={selection} onChange={event => setSelection(event.target.value)}
-              className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-white">
-              <option value="">Selecione para conferir</option>
-              {available.map(item => <option key={item.id} value={item.id}>{item.nickname}</option>)}
-            </select>
-          </label>
+          <div className="block text-xs font-medium text-slate-300">Tipo de documento
+            <div className="cf-seg mt-1" role="group" aria-label="Tipo de documento">
+              {([['CARD', 'Fatura de cartão'], ['ACCOUNT', 'Extrato de conta']] as const).map(([value, label]) => (
+                <button key={value} type="button" data-active={kind === value} aria-pressed={kind === value}
+                  onClick={() => { setKind(value); setSelection(''); }} className="cf-seg-tab flex-1">{label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-3 block text-xs font-medium text-slate-300">Conta ou cartão de destino
+            <div className="mt-1"><SelectOptionList ariaLabel="Conta ou cartão de destino" value={selection} placeholder="Selecione para conferir" onChange={setSelection}
+              options={available.map(item => ({
+                value: item.id,
+                label: item.nickname,
+                icon: kind === 'CARD'
+                  ? <WalletCardLogo card={item as PersonalWalletCard} accounts={data.accounts} />
+                  : <WalletAccountLogo account={item as PersonalWalletAccount} />,
+              }))} /></div>
+          </div>
           <button type="button" disabled={!selected} onClick={() => setReaderOpen(true)}
             className="mt-4 min-h-11 w-full rounded-lg bg-blue-600 px-4 text-sm font-semibold disabled:opacity-40">
             Ler documento e conferir lançamentos

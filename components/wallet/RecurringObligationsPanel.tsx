@@ -8,6 +8,8 @@ import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {PrivateMoney} from '../../contexts/FinancialPrivacyContext';
 import {businessDateInManaus} from '../../utils/businessDate';
 import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
+import {SelectOptionList} from '../ui/SelectOptionList';
+import {walletOriginOptions} from './WalletAccountLogo';
 
 type Props={accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];items:WalletRecurringObligation[];onSaved:()=>Promise<void>;showCreateButton?:boolean;createRequest?:number};
 const field='mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white';
@@ -51,8 +53,8 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
    footer={<button type="submit" form="recurring-obligation-form" disabled={busy} className={modalPrimaryActionClass}><Check size={16}/>{busy?'Salvando...':'Salvar recorrência'}</button>}>
    <form id="recurring-obligation-form" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
     <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-     <label className="min-w-0 text-xs">Tipo<select className={field} value={form.kind} onChange={e=>update('kind',e.target.value)}><option value="EXPENSE">Despesa fixa</option><option value="DEBT">Dívida recorrente</option></select></label>
-     <label className="min-w-0 text-xs">Credor<select className={field} value={form.creditor_type} onChange={e=>update('creditor_type',e.target.value)}><option value="PERSON">Pessoa física</option><option value="COMPANY">Empresa</option></select></label>
+     <div className="min-w-0 space-y-1 text-xs"><span className="block">Tipo</span><div className="cf-seg" role="group" aria-label="Tipo">{([['EXPENSE','Despesa fixa'],['DEBT','Dívida']] as const).map(([value,label])=><button key={value} type="button" data-active={form.kind===value} aria-pressed={form.kind===value} onClick={()=>update('kind',value)} className="cf-seg-tab flex-1">{label}</button>)}</div></div>
+     <div className="min-w-0 space-y-1 text-xs"><span className="block">Credor</span><div className="cf-seg" role="group" aria-label="Credor">{([['PERSON','Pessoa'],['COMPANY','Empresa']] as const).map(([value,label])=><button key={value} type="button" data-active={form.creditor_type===value} aria-pressed={form.creditor_type===value} onClick={()=>update('creditor_type',value)} className="cf-seg-tab flex-1">{label}</button>)}</div></div>
     </div>
     <label className="text-xs">Descrição<input className={field} required maxLength={240} placeholder="Aluguel, internet, energia" value={form.description} onChange={e=>update('description',e.target.value)}/></label>
     <label className="text-xs">Nome do credor<input className={field} required maxLength={240} value={form.creditor_name} onChange={e=>update('creditor_name',e.target.value)}/></label>
@@ -61,7 +63,7 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
      <label className="min-w-0 text-xs">Valor mensal (R$)<FinancialCalculatorInput className={field} required centsEntry value={form.amount} onChange={e=>update('amount',e.target.value)}/></label>
      <label className="min-w-0 text-xs">Vencimento (dia)<input className={field} required type="number" min="1" max="31" aria-label="Dia de vencimento" value={form.due_day} onChange={e=>update('due_day',e.target.value)}/></label>
     </div>
-    <label className="text-xs sm:col-span-2">Origem do pagamento<select className={field} required value={form.origin} onChange={e=>update('origin',e.target.value)}><option value="">Selecione</option><optgroup label="Conta bancária">{accounts.map(a=><option key={a.id} value={'ACCOUNT:'+a.id}>{a.nickname}</option>)}</optgroup><optgroup label="Cartão">{cards.filter(c=>c.status==='ACTIVE').map(c=><option key={c.id} value={'CARD:'+c.id}>{c.nickname}</option>)}</optgroup></select></label>
+    <div className="space-y-1 text-xs sm:col-span-2"><span className="block">Origem do pagamento</span><SelectOptionList required ariaLabel="Origem do pagamento" value={form.origin} placeholder="Selecione" onChange={value=>update('origin',value)} options={walletOriginOptions({accounts,cards,accountValue:a=>'ACCOUNT:'+a.id,cardValue:c=>'CARD:'+c.id})}/></div>
     {error&&<p role="alert" className="text-xs text-rose-300 sm:col-span-2">{error}</p>}
    </form>
   </Modal>}

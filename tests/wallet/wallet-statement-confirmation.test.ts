@@ -152,8 +152,10 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
         .props.onChange({ target: { value: month } }); render();
     },
     setMode(mode: string) {
-      find(node => node.type === 'select' && ['NEW', 'INCLUDED', 'DOCUMENT'].includes(node.props.value))
-        .props.onChange({ target: { value: mode } }); render();
+      // Seletor padronizado (SelectOptionList) no lugar do <select> nativo.
+      find(node => ['Modo de lançamento', 'Como registrar na Carteira'].includes(node.props?.ariaLabel)
+        && ['NEW', 'INCLUDED', 'DOCUMENT', 'REVIEW'].includes(node.props.value))
+        .props.onChange(mode); render();
     },
   };
 }

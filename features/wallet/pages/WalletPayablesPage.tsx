@@ -15,6 +15,8 @@ import { formatMoney } from '../../../utils/formatters';
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { buildWalletTimeline } from '../domain/walletTimeline';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
+import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { walletOriginOptions } from '../../../components/wallet/WalletAccountLogo';
 import { useWalletDraft } from '../hooks/useWalletDraft';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import { buildWalletInvoiceCommitments, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel } from '../domain/walletMonthView';
@@ -246,11 +248,13 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           <label className="space-y-1 text-xs text-slate-300">Credor
             <input required value={form.creditor_name} onChange={e => setForm(v => ({ ...v, creditor_name: e.target.value }))}
               className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white" /></label>
-          <label className="space-y-1 text-xs text-slate-300">Tipo de credor
-            <select value={form.creditor_type} onChange={e => setForm(v => ({ ...v, creditor_type: e.target.value as 'COMPANY' | 'PERSON' }))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">
-              <option value="COMPANY">Pessoa jurídica</option><option value="PERSON">Pessoa física</option>
-            </select></label>
+          <div className="space-y-1 text-xs text-slate-300">Tipo de credor
+            <div className="cf-seg" role="group" aria-label="Tipo de credor">
+              {([['COMPANY', 'Pessoa jurídica'], ['PERSON', 'Pessoa física']] as const).map(([value, label]) => (
+                <button key={value} type="button" data-active={form.creditor_type === value} aria-pressed={form.creditor_type === value}
+                  onClick={() => setForm(v => ({ ...v, creditor_type: value }))} className="cf-seg-tab flex-1">{label}</button>
+              ))}
+            </div></div>
           <CategoryPickerField value={form.category} onChange={category => setForm(v => ({ ...v, category }))} className="sm:col-span-2" />
           <div className="grid grid-cols-2 gap-3 sm:col-span-2">
             <label className="min-w-0 space-y-1 text-xs text-slate-300">Valor (R$)
@@ -262,13 +266,10 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
               <input type="date" value={form.due_date} onChange={e => setForm(v => ({ ...v, due_date: e.target.value }))}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white" /></label>
           </div>
-          <label className="space-y-1 text-xs text-slate-300">Origem do pagamento
-            <select value={form.origin} onChange={e => setForm(v => ({ ...v, origin: e.target.value }))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">
-              <option value="">A definir</option>
-              {data.accounts.map(account => <option value={'ACCOUNT:' + account.id} key={account.id}>Conta · {account.nickname}</option>)}
-              {data.cards.map(card => <option value={'CARD:' + card.id} key={card.id}>Cartão · {card.nickname}</option>)}
-            </select></label>
+          <div className="space-y-1 text-xs text-slate-300">Origem do pagamento
+            <SelectOptionList ariaLabel="Origem do pagamento" value={form.origin} placeholder="A definir" clearable
+              onChange={value => setForm(v => ({ ...v, origin: value }))}
+              options={walletOriginOptions({ accounts: data.accounts, cards: data.cards, accountValue: account => 'ACCOUNT:' + account.id, cardValue: card => 'CARD:' + card.id, cardFilter: () => true })} /></div>
         </form>
       </Modal>}
     </div>}

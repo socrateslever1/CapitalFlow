@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletOptionGlyph } from './WalletAccountLogo';
+import { CategoryGaugeIcon } from './CategoryGaugeIcon';
 import { parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { CardInvoiceSummaryPreview } from './CardInvoiceSummaryPreview';
 import { issuerMatchesBank, type CardInvoiceSummary } from '../../utils/cardInvoiceSummary';
@@ -355,20 +358,21 @@ export const WalletStatementImport: React.FC<Props> = ({
           {/* Configuração de Destino do Cartão */}
           {kind === 'CARD' && (
             <div className="grid gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 sm:grid-cols-2">
-              <label className="text-xs text-slate-300 font-medium">
-                Como registrar na Carteira
-                <select
+              <div className="text-xs text-slate-300 font-medium">
+                <span className="mb-1 block">Como registrar na Carteira</span>
+                <SelectOptionList
                   disabled={busy}
+                  ariaLabel="Como registrar na Carteira"
                   value={mode}
-                  onChange={(event) => setMode(event.target.value as typeof mode)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
-                >
-                  <option value="REVIEW" disabled>Escolha como esta fatura afeta o saldo</option>
-                  <option value="NEW">Novos gastos — somar ao limite usado da fatura</option>
-                  <option value="INCLUDED">Já incluídos na situação inicial da fatura</option>
-                  <option value="DOCUMENT">Somente conferência — não alterar limites/saldos</option>
-                </select>
-              </label>
+                  placeholder="Escolha como esta fatura afeta o saldo"
+                  onChange={(next) => setMode(next as typeof mode)}
+                  options={[
+                    { value: 'NEW', label: 'Novos gastos', subtitle: 'Somar ao limite usado da fatura', icon: <WalletOptionGlyph name="expense" /> },
+                    { value: 'INCLUDED', label: 'Já incluídos', subtitle: 'Fazem parte da situação inicial da fatura', icon: <WalletOptionGlyph name="paid" /> },
+                    { value: 'DOCUMENT', label: 'Somente conferência', subtitle: 'Não altera limites nem saldos', icon: <WalletOptionGlyph name="details" /> },
+                  ]}
+                />
+              </div>
 
               <label className="text-xs text-slate-300 font-medium">
                 Mês de vencimento da fatura
@@ -596,18 +600,15 @@ export const WalletStatementImport: React.FC<Props> = ({
                       {/* Categoria */}
                       <div className="sm:col-span-3 flex items-center gap-2">
                         <span className="text-[10px] text-slate-400 shrink-0">Categoria:</span>
-                        <select
-                          disabled={busy}
-                          className="w-full min-w-0 sm:max-w-64 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
-                          value={row.category}
-                          onChange={(e) => revise(i, { category: e.target.value })}
-                        >
-                          {[...categories, ...extraCategories].map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="w-full min-w-0 sm:max-w-64">
+                          <SelectOptionList
+                            disabled={busy}
+                            ariaLabel="Categoria"
+                            value={row.category}
+                            onChange={(next) => revise(i, { category: next })}
+                            options={[...new Set([...categories, ...extraCategories])].map((c) => ({ value: c, label: c, icon: <CategoryGaugeIcon category={c} size={26} /> }))}
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>

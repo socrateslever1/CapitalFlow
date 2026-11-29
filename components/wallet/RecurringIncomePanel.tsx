@@ -9,6 +9,8 @@ import {formatWalletMoneyInput,parseWalletMoney} from '../../features/wallet/uti
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import {WalletMetricStrip} from './WalletMetricStrip';
 import {CategoryPickerField} from './CategoryIconPicker';
+import {SelectOptionList} from '../ui/SelectOptionList';
+import {walletOriginOptions} from './WalletAccountLogo';
 import {businessDateInManaus} from '../../utils/businessDate';
 type Props={accounts:PersonalWalletAccount[];incomes:WalletRecurringIncome[];receivedIds:Set<string>;onSaved:()=>Promise<void>;showCreateButton?:boolean};
 const field='mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white';
@@ -56,7 +58,7 @@ export const RecurringIncomePanel:React.FC<Props>=({accounts,incomes,receivedIds
        <label className="min-w-0 text-xs text-slate-300">Valor mensal<input required inputMode="decimal" type="text" placeholder="Ex.: 1.250,50" value={form.amount} onChange={e=>{const next=resolveLiveBrazilianCentsChange(e.currentTarget.value,form.amount,(e.nativeEvent as InputEvent).inputType);if(next)update('amount',next.value);}} onBlur={e=>{try{update('amount',formatWalletMoneyInput(e.target.value));}catch{}}} className={field}/></label>
        <label className="min-w-0 text-xs text-slate-300">Dia do mês<input required type="number" min="1" max="31" aria-label="Dia de recebimento" value={form.receipt_day} onChange={e=>update('receipt_day',e.target.value)} className={field}/></label>
      </div>
-     <label className="text-xs text-slate-300 sm:col-span-2">Conta de destino<select required value={form.destination_account_id} onChange={e=>update('destination_account_id',e.target.value)} className={field}><option value="">Selecione</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.nickname}</option>)}</select></label>
+     <div className="space-y-1 text-xs text-slate-300 sm:col-span-2"><span className="block">Conta de destino</span><SelectOptionList required ariaLabel="Conta de destino" value={form.destination_account_id} placeholder="Selecione" onChange={value=>update('destination_account_id',value)} options={walletOriginOptions({accounts,accountValue:a=>a.id})}/></div>
      <p className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2"><CalendarDays size={15}/> O saldo será creditado somente ao tocar em Receber. O mesmo mês não é lançado duas vezes.</p>
      {error&&<p role="alert" className="text-xs text-rose-300 sm:col-span-2">{error}</p>}
    </form>

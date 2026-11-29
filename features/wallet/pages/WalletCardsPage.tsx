@@ -36,6 +36,8 @@ import type { InstallmentDeleteScope } from '../../../components/wallet/CardInvo
 import type { InvoiceRemainderAction } from '../../../components/wallet/PayInvoiceModal';
 import { CardVaultModal } from '../../../components/wallet/CardVaultModal';
 import { WalletBankCombobox } from '../../../components/wallet/WalletBankCombobox';
+import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { walletOriginOptions } from '../../../components/wallet/WalletAccountLogo';
 import { getCardAvailablePresentation, formatCardAvailableOrigin, getInvoiceAdditionsSinceReferenceCents } from '../domain/cardAvailablePresentation';
 import { resolveCardInvoiceFactsView } from '../domain/cardInvoiceFactsView';
 import { CategoryBreakdownPanel } from '../../../components/wallet/CategoryBreakdownPanel';
@@ -1256,11 +1258,9 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 </button>;
               })}
             </div>
-            {cardForm.account_id && cardForm.account_id !== '__create__' && <select name="wallet-card-linked-account" aria-label="Conta vinculada"
-              value={cardForm.account_id} onChange={e => { requestId.current = generateUUID(); setCardForm(v => ({ ...v, account_id: e.target.value })); }}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">
-              {data.accounts.map(account => <option key={account.id} value={account.id}>{account.nickname}</option>)}
-            </select>}
+            {cardForm.account_id && cardForm.account_id !== '__create__' && <SelectOptionList name="wallet-card-linked-account" ariaLabel="Conta vinculada"
+              value={cardForm.account_id} onChange={next => { requestId.current = generateUUID(); setCardForm(v => ({ ...v, account_id: next })); }}
+              options={walletOriginOptions({ accounts: data.accounts, accountValue: account => account.id })} />}
             {cardForm.account_id === '__create__' && <label className="block space-y-1 text-xs text-slate-300">Nome da nova conta
               <input type="text" required maxLength={120}
                 value={newLinkedAccountNickname} onChange={e => { requestId.current = generateUUID(); setNewLinkedAccountNickname(e.target.value); }}
@@ -1283,12 +1283,11 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
               Mais informações (opcional): bandeira e titular
             </summary>
             <div className="grid gap-3 border-t border-slate-800 p-3 sm:grid-cols-2">
-              <label className="space-y-1 text-xs text-slate-300">Bandeira
-                <select name="wallet-card-brand" autoComplete="off" value={cardForm.brand} onChange={e => { requestId.current = generateUUID(); setCardForm(v => ({ ...v, brand: e.target.value })); }}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">
-                  {['Mastercard', 'Visa', 'Elo', 'American Express', 'Hipercard'].map(brand => <option key={brand} value={brand}>{brand}</option>)}
-                </select>
-              </label>
+              <div className="space-y-1 text-xs text-slate-300">Bandeira
+                <SelectOptionList name="wallet-card-brand" ariaLabel="Bandeira" value={cardForm.brand}
+                  onChange={next => { requestId.current = generateUUID(); setCardForm(v => ({ ...v, brand: next })); }}
+                  options={['Mastercard', 'Visa', 'Elo', 'American Express', 'Hipercard'].map(brand => ({ value: brand, label: brand }))} />
+              </div>
               <label className="flex items-center gap-2 text-xs text-slate-200 sm:col-span-2">
                 <input type="checkbox" checked={thirdPartyCard} className="h-4 w-4 accent-blue-600"
                   onChange={e => { setThirdPartyCard(e.target.checked); requestId.current = generateUUID(); }} />Cartão de outra pessoa

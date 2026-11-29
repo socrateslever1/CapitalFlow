@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletOptionGlyph } from './WalletAccountLogo';
+import { CategoryGaugeIcon } from './CategoryGaugeIcon';
 import { parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { CardInvoiceSummaryPreview } from './CardInvoiceSummaryPreview';
 import { getInvoiceCycleDates, type CardCycleSource } from './invoiceStatementDomain';
@@ -406,19 +409,20 @@ export const FlatSmartStatementReader: React.FC<Props> = ({
             <summary className="cursor-pointer font-medium text-slate-400 hover:text-slate-200">
               Opções avançadas de registro
             </summary>
-            <label className="mt-2 block text-xs text-slate-300 font-medium">
-              Modo de lançamento
-              <select
+            <div className="mt-2 block text-xs text-slate-300 font-medium">
+              <span className="mb-1 block">Modo de lançamento</span>
+              <SelectOptionList
                 disabled={busy}
+                ariaLabel="Modo de lançamento"
                 value={mode}
-                onChange={(event) => setMode(event.target.value as typeof mode)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
-              >
-                <option value="NEW">Lançar compras na fatura (padrão)</option>
-                <option value="INCLUDED">Detalhar fatura inicial já registrada</option>
-                <option value="DOCUMENT">Somente conferência — não alterar fatura</option>
-              </select>
-            </label>
+                onChange={(next) => setMode(next as typeof mode)}
+                options={[
+                  { value: 'NEW', label: 'Lançar compras na fatura', subtitle: 'Padrão', icon: <WalletOptionGlyph name="expense" /> },
+                  { value: 'INCLUDED', label: 'Detalhar fatura inicial', subtitle: 'Fatura já registrada', icon: <WalletOptionGlyph name="paid" /> },
+                  { value: 'DOCUMENT', label: 'Somente conferência', subtitle: 'Não altera a fatura', icon: <WalletOptionGlyph name="details" /> },
+                ]}
+              />
+            </div>
           </details>
         </div>
       )}
@@ -683,18 +687,15 @@ export const FlatSmartStatementReader: React.FC<Props> = ({
 
                   <div className="sm:col-span-3 flex items-center gap-2">
                     <span className="text-[10px] text-slate-400 shrink-0">Categoria:</span>
-                    <select
-                      disabled={busy}
-                      className="w-full min-w-0 sm:max-w-64 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
-                      value={row.category}
-                      onChange={(e) => revise(index, { category: e.target.value })}
-                    >
-                      {[...categories, ...extraCategories].map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-full min-w-0 sm:max-w-64">
+                      <SelectOptionList
+                        disabled={busy}
+                        ariaLabel="Categoria"
+                        value={row.category}
+                        onChange={(next) => revise(index, { category: next })}
+                        options={[...new Set([...categories, ...extraCategories])].map((c) => ({ value: c, label: c, icon: <CategoryGaugeIcon category={c} size={26} /> }))}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

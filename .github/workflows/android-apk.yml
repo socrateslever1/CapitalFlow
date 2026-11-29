@@ -131,6 +131,8 @@ jobs:
           node -e "const fs=require('node:fs'); const p='android/app/src/main/assets/capacitor.plugins.json'; console.log('Native plugins:',fs.readFileSync(p,'utf8'));"
           # Verify Capacitor includes the native App plugin that handles hardware back.
           node -e "const plugins=require('./android/app/src/main/assets/capacitor.plugins.json'); if(!Array.isArray(plugins)||!plugins.some(p=>p.pkg==='@capacitor/app')) { console.error('Capacitor App plugin not registered on Android'); process.exit(1); }"
+          # Avisos de vencimento agendados no celular dependem deste plugin.
+          node -e "const plugins=require('./android/app/src/main/assets/capacitor.plugins.json'); if(!Array.isArray(plugins)||!plugins.some(p=>p.pkg==='@capacitor/local-notifications')) { console.error('Capacitor LocalNotifications plugin not registered on Android'); process.exit(1); }"
           test -s android/app/src/main/assets/public/index.html
           test -s android/app/src/main/assets/public/manifest.json
       - name: Install native Android navigation and system-bar policy

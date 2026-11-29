@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Avisos de vencimento no celular',
+    summary: 'O app Android agenda avisos de faturas e contratos, mesmo sem abrir o app no dia.',
+    items: [
+      { kind: 'NOVIDADE', text: 'No app Android, avisos às 8h quando a fatura vai fechar ou vencer e quando contratos vencem ou estão em atraso, sem mostrar valores nem nomes de clientes.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Multa e mora no contrato renovado',
     summary: 'Contratos mensais renovados e em atraso voltam a mostrar multa e mora.',
     items: [

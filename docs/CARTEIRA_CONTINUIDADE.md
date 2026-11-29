@@ -1,3 +1,7 @@
+## 29/11/2026 — Avisos de vencimento no APK
+
+- Web Push não chega no WebView do APK; agenda local com `@capacitor/local-notifications` (canal "Avisos de vencimento", `allowWhileIdle`). Agenda pura em `features/notifications/domain/nativeReminderPlan.ts` (fora de `domain/` pela regra de arquitetura). Workflow falha se o plugin não for registrado. Pendente: validar no celular após o novo APK; push em tempo real exigiria Firebase.
+
 ## 29/11/2026 — Multa e mora no mensal renovado
 
 - `domain/finance/displayedBalance.ts`: saldo salvo só quando o último pagamento é no vencimento atual ou depois; antes disso, estimativa com `max(estimativa, late_fee_accrued)` (regra do servidor). Mapeado `last_payment_date`. Revisão independente reprovou a 1ª versão (multa guardada na renovação); corrigido e coberto por teste.

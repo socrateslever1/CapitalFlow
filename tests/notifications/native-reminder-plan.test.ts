@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildNativeReminderPlan, reminderId } from '../../features/notifications/domain/nativeReminderPlan';
+
+// Dados fictícios (repositório público).
+const card = (id: string, extra: Record<string, unknown> = {}) =>
+  ({ id, nickname: 'Cartão ' + id, closing_day: 3, due_day: 10, status: 'ACTIVE', push_reminders: true, ...extra }) as any;
+const loan = (id: string, dueDate: string, status = 'PENDING', instStatus = 'PENDING') =>
+  ({ id, status, installments: [{ id: id + '-1', dueDate, status: instStatus, principalRemaining: 100, interestRemaining: 10, lateFeeAccrued: 0, amount: 110 }] }) as any;
+
+test('agenda fechamento e vencimento na véspera e no dia, às 8h, dentro de 30 dias', () => {
+  const plan = buildNativeReminderPlan({
+    today: '2026-11-29', cards: [card('a')],
+    invoiceDues: [{ cardId: 'a', dueDate: '2026-12-10' }],
+    loans: [],
+  });
+  const titles = plan.map(item => item.at + ' ' + item.title);
+  assert.ok(titles.includes('2026-12-02T08:00 Fatura vai fechar'));
+  assert.ok(titles.includes('2026-12-03T08:00 Fatura fecha hoje'));
+  assert.ok(titles.includes('2026-12-09T08:00 Fatura vai vencer'));
+  assert.ok(titles.includes('2026-12-10T08:00 Fatura vence hoje'));
+  assert.ok(plan.every(item => item.at >= '2026-11-29' && item.at <= '2026-12-29T08:00'));
+  assert.ok(plan.every(item => !/R\$/.test(item.body)), 'sem valores na tela de bloqueio');
+});
+
+test('respeita o aviso desligado no cartão e ignora cartão cancelado', () => {
+  const plan = buildNativeReminderPlan({
+    today: '2026-11-29', cards: [card('off', { push_reminders: false }), card('x', { status: 'CANCELED' })],
+    invoiceDues: [{ cardId: 'off', dueDate: '2026-12-10' }, { cardId: 'x', dueDate: '2026-12-10' }], loans: [],
+  });
+  assert.deepEqual(plan, []);
+});
+
+test('contratos: só a quantidade por dia, sem nome; quitados e arquivados ficam de fora; atrasados viram um aviso na manhã seguinte', () => {
+  const plan = buildNativeReminderPlan({
+    today: '2026-11-29', cards: [], invoiceDues: [],
+    loans: [loan('1', '2026-12-05'), loan('2', '2026-12-05'), loan('3', '2026-12-07'),
+      loan('4', '2026-12-05', 'PAID'), loan('5', '2026-12-05', 'ARCHIVED'), loan('6', '2026-11-20')],
+  });
+  assert.deepEqual(plan.map(item => [item.at, item.title, item.body]), [
+    ['2026-11-30T08:00', 'Contrato em atraso', '1 contrato está em atraso. Abra o CapitalFlow para cobrar.'],
+    ['2026-12-05T08:00', 'Contratos vencem hoje', '2 contratos vencem hoje. Abra o CapitalFlow para cobrar.'],
+    ['2026-12-07T08:00', 'Contrato vence hoje', '1 contrato vence hoje. Abra o CapitalFlow para cobrar.'],
+  ]);
+});
+
+test('identificador estável, positivo e de 32 bits', () => {
+  assert.equal(reminderId('due:a:2026-12-10:0'), reminderId('due:a:2026-12-10:0'));
+  assert.notEqual(reminderId('due:a:2026-12-10:0'), reminderId('due:a:2026-12-10:-1'));
+  for (const key of ['a', 'b', 'loans:2026-12-05']) {
+    const id = reminderId(key);
+    assert.ok(Number.isInteger(id) && id > 0 && id <= 2 ** 31 - 1);
+  }
+});

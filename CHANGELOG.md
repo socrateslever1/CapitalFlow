@@ -1,5 +1,12 @@
 # Changelog
 
+## 29/11/2026 — Avisos de vencimento no APK
+
+**Novidade (Android).** O APK só tinha o canal "Atalhos de lançamento": os avisos do app usam push de navegador, que o Android não entrega dentro do aplicativo. Agora o próprio celular agenda os avisos com `@capacitor/local-notifications` 8.3.1, num canal novo "Avisos de vencimento": fatura que fecha e que vence (véspera e dia, 8h, respeitando o aviso ligado em cada cartão), contratos que vencem no dia e contratos em atraso (manhã seguinte). Sem valores e sem nome de cliente na tela de bloqueio. A agenda é refeita ao abrir o app e quando contratos ou Carteira mudam; acorda o aparelho em repouso. O workflow do APK passa a falhar se o plugin não for registrado. No navegador nada muda.
+- **Arquivos:** `features/notifications/domain/nativeReminderPlan.ts`, `services/nativeReminders.service.ts`, `hooks/useNativeReminders.ts`, `App.tsx`, `.github/workflows/android-apk.yml`.
+- **Testes:** `tests/notifications/native-reminder-plan.test.ts` em `test:bank-notifications`; lint, test:quality, test:android-workflow, test:native-apk-update e build passaram numa cópia limpa da main. Revisão independente: aprovado com ressalvas (aviso em repouso, verificação do plugin no workflow, atrasados), corrigidas. Não validado em celular físico; o aviso só aparece depois de instalar o novo APK e permitir notificações.
+- **Limite:** sem Firebase, a agenda só é atualizada quando o app abre; avisos em tempo real (ex.: cadastro novo de cliente) continuam só no navegador.
+
 ## 29/11/2026 — Multa e mora voltam a aparecer no contrato mensal renovado
 
 **Correção (exibição; sem migração ou RPC).** No mensal renovado a mesma parcela é reaproveitada e os valores pagos acumulam ciclos anteriores; `isRecordedPartialMonthlyInstallment` tratava esses pagamentos como recebimento parcial do atraso atual e mostrava o saldo salvo, sem multa nem mora. Agora `last_payment_date` é lido (`lastPaymentDate`) e, quando o último pagamento é anterior ao vencimento atual, a tela usa o cálculo pelo vencimento, mantendo a multa guardada na renovação quando ela for maior — a mesma regra do servidor (`prepare_installment_for_online_payment`). O caso de recebimento parcial depois do vencimento continua com o saldo salvo.

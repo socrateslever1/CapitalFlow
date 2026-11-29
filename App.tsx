@@ -33,6 +33,7 @@ import { useWalletPreload } from './hooks/useWalletPreload';
 import { usePlatformAccess } from './hooks/usePlatformAccess';
 import { useMasterTools } from './hooks/useMasterTools';
 import { useNetworkSync } from './hooks/useNetworkSync';
+import { useNativeReminders } from './hooks/useNativeReminders';
 
 const DashboardContainer = lazy(() => import('./containers/DashboardContainer').then(({ DashboardContainer }) => ({ default: DashboardContainer })));
 const ClientsContainer = lazy(() => import('./containers/ClientsContainer').then(({ ClientsContainer }) => ({ default: ClientsContainer })));
@@ -357,6 +358,7 @@ useEffect(() => {
 }, [location.pathname, activeTab, goBackPage]);
 
 useNetworkSync(activeUser, isPublicView);
+useNativeReminders(activeUser, loans, isPublicView);
 
 const effectiveSelectedStaffId =
   activeUser && (activeUser.accessLevel === 'OPERATOR' || (activeUser as any).accessLevel === 2) ? activeUser.id : selectedStaffId;

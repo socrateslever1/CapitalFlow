@@ -1,6 +1,7 @@
 import { addCollectionDaysUTC, addDaysUTC, adjustToCollectionDayUTC, normalizeCollectionDaysMode, parseDateOnlyUTC, toISODateOnlyUTC } from '../../utils/dateHelpers';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Wallet, CalendarX, Clock, CreditCard, Landmark, CalendarDays, ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { AppIcon } from '../icons/AppIcons';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { BankLogo } from '../wallet/BankLogo';
 import { CapitalSource, LoanBillingModality } from '../../types';
@@ -244,24 +245,27 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <h3 className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.14em] text-purple-400"><Wallet className="h-3.5 w-3.5" /> Condições</h3>
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-100"><AppIcon name="calendar" size={22} /> Condições</h3>
       <div className="space-y-3">
 
-        <div className="grid grid-cols-6 gap-1 rounded-lg border border-slate-800/80 bg-slate-950/45 p-1">
-          {[
-            { value: 'MONTHLY', label: 'Mensal', active: formData.billingCycle === 'MONTHLY', mobileSpan: 'col-span-2' },
-            { value: 'BIWEEKLY', label: 'Quinzenal', active: formData.billingCycle === 'BIWEEKLY', mobileSpan: 'col-span-2' },
-            { value: 'WEEKLY', label: 'Semanal', active: formData.billingCycle === 'WEEKLY', mobileSpan: 'col-span-2' },
-            { value: 'INSTALLMENT_FIXED', label: 'Parcelado', active: isInstallmentFixed, mobileSpan: 'col-span-3' },
-            { value: 'DAILY_FREE', label: 'Diário', active: isDailyModality, mobileSpan: 'col-span-3' },
-          ].map(({ value, label, active, mobileSpan }) => (
+        {/* Modalidade no padrão das abas da Carteira (ícones próprios, texto normal). */}
+        <div role="group" aria-label="Modalidade de cobrança" className="grid grid-cols-6 gap-0.5 rounded-xl border border-slate-800 bg-slate-900/70 p-0.5">
+          {([
+            { value: 'MONTHLY', label: 'Mensal', icon: 'calendar', active: formData.billingCycle === 'MONTHLY', mobileSpan: 'col-span-2' },
+            { value: 'BIWEEKLY', label: 'Quinzenal', icon: 'clock', active: formData.billingCycle === 'BIWEEKLY', mobileSpan: 'col-span-2' },
+            { value: 'WEEKLY', label: 'Semanal', icon: 'trend', active: formData.billingCycle === 'WEEKLY', mobileSpan: 'col-span-2' },
+            { value: 'INSTALLMENT_FIXED', label: 'Parcelado', icon: 'contracts', active: isInstallmentFixed, mobileSpan: 'col-span-3' },
+            { value: 'DAILY_FREE', label: 'Diário', icon: 'gauge', active: isDailyModality, mobileSpan: 'col-span-3' },
+          ] as const).map(({ value, label, icon, active, mobileSpan }) => (
             <button
               key={value}
               type="button"
               aria-pressed={active}
+              data-active={active}
               onClick={() => selectBillingCycle(value as LoanBillingModality)}
-              className={`${mobileSpan} flex h-9 min-h-0 min-w-0 items-center justify-center rounded-md border px-2 text-[9px] font-black uppercase tracking-wide whitespace-nowrap transition-all ${active ? 'border-purple-400/50 bg-purple-500/15 text-white ring-1 ring-purple-400/10' : 'border-transparent text-slate-500 hover:border-slate-800 hover:bg-slate-900/70 hover:text-slate-200'}`}
+              className={`cf-seg-tab group ${mobileSpan}`}
             >
+              <span data-cf-icon-active={active} className={`inline-flex ${active ? '' : 'cf-icon-interactive'}`}><AppIcon name={icon} size={20} muted={!active} /></span>
               {label}
             </button>
           ))}
@@ -302,7 +306,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         {isDailyModality && (
           <div className="space-y-4 animate-in slide-in-from-top-2">
             <div className="space-y-2">
-              <label className="text-[9px] text-purple-400 font-black uppercase ml-2">Tipo de Diária</label>
+              <label className="text-xs text-purple-400 font-medium ml-2">Tipo de diária</label>
               <div className="relative group">
                 <select
                   value={formData.billingCycle || ''}
@@ -327,7 +331,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
             {formData.billingCycle === 'DAILY_FIXED_TERM' && (
               <div className="space-y-1 animate-in fade-in">
-                <label className="text-[9px] text-slate-500 font-black uppercase ml-2 flex items-center gap-1"><Clock size={10} /> Prazo Total (Dias)</label>
+                <label className="text-xs text-slate-300 font-medium ml-2 flex items-center gap-1"><AppIcon name="clock" size={16} /> Prazo total (dias)</label>
                 <input
                   type="number"
                   min="1"
@@ -344,8 +348,8 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         {supportsCollectionDays && (
           <div className="space-y-2 rounded-lg border border-slate-800/80 bg-slate-950/40 p-2.5">
             <div className="flex items-center gap-1.5 px-0.5">
-              <CalendarX size={13} className="text-purple-400" />
-              <p className="text-[9px] font-black tracking-wide text-slate-300">Receber em</p>
+              <AppIcon name="calendar" size={18} />
+              <p className="text-xs font-medium text-slate-300">Receber em</p>
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               {[
@@ -435,9 +439,9 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
         {!isInstallmentFixed && <LoanTotalPreview formData={formData} setFormData={setFormData} />}
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 items-end gap-3 sm:gap-4">
           <div className="min-w-0 space-y-1">
-            <label className="text-[9px] text-slate-500 font-black uppercase ml-2">Data Empréstimo</label>
+            <label className="flex min-h-5 items-center gap-1.5 ml-2 text-xs text-slate-300 font-medium">Data do empréstimo</label>
             <input
               required
               type="date"
@@ -461,7 +465,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             />
           </div>
           <div className="min-w-0 space-y-1">
-            <label className="text-[9px] text-blue-400 font-black uppercase ml-2 flex items-center gap-1"><CalendarDays size={10} /> Vencimento (1º)</label>
+            <label className="flex min-h-5 items-center gap-1.5 ml-2 text-xs text-blue-400 font-medium"><AppIcon name="calendar" size={15} /> Vencimento (1º)</label>
             <input
               required
               type="date"
@@ -475,17 +479,17 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <div className="space-y-1">
-            <label className="text-[9px] text-slate-500 font-black uppercase ml-2">Multa (%)</label>
+            <label className="text-xs text-slate-300 font-medium ml-2">Multa (%)</label>
             <FinancialCalculatorInput rate type="text" step="0.1" value={formData.finePercent || ''} onChange={e => setFormData({ ...formData, finePercent: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white text-sm outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
           </div>
           <div className="space-y-1">
-            <label className="text-[9px] text-slate-500 font-black uppercase ml-2">Mora Diária (%)</label>
+            <label className="text-xs text-slate-300 font-medium ml-2">Mora diária (%)</label>
             <FinancialCalculatorInput rate type="text" step="0.1" value={formData.dailyInterestPercent || ''} onChange={e => setFormData({ ...formData, dailyInterestPercent: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white text-sm outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
           </div>
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3"><label className="text-[9px] text-slate-500 font-black uppercase ml-2">Fonte de capital</label>{MULTI_SOURCE_CREATION_ENABLED && !isEditing && <button type="button" onClick={() => setFormData((current: any) => ({ ...current, fundingAllocations: [...(current.fundingAllocations || []), { sourceId: sources.find((source) => source.id !== current.sourceId)?.id || sources[0]?.id || '', amount: '' }] }))} className="flex items-center gap-1 rounded-md border border-purple-500/30 px-2 py-1.5 text-[9px] font-black uppercase text-purple-300"><Plus size={12} /> Adicionar fonte</button>}</div>
+          <div className="flex items-center justify-between gap-3"><label className="text-xs text-slate-300 font-medium ml-2">Fonte de capital</label>{MULTI_SOURCE_CREATION_ENABLED && !isEditing && <button type="button" onClick={() => setFormData((current: any) => ({ ...current, fundingAllocations: [...(current.fundingAllocations || []), { sourceId: sources.find((source) => source.id !== current.sourceId)?.id || sources[0]?.id || '', amount: '' }] }))} className="flex items-center gap-1 rounded-md border border-purple-500/30 px-2 py-1.5 text-xs font-medium text-purple-300"><Plus size={12} /> Adicionar fonte</button>}</div>
           <div className="space-y-2">
             {fundingAllocations.map((allocation: any, index: number) => <div key={`${allocation.sourceId}-${index}`} className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
@@ -493,7 +497,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                   ariaLabel={`Fonte de capital ${index + 1}`}
                   value={allocation.sourceId || ''}
                   placeholder="Selecione a fonte"
-                  triggerIcon={<Landmark size={16} className="shrink-0 text-blue-300" />}
+                  triggerIcon={<AppIcon name="bank" size={20} className="shrink-0" />}
                   options={sources.map((source) => {
                     const isCard = source.type === 'CARD' || source.type === 'MISTO';
                     const linked = cardCreditBySource[source.id];
@@ -519,7 +523,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                       subtitle: detail.label,
                       rightValue: detail.value,
                       icon: source.type === 'CASH' || source.type === 'CAIXA' || source.type === 'Caixa'
-                        ? <Wallet size={19} className="shrink-0 text-amber-300" />
+                        ? <AppIcon name="wallet" size={22} className="shrink-0" />
                         : <BankLogo
                             name={linkedIdentity?.institution || source.name}
                             alternateName={linkedIdentity?.nickname || source.name}
@@ -629,12 +633,12 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
         {isInstallmentFixed && (
           <div className="space-y-2 rounded-lg border border-slate-800/80 bg-slate-950/45 p-3">
-            <p className="text-[9px] font-black uppercase text-slate-500">Forma de lançamento</p>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900/80 p-1">
-              {[
-                { value: 'CREDIT_CARD', label: 'Cartão de crédito', icon: CreditCard },
-                { value: 'BANK_ACCOUNT_DEBIT', label: 'Débito em conta', icon: Landmark },
-              ].map(({ value, label, icon: Icon }) => {
+            <p className="text-xs font-medium text-slate-300">Forma de lançamento</p>
+            <div className="cf-seg">
+              {([
+                { value: 'CREDIT_CARD', label: 'Cartão de crédito', icon: 'payments' },
+                { value: 'BANK_ACCOUNT_DEBIT', label: 'Débito em conta', icon: 'bank' },
+              ] as const).map(({ value, label, icon }) => {
                 const selected = fundingPaymentMethod === value;
                 const disabled = value === 'BANK_ACCOUNT_DEBIT' && selectedSource?.type === 'CARD';
                 return (
@@ -655,9 +659,10 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                         fundingOperatorAbsorbsInterest: current.interestFreeInstallment === true ? true : false,
                       }),
                     }))}
-                    className={`flex min-h-10 items-center justify-center gap-2 rounded-md border px-2 text-[9px] font-black transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${selected ? 'border-blue-400/50 bg-blue-500/15 text-white' : 'border-transparent text-slate-500 hover:text-slate-200'}`}
+                    data-active={selected}
+                  className="cf-seg-tab disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Icon size={14} /> {label}
+                    <AppIcon name={icon} size={20} muted={!selected} /> {label}
                   </button>
                 );
               })}
@@ -669,7 +674,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             </p>
             {fundingPaymentMethod === 'CREDIT_CARD' && (
               <div className="space-y-2 border-t border-slate-800/70 pt-2">
-                <p className="text-[9px] font-black uppercase text-slate-500">Parcelamento da compra no cartão (origem)</p>
+                <p className="text-xs font-medium text-slate-300">Parcelamento da compra no cartão (origem)</p>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900/80 p-1">
                   {[
                     { value: 'SINGLE', label: 'À vista (1x)' },
@@ -697,7 +702,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                 </div>
                 {(formData.cardOriginInstallmentMode || 'SINGLE') === 'INSTALLMENTS' && (
                   <div>
-                    <label className="ml-1 text-[9px] font-black uppercase text-slate-500">Parcelas na fatura do cartão</label>
+                    <label className="ml-1 text-xs font-medium text-slate-300">Parcelas na fatura do cartão</label>
                     <input
                       type="number"
                       min="2"
@@ -717,14 +722,14 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           <div className="rounded-lg border border-emerald-500/20 bg-emerald-950/10 p-3 space-y-3">
             <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] sm:grid-cols-2 gap-3">
               <div>
-                <label className="ml-1 text-[9px] font-black uppercase text-slate-500">Número de parcelas</label>
+                <label className="ml-1 text-xs font-medium text-slate-300">Número de parcelas</label>
                 <input type="number" min="1" value={formData.fundingInstallmentsCount || ''} onChange={e => setFormData((current: any) => {
                   const mode = (current.fundingCalculationMode || 'TOTAL') as FundingCalculationMode;
                   return synchronizeFundingValues(current, mode, getFundingSourceValue(current, mode), { fundingInstallmentsCount: e.target.value });
                 })} className={strongInputClass} />
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-                <p className="text-[8px] font-black uppercase text-slate-500">Valor por parcela</p>
+                <p className="text-xs font-medium text-slate-300">Valor por parcela</p>
                 <p className="mt-1 text-sm font-black text-emerald-300">{formatMoney(fixedInstallmentDisplay.customerInstallment)}</p>
               </div>
             </div>
@@ -738,10 +743,10 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                   })} className={`flex-1 rounded-md py-2 text-[9px] font-black ${formData.fundingCalculationMode === mode ? 'bg-slate-700 text-white' : 'text-slate-500'}`}>{mode === 'TOTAL' ? 'Valor final' : mode === 'INSTALLMENT' ? 'Parcela' : 'Taxa mensal'}</button>)}
                 </div>
                 {formData.fundingCalculationMode === 'RATE'
-                  ? <div><label className="ml-1 text-[9px] font-black uppercase text-slate-500">Taxa do cartão (% a.m.)</label><FinancialCalculatorInput rate type="text" min="0" step="0.01" value={formData.fundingMonthlyRate || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'RATE', value)); }} centsEntry className={strongInputClass} /></div>
+                  ? <div><label className="ml-1 text-xs font-medium text-slate-300">Taxa do cartão (% a.m.)</label><FinancialCalculatorInput rate type="text" min="0" step="0.01" value={formData.fundingMonthlyRate || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'RATE', value)); }} centsEntry className={strongInputClass} /></div>
                   : formData.fundingCalculationMode === 'INSTALLMENT'
-                    ? <div><label className="ml-1 text-[9px] font-black uppercase text-slate-500">Valor da parcela do cartão</label><FinancialCalculatorInput type="text" min="0.01" step="0.01" value={formData.fundingInstallmentValue || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'INSTALLMENT', value)); }} centsEntry className={strongInputClass} /></div>
-                    : <div><label className="ml-1 text-[9px] font-black uppercase text-slate-500">Total cobrado pelo cartão</label><FinancialCalculatorInput type="text" min="0" step="0.01" value={formData.fundingTotalPayable || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'TOTAL', value)); }} centsEntry className={strongInputClass} /></div>}
+                    ? <div><label className="ml-1 text-xs font-medium text-slate-300">Valor da parcela do cartão</label><FinancialCalculatorInput type="text" min="0.01" step="0.01" value={formData.fundingInstallmentValue || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'INSTALLMENT', value)); }} centsEntry className={strongInputClass} /></div>
+                    : <div><label className="ml-1 text-xs font-medium text-slate-300">Total cobrado pelo cartão</label><FinancialCalculatorInput type="text" min="0" step="0.01" value={formData.fundingTotalPayable || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'TOTAL', value)); }} centsEntry className={strongInputClass} /></div>}
               </div>
             )}
             <div className="flex items-center justify-between border-t border-slate-800/70 pt-2 text-[9px]">
@@ -757,24 +762,24 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             <div className="absolute bottom-0 left-0 w-32 h-32 bg-purple-500/5 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="flex items-center gap-2.5 text-rose-400 border-b border-slate-900 pb-3">
-              {fundingPaymentMethod === 'BANK_ACCOUNT_DEBIT' ? <Landmark size={18} className="text-blue-400" /> : <CreditCard size={18} className="text-rose-500" />}
-              <span className="text-xs font-black uppercase tracking-widest text-slate-200">Condições do parcelamento</span>
+              <AppIcon name={fundingPaymentMethod === 'BANK_ACCOUNT_DEBIT' ? 'bank' : 'payments'} size={22} />
+              <span className="text-sm font-semibold text-slate-100">Condições do parcelamento</span>
             </div>
 
             {isInstallmentFixed ? (
               <div className="space-y-5">
                 {fundingPaymentMethod === 'CREDIT_CARD' && (
                   <>
-                    <div className="grid grid-cols-3 bg-slate-900/80 p-1 rounded-lg border border-slate-800/60">
+                    <div className="cf-seg">
                       {(['TOTAL', 'INSTALLMENT', 'RATE'] as FundingCalculationMode[]).map((mode) => <button key={mode} type="button" onClick={() => setFormData((current: any) => {
                         const currentMode = (current.fundingCalculationMode || 'TOTAL') as FundingCalculationMode;
                         const synchronized = synchronizeFundingValues(current, currentMode, getFundingSourceValue(current, currentMode));
                         return { ...synchronized, fundingCalculationMode: mode };
-                      })} className={`py-2.5 rounded-lg text-[9px] font-black uppercase tracking-wide transition-all duration-200 ${formData.fundingCalculationMode === mode ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-md shadow-rose-950/50' : 'text-slate-400 hover:text-slate-200'}`}>{mode === 'TOTAL' ? 'Valor final' : mode === 'INSTALLMENT' ? 'Parcela' : 'Taxa mensal'}</button>)}
+                      })} data-active={formData.fundingCalculationMode === mode} className="cf-seg-tab">{mode === 'TOTAL' ? 'Valor final' : mode === 'INSTALLMENT' ? 'Parcela' : 'Taxa mensal'}</button>)}
                     </div>
 
                     <div className="space-y-1.5 rounded-lg border border-slate-800/80 bg-slate-900/45 p-2.5">
-                      <p className="text-[9px] font-black uppercase tracking-wide text-slate-400">Ajuste dos juros do cartão no empréstimo</p>
+                      <p className="text-xs font-medium text-slate-400">Ajuste dos juros do cartão no empréstimo</p>
                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                         <button
                           type="button"
@@ -782,7 +787,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                           onClick={() => setFormData((current: any) => ({ ...current, fundingOperatorAbsorbsInterest: false }))}
                           className={`flex flex-col items-start rounded-md border px-3 py-2 text-left transition-all ${!formData.fundingOperatorAbsorbsInterest ? 'border-rose-500/50 bg-rose-500/15 text-white' : 'border-slate-800 bg-slate-950/50 text-slate-400 hover:text-slate-200'}`}
                         >
-                          <span className="text-[9px] font-black uppercase">Repassar juros do cartão ao cliente</span>
+                          <span className="text-xs font-medium">Repassar juros do cartão ao cliente</span>
                           <span className="mt-0.5 text-[8px] leading-tight text-slate-300">Sua margem (%) incide sobre a parcela já com a taxa do cartão.</span>
                         </button>
                         <button
@@ -791,7 +796,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                           onClick={() => setFormData((current: any) => ({ ...current, fundingOperatorAbsorbsInterest: true }))}
                           className={`flex flex-col items-start rounded-md border px-3 py-2 text-left transition-all ${formData.fundingOperatorAbsorbsInterest === true ? 'border-purple-500/50 bg-purple-500/15 text-white' : 'border-slate-800 bg-slate-950/50 text-slate-400 hover:text-slate-200'}`}
                         >
-                          <span className="text-[9px] font-black uppercase">Absorver juros do cartão no lucro</span>
+                          <span className="text-xs font-medium">Absorver juros do cartão no lucro</span>
                           <span className="mt-0.5 text-[8px] leading-tight text-slate-300">Sua margem (%) incide apenas sobre o principal emprestado.</span>
                         </button>
                       </div>
@@ -799,14 +804,14 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                   </>
                 )}
                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                  <div><label className="text-[9px] text-slate-500 font-black uppercase ml-2">Quantidade de parcelas</label><input type="number" min="1" value={formData.fundingInstallmentsCount || ''} onChange={e => setFormData((current: any) => {
+                  <div><label className="text-xs text-slate-300 font-medium ml-2">Quantidade de parcelas</label><input type="number" min="1" value={formData.fundingInstallmentsCount || ''} onChange={e => setFormData((current: any) => {
                     const mode = (current.fundingCalculationMode || 'TOTAL') as FundingCalculationMode;
                     return synchronizeFundingValues(current, mode, getFundingSourceValue(current, mode), { fundingInstallmentsCount: e.target.value });
                   })} className={strongInputClass} /></div>
-                  {fundingPaymentMethod === 'CREDIT_CARD' && (formData.fundingCalculationMode === 'RATE' ? <div><label className="text-[9px] text-slate-500 font-black uppercase ml-2">Taxa do cartão (% a.m.)</label><FinancialCalculatorInput rate type="text" step="0.01" value={formData.fundingMonthlyRate || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'RATE', value)); }} centsEntry className={strongInputClass} /></div> : formData.fundingCalculationMode === 'INSTALLMENT' ? <div><label className="text-[9px] text-slate-500 font-black uppercase ml-2">Valor da parcela do cartão</label><FinancialCalculatorInput type="text" min="0.01" step="0.01" value={formData.fundingInstallmentValue || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'INSTALLMENT', value)); }} centsEntry className={strongInputClass} /></div> : <div><label className="text-[9px] text-slate-500 font-black uppercase ml-2">Total cobrado pelo cartão</label><FinancialCalculatorInput type="text" step="0.01" value={formData.fundingTotalPayable || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'TOTAL', value)); }} centsEntry className={strongInputClass} /></div>)}
-                  <div><label className="text-[9px] text-slate-500 font-black uppercase ml-2">Juros do cliente (%)</label><FinancialCalculatorInput rate type="text" min="0" step="0.01" value={formData.customerMarginPercent || ''} onChange={e => setFormData({ ...formData, customerMarginPercent: cleanNumberStr(e.target.value) })} centsEntry className={strongInputClass} /></div>
+                  {fundingPaymentMethod === 'CREDIT_CARD' && (formData.fundingCalculationMode === 'RATE' ? <div><label className="text-xs text-slate-300 font-medium ml-2">Taxa do cartão (% a.m.)</label><FinancialCalculatorInput rate type="text" step="0.01" value={formData.fundingMonthlyRate || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'RATE', value)); }} centsEntry className={strongInputClass} /></div> : formData.fundingCalculationMode === 'INSTALLMENT' ? <div><label className="text-xs text-slate-300 font-medium ml-2">Valor da parcela do cartão</label><FinancialCalculatorInput type="text" min="0.01" step="0.01" value={formData.fundingInstallmentValue || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'INSTALLMENT', value)); }} centsEntry className={strongInputClass} /></div> : <div><label className="text-xs text-slate-300 font-medium ml-2">Total cobrado pelo cartão</label><FinancialCalculatorInput type="text" step="0.01" value={formData.fundingTotalPayable || ''} onChange={e => { const value = cleanNumberStr(e.target.value); setFormData((current: any) => synchronizeFundingValues(current, 'TOTAL', value)); }} centsEntry className={strongInputClass} /></div>)}
+                  <div><label className="text-xs text-slate-300 font-medium ml-2">Juros do cliente (%)</label><FinancialCalculatorInput rate type="text" min="0" step="0.01" value={formData.customerMarginPercent || ''} onChange={e => setFormData({ ...formData, customerMarginPercent: cleanNumberStr(e.target.value) })} centsEntry className={strongInputClass} /></div>
                   <div>
-                    <label className="text-[9px] text-emerald-400 font-black uppercase ml-2">Definir parcela do cliente (R$)</label>
+                    <label className="text-xs text-emerald-400 font-medium ml-2">Definir parcela do cliente (R$)</label>
                     <FinancialCalculatorInput
                       type="text"
                       placeholder="Ex.: 150,00"
@@ -836,11 +841,11 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                   <div className="rounded-lg bg-slate-900/70 border border-slate-800 p-3"><p className="text-[9px] uppercase font-black text-slate-500">{fundingPaymentMethod === 'CREDIT_CARD' ? 'Parcela do cartão' : 'Débito base'}</p><p className="font-black text-white mt-1 tabular-nums">{formatMoney(fixedInstallmentDisplay.bankInstallment)}</p></div>
                   <div className="grid grid-cols-2 rounded-lg border border-slate-800 bg-slate-900/70 p-3">
                     <div className="min-w-0 pr-3">
-                      <p className="text-[9px] font-black uppercase text-slate-500">Parcela cliente</p>
+                      <p className="text-xs font-medium text-slate-300">Parcela cliente</p>
                       <p className="mt-1 font-black text-emerald-400 tabular-nums">{formatMoney(fixedInstallmentDisplay.customerInstallment)}</p>
                     </div>
                     <div className="min-w-0 border-l border-slate-800 pl-3">
-                      <p className="text-[9px] font-black uppercase text-slate-500">Total cliente</p>
+                      <p className="text-xs font-medium text-slate-300">Total cliente</p>
                       <p className="mt-1 font-black text-white tabular-nums">{formatMoney(fixedInstallmentDisplay.customerTotal)}</p>
                     </div>
                   </div>

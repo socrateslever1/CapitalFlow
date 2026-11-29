@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Formulário de contrato renovado',
+    summary: 'Modalidade, forma de lançamento e juros com ícones próprios e texto mais legível.',
+    items: [
+      { kind: 'MELHORIA', text: 'Novo contrato e Ajustar contrato: escolha de modalidade, cartão ou débito e juros em % ou R$ no mesmo padrão das abas da Carteira, com ícones próprios.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Aporte na edição do contrato',
     summary: 'Ao aumentar o capital em Ajustar Contrato, escolha a origem e some o custo do cartão.',
     items: [

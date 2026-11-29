@@ -1,5 +1,10 @@
 # Changelog
 
+## 29/11/2026 — Formulário de contrato no padrão do app
+
+**Melhoria (só interface).** `components/forms/LoanFormFinancialSection.tsx` e `.preview.tsx`: modalidade (Mensal, Quinzenal, Semanal, Parcelado, Diário), forma de lançamento (cartão ou débito), modo de cálculo do cartão e juros em % ou R$ usam o seletor padrão `cf-seg-tab` com ícones próprios; títulos "Condições" e "Condições do parcelamento" e ícones de prazo, vencimento, recebimento e fonte de capital trocados de ícones genéricos para os próprios; rótulos em letra miúda e caixa alta passam a texto normal legível. A melhoria anterior (0a65863) tinha sido desfeita pela reversão dd3a00a e usava ícones genéricos. Nenhuma regra de cálculo alterada.
+- **Testes:** lint, test:quality, test:i18n, test:ui-copy, test:wallet-visual-next e build passaram; conferido no app local (Ajustar contrato). Não validado em celular físico.
+
 ## 29/11/2026 — Ajustar contrato: aumento de capital vira aporte com origem e custo do cartão
 
 **Correção.** Na janela "Ajustar Contrato", quando o capital aumenta, a diferença já era registrada como aporte, mas pela RPC antiga (`process_contract_capital_edit_v1`), que debitava a fonte do contrato e ignorava o custo do cartão. Agora a janela mostra a origem do aporte (contas e cartões da Carteira e fontes independentes, mesma lista do Novo Aporte) e, no cartão, custo, taxa e total cobrado (`LoanFundingCostFields`). Ao salvar, `contractsService.saveLoan` chama `addAporte` (`process_wallet_capital_advance_v1`, sem alteração): o contrato recebe o valor do aporte e o cartão a compra com o custo (ex.: 500 no contrato, 500 + taxa no cartão). Redução de capital segue pela RPC antiga. O botão Novo Aporte do contrato permanece como atalho.

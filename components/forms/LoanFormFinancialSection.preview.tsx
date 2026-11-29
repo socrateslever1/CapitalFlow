@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AppIcon } from '../icons/AppIcons';
 import { formatMoney, cleanNumberStr, parseCurrency } from '../../utils/formatters';
 import { FinancialCalculatorInput } from './FinancialCalculatorInput';
 
@@ -40,8 +41,8 @@ export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: an
     <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[9px] font-black uppercase tracking-widest text-emerald-400">Valor previsto com juros</p>
-          <p className="mt-1 text-[9px] font-bold uppercase text-slate-500">Juros previstos: {formatMoney(interestValue)}</p>
+          <p className="text-xs font-semibold text-emerald-300">Valor previsto com juros</p>
+          <p className="mt-1 text-xs text-slate-400">Juros previstos: {formatMoney(interestValue)}</p>
         </div>
         <strong className="text-lg font-black tabular-nums text-white">{formatMoney(preview.total)}</strong>
       </div>
@@ -52,15 +53,15 @@ export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: an
           <span className="text-slate-300">Lucro líquido previsto: <strong className={netProfit < 0 ? 'text-rose-300' : 'text-emerald-300'}>{formatMoney(netProfit)}</strong></span>
         </div>
       )}
-      <div className="flex bg-slate-950/70 p-1 rounded-lg border border-slate-800/80">
-        <button type="button" onClick={() => switchMode('RATE')} className={`flex-1 py-2 rounded-md text-[9px] font-black uppercase transition-all ${mode === 'RATE' ? 'bg-blue-600 text-white' : 'text-slate-500 hover:text-white'}`}>Juros em %</button>
-        <button type="button" onClick={() => switchMode('VALUE')} className={`flex-1 py-2 rounded-md text-[9px] font-black uppercase transition-all ${mode === 'VALUE' ? 'bg-blue-600 text-white' : 'text-slate-500 hover:text-white'}`}>Juros em R$</button>
+      <div className="cf-seg">
+        <button type="button" onClick={() => switchMode('RATE')} data-active={mode === 'RATE'} className="cf-seg-tab"><AppIcon name="percent" size={18} muted={mode !== 'RATE'} /> Juros em %</button>
+        <button type="button" onClick={() => switchMode('VALUE')} data-active={mode === 'VALUE'} className="cf-seg-tab"><AppIcon name="banknote" size={18} muted={mode !== 'VALUE'} /> Juros em R$</button>
       </div>
 
       {mode === 'VALUE' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end animate-in fade-in duration-200">
           <div>
-            <label className="text-[9px] font-black uppercase tracking-widest text-slate-500 ml-1">Valor dos juros</label>
+            <label className="ml-1 text-xs font-medium text-slate-300">Valor dos juros</label>
             <div className="mt-1 flex items-center gap-2 h-12 rounded-lg bg-slate-950/70 border border-slate-800/80 px-4">
               <span className="text-slate-500 font-black">R$</span>
               <FinancialCalculatorInput
@@ -74,7 +75,7 @@ export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: an
             </div>
           </div>
           <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
-            <p className="text-[9px] font-black uppercase tracking-widest text-blue-400">Taxa equivalente</p>
+            <p className="text-xs font-semibold text-blue-300">Taxa equivalente</p>
             <p className="mt-1 text-lg font-black text-white tabular-nums">{preview.rate.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%</p>
           </div>
         </div>

@@ -1,3 +1,7 @@
+## 29/11/2026 — Formulário de contrato no padrão do app
+
+- Reaplicada a padronização visual que a reversão `dd3a00a` tinha desfeito, agora com ícones próprios (`AppIcon`) e o seletor `cf-seg-tab`, sem ícones genéricos. Só interface; regras de cálculo, aporte e fonte preservadas. `LoanFormClientSection.tsx` estava sendo alterado por outra sessão e ficou fora deste commit.
+
 ## 29/11/2026 — Ajustar contrato: aumento de capital como aporte com origem e custo do cartão
 
 - **Pedido:** ao aumentar o capital na edição do contrato, somar o custo do cartão e dividir "valor no contrato / valor + taxa no cartão", como no novo contrato; o botão Novo Aporte fica como atalho.

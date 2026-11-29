@@ -1,5 +1,9 @@
 # Changelog
 
+## 29/11/2026 — Ações da Carteira ao alcance do polegar
+
+**Melhoria.** Na fatura atual, fechamento e vencimento ficam à esquerda do botão verde de pagamento; datas empilham apenas em telas estreitas para evitar sobreposição. Nas despesas de conta/cartão, entradas e movimentações, a confirmação fica à direita e usa o texto Confirmar; o modo salvar e continuar permanece disponível. Nenhum cálculo, RPC, condição de pagamento ou handler financeiro foi alterado. Teste de regressão de layout adicionado; validação CI e revisão independente pendentes no momento do commit.
+
 ## 29/11/2026 — Corrigir registro das notificações locais no APK
 
 - A dependência `@capacitor/local-notifications@8.3.1` já estava instalada, mas a lista explícita de plugins do Capacitor permitia apenas `@capacitor/app`. Isso interrompia a sincronização Android antes da montagem do APK.

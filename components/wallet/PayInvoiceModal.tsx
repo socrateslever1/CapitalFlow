@@ -316,7 +316,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
             <button type="submit" disabled={!isValid || loading}
               className="flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white disabled:opacity-40">
               {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-              Registrar pagamento
+              {loading ? 'Confirmando...' : 'Confirmar'}
             </button>
           </div>
         </form>

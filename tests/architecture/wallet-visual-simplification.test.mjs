@@ -65,3 +65,28 @@ test('UI-only revision does not introduce direct Supabase finance calls', () => 
     assert(!/supabase\.(from|rpc)\(/.test(source));
   }
 });
+
+
+test('Carteira: confirmar à direita e pagar a fatura junto das datas', () => {
+  const cards=readFileSync('features/wallet/pages/WalletCardsPage.tsx','utf8');
+  const expense=readFileSync('components/wallet/QuickExpenseModal.tsx','utf8');
+  const movement=readFileSync('components/wallet/AccountMovementModal.tsx','utf8');
+  const income=readFileSync('features/wallet/components/QuickIncomeModal.tsx','utf8');
+  const payment=readFileSync('components/wallet/PayInvoiceModal.tsx','utf8');
+  const start=cards.indexOf('data-current-invoice-actions');
+  const end=cards.indexOf('currentInvoice.next && currentInvoice.nextDates',start);
+  assert.ok(start>=0 && end>start);
+  const group=cards.slice(start,end);
+  assert.ok(group.includes('grid-cols-[minmax(0,1fr)_auto]'));
+  assert.ok(group.includes('Fechamento') && group.includes('Vencimento'));
+  assert.ok(group.includes('bg-emerald-700') && group.includes('justify-self-end'));
+  assert.ok(group.includes('Pagar fatura') && group.includes('setPaying(selected)'));
+  assert.ok(group.includes('min-[390px]:grid-cols-2'));
+  assert.ok(expense.includes('data-expense-confirm-actions className="ml-auto flex shrink-0 items-center justify-end'));
+  assert.ok(expense.includes("saving ? 'Confirmando...' : 'Confirmar'"));
+  assert.ok(expense.includes('checked={saveAndContinue}'));
+  assert.ok(movement.includes('data-account-confirm-actions className="flex justify-end"'));
+  assert.ok(movement.includes("saving ? 'Confirmando...' : 'Confirmar'"));
+  assert.ok(income.includes('className="ml-auto w-fit"'));
+  assert.ok(payment.includes("loading ? 'Confirmando...' : 'Confirmar'"));
+});

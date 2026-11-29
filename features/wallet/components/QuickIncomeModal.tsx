@@ -111,9 +111,11 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       Conta vinculada ao CapitalFlow. O espelhamento seguirá a integração financeira existente, sem lançar uma segunda entrada.
     </p>}
     {error && <p role="alert" className="rounded-lg border border-rose-800/40 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
-    <button type="submit" disabled={saving} className={modalPrimaryActionClass}>
-      <ArrowDownToLine size={17}/>{saving ? 'Registrando...' : 'Confirmar entrada na conta'}
-    </button>
+    <div className="ml-auto w-fit">
+      <button type="submit" disabled={saving} className={modalPrimaryActionClass}>
+        <ArrowDownToLine size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
+      </button>
+    </div>
   </form>;
 };
 

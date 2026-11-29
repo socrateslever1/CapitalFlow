@@ -263,10 +263,12 @@ export const AccountMovementModal: React.FC<Props> = ({
 
       {error && <p role="alert" className="rounded-lg border border-rose-700/50 bg-rose-950/20 p-3 text-xs text-rose-200">{error}</p>}
       {success && <p role="status" className="rounded-lg border border-emerald-700/50 bg-emerald-950/20 p-3 text-xs text-emerald-200">{success}</p>}
-      <button type="submit" disabled={saving || !accounts.length || (tab === 'INVOICE' && !invoiceOptions.length)}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50">
-        <Building2 size={17}/>{saving ? 'Processando...' : tab === 'INTERNAL' ? 'Efetuar Transferência Interna' : tab === 'EXTERNAL' ? 'Registrar Saída PIX/TED' : 'Liquidar com Saldo em Conta'}
-      </button>
+      <div data-account-confirm-actions className="flex justify-end">
+        <button type="submit" disabled={saving || !accounts.length || (tab === 'INVOICE' && !invoiceOptions.length)}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:opacity-50">
+          <Building2 size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
+        </button>
+      </div>
     </form>
   </Modal>;
 };

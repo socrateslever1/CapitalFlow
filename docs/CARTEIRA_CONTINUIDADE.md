@@ -1,3 +1,10 @@
+## 29/11/2026 — Ações da Carteira ao alcance do polegar
+
+**Melhoria.** Na fatura atual, fechamento e vencimento ficam à esquerda do botão verde de pagamento; datas empilham apenas em telas estreitas para evitar sobreposição. Nas despesas de conta/cartão, entradas e movimentações, a confirmação fica à direita e usa o texto Confirmar; o modo salvar e continuar permanece disponível. Nenhum cálculo, RPC, condição de pagamento ou handler financeiro foi alterado. Teste de regressão de layout adicionado; validação CI e revisão independente pendentes no momento do commit.
+
+- Confirmado no log do CI anterior (46288195948): a candidata financeira passou em lint, Quality Gates, testes visuais e três cenários com duas sessões PostgreSQL 17.6. A ativação financeira continua separada deste ajuste visual.
+- Checkout local e revisão independente indisponíveis; não alegar aprovação dos gates novos nem validação em dispositivo físico. Rollback visual: reverter este commit, sem efeito no banco.
+
 ## 29/11/2026 — Correção do teste de concorrência PostgreSQL
 
 - Workflow Financial Candidate Validation do commit 94fde8f: job exact-candidate aprovado (lint, Quality Gates e testes visuais da candidata 68d736a). Job postgres-concurrency falhou antes do exercício da RPC: log do servidor PostgreSQL acusa erro de sintaxe em `SET test.user`, pois `user` é palavra reservada.

@@ -1039,7 +1039,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
         </div>
 
         {/* Footer */}
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-800 bg-slate-900 p-3 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300 select-none">
             <input
               type="checkbox"
@@ -1049,7 +1049,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
             />
             <span>Salvar e continuar</span>
           </label>
-          <div className="flex items-center gap-2">
+          <div data-expense-confirm-actions className="ml-auto flex shrink-0 items-center justify-end gap-2">
             <button
               type="button"
               disabled={saving}
@@ -1061,10 +1061,10 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
             <button
               type="submit"
               disabled={saving || persisted}
-              className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-blue-950/40 hover:bg-blue-500 disabled:opacity-50"
+              className="flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 sm:px-4"
             >
               {saving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-              {persisted ? 'Registrada' : saving ? 'Lançando...' : saveAndContinue ? 'Salvar e Novo' : 'Confirmar Despesa'}
+              {persisted ? 'Registrada' : saving ? 'Confirmando...' : 'Confirmar'}
             </button>
           </div>
         </footer>

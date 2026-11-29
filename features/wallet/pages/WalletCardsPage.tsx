@@ -748,25 +748,26 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                           : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
                 </span>
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5 text-xs">
-                <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
-                <div className="border-l border-slate-800 pl-3"><dt className="text-[11px] text-slate-400">Vencimento</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
-              </dl>
+              <div data-current-invoice-actions className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2 sm:gap-3 sm:p-3">
+                <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 min-[390px]:gap-3">
+                  <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
+                    <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
+                  <div className="min-w-0 min-[390px]:border-l min-[390px]:border-slate-800 min-[390px]:pl-2"><dt className="text-[11px] text-slate-400">Vencimento</dt>
+                    <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
+                </dl>
+                {currentInvoice.amount > 0 && <button type="button"
+                  onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
+                  className="min-h-11 shrink-0 justify-self-end rounded-lg bg-emerald-700 px-2.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">Pagar fatura</button>}
+              </div>
               {currentInvoice.next && currentInvoice.nextDates && (
                 <p className="mt-2 text-[11px] text-slate-400">
                   Próxima fatura ({invoiceDueMonthLabel(currentInvoice.nextDates.dueDate)}): <span className="font-semibold tabular-nums text-slate-200"><PrivateMoney value={formatMoney(currentInvoice.next.amount)} /></span>
                 </p>
               )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {currentInvoice.amount > 0 && <button type="button"
-                  onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
-                  className="min-h-10 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500">Pagar fatura</button>}
-                {statementMonth !== currentInvoiceMonth && <button type="button"
-                  onClick={() => { setStatementMonth(currentInvoiceMonth); setActionMenuOpen(false); }}
-                  className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Ver lançamentos da fatura atual</button>}
-              </div>
+              {statementMonth !== currentInvoiceMonth && <div className="mt-2 flex justify-end">
+                <button type="button" onClick={() => { setStatementMonth(currentInvoiceMonth); setActionMenuOpen(false); }}
+                  className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Ver lançamentos da fatura atual</button>
+              </div>}
             </section>
           )}
           {selected && (

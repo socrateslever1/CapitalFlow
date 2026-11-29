@@ -23,6 +23,12 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Ações da Carteira mais acessíveis',
+    summary: 'Confirmações à direita e botão de pagamento da fatura junto das datas.',
+    items: [{ kind: 'MELHORIA', text: 'Botões de confirmação mais curtos e posicionados para uso com uma mão.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Correção da compilação do Android',
     summary: 'Ajustado o registro dos avisos de vencimento no aplicativo Android.',
     items: [{ kind: 'CORRECAO', text: 'Corrigida a configuração que impedia a geração do instalador com notificações locais.' }],

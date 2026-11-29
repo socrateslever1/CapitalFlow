@@ -10,7 +10,7 @@ import { isInstallmentPaid } from '../../../domain/finance/calculations';
  */
 export type NativeReminder = { id: number; at: string; title: string; body: string };
 
-export type NativeInvoiceDue = { cardId: string; dueDate: string };
+export type NativeInvoiceDue = { cardId: string; dueDate: string; closingDate?: string };
 
 const HORA_DO_AVISO = '08:00';
 const JANELA_DIAS = 30;
@@ -33,12 +33,6 @@ export const reminderId = (key: string): number => {
   return (hash >>> 1) || 1;
 };
 
-const monthStart = (isoDate: string, delta: number) => {
-  const [year, month] = isoDate.split('-').map(Number);
-  const total = year * 12 + (month - 1) + delta;
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}-01`;
-};
-
 export function buildNativeReminderPlan(input: {
   today: string;
   cards: PersonalWalletCard[];
@@ -57,23 +51,24 @@ export function buildNativeReminderPlan(input: {
   const cards = input.cards.filter(card => card.status !== 'CANCELED' && card.push_reminders !== false);
   const cardById = new Map(cards.map(card => [card.id, card]));
 
-  // Fechamento: véspera e dia, para os próximos ciclos de cada cartão com aviso ligado.
-  for (const card of cards) {
-    if (!card.closing_day && !card.due_day) continue;
-    const seen = new Set<string>();
-    for (let delta = 0; delta <= 2; delta += 1) {
-      const { closingDate } = getInvoiceCycleDates(monthStart(input.today, delta), card.closing_day, card.due_day, null, card);
-      if (!closingDate || seen.has(closingDate)) continue;
-      seen.add(closingDate);
-      push(`close:${card.id}:${closingDate}:-1`, addDays(closingDate, -1), 'Fatura vai fechar', `${card.nickname}: fatura fecha amanhã (${shortDate(closingDate)}).`);
-      push(`close:${card.id}:${closingDate}:0`, closingDate, 'Fatura fecha hoje', `${card.nickname}: fatura fecha hoje (${shortDate(closingDate)}).`);
-    }
-  }
-
-  // Vencimento: só faturas com saldo a pagar.
+  // Fechamento e vencimento: apenas para ciclos de fatura com saldo em aberto (faturas pagas ou zeradas não disparam aviso).
+  const seenClosings = new Set<string>();
   for (const due of input.invoiceDues) {
     const card = cardById.get(due.cardId);
     if (!card) continue;
+    const closingDate = due.closingDate || (
+      (card.closing_day || card.due_day)
+        ? getInvoiceCycleDates(`${due.dueDate.slice(0, 7)}-01`, card.closing_day, card.due_day, due.dueDate, card).closingDate
+        : ''
+    );
+    if (closingDate) {
+      const closingKey = `${card.id}:${closingDate}`;
+      if (!seenClosings.has(closingKey)) {
+        seenClosings.add(closingKey);
+        push(`close:${card.id}:${closingDate}:-1`, addDays(closingDate, -1), 'Fatura vai fechar', `${card.nickname}: fatura fecha amanhã (${shortDate(closingDate)}).`);
+        push(`close:${card.id}:${closingDate}:0`, closingDate, 'Fatura fecha hoje', `${card.nickname}: fatura fecha hoje (${shortDate(closingDate)}).`);
+      }
+    }
     push(`due:${card.id}:${due.dueDate}:-1`, addDays(due.dueDate, -1), 'Fatura vai vencer', `${card.nickname}: fatura vence amanhã (${shortDate(due.dueDate)}).`);
     push(`due:${card.id}:${due.dueDate}:0`, due.dueDate, 'Fatura vence hoje', `${card.nickname}: fatura vence hoje (${shortDate(due.dueDate)}).`);
   }

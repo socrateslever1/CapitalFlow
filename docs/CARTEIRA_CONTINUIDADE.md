@@ -3,6 +3,12 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
+
+- `features/notifications/domain/nativeReminderPlan.ts`: avisos de fechamento no APK (`Fatura vai fechar` / `Fatura fecha hoje`) agora só são agendados para ciclos presentes em `invoiceDues` (saldo em aberto > 0).
+- `supabase/migrations/20261129191500_skip_paid_invoice_close_reminders.sql`: incluído `'CLOSE'` no filtro `wallet_effective_cycle_amount <= 0` em `sync_wallet_notification_lifecycle` e `wallet_invoice_push_reminders` (pendente de aplicação no Supabase remoto).
+- Testes: `tests/notifications/native-reminder-plan.test.ts` (5/5), `npm run lint`, `npm run test:architecture`. Rollback: `git revert`.
+
 ## 29/11/2026 — Telas de contratos e capital convertidas
 
 - ModalGroups, PaymentManagerModal, RenegotiationModal e AgreementView sem `<select>` nativo. `SourceOptionLogo` evita imagem de fonte não autorizada (usa logo do banco pelo nome ou ícone do tipo).
@@ -23,6 +29,7 @@
 - **Migrations candidatas no repositório (NÃO aplicadas no Supabase remoto até autorização/revisão):**
   1. `supabase/migrations/20261123103500_wallet_bank_facts_realtime_publication.sql` (publicação Realtime de fatos bancários dos cartões)
   2. `supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql` (fonte do SQL aplicado remotamente em `20261129183842`; opções estendidas de Novo Aporte e origens diretas)
+  3. `supabase/migrations/20261129191500_skip_paid_invoice_close_reminders.sql` (filtra `kind='CLOSE'` por `wallet_effective_cycle_amount <= 0` em `sync_wallet_notification_lifecycle` e `wallet_invoice_push_reminders`)
   3. `supabase/migrations/20261129184500_allow_negative_card_availability.sql` (fonte do SQL aplicado remotamente em `allow_negative_card_availability`)
 - **Migrations aplicadas no remoto em 29/11/2026:**
   - `allow_negative_capital_source_wallet_transfer` (20261129180217)

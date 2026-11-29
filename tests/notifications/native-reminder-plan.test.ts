@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildNativeReminderPlan, reminderId } from '../../features/notifications/domain/nativeReminderPlan';
 
 // Dados fictícios (repositório público).
@@ -42,6 +43,20 @@ test('contratos: só a quantidade por dia, sem nome; quitados e arquivados ficam
     ['2026-12-05T08:00', 'Contratos vencem hoje', '2 contratos vencem hoje. Abra o CapitalFlow para cobrar.'],
     ['2026-12-07T08:00', 'Contrato vence hoje', '1 contrato vence hoje. Abra o CapitalFlow para cobrar.'],
   ]);
+});
+
+test('fatura paga ou zerada não agenda aviso de fechamento nem de vencimento no APK e no servidor', () => {
+  const plan = buildNativeReminderPlan({
+    today: '2026-11-29',
+    cards: [card('paid', { closing_day: 30, due_day: 7 })],
+    invoiceDues: [],
+    loans: [],
+  });
+  assert.deepEqual(plan, []);
+
+  const migration = readFileSync('supabase/migrations/20261129191500_skip_paid_invoice_close_reminders.sql', 'utf8');
+  const matches = migration.match(/if e\.kind in \('CLOSE','CLOSED','DUE'\) and coalesce\(private\.wallet_effective_cycle_amount\(/g) || [];
+  assert.equal(matches.length, 2, 'sync_wallet_notification_lifecycle e wallet_invoice_push_reminders devem filtrar CLOSE, CLOSED e DUE');
 });
 
 test('identificador estável, positivo e de 32 bits', () => {

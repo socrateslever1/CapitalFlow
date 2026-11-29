@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Fatura paga não gera mais aviso de fechamento',
+    summary: 'Avisos de fechamento de fatura agora respeitam se o ciclo já foi quitado.',
+    items: [
+      { kind: 'CORRECAO', text: 'Faturas já pagas ou zeradas não agendam nem disparam mais alertas de "Fatura vai fechar" ou "Fatura fecha hoje".' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Aportes diretos pela Carteira',
     summary: 'Contas e cartões podem registrar aportes diretamente, inclusive quando a disponibilidade fica negativa.',
     items: [

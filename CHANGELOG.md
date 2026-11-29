@@ -1,5 +1,12 @@
 # Changelog
-## 29/11/2026 — Aportes diretos pela Carteira e disponibilidade negativa
+## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
+
+**Correção.** Cartões cuja fatura do ciclo já foi paga ou está zerada não disparam mais avisos de `"Fatura vai fechar"` nem `"Fatura fecha hoje"`:
+- **APK Android (`features/notifications/domain/nativeReminderPlan.ts`):** lembretes de fechamento agora só são agendados para ciclos com fatura em aberto (`invoiceDues`), alinhando o comportamento com o aviso de vencimento.
+- **Sino do app e Web Push (`supabase/migrations/20261129191500_skip_paid_invoice_close_reminders.sql`):** incluído `'CLOSE'` no filtro `wallet_effective_cycle_amount <= 0` de `sync_wallet_notification_lifecycle` e `wallet_invoice_push_reminders` (migration no repositório; pendente de aplicação no Supabase remoto).
+- **Testes:** `tests/notifications/native-reminder-plan.test.ts` (5/5), `npm run lint`, `npm run test:architecture`. Rollback: `git revert`.
+
+## 29/11/2026 — Aportes diretos pela Carteira e disponibilidade negativa
 
 **Melhoria.** Aportes roteados para conta ou cartão agora alteram diretamente o recurso escolhido, sem criar novas fontes-espelho e sem bloquear uma posição negativa.
 - A migration remota `20261129183842_wallet_capital_advance_v1_direct_origins` atualizou `process_wallet_capital_advance_v1` para preservar `source_id` nulo nas rotas diretas; rotas históricas com espelho continuam reversíveis.

@@ -95,24 +95,43 @@ export function PlatformAdminMfaGate({children}:{children:React.ReactNode}) {
   const [error,setError]=useState('');
   const inFlight=useRef(false);
   useEffect(()=>{
-    let alive=true, revision=0;
+    let alive=true, revision=0, lastCheckedAt=0;
+    let lastCheckedUserId: string | null = null;
+    let lastIsAdmin: boolean | null = null;
     let timer: ReturnType<typeof setTimeout>|undefined;
-    const check=async()=>{
+    const FOCUS_COOLDOWN_MS = 5 * 60_000;
+    const check=async(fromFocus=false)=>{
       const request=++revision;
       try {
         const {data,error:sessionError}=await supabase.auth.getSession();
         if(sessionError)throw sessionError;
-        if(!data.session){if(alive&&request===revision)setRequired(false);return;}
+        const userId = data.session?.user?.id || null;
+        if(!userId){
+          lastCheckedUserId=null; lastIsAdmin=null; lastCheckedAt=0;
+          if(alive&&request===revision)setRequired(false);
+          return;
+        }
+        if(fromFocus && lastCheckedUserId===userId && lastIsAdmin===false && Date.now()-lastCheckedAt<FOCUS_COOLDOWN_MS){
+          return;
+        }
+        if(fromFocus && lastCheckedUserId===userId && Date.now()-lastCheckedAt<30_000){
+          return;
+        }
         const s=await readStatus();
+        lastCheckedUserId=userId;
+        lastIsAdmin=s.is_admin;
+        lastCheckedAt=Date.now();
         if(alive&&request===revision)setRequired(s.is_admin && s.required && !s.aal2);
       }catch{ /* Server rejects privileged access without a verified session. Preserve current challenge on network error. */ }
     };
-    const schedule=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>void check(),0);};
-    const {data:{subscription}}=supabase.auth.onAuthStateChange(schedule);
-    window.addEventListener('focus',schedule);
-    window.addEventListener('online',schedule);
-    schedule();
-    return()=>{alive=false;revision++;if(timer)clearTimeout(timer);subscription.unsubscribe();window.removeEventListener('focus',schedule);window.removeEventListener('online',schedule);};
+    const schedule=(fromFocus=false)=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>void check(fromFocus),0);};
+    const onAuth=()=>schedule(false);
+    const onFocus=()=>schedule(true);
+    const {data:{subscription}}=supabase.auth.onAuthStateChange(onAuth);
+    window.addEventListener('focus',onFocus);
+    window.addEventListener('online',onAuth);
+    schedule(false);
+    return()=>{alive=false;revision++;if(timer)clearTimeout(timer);subscription.unsubscribe();window.removeEventListener('focus',onFocus);window.removeEventListener('online',onAuth);};
   },[]);
   const submit=async()=>{
     if(inFlight.current || !/^\d{6}$/.test(code))return;

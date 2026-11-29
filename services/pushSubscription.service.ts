@@ -25,6 +25,8 @@ const sameApplicationServerKey = (subscription: PushSubscription, expected: Uint
   return bytes.length === expected.length && bytes.every((value, index) => value === expected[index]);
 };
 
+const registeredSessionKeys = new Set<string>();
+
 export const pushSubscriptionService = {
   isSupported() {
     return typeof window !== 'undefined' &&
@@ -33,8 +35,8 @@ export const pushSubscriptionService = {
       !!getPublicKey();
   },
 
-  async register(profileId: string) {
-    if (!profileId || !this.isSupported() || Notification.permission !== 'granted') return false;
+  async register(profileId: string, options?: { force?: boolean }) {
+    if (!profileId || profileId === 'DEMO' || !this.isSupported() || Notification.permission !== 'granted') return false;
 
     const registration = await navigator.serviceWorker.ready;
     const applicationServerKey = urlBase64ToUint8Array(getPublicKey());
@@ -47,6 +49,11 @@ export const pushSubscriptionService = {
       userVisibleOnly: true,
       applicationServerKey,
     });
+
+    const sessionKey = `${profileId}:${subscription.endpoint}`;
+    if (!options?.force && registeredSessionKeys.has(sessionKey)) {
+      return true;
+    }
 
     const json = subscription.toJSON();
     const { error } = await supabase
@@ -66,6 +73,7 @@ export const pushSubscriptionService = {
       return false;
     }
 
+    registeredSessionKeys.add(sessionKey);
     return true;
   },
 };

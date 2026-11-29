@@ -1,5 +1,13 @@
 # Changelog
 
+## 29/11/2026 — Redução de requisições automáticas no Supabase e correção de notificações push (Web/Mobile)
+
+**Correção.** Eliminados loops contínuos de consultas/reconexões Realtime no Supabase e corrigido o disparo de notificações push na versão web mobile e no APK Android:
+- **Loop global de notificações e Realtime:** estabilizados callbacks via `useCallback`/`useRef` em `App.tsx`, `hooks/useAppNotifications.ts` e `layout/AppShell.tsx`, eliminando reconexão dos canais `notification-center-*`, `global-urgent-alerts-*` e `support-notifications-main-*` e consultas repetidas em `notificacoes` e `mensagens_suporte` a cada re-render.
+- **Polling e rajadas no foco:** removido `setInterval(..., 3000)` com `select('*')` em `pages/ClientsPage.tsx` (agora busca apenas colunas necessárias no mount e ao voltar à aba com cooldown de 60s); removido `setInterval` de 45s em `pages/LegalPage.tsx`; adicionados cooldowns em `useAppNotifications.ts` (5 min para `sync_wallet_notification_lifecycle`), `PlatformAdminMfa.tsx` (5 min no `focus` para não-admins / 30s para admins) e `useWalletAccess.ts` (60s no `focus`); pausado polling com aba oculta em `OperatorSupportChat.tsx`, `usePortalUnread.ts` e `supportAdapter.ts`.
+- **Push Mobile Web e Android nativo:** `hooks/useNetworkSync.ts` agora depende apenas de `activeUser?.id` e registra inscrição push silenciosamente apenas quando a permissão já está concedida (sem auto-prompt bloqueado em iOS/Chrome mobile); `services/pushSubscription.service.ts` deduplica `upsert` na sessão e bloqueia perfil `DEMO`; `services/notification.service.ts` passa a suportar `@capacitor/local-notifications` no APK Android, usa `navigator.serviceWorker.ready`, `tag` único por alerta e `data.url` no Web Mobile.
+- **Sem alteração** em migrations, RPCs, ledger ou regras financeiras. Rollback: `git revert` do commit.
+
 ## 29/11/2026 — Emissão atômica em validação local
 
 **Correção candidata, não publicada.** Corrigidos INSERT composto e mapeamento do número da parcela na nova RPC. Teste SQL em PGlite passou para emissão, replay e rollback por parcela inválida. Validação completa de autorização, cartão, concorrência e schema remoto permanece pendente; resultados anteriores dos gates não homologam estas correções.

@@ -75,8 +75,10 @@ export default function OperatorSupportChat({ activeUser, onClose }: { activeUse
   };
 
   useEffect(() => {
-    loadAllData();
-    const interval = setInterval(loadAllData, 15000); // Polling mais lento para dados gerais
+    void loadAllData();
+    const interval = setInterval(() => {
+      if (!document.hidden) void loadAllData();
+    }, 60_000);
     return () => clearInterval(interval);
   }, [activeUser.id]);
 

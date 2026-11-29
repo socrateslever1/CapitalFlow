@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Menos consumo de rede e push ajustado no celular',
+    summary: 'Eliminadas consultas automáticas repetidas no servidor e corrigido o envio de alertas no navegador mobile e no app Android.',
+    items: [
+      { kind: 'CORRECAO', text: 'Corrigido loop de reconexão em tempo real e consultas repetidas de notificações, suporte e documentos de clientes.' },
+      { kind: 'MELHORIA', text: 'Reduzidas revalidações automáticas ao alternar abas ou janelas e pausadas atualizações em segundo plano.' },
+      { kind: 'CORRECAO', text: 'Notificações push no navegador mobile agora usam identificador único por alerta e o teste de push no app Android dispara aviso nativo.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Emissao de contrato mais segura',
     summary: 'Emissão atômica em validação local; publicação pendente.',
     items: [{ kind: 'CORRECAO', text: 'A emissao de contrato novo usa uma operacao idempotente e transacional, evitando contrato salvo sem parcelas ou sem o registro financeiro correspondente.' }],

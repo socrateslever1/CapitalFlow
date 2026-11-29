@@ -278,8 +278,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const handleTestPush = async () => {
     const granted = await notificationService.requestPermission();
     if (granted) {
-      if (activeUser?.id) {
-        await pushSubscriptionService.register(activeUser.id);
+      if (activeUser?.id && pushSubscriptionService.isSupported()) {
+        await pushSubscriptionService.register(activeUser.id, { force: true });
       }
       await notificationService.notify(
         'CapitalFlow Notificações',

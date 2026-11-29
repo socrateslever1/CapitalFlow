@@ -66,15 +66,30 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
   const [clientLegalDocs, setClientLegalDocs] = React.useState<any[]>([]);
 
   React.useEffect(() => {
-    const fetchDocs = async () => {
+    let active = true;
+    let lastFetchedAt = 0;
+    const DOC_REFRESH_COOLDOWN_MS = 60_000;
+    const fetchDocs = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastFetchedAt < DOC_REFRESH_COOLDOWN_MS) return;
+      lastFetchedAt = now;
       try {
-        const { data } = await supabase.from('documentos_juridicos').select('*').order('updated_at', { ascending: false });
-        if (data) setClientLegalDocs(data);
+        const { data } = await supabase
+          .from('documentos_juridicos')
+          .select('id,status,status_assinatura,observacoes,cpf_devedor,nome_devedor,snapshot,updated_at')
+          .order('updated_at', { ascending: false });
+        if (active && data) setClientLegalDocs(data);
       } catch {}
     };
-    fetchDocs();
-    const interval = setInterval(fetchDocs, 3000);
-    return () => clearInterval(interval);
+    void fetchDocs(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void fetchDocs(false);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const getClientDocAlert = React.useCallback((client: Client) => {

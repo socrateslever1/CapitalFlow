@@ -1,3 +1,12 @@
+## 29/11/2026 — Redução de tráfego automático no Supabase e ajustes de Push Web/Mobile
+
+- **Mudanças:**
+  - `App.tsx`, `hooks/useAppNotifications.ts`, `layout/AppShell.tsx`: estabilização de `onDataChanged`, `onOpenSupport`, `addNotification`, `showToast` e `dismissedMap` com `useCallback`/`useRef` para eliminar loop de reconexão dos canais Realtime (`notification-center-*`, `global-urgent-alerts-*`, `support-notifications-main-*`) e consultas contínuas a `notificacoes`/`mensagens_suporte`.
+  - `pages/ClientsPage.tsx`, `pages/LegalPage.tsx`, `features/auth/PlatformAdminMfa.tsx`, `features/wallet/hooks/useWalletAccess.ts`, `features/support/OperatorSupportChat.tsx`, `features/portal/hooks/usePortalUnread.ts`, `components/chat/adapters/supportAdapter.ts`: remoção de polling agressivo (3s em `ClientsPage`, 45s em `LegalPage`), projeção de colunas em `documentos_juridicos`, cooldowns no `focus`/`visibilitychange` e pausa quando `document.hidden`.
+  - `hooks/useNetworkSync.ts`, `services/pushSubscription.service.ts`, `services/notification.service.ts`, `layout/HeaderBar.tsx`: registro de Web Push apenas quando permissão já concedida (sem prompt automático bloqueado no iOS/mobile), deduplicação de upsert por sessão, suporte a `@capacitor/local-notifications` em `notificationService` para o APK Android, `navigator.serviceWorker.ready` e `tag` único por notificação.
+- **Limitação conhecida (APK Android):** o APK usa `@capacitor/local-notifications` para lembretes locais de vencimento (faturas e contratos) e avisos em primeiro plano; push remoto em segundo plano com o APK fechado exigiria integração futura com FCM (`@capacitor/push-notifications`), pois `PushManager` web não opera dentro do WebView do Android. Não validado em celular físico nesta etapa.
+- **Rollback:** `git revert` do commit na `main`.
+
 ## 29/11/2026 — Formulário de contrato, Pix direto (+55) e Novo Aporte com data, parcelas e repasse
 
 - **Mudanças:**

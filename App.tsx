@@ -276,6 +276,14 @@ const handleOpenClientFromDashboard = useCallback((clientId: string | null | und
   }
 }, [clients, clientCtrl, handleSetActiveTab, setClientSearchTerm, showToast]);
 
+const handleNotificationDataChanged = useCallback(() => {
+  if (activeProfileId) void fetchFullData(activeProfileId);
+}, [activeProfileId, fetchFullData]);
+
+const handleOpenSupport = useCallback(() => {
+  ui.openModal('SUPPORT_CHAT');
+}, [ui.openModal]);
+
 const { notifications, removeNotification, clearAllNotifications, addNotification } = useAppNotifications({
   loans,
   sources,
@@ -283,9 +291,7 @@ const { notifications, removeNotification, clearAllNotifications, addNotificatio
   showToast,
   setActiveTab,
   setSelectedLoanId: ui.setSelectedLoanId,
-  onDataChanged: () => {
-    if (activeProfileId) fetchFullData(activeProfileId);
-  },
+  onDataChanged: handleNotificationDataChanged,
   disabled: isPublicView,
 });
 
@@ -498,7 +504,7 @@ return (
             }}
             isStealthMode={ui.isStealthMode}
             toggleStealthMode={() => ui.setIsStealthMode(!ui.isStealthMode)}
-            onOpenSupport={() => ui.openModal('SUPPORT_CHAT')}
+            onOpenSupport={handleOpenSupport}
             navOrder={visibleHubOrder}
             desktopNavOrder={visibleHubOrder}
             saveDesktopNavOrder={(nextOrder: AppTab[]) => saveNavConfig(navOrder, nextOrder)}

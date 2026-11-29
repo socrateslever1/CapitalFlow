@@ -1,11 +1,33 @@
+import { Capacitor } from '@capacitor/core';
 import { playNotificationSound } from '../utils/notificationSound';
+
+const NATIVE_CHANNEL_ID = 'capitalflow-vencimentos';
+
+const hasNativeLocalNotifications = (): boolean =>
+  typeof window !== 'undefined'
+  && Capacitor.isNativePlatform()
+  && Capacitor.getPlatform() === 'android'
+  && Capacitor.isPluginAvailable('LocalNotifications');
 
 export const notificationService = {
   /**
-   * Solicita permissao de notificacao de forma explicita.
+   * Solicita permissao de notificacao de forma explicita (Web ou APK Android).
    */
   async requestPermission(): Promise<boolean> {
-    if (!("Notification" in window)) return false;
+    if (hasNativeLocalNotifications()) {
+      try {
+        const { LocalNotifications } = await import('@capacitor/local-notifications');
+        let permission = await LocalNotifications.checkPermissions();
+        if (permission.display === 'prompt' || permission.display === 'prompt-with-rationale') {
+          permission = await LocalNotifications.requestPermissions();
+        }
+        return permission.display === 'granted';
+      } catch {
+        return false;
+      }
+    }
+
+    if (typeof window === 'undefined' || !("Notification" in window)) return false;
 
     if (Notification.permission === "granted") return true;
 
@@ -17,12 +39,39 @@ export const notificationService = {
   },
 
   /**
-   * Dispara um alerta visual nativo, sem som ou vibracao.
+   * Dispara um alerta visual nativo (APK Android via LocalNotifications ou Web/PWA via SW).
    */
   async notify(title: string, body: string, onClick?: () => void) {
     playNotificationSound();
 
-    if ("Notification" in window && Notification.permission === "granted") {
+    if (hasNativeLocalNotifications()) {
+      try {
+        const { LocalNotifications } = await import('@capacitor/local-notifications');
+        const permission = await LocalNotifications.checkPermissions();
+        if (permission.display !== 'granted') return;
+        await LocalNotifications.createChannel({
+          id: NATIVE_CHANNEL_ID,
+          name: 'Avisos de vencimento',
+          description: 'Faturas que fecham ou vencem e contratos que vencem no dia.',
+          importance: 4,
+          visibility: 0,
+        });
+        await LocalNotifications.schedule({
+          notifications: [{
+            id: Math.floor(Date.now() % 2_000_000_000),
+            title,
+            body,
+            channelId: NATIVE_CHANNEL_ID,
+            schedule: { at: new Date(Date.now() + 250) },
+          }],
+        });
+      } catch (e) {
+        console.warn("Falha ao disparar notificacao nativa Android:", e);
+      }
+      return;
+    }
+
+    if (typeof window !== 'undefined' && "Notification" in window && Notification.permission === "granted") {
       try {
         if (document.hidden) {
           window.focus();
@@ -32,11 +81,14 @@ export const notificationService = {
           body,
           icon: '/icon-192.png',
           badge: '/icon-192.png',
-          tag: 'capitalflow-critical',
+          tag: `capitalflow-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           renotify: false,
           requireInteraction: true,
           silent: true,
-          vibrate: []
+          vibrate: [],
+          data: {
+            url: window.location?.pathname || '/',
+          },
         };
 
         try {
@@ -50,9 +102,9 @@ export const notificationService = {
           };
         } catch (err: any) {
           if (err.name === 'TypeError' || err.message?.includes('Illegal constructor')) {
-            navigator.serviceWorker?.getRegistration().then(registration => {
-              registration?.showNotification(title, options);
-            });
+            const registration = await navigator.serviceWorker?.ready.catch(() => null)
+              || await navigator.serviceWorker?.getRegistration().catch(() => null);
+            await registration?.showNotification(title, options);
           } else {
             throw err;
           }

@@ -72,15 +72,21 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
         setLegalLoadError(error instanceof Error ? error.message : 'Não foi possível consultar os documentos.');
       }
     };
-    void fetchDocsAndClients();
-    const onFocus = () => {
-      if (document.visibilityState === 'visible') void fetchDocsAndClients();
+    let lastFetchedAt = 0;
+    const REFRESH_COOLDOWN_MS = 60_000;
+    const loadWithCooldown = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastFetchedAt < REFRESH_COOLDOWN_MS) return;
+      lastFetchedAt = now;
+      void fetchDocsAndClients();
     };
-    const interval = window.setInterval(onFocus, 45_000);
+    loadWithCooldown(true);
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') loadWithCooldown(false);
+    };
     document.addEventListener('visibilitychange', onFocus);
     return () => {
       active = false;
-      window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onFocus);
     };
   }, []);

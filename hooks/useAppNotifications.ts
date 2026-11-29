@@ -119,11 +119,23 @@ export const useAppNotifications = ({
       return {};
     }
   });
+  const dismissedMapRef = useRef(dismissedMap);
+  dismissedMapRef.current = dismissedMap;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  const onDataChangedRef = useRef(onDataChanged);
+  onDataChangedRef.current = onDataChanged;
+  const setActiveTabRef = useRef(setActiveTab);
+  setActiveTabRef.current = setActiveTab;
+  const setSelectedLoanIdRef = useRef(setSelectedLoanId);
+  setSelectedLoanIdRef.current = setSelectedLoanId;
+  const lastWalletLifecycleSyncAt = useRef<Map<string, number>>(new Map());
+  const WALLET_LIFECYCLE_SYNC_COOLDOWN_MS = 5 * 60_000;
 
   const isDismissed = (type?: string, id?: string, metadata?: InAppNotification['metadata']) => {
     const key = notificationEventKey({ item_type: type, item_id: id, metadata });
     if (!key) return false;
-    const dismissedAt = dismissedMap[key];
+    const dismissedAt = dismissedMapRef.current[key];
     if (!dismissedAt) return false;
     
     const now = Date.now();
@@ -273,7 +285,10 @@ export const useAppNotifications = ({
         )));
       });
     }
-  }, [notificationProfileId, dismissedMap, flushQueue]);
+  }, [notificationProfileId, flushQueue]);
+
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
 
   const clearAllNotifications = useCallback(() => {
     setNotifications(prev => {
@@ -345,7 +360,7 @@ export const useAppNotifications = ({
         if (isStaleLoadedNotification(item)) return false;
         const key = notificationEventKey(item);
         if (!key) return true;
-        const dismissedAt = dismissedMap[key];
+        const dismissedAt = dismissedMapRef.current[key];
         if (!dismissedAt) return true;
         return (Date.now() - dismissedAt) >= READ_SUPPRESSION_MS;
       });
@@ -397,15 +412,15 @@ export const useAppNotifications = ({
           queueRef.current.push(mapped);
           flushQueue();
           if (mapped.item_type === 'pagamento' && mapped.metadata?.urgent) {
-            showToast('Pagamento recebido pelo portal.', 'success');
-            onDataChanged?.();
+            showToastRef.current('Pagamento recebido pelo portal.', 'success');
+            onDataChangedRef.current?.();
           }
           if (mapped.item_type === 'cliente' && mapped.metadata?.registration_status === 'PENDING_REVIEW') {
-            showToast('Novo cadastro aguardando análise.', 'info');
-            onDataChanged?.();
+            showToastRef.current('Novo cadastro aguardando análise.', 'info');
+            onDataChangedRef.current?.();
           }
           if (mapped.item_type === 'admin_signup') {
-            showToast(mapped.message || 'Novo usuário acabou de se cadastrar no sistema.', 'info');
+            showToastRef.current(mapped.message || 'Novo usuário acabou de se cadastrar no sistema.', 'info');
             notificationService.notify(mapped.title, mapped.message);
           }
         }
@@ -427,7 +442,7 @@ export const useAppNotifications = ({
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [notificationProfileId, disabled, flushQueue, mapDbNotification, dismissedMap, showToast, onDataChanged]);
+  }, [notificationProfileId, disabled, flushQueue, mapDbNotification]);
 
   // Revoga alertas locais quando o contrato é quitado/arquivado ou passa a seguir acordo.
   useEffect(() => {
@@ -477,7 +492,7 @@ export const useAppNotifications = ({
 
   // 1. Monitoramento em Tempo Real (Eventos Críticos de Negócio)
   useEffect(() => {
-    if (!activeUser || !notificationProfileId || disabled) return;
+    if (!notificationProfileId || notificationProfileId === 'DEMO' || disabled) return;
 
     const channel = supabase
       .channel(`global-urgent-alerts-${notificationProfileId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
@@ -494,8 +509,8 @@ export const useAppNotifications = ({
           if (status === 'PENDENTE') {
             if (isDismissed('pagamento', payload.new.id)) return;
             const onClick = () => {
-                setActiveTab('CONTRACT_DETAILS');
-                setSelectedLoanId(payload.new.loan_id);
+                setActiveTabRef.current('CONTRACT_DETAILS');
+                setSelectedLoanIdRef.current(payload.new.loan_id);
             };
             const amount = Number(payload.new.amount || payload.new.valor || 0);
             const message = amount > 0
@@ -506,7 +521,7 @@ export const useAppNotifications = ({
               message,
               onClick
             );
-            addNotification({
+            addNotificationRef.current({
                 title: 'Pagamento aguardando conferência',
                 message,
                 type: 'success',
@@ -514,8 +529,8 @@ export const useAppNotifications = ({
                 item_id: payload.new.id,
                 metadata: { loan_id: payload.new.loan_id }
             });
-            showToast('Novo pagamento aguardando conferência.', 'success');
-            onDataChanged?.();
+            showToastRef.current('Novo pagamento aguardando conferência.', 'success');
+            onDataChangedRef.current?.();
           }
         }
       )
@@ -532,14 +547,14 @@ export const useAppNotifications = ({
           if (payload.new.direction !== 'CLIENT_TO_OPERATOR') return;
           if (isDismissed('portal_file', payload.new.id)) return;
           const onClick = () => {
-              setActiveTab('CONTRACT_DETAILS');
-              setSelectedLoanId(payload.new.loan_id);
+              setActiveTabRef.current('CONTRACT_DETAILS');
+              setSelectedLoanIdRef.current(payload.new.loan_id);
           };
           const message = payload.new.category === 'PAYMENT_PROOF'
             ? 'Cliente enviou um comprovante pelo portal. Revise antes de dar baixa.'
             : 'Cliente enviou um arquivo pelo portal. Revise no contrato.';
           notificationService.notify('Arquivo recebido pelo portal', message, onClick);
-          addNotification({
+          addNotificationRef.current({
               title: 'Arquivo recebido pelo portal',
               message,
               type: 'warning',
@@ -547,7 +562,7 @@ export const useAppNotifications = ({
               item_id: payload.new.id,
               metadata: { loan_id: payload.new.loan_id, portal_file_id: payload.new.id }
           });
-          onDataChanged?.();
+          onDataChangedRef.current?.();
         }
       )
       .on(
@@ -562,12 +577,12 @@ export const useAppNotifications = ({
           if (payload.new.sender_type !== 'CLIENT' && payload.new.sender !== 'CLIENT') return;
           if (isDismissed('suporte', payload.new.id)) return;
           const onClick = () => {
-              setActiveTab('CONTRACT_DETAILS');
-              setSelectedLoanId(payload.new.loan_id);
+              setActiveTabRef.current('CONTRACT_DETAILS');
+              setSelectedLoanIdRef.current(payload.new.loan_id);
           };
           const message = 'Cliente enviou uma mensagem pelo portal. Abra o atendimento para responder.';
           notificationService.notify('Mensagem do cliente', message, onClick);
-          addNotification({
+          addNotificationRef.current({
               title: 'Mensagem do cliente',
               message,
               type: 'info',
@@ -575,7 +590,7 @@ export const useAppNotifications = ({
               item_id: payload.new.id,
               metadata: { loan_id: payload.new.loan_id }
           });
-          onDataChanged?.();
+          onDataChangedRef.current?.();
         }
       )
       .subscribe();
@@ -583,7 +598,7 @@ export const useAppNotifications = ({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [activeUser, notificationProfileId, disabled, setActiveTab, setSelectedLoanId, showToast, onDataChanged, addNotification]);
+  }, [notificationProfileId, disabled]);
 
   // 2. Monitoramento Periódico (Vencimentos e Saldo)
   const runScan = async () => {
@@ -594,10 +609,9 @@ export const useAppNotifications = ({
     try {
     setNotifications(prev => prev.filter(item => !isStaleLoadedNotification(item)));
 
-    if (!permissionAsked.current) {
-      permissionAsked.current = true;
-      notificationService.requestPermission();
-    }
+    // Permissão de notificação só deve ser solicitada em gesto explícito do usuário (ex.: botão no sino),
+    // evitando bloqueios automáticos no iOS Safari PWA e Chrome mobile.
+    permissionAsked.current = true;
 
     // A) Regua de cobranca: D-2, D0, D+1 e D+15.
     // Consultar a referência atual evita usar cronograma obsoleto após renegociação.
@@ -657,17 +671,22 @@ export const useAppNotifications = ({
       });
     }
 
-    // A central consulta o saldo em aberto e o ciclo no servidor, sem inferir pelo cache local.
+    // A central consulta o saldo em aberto e o ciclo no servidor, sem inferir pelo cache local,
+    // respeitando cooldown de 5 min para evitar rajadas em troca de aba ou foco.
     if (scanProfile !== 'DEMO') {
-      try {
-        const rows = await notificationCenterService.syncWalletLifecycle(scanProfile);
-        if (activeNotificationProfile.current !== scanProfile) return;
-        const mapped = rows.map(mapDbNotification).filter(item => !isStaleLoadedNotification(item) && !isDismissed(item.item_type, item.item_id, item.metadata));
-        queueRef.current = queueRef.current.filter(item => !isWalletInvoiceNotification(item));
-        setNotifications(prev => [...mapped, ...prev.filter(item => !isWalletInvoiceNotification(item) && !isStaleLoadedNotification(item))].slice(0, MAX_VISIBLE_NOTIFICATIONS));
-      } catch (error) {
-        console.warn('[NotificationCenter] Falha ao sincronizar alertas de fatura:', error);
-        // Sem confirmação do servidor, não fabricar novos avisos de vencimento.
+      const lastSync = lastWalletLifecycleSyncAt.current.get(scanProfile) || 0;
+      if (Date.now() - lastSync >= WALLET_LIFECYCLE_SYNC_COOLDOWN_MS) {
+        lastWalletLifecycleSyncAt.current.set(scanProfile, Date.now());
+        try {
+          const rows = await notificationCenterService.syncWalletLifecycle(scanProfile);
+          if (activeNotificationProfile.current !== scanProfile) return;
+          const mapped = rows.map(mapDbNotification).filter(item => !isStaleLoadedNotification(item) && !isDismissed(item.item_type, item.item_id, item.metadata));
+          queueRef.current = queueRef.current.filter(item => !isWalletInvoiceNotification(item));
+          setNotifications(prev => [...mapped, ...prev.filter(item => !isWalletInvoiceNotification(item) && !isStaleLoadedNotification(item))].slice(0, MAX_VISIBLE_NOTIFICATIONS));
+        } catch (error) {
+          console.warn('[NotificationCenter] Falha ao sincronizar alertas de fatura:', error);
+          // Sem confirmação do servidor, não fabricar novos avisos de vencimento.
+        }
       }
     }
 
@@ -725,16 +744,24 @@ export const useAppNotifications = ({
       permissionAsked.current = false;
     }
 
-    const scan = () => { if (!document.hidden) void runScanRef.current(); };
-    const delay = setTimeout(scan, 1000);
-    checkTimer.current = setInterval(scan, 60000);
-    document.addEventListener('visibilitychange', scan);
-    window.addEventListener('focus', scan);
+    let lastScanTriggerAt = 0;
+    const scan = (force = false) => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (!force && now - lastScanTriggerAt < 15_000) return;
+      lastScanTriggerAt = now;
+      void runScanRef.current();
+    };
+    const onResume = () => scan(false);
+    const delay = setTimeout(() => scan(true), 1000);
+    checkTimer.current = setInterval(() => scan(true), 5 * 60_000);
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('focus', onResume);
     return () => {
       clearTimeout(delay);
       if (checkTimer.current) clearInterval(checkTimer.current);
-      document.removeEventListener('visibilitychange', scan);
-      window.removeEventListener('focus', scan);
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('focus', onResume);
     };
   }, [notificationProfileId, disabled, loans.length]);
 

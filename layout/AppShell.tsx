@@ -101,16 +101,22 @@ export const AppShell: React.FC<AppShellProps> = ({
     enabled: Boolean(onRefresh) && !activeModal && !isSupportOpen,
   });
 
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
+  const onOpenSupportRef = useRef(onOpenSupport);
+  onOpenSupportRef.current = onOpenSupport;
+
   useEffect(() => {
-    if (!activeUser || activeUser.id === 'DEMO') return;
+    if (!activeUser?.id || activeUser.id === 'DEMO') return;
+    const userId = activeUser.id;
 
     const fetchUnread = async () => {
         const { count } = await supabase
             .from('mensagens_suporte')
             .select('*', { count: 'exact', head: true })
-            .eq('profile_id', activeUser.id)
+            .eq('profile_id', userId)
             .eq('read', false)
-            .neq('sender_user_id', activeUser.id);
+            .neq('sender_user_id', userId);
         setUnreadSupport(count || 0);
     };
 
@@ -119,25 +125,25 @@ export const AppShell: React.FC<AppShellProps> = ({
     // Cada montagem precisa de um tópico próprio: em React Strict Mode o cleanup
     // do canal anterior é assíncrono e o Supabase rejeita callbacks adicionados
     // a um tópico que ainda está inscrito.
-    const channelName = `support-notifications-main-${activeUser.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const channelName = `support-notifications-main-${userId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const channel = supabase.channel(channelName)
         .on('postgres_changes', {
             event: 'INSERT',
             schema: 'public',
             table: 'mensagens_suporte',
-            filter: `profile_id=eq.${activeUser.id}`
+            filter: `profile_id=eq.${userId}`
         }, (payload) => {
-            if (payload.new.sender_user_id !== activeUser.id) {
+            if (payload.new.sender_user_id !== userId) {
                 const supportMessage = payload.new.content || payload.new.text || "Cliente enviou uma midia.";
                 notificationService.notify(
                     "Nova Mensagem de Suporte",
                     payload.new.content || payload.new.text || "Cliente enviou uma mídia.",
                     () => {
                         window.focus();
-                        onOpenSupport?.();
+                        onOpenSupportRef.current?.();
                     }
                 );
-                addNotification?.({
+                addNotificationRef.current?.({
                     title: "Nova Mensagem de Suporte",
                     message: supportMessage,
                     type: 'info',
@@ -152,12 +158,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             event: 'UPDATE',
             schema: 'public',
             table: 'mensagens_suporte',
-            filter: `profile_id=eq.${activeUser.id}`
+            filter: `profile_id=eq.${userId}`
         }, () => fetchUnread())
         .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [activeUser?.id, addNotification, onOpenSupport]);
+  }, [activeUser?.id]);
 
   // Highlight logic based on URL query parameters
   useEffect(() => {

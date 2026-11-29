@@ -3,6 +3,12 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 29/11/2026 — Telas de contratos e capital convertidas
+
+- ModalGroups, PaymentManagerModal, RenegotiationModal e AgreementView sem `<select>` nativo. `SourceOptionLogo` evita imagem de fonte não autorizada (usa logo do banco pelo nome ou ícone do tipo).
+- Testes: `test:quality` verde em cópia limpa. Celular físico não testado.
+- Pendência: administração e portal (MasterEditUserModal, MasterEditModal, SystemModalsWrapper, AsaasCheckoutModal) ainda com `<select>` nativo.
+
 ## Estado atual e migrations pendentes no Supabase remoto
 
 - **Migrations candidatas no repositório (NÃO aplicadas no Supabase remoto até autorização/revisão):**

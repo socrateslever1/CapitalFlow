@@ -1,5 +1,14 @@
 # Changelog
-
+
+## 29/11/2026 — Telas de contratos e capital sem seletores nativos
+
+**Melhoria.** As listas do sistema nas telas de contratos e capital passaram para o seletor padrão do CapitalFlow ou para botões lado a lado.
+- `PaymentManagerModal`: meio de pagamento com ícone por forma (PIX, dinheiro, transferência, cartão, boleto, outro).
+- `ModalGroups`: tipo da fonte com ícones, acesso privado da carteira, destino do resgate (saque externo ou fonte, com logo) e conta da Carteira com logo.
+- `RenegotiationModal`: periodicidade, aplicação e base dos juros em botões lado a lado. `AgreementView`: frequência do recálculo em botões.
+- Novo `SourceOptionLogo` (logo do banco pelo nome ou ícone do tipo, como no card de fontes), também aplicado às listas de fonte em criar e editar conta.
+- Somente visual: valores, RPCs, migrations e regras financeiras inalterados. `npm run test:quality` passou numa cópia limpa da `main` só com estas mudanças; revisão independente sem bloqueios. Conferido no navegador local (resgate, sem confirmar). Celular físico não testado. Rollback: `git revert` do commit.
+
 ## 29/11/2026 — Capital padrão e emissão atômica sem origem
 
 **Novidade.** Contratos novos podem ser emitidos sem uma fonte cadastrada: a RPC transacional cria ou reutiliza um Capital padrão por perfil, debita esse recurso e registra o lançamento inicial na mesma transação.

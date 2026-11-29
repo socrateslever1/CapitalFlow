@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Contratos e capital no padrão novo',
+    summary: 'Pagamento de parcela, fontes, resgate, renegociação e acordo usam as listas e botões do CapitalFlow.',
+    items: [
+      { kind: 'MELHORIA', text: 'Meio de pagamento da parcela com ícone de cada forma.' },
+      { kind: 'MELHORIA', text: 'Tipo da fonte, destino do resgate e conta da Carteira com ícones e logo do banco.' },
+      { kind: 'MELHORIA', text: 'Periodicidade e juros da renegociação e frequência do acordo viraram botões lado a lado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Capital padrão para novos empréstimos',
     summary: 'Agora é possível emitir um empréstimo sem cadastrar uma fonte antes; o servidor registra o Capital padrão por perfil.',
     items: [

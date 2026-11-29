@@ -1,3 +1,9 @@
+## 29/11/2026 — Homologação isolada da transferência negativa
+
+- Adicionados SQL candidato, snapshot da definição remota (somente código, sem dados) e teste executável em PostgreSQL descartável PGlite, na suíte de transferência existente. O teste cobre débito a partir de zero, saldo negativo, replay, rejeição de chave conflitante, autorização master, isolamento, entradas inválidas, espelho, conta oculta e rollback por falha após as escritas.
+- Nenhuma regra em execução no aplicativo ou no Supabase foi alterada. Esta é uma entrega de testes, não a ativação do recurso. A main dispara Quality Gates; resultado deste novo teste ainda não verificado no momento do commit. PGlite usa uma conexão: não comprova concorrência real.
+- A versão funcional candidata continua fora da main; somente após aprovação dos gates, validação de concorrência, revisão independente e migration versionada será possível liberar o fluxo integral.
+
 ## 29/11/2026 — Capital e Carteira independentes: diagnóstico inicial (somente leitura)
 
 - Requisito aprovado: organização financeira opcional, contabilização obrigatória, fonte padrão por perfil, origem/destino diretos e saldos/disponível negativos permitidos, sem alterações históricas.

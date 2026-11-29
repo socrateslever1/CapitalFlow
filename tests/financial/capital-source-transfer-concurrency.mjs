@@ -22,16 +22,17 @@ const session = (name, amount, key) => {
   assert.match(amount,/^\d+\.\d{2}$/);
   const child=spawn('docker',args,{stdio:['pipe','pipe','pipe']});
   sessions.add(child);
-  let stdout='',stderr='';
+  let stdout='',stderr='',closed=false,exitError=null;
   child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
   child.stdout.on('data',chunk=>stdout+=chunk);
   child.stderr.on('data',chunk=>stderr+=chunk);
   child.stdin.on('error',()=>{});
   const done=new Promise((resolve,reject)=>{
-    child.once('error',reject);
+    child.once('error',error=>{ closed=true; exitError=error; reject(error); });
     child.once('close',code=>{
       sessions.delete(child);
-      if(code!==0) reject(new Error('PostgreSQL session failed: '+stderr));
+      closed=true;
+      if(code!==0) { exitError=new Error('PostgreSQL session failed: '+stderr); reject(exitError); }
       else {
         try {
           const rows=stdout.split(/\r?\n/).filter(line=>line.trim().startsWith('{')).map(line=>JSON.parse(line));
@@ -43,12 +44,13 @@ const session = (name, amount, key) => {
   });
   // Avoid an unhandled rejection while the other session is still blocked.
   done.catch(()=>{});
-  child.stdin.write("set application_name='"+name+"'; set statement_timeout='15s'; set lock_timeout='12s'; set test.user='"+owner+"'; set test.wallet='on'; set role authenticated; begin; select capital_source_transfer_to_wallet('"+profile+"','"+source+"','"+account+"',"+amount+",'"+key+"');\n");
-  return { done,finish:command=>child.stdin.end(command+';\n') };
+  child.stdin.write("set application_name='"+name+"'; set statement_timeout='15s'; set lock_timeout='12s'; select set_config('test.user','"+owner+"',false); select set_config('test.wallet','on',false); set role authenticated; begin; select capital_source_transfer_to_wallet('"+profile+"','"+source+"','"+account+"',"+amount+",'"+key+"');\n");
+  return { done,finish:command=>child.stdin.end(command+';\n'), assertRunning:()=>{ if(exitError) throw exitError; if(closed) throw new Error('A sessão encerrou antes da observação do bloqueio: '+name); } };
 };
-const eventually=async(sql)=>{
+const eventually=async(sql,activeSession)=>{
   const deadline=Date.now()+9000;
   do {
+    activeSession.assertRunning();
     if(run(sql)==='1') return;
     await sleep(100);
   } while(Date.now()<deadline);
@@ -56,11 +58,11 @@ const eventually=async(sql)=>{
 };
 const race=async({amountA,keyA,amountB,keyB,rollbackA=false})=>{
   const a=session('cf_transfer_a',amountA,keyA);
-  await eventually("select count(*) from pg_stat_activity where application_name='cf_transfer_a' and state='idle in transaction';");
+  await eventually("select count(*) from pg_stat_activity where application_name='cf_transfer_a' and state='idle in transaction';",a);
   const b=session('cf_transfer_b',amountB,keyB);
   b.finish('commit');
   // The second invocation must actually wait for a PostgreSQL lock.
-  await eventually("select count(*) from pg_stat_activity where application_name='cf_transfer_b' and wait_event_type='Lock';");
+  await eventually("select count(*) from pg_stat_activity where application_name='cf_transfer_b' and wait_event_type='Lock';",b);
   a.finish(rollbackA?'rollback':'commit');
   return await Promise.all([a.done,b.done]);
 };

@@ -1,3 +1,9 @@
+## 29/11/2026 — Correção do teste de concorrência PostgreSQL
+
+- Workflow Financial Candidate Validation do commit 94fde8f: job exact-candidate aprovado (lint, Quality Gates e testes visuais da candidata 68d736a). Job postgres-concurrency falhou antes do exercício da RPC: log do servidor PostgreSQL acusa erro de sintaxe em `SET test.user`, pois `user` é palavra reservada.
+- Substituído por `set_config('test.user', ..., false)`, mesma técnica já aprovada no teste PGlite. A espera por lock continua obrigatória; encerramento antecipado da sessão agora produz a causa original em vez de timeout genérico. Nenhum teste foi removido ou enfraquecido.
+- Novo resultado do teste de concorrência ainda pendente; sem alteração do código funcional, da migration ou de registros no Supabase. Não ativar o recurso com base apenas no sucesso do job de interface. Revisão independente pendente.
+
 ## 29/11/2026 — Gate de homologação do código candidato e concorrência real
 
 - Confirmados Quality Gates, AI Routing e APK do commit f65339b; log de `build-finance-architecture` confirma o teste SQL PGlite de transferência negativa, autorização, replay e rollback.

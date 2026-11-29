@@ -141,8 +141,11 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
       {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 p-3 text-sm text-rose-200">{error}</p>}
       {ready && <>
         <div className="rounded-lg bg-slate-900 p-3">
-          <p className="text-xs text-slate-400">Capital operacional transferível, sem cartões ou contas espelho</p>
-          <strong className="mt-1 block text-xl font-bold tabular-nums text-emerald-300">{formatMoney(getMovableCapitalTotal(sources,destinationAccounts))}</strong>
+          <p className="text-xs text-slate-400">Posição contábil das fontes, sem cartões ou contas espelho</p>
+          <strong className={`mt-1 block text-xl font-bold tabular-nums ${getMovableCapitalTotal(sources, destinationAccounts) < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
+            {formatMoney(getMovableCapitalTotal(sources, destinationAccounts))}
+          </strong>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">Saldo insuficiente não impede o registro; a fonte pode ficar negativa.</p>
         </div>
         <div className="block space-y-1.5 text-sm font-medium text-slate-200">
           <span className="block">Fonte de origem</span>
@@ -220,6 +223,9 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
                 {formatMoney(Number(account.balance))} → {formatMoney(Number(account.balance) + previewAmount)}
               </span>
             </div>
+            {Number(source.balance) - previewAmount < 0 && (
+              <p role="status" className="pt-1 text-amber-200">Aviso: a fonte ficará negativa após esta movimentação. O registro continua permitido.</p>
+            )}
           </div>
         )}
         <p className="text-xs leading-relaxed text-slate-400">A fonte será debitada e a conta creditada, com registro no extrato e auditoria. Não altera contratos, faturas nem movimenta dinheiro na instituição bancária.</p>

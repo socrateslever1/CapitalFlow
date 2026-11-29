@@ -11,7 +11,7 @@ const source = (id: string, balance: number, type: CapitalSource['type'] = 'WALL
 const account = (id: string, capSource: string | null = null): PersonalWalletAccount =>
   ({ id, nickname: id, bank_name: null, account_type: 'CHECKING', balance: 0, capital_source_id: capSource });
 
-test('somente saldos positivos não-card e não espelhados são transferíveis', () => {
+test('saldos não-card e não espelhados, inclusive zero/negativos, são posições transferíveis', () => {
   const sources = [
     source('C6', 2000),
     source('Caixa Livre', 1500, 'CAIXA'),
@@ -23,13 +23,13 @@ test('somente saldos positivos não-card e não espelhados são transferíveis',
     source('Espelho', 1200, 'BANK'),
   ];
   const accounts = [account('Nubank', 'Espelho'),account('RecargaPay')];
-  assert.equal(getMovableCapitalTotal(sources, accounts), 4250);
+  assert.equal(getMovableCapitalTotal(sources, accounts), 4249);
   assert.equal(canMoveCapitalSource(sources[7], accounts), false);
   assert.equal(canMoveCapitalSource(sources[5], accounts), false);
-  assert.equal(canMoveCapitalSource(sources[6], accounts), false);
+  assert.equal(canMoveCapitalSource(sources[6], accounts), true);
 });
 
-test('bloqueia valores inválidos, destino ausente, fonte espelho e excedente', () => {
+test('bloqueia valores inválidos, destino ausente e fonte espelho, mas permite saldo insuficiente', () => {
   const c6 = source('C6', 2000);
   const recarga = account('RecargaPay');
   const accounts = [recarga, account('Nubank', 'C6')];
@@ -37,7 +37,7 @@ test('bloqueia valores inválidos, destino ausente, fonte espelho e excedente', 
   const allowed = [recarga];
   assert.equal(validateCapitalMovement(200,c6,recarga,allowed),null);
   assert.match(validateCapitalMovement(0,c6,recarga,allowed) || '', /valor/i);
-  assert.match(validateCapitalMovement(2000.01,c6,recarga,allowed) || '', /excede/i);
+  assert.equal(validateCapitalMovement(2000.01,c6,recarga,allowed), null);
   assert.match(validateCapitalMovement(Number.NaN,c6,recarga,allowed) || '', /valor/i);
   assert.match(validateCapitalMovement(200.001,c6,recarga,allowed) || '', /valor/i);
   assert.match(validateCapitalMovement(100,c6,undefined,allowed) || '', /conta/i);

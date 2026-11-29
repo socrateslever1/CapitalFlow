@@ -163,7 +163,7 @@ export const NewAporteModal: React.FC<Props> = ({
       await contractsService.addAporte({
         loanId: loan.id, amount: parsedAmount, originKind: selectedOrigin.kind, originId: selectedOrigin.origin_id,
         cardTotal: selectedOrigin.kind === 'CARD' ? cardTotal : undefined,
-        operationDate,
+        operationDate: operationDate && operationDate !== todayManaus ? operationDate : undefined,
         cardInstallments: selectedOrigin.kind === 'CARD' ? resolvedCardInstallments : 1,
         passCardFeeToClient: effectivePassFee,
         installmentId: target, notes, activeUser,
@@ -175,17 +175,36 @@ export const NewAporteModal: React.FC<Props> = ({
       return;
     }
     // A falha de atualização visual não transforma uma operação já confirmada em novo aporte.
-    try {
-      notifyFinancialDataChanged({ wallet: true, capital: true });
-      await onSuccess?.();
-    } catch { console.warn('[Aporte] Atualização de dados pendente após registro confirmado.'); }
-    finally { submitting.current = false; setLoading(false); onClose(); }
+    // Fecha o modal imediatamente após a confirmação no servidor e sincroniza a tela em segundo plano.
+    submitting.current = false;
+    setLoading(false);
+    onClose();
+    notifyFinancialDataChanged({ wallet: true, capital: true });
+    void Promise.resolve(onSuccess?.()).catch(() => {
+      console.warn('[Aporte] Atualização de dados pendente após registro confirmado.');
+    });
   };
 
   return (
     <Modal onClose={onClose} title="Novo Aporte" icon={<AppIcon name="capital" size={24} className="cf-icon-header-in" />} size="md"
       subtitle="Adiciona capital ao contrato com escolha de conta, cartão, taxas e parcela alvo." busy={loading}
-      footer={<button type="button" onClick={handleConfirm} disabled={loading || originState !== 'ready' || Boolean(validationError)} className={modalPrimaryActionClass}>{loading ? 'Aplicando...' : 'Confirmar Aporte'}</button>}>
+      footer={
+        <div className="w-full space-y-2">
+          {err ? (
+            <div role="alert" className="rounded-lg border border-rose-500/35 bg-rose-500/15 px-3 py-2 text-left">
+              <p className="text-xs font-semibold text-rose-200">{err}</p>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={loading}
+            className={`${modalPrimaryActionClass} ${originState !== 'ready' || validationError ? 'opacity-80' : ''}`}
+          >
+            {loading ? 'Aplicando...' : 'Confirmar Aporte'}
+          </button>
+        </div>
+      }>
       <div className="space-y-4">
           {/* Valor e Data */}
           <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-2">
@@ -384,12 +403,6 @@ export const NewAporteModal: React.FC<Props> = ({
               className="w-full h-11 bg-slate-950 border border-slate-800 rounded-lg px-3.5 text-sm text-white outline-none focus:border-blue-500 transition-colors"
             />
           </div>
-
-          {err ? (
-            <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-3">
-              <p className="text-rose-300 text-xs font-bold">{err}</p>
-            </div>
-          ) : null}
         </div>
 
     </Modal>

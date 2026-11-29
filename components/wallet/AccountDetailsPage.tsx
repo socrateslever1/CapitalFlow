@@ -23,7 +23,7 @@ import { elapsedDaysInPeriod, getAccountCategoryBreakdown } from '../../features
 import { WalletPixCharge } from './WalletPixCharge';
 import { BankLogo } from './BankLogo';
 import { SelectOptionList } from '../ui/SelectOptionList';
-import { WalletOptionGlyph } from './WalletAccountLogo';
+import { SourceOptionLogo, WalletOptionGlyph } from './WalletAccountLogo';
 import { BANK_CATALOG } from '../../utils/bankLogoRegistry';
 import { pixKeyTypeLabel } from './walletPresentation';
 import { AccountMovementModal } from './AccountMovementModal';
@@ -615,7 +615,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
                   subtitle: Math.round(Number(source.balance || 0) * 100) !== Math.round(Number(account.balance || 0) * 100) ? 'Saldos divergentes' : 'Mesmo saldo da conta',
                   rightValue: formatMoney(Number(source.balance || 0)),
                   rightTone: Math.round(Number(source.balance || 0) * 100) !== Math.round(Number(account.balance || 0) * 100) ? 'rose' as const : 'emerald' as const,
-                  icon: <BankLogo name={source.name} alternateName={source.name} size="sm" />,
+                  icon: <SourceOptionLogo name={source.name} type={source.type} />,
                 }))} />
               <span className="text-[11px] font-normal text-slate-400">
                 Apenas fontes disponíveis e com o mesmo saldo (<PrivateMoney value={formatMoney(Number(account.balance || 0))} />) podem ser vinculadas.

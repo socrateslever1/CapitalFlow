@@ -1,4 +1,14 @@
 # Changelog
+
+## 29/11/2026 — Capital padrão e emissão atômica sem origem
+
+**Novidade.** Contratos novos podem ser emitidos sem uma fonte cadastrada: a RPC transacional cria ou reutiliza um Capital padrão por perfil, debita esse recurso e registra o lançamento inicial na mesma transação.
+- A migration foi aplicada remotamente e registrada como `20261129182050_contract_creation_atomic_v1_default_capital`.
+- O índice único parcial garante no máximo um Capital padrão por perfil; contratos históricos não foram reclassificados.
+- O servidor valida titularidade, principal, chave de idempotência e os campos permitidos do contrato; cartão continua exigindo origem explícita.
+- Frontend: o seletor exibe “Capital padrão” e a ausência de origem deixa de bloquear empréstimos comuns. O build e a suíte financeira passaram; não houve publicação web/Android nesta etapa.
+- Limitações: origens diretas de conta/cartão, recebimentos roteados e desvinculação histórica ainda exigem etapas próprias.
+
 
 ## 29/11/2026 — Janelas da Carteira sem seletores nativos
 
@@ -7,6 +17,27 @@
 - `SelectOptionList` ganhou `required`/`name` opcionais (campo oculto mantém a validação nativa do formulário). Novo `walletOriginOptions` padroniza a lista "conta ou cartão" com grupos e logos.
 - `pages/PersonalWalletPage.tsx` não foi alterada: não é usada por nenhuma rota.
 - Somente visual: valores enviados, RPCs, migrations e regras financeiras inalterados. Testes de harness ajustados para acionar o seletor novo pelo nome (mesma verificação). `npm run test:quality` passou numa cópia limpa da `main` só com estas mudanças (fixtures SQL com LF, como no CI). Conferido no navegador local; celular físico não testado. Rollback: `git revert` do commit.
+
+## 29/11/2026 — Correção do botão Confirmar Aporte (data de hoje + feedback visível)
+
+**Correção.** Corrigidos dois problemas que impediam ou silenciavam a confirmação do Novo Aporte:
+- `NewAporteModal.tsx` enviava `operationDate = todayManaus` por padrão, fazendo `contractsService.addAporte` tratar qualquer aporte de hoje como opção estendida (`normalizedDate !== null`) e recusar o fallback para a assinatura remota de 9 parâmetros. Agora a data de hoje não bloqueia o fallback (somente data retroativa real, parcelamento > 1x ou repasse de taxa exigem a assinatura estendida).
+- O botão **Confirmar Aporte** não fica mais silenciosamente `disabled` em validação e o alerta de erro agora aparece fixo no rodapé diretamente acima do botão (sem ficar escondido no fim do scroll).
+- **Testes:** `npm run lint`, `npm run test:financial`, `npm run test:wallet-visual-next`. Rollback: `git revert`.
+
+## 29/11/2026 — Compatibilidade de aportes com o schema remoto
+
+**Correção.** O serviço de aportes identifica quando a RPC remota ainda possui a assinatura legada de nove parâmetros. Aportes sem opções estendidas usam essa assinatura de forma explícita; data retroativa, parcelamento e repasse de taxa não são descartados e exibem uma mensagem clara enquanto a versão estendida não estiver publicada.
+- Nenhuma migration nova foi aplicada nesta correção. A candidata `20261129043000_wallet_capital_advance_v1_card_options.sql` permanece pendente porque ainda precisa ser revisada para aceitar saldos negativos e origens diretas sem fontes-espelho.
+- Testes: `npm run test:financial` passou, incluindo os cenários de aportes, cartão, reversão e 50.000 cenários determinísticos.
+
+## 29/11/2026 — Transferências contábeis aceitam saldo negativo
+
+**Correção.** A transferência interna entre uma fonte de capital independente e uma conta da Minha Carteira agora registra também fontes com saldo zero ou negativo. O saldo insuficiente gera aviso não bloqueante e não autoriza cartão como dinheiro, crédito externo ou cobertura automática.
+- Migration aplicada no Supabase: `allow_negative_capital_source_wallet_transfer` (registrada remotamente em `20261129180217`), com lock transacional, idempotência, auditoria, proteção de espelhos, conta arquivada/oculta e privilégios `anon=false`/`authenticated=true` verificados.
+- O botão de Fontes continua disponível com total positivo igual a zero; a prévia mostra a posição posterior e identifica quando ficará negativa. A operação continua sendo `CAPITAL_TRANSFER`, sem receita ou lucro.
+- Testes: arquitetura/PGlite da transferência 6/6; `test:wallet-settlement` passou nos casos de domínio e arquitetura, mas a fixture local já alterada `tests/fixtures/sql/capital-source-transfer-baseline.sql` produz hash diferente do contrato esperado pelo teste isolado de concorrência. `test:wallet-visual-next` 74/74; overview 8/8; pages 13/13; invoice-cycle 10/10; build passou. `test:quality` não é declarado verde por essa interferência local.
+- Esta etapa não ativa Capital padrão, emissão atômica de contratos, origens diretas de empréstimos/aportes ou desvinculação histórica; essas mudanças exigem revisão de schema/RPC e gates próprios. Sem deploy Cloudflare/Android nesta etapa.
 
 ## 29/11/2026 — Listas de contas com logo do banco no padrão novo
 

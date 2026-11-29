@@ -86,7 +86,7 @@ test('empréstimo mensal comum com fonte cartão mantém método CREDIT_CARD e d
 
 test('contracts.service suporta composição explícita de fontes via RPC atômica e respeita origem cartão fora de INSTALLMENT_FIXED', () => {
   const contractsSource = readFileSync('services/contracts.service.ts', 'utf8');
-  assert.match(contractsSource, /finalize_loan_funding_allocations_v1/);
+  assert.match(contractsSource, /create_contract_atomic_v1/);
   assert.match(contractsSource, /usesSingleCardSource/);
 });
 
@@ -106,6 +106,33 @@ test('fonte somente cartão não aceita débito em conta', () => {
   const source = { id: form.sourceId, type: 'CARD', balance: 0 } as any;
   assert.match(validateLoanForm(form, [source], false).error || '', /fonte selecionada é um cartão/);
   assert.doesNotMatch(validateLoanForm({ ...form, fundingPaymentMethod: 'CREDIT_CARD' }, [source], false).error || '', /fonte selecionada é um cartão/);
+});
+
+test('empréstimo sem origem explícita utiliza o Capital padrão', () => {
+  const form = buildBaseForm({
+    debtorDocument: '12345678909',
+    sourceId: '',
+    fundingAllocations: [{ sourceId: '', amount: '' }],
+    fundingPaymentMethod: 'BANK_ACCOUNT_DEBIT',
+    billingCycle: 'MONTHLY',
+    interestRate: '30',
+    fundingTotalPayable: '',
+  });
+  assert.equal(validateLoanForm(form, [], false).isValid, true);
+  const loan = mapFormToLoan(form, '10', null, [], [], [], 'profile-1');
+  assert.equal(loan.sourceId, '');
+  assert.deepEqual(loan.fundingAllocations, []);
+  assert.equal(loan.fundingPaymentMethod, undefined);
+});
+
+test('Capital padrão não pode ser usado implicitamente para cartão', () => {
+  const form = buildBaseForm({
+    debtorDocument: '12345678909',
+    sourceId: '',
+    fundingAllocations: [{ sourceId: '', amount: '' }],
+    fundingPaymentMethod: 'CREDIT_CARD',
+  });
+  assert.match(validateLoanForm(form, [], false).error || '', /Capital padrão/);
 });
 
 test('formulário bloqueia composição por várias fontes antes da confirmação de caixa', () => {

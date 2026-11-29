@@ -44,6 +44,18 @@ test('frontend abre modal em Fontes e Contas para o titular autenticado (sem con
   assert.doesNotMatch(accounts, /Adicionar carteira física/);
 });
 
+test('saldo insuficiente é aviso contábil, não bloqueio da transferência', () => {
+  const domain = read('features/wallet/domain/capitalSourceTransfer.ts');
+  const migration = read('supabase/migrations/20261129180217_allow_negative_capital_source_wallet_transfer.sql');
+  const sources = read('pages/SourcesPage.tsx');
+  assert.match(domain, /Saldo zero ou negativo continua sendo uma posição contábil válida/);
+  assert.doesNotMatch(domain, /source\.balance\)\s*>\s*0/);
+  assert.doesNotMatch(domain, /excede o saldo da fonte/);
+  assert.match(migration, /balance IS NOT DISTINCT FROM v_source\.balance/);
+  assert.doesNotMatch(migration, /balance\s*>=\s*v_amount/);
+  assert.match(sources, /disabled=\{!transferAccounts \|\| transferAccounts\.length === 0\}/);
+});
+
 test('a interface distingue movimentação de Capital de receita bancária', () => {
   const statement=read('components/wallet/accountStatementDomain.ts');
   const income=read('features/wallet/domain/walletIncomeHistory.ts');

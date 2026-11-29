@@ -18,6 +18,8 @@ import type { PersonalWalletAccount } from '../../services/personalWallet.servic
 import { walletRepository } from '../../features/wallet/services/walletRepository';
 import { filterOperationalSources } from '../../utils/testSource';
 import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../wallet/ReceiptDestinationSelector';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletOptionGlyph } from '../wallet/WalletAccountLogo';
 
 interface PaymentManagerModalProps {
     data: {loan: Loan, inst: Installment, calculations: any} | null;
@@ -282,10 +284,17 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
                                 <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-800 flex items-center justify-between group focus-within:border-blue-500 transition-colors"><div><label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Data do Recebimento (Auditoria)</label><input type="date" value={realPaymentDateStr} onChange={e => setRealPaymentDateStr(e.target.value)} onClick={(e) => { try { (e.target as any).showPicker(); } catch(e){} }} className="bg-transparent text-white font-bold text-sm outline-none w-full cursor-pointer [color-scheme:dark]"/></div><Calendar size={20} className="text-slate-500 group-focus-within:text-blue-500 transition-colors"/></div>
 
                                 <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 block mb-2">Meio de pagamento</label>
-                                    <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as FinancialPaymentMethod)} className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm font-bold text-white outline-none focus:border-blue-500">
-                                        <option value="PIX">PIX</option><option value="CASH">Dinheiro</option><option value="BANK_TRANSFER">Transferência</option><option value="CREDIT_CARD">Cartão</option><option value="BOLETO">Boleto</option><option value="OTHER">Outro</option>
-                                    </select>
+                                    <span className="text-[10px] font-black uppercase text-slate-500 block mb-2">Meio de pagamento</span>
+                                    <SelectOptionList ariaLabel="Meio de pagamento" value={paymentMethod} disabled={isProcessing}
+                                        onChange={(value) => setPaymentMethod(value as FinancialPaymentMethod)}
+                                        options={[
+                                            { value: 'PIX', label: 'PIX', icon: <WalletOptionGlyph name="pix" /> },
+                                            { value: 'CASH', label: 'Dinheiro', icon: <WalletOptionGlyph name="banknote" /> },
+                                            { value: 'BANK_TRANSFER', label: 'Transferência', icon: <WalletOptionGlyph name="transfer" /> },
+                                            { value: 'CREDIT_CARD', label: 'Cartão', icon: <WalletOptionGlyph name="wallet" /> },
+                                            { value: 'BOLETO', label: 'Boleto', icon: <WalletOptionGlyph name="scroll" /> },
+                                            { value: 'OTHER', label: 'Outro', icon: <WalletOptionGlyph name="details" /> },
+                                        ]} />
                                 </div>
 
                                 <ReceiptSourceDestinationList

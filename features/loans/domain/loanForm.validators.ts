@@ -34,7 +34,7 @@ export const validateLoanForm = (
   if (formData.billingCycle === 'INSTALLMENT_FIXED') {
     const count = parseInt(formData.fundingInstallmentsCount || '', 10);
     const interestFreeInstallment = formData.interestFreeInstallment === true;
-    const fundingPaymentMethod = formData.fundingPaymentMethod || 'CREDIT_CARD';
+    const fundingPaymentMethod = formData.fundingPaymentMethod || (formData.sourceId ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT');
 
     if (isNaN(count) || count <= 0) {
       return { isValid: false, error: "Erro: informe a quantidade de parcelas." };
@@ -66,20 +66,22 @@ export const validateLoanForm = (
     return { isValid: false, error: "Erro: A data do empréstimo é obrigatória." };
   }
 
-  if (!formData.sourceId) {
-    return { isValid: false, error: "Erro: A Carteira de Origem é obrigatória." };
+  const fundingPaymentMethod = formData.fundingPaymentMethod || (formData.sourceId ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT');
+  const usesDefaultCapital = !formData.sourceId;
+  if (usesDefaultCapital && fundingPaymentMethod === 'CREDIT_CARD') {
+    return { isValid: false, error: 'Selecione uma fonte/cartão para financiar este contrato ou escolha o Capital padrão.' };
   }
   if (!isEditing && (formData.fundingAllocations?.length || 0) > 1) {
     return { isValid: false, error: 'A composição por várias fontes está temporariamente indisponível. Selecione uma única fonte para emitir o contrato.' };
   }
   const selectedSource = sources.find(source => source.id === formData.sourceId);
-  if (!isEditing && selectedSource?.type === 'CARD' && formData.fundingPaymentMethod === 'BANK_ACCOUNT_DEBIT') {
+  if (!isEditing && selectedSource?.type === 'CARD' && fundingPaymentMethod === 'BANK_ACCOUNT_DEBIT') {
     return { isValid: false, error: 'A fonte selecionada é um cartão. Escolha pagamento no cartão ou outra fonte para débito em conta.' };
   }
 
   if (!isEditing && formData.cardPurchaseAlreadyCharged === true) {
     if (!selectedSource || !['CARD', 'MISTO'].includes(selectedSource.type)
-      || (formData.fundingPaymentMethod || 'CREDIT_CARD') !== 'CREDIT_CARD'
+      || fundingPaymentMethod !== 'CREDIT_CARD'
       || (formData.fundingAllocations?.length || 0) !== 1) {
       return { isValid: false, error: 'A compra já cobrada só pode ser registrada com uma fonte vinculada a um único cartão.' };
     }
@@ -114,9 +116,10 @@ export const validateLoanForm = (
     }
   }
 
-  if (formData.fundingAllocations?.length) {
-    const singleSource = formData.fundingAllocations.length === 1;
-    const allocationCheck = validateFundingAllocations(principal, formData.fundingAllocations.map((allocation) => ({
+  const effectiveAllocations = (formData.fundingAllocations || []).filter((allocation) => Boolean(allocation.sourceId));
+  if (effectiveAllocations.length) {
+    const singleSource = effectiveAllocations.length === 1;
+    const allocationCheck = validateFundingAllocations(principal, effectiveAllocations.map((allocation) => ({
       sourceId: allocation.sourceId,
       amount: singleSource ? principal : Number(String(allocation.amount).replace(',', '.')),
     })));

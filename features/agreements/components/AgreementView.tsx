@@ -190,18 +190,10 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                     </div>
                     <p className="text-[8px] leading-relaxed text-slate-500">O recálculo parte somente do saldo aberto. Parcelas quitadas e histórico de recebimentos permanecem intactos.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <label className="flex flex-col gap-1">
+                        <div className="flex flex-col gap-1">
                             <span className="text-[8px] font-black uppercase tracking-widest text-slate-500">Frequência</span>
-                            <select
-                                value={scheduleFrequency}
-                                onChange={(e) => setScheduleFrequency(e.target.value as any)}
-                                className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-[11px] font-bold text-white outline-none"
-                            >
-                                <option value="WEEKLY">Semanal</option>
-                                <option value="BIWEEKLY">Quinzenal</option>
-                                <option value="MONTHLY">Mensal</option>
-                            </select>
-                        </label>
+                            <div className="cf-seg" role="group" aria-label="Frequência">{([['WEEKLY', 'Semanal'], ['BIWEEKLY', 'Quinzenal'], ['MONTHLY', 'Mensal']] as const).map(([value, label]) => (<button key={value} type="button" data-active={scheduleFrequency === value} aria-pressed={scheduleFrequency === value} onClick={() => setScheduleFrequency(value)} className="cf-seg-tab flex-1">{label}</button>))}</div>
+                        </div>
                         <label className="flex flex-col gap-1">
                             <span className="text-[8px] font-black uppercase tracking-widest text-slate-500">Primeira aberta</span>
                             <input

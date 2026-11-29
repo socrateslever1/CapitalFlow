@@ -31,3 +31,19 @@ test('a RPC atômica cobre contrato, parcelas, fonte, transação e cartão', ()
   assert.match(migration, /idempotency_key/);
   assert.match(migration, /grant execute on function public\.create_contract_atomic_v1/);
 });
+
+test('a emissão sem origem usa Capital padrão por perfil e não aceita JSON sensível arbitrário', () => {
+  const migration = readFileSync(
+    'supabase/migrations/20261129190000_contract_creation_atomic_v1_default_capital.sql',
+    'utf8',
+  );
+  assert.match(migration, /add column if not exists is_default boolean/);
+  assert.match(migration, /unique index if not exists fontes_one_default_per_profile_uidx/);
+  assert.match(migration, /on conflict \(profile_id\) where is_default = true/);
+  assert.match(migration, /'Capital padrão'/);
+  assert.match(migration, /jsonb_populate_record\(null::public\.contratos, jsonb_build_object/);
+  assert.match(migration, /'owner_id', p_profile_id/);
+  assert.match(migration, /'source_id', v_source_id/);
+  assert.match(migration, /Não atribui contratos históricos|não atribui contratos históricos/i);
+  assert.doesNotMatch(migration, /insert into public\.contratos select jsonb_populate_record/);
+});

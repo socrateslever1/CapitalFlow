@@ -4,6 +4,7 @@ import type { SelectOptionItem } from '../ui/SelectOptionList';
 import { formatMoney } from '../../utils/formatters';
 import { AppIcon } from '../icons/AppIcons';
 import { BankLogo } from './BankLogo';
+import { resolveBankLogoDisplay } from '../../utils/bankLogoRegistry';
 
 /** Logo da conta nas listas de seleção: banco cadastrado ou ícone de carteira para dinheiro em espécie. */
 export const WalletAccountLogo: React.FC<{ account: PersonalWalletAccount }> = ({ account }) =>
@@ -59,3 +60,12 @@ export function walletOriginOptions(input: {
   })) : [];
   return [...accountItems, ...cardItems];
 }
+
+/** Logo da fonte de capital nas listas: banco reconhecido pelo nome ou ícone do tipo (mesma regra do card de fontes). */
+export const SourceOptionLogo: React.FC<{ name: string; type?: string | null }> = ({ name, type }) => {
+  if (resolveBankLogoDisplay(name)) return <BankLogo name={name} size="sm" />;
+  const icon = ['MISTO', 'CARD'].includes(type || '') ? 'wallet'
+    : ['TERCEIROS', 'CASH'].includes(type || '') ? 'banknote'
+      : type === 'WALLET' ? 'walletGreen' : 'bank';
+  return <WalletOptionGlyph name={icon} />;
+};

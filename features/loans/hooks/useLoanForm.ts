@@ -106,7 +106,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
         fundingAllocations: [{ sourceId: sources[0]?.id || '', amount: '' }],
         startDate: today, billingCycle: 'MONTHLY', fundingTotalPayable: '', fundingInstallmentsCount: '1',
         fundingMonthlyRate: '', fundingInstallmentValue: '', customerMarginPercent: '30', fundingCalculationMode: 'TOTAL', fundingOperatorAbsorbsInterest: false,
-        fundingFeePercent: '', fundingProvider: '', fundingPaymentMethod: 'CREDIT_CARD',
+        fundingFeePercent: '', fundingProvider: '', fundingPaymentMethod: sources.length > 0 ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT',
         cardPurchaseAlreadyCharged: false, cardPurchaseChargeDate: '', cardPurchaseChargedAmount: '', cardPurchaseBankReference: '',
         cardOriginInstallmentMode: 'SINGLE', cardPurchaseInstallmentsCount: '1', collectionDaysMode: 'ALL_DAYS', interestFreeInstallment: false
       });

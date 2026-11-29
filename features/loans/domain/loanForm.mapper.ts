@@ -148,7 +148,7 @@ export const mapFormToLoan = (
   const fundingMonthlyRate = parseCurrency(form.fundingMonthlyRate || '');
   const fundingInstallmentValue = parseCurrency(form.fundingInstallmentValue || '');
   const customerMarginPercent = interestFreeInstallment ? 0 : parseCurrency(form.customerMarginPercent || '');
-  const fundingPaymentMethod = form.fundingPaymentMethod || 'CREDIT_CARD';
+  const fundingPaymentMethod = form.fundingPaymentMethod || (form.sourceId ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT');
   const rawCardInstallments = Math.floor(parseCurrency(form.cardPurchaseInstallmentsCount || '1'));
   const cardPurchaseInstallmentsCount = form.cardOriginInstallmentMode === 'INSTALLMENTS' && rawCardInstallments > 1
     ? Math.min(120, rawCardInstallments)
@@ -243,7 +243,7 @@ export const mapFormToLoan = (
     debtorAddress: form.debtorAddress,
 
     sourceId: form.sourceId,
-    fundingAllocations: (form.fundingAllocations || []).map((allocation, _, allocations) => ({
+    fundingAllocations: (form.fundingAllocations || []).filter((allocation) => Boolean(allocation.sourceId)).map((allocation, _, allocations) => ({
       sourceId: allocation.sourceId,
       amount: allocations.length === 1 ? principal : parseCurrency(allocation.amount),
     })),

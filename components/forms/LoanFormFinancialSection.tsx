@@ -89,15 +89,16 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   const [cardCreditBySource, setCardCreditBySource] = useState<Record<string, { amount: number | null; cardCount: number; linkCount: number }>>({});
   const [cardCreditStatus, setCardCreditStatus] = useState<'loading' | 'ready' | 'restricted' | 'error'>('loading');
   const [linkedCardIdentityBySource, setLinkedCardIdentityBySource] = useState<Record<string, { institution: string; nickname: string }>>({});
-  const cardSourceIds = sources.filter(source => source.type === 'CARD' || source.type === 'MISTO').map(source => source.id);
-  const cardSourceIdsKey = [...cardSourceIds].sort().join(',');
+  const [linkedAccountIdentityBySource, setLinkedAccountIdentityBySource] = useState<Record<string, { institution: string; nickname: string }>>({});
+  const allSourceIdsKey = [...sources.map(source => source.id)].sort().join(',');
 
   useEffect(() => {
     let active = true;
-    const ids = cardSourceIdsKey ? cardSourceIdsKey.split(',') : [];
+    const ids = allSourceIdsKey ? allSourceIdsKey.split(',') : [];
     if (!ids.length) {
       setCardCreditBySource({});
       setLinkedCardIdentityBySource({});
+      setLinkedAccountIdentityBySource({});
       setCardCreditStatus('ready');
       return;
     }
@@ -107,7 +108,12 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         const permission = await supabase.rpc('can_manage_capital_source_wallet_origins');
         if (permission.error) throw permission.error;
         if (permission.data !== true) {
-          if (active) { setCardCreditBySource({}); setCardCreditStatus('restricted'); }
+          if (active) {
+            setCardCreditBySource({});
+            setLinkedCardIdentityBySource({});
+            setLinkedAccountIdentityBySource({});
+            setCardCreditStatus('restricted');
+          }
           return;
         }
         const [wallet, result] = await Promise.all([
@@ -120,6 +126,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         const links = (result.data || []) as WalletReference[];
         const positions: Record<string, { amount: number | null; cardCount: number; linkCount: number }> = {};
         const identities: Record<string, { institution: string; nickname: string }> = {};
+        const accountIdentities: Record<string, { institution: string; nickname: string }> = {};
         for (const id of ids) {
           const sourceLinks = links.filter(link => link.source_id === id);
           if (sourceLinks.length === 1 && sourceLinks[0].target_kind === 'CARD') {
@@ -131,8 +138,17 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
               };
             }
           }
+          if (sourceLinks.length === 1 && sourceLinks[0].target_kind === 'ACCOUNT') {
+            const linkedAccount = wallet.accounts.find(account => account.id === sourceLinks[0].target_id);
+            if (linkedAccount) {
+              accountIdentities[id] = {
+                institution: linkedAccount.institution_key || linkedAccount.bank_name || linkedAccount.nickname,
+                nickname: linkedAccount.nickname,
+              };
+            }
+          }
           const display = buildSourceReferenceDisplay(
-            links.filter(link => link.source_id === id), wallet.accounts, wallet.cards,
+            sourceLinks, wallet.accounts, wallet.cards,
           );
           const cardEntries = display?.entries.filter(entry => entry.kind === 'CARD') || [];
           if (!display) continue;
@@ -147,9 +163,15 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         }
         setCardCreditBySource(positions);
         setLinkedCardIdentityBySource(identities);
+        setLinkedAccountIdentityBySource(accountIdentities);
         setCardCreditStatus('ready');
       } catch {
-        if (active) { setCardCreditBySource({}); setLinkedCardIdentityBySource({}); setCardCreditStatus('error'); }
+        if (active) {
+          setCardCreditBySource({});
+          setLinkedCardIdentityBySource({});
+          setLinkedAccountIdentityBySource({});
+          setCardCreditStatus('error');
+        }
       }
     };
     void refreshCredit();
@@ -160,7 +182,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
       window.removeEventListener('capitalflow:wallet-updated', refreshCredit);
       window.removeEventListener('capitalflow:source-origins-updated', refreshCredit);
     };
-  }, [cardSourceIdsKey]);
+  }, [allSourceIdsKey]);
 
   const inputClass = "block w-full min-w-0 h-14 bg-slate-950/50 border border-slate-800/80 rounded-lg px-4 sm:px-5 text-white text-sm leading-none outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all";
   const strongInputClass = `${inputClass} font-bold`;
@@ -452,41 +474,81 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                   value={allocation.sourceId || ''}
                   placeholder="Selecione a fonte"
                   triggerIcon={<AppIcon name="bank" size={20} className="shrink-0" />}
-                  options={sources.map((source) => {
-                    const isCard = source.type === 'CARD' || source.type === 'MISTO';
-                    const linked = cardCreditBySource[source.id];
-                    const detail = isCard && linked?.amount != null
-                      ? { label: 'Crédito disponível', value: formatMoney(linked.amount) }
-                      : isCard && linked?.linkCount > 1
-                        ? { label: 'Vínculo', value: 'Revise os vínculos' }
-                        : isCard && cardCreditStatus === 'loading'
-                          ? { label: 'Crédito', value: 'Consultando…' }
-                          : isCard && cardCreditStatus === 'restricted'
-                            ? { label: 'Crédito', value: 'Sem permissão' }
-                            : isCard && cardCreditStatus === 'error'
-                              ? { label: 'Crédito', value: 'Indisponível' }
-                              : isCard && linked?.cardCount
-                                ? { label: 'Crédito', value: 'Não confirmado' }
-                                : isCard && cardCreditStatus === 'ready'
-                                  ? { label: 'Cartão', value: 'Sem cartão' }
-                                  : { label: 'Saldo da fonte', value: formatMoney(source.balance) };
-                    const linkedIdentity = linkedCardIdentityBySource[source.id];
-                    return {
-                      value: source.id,
-                      label: source.name,
-                      subtitle: detail.label,
-                      rightValue: detail.value,
-                      icon: source.type === 'CASH' || source.type === 'CAIXA' || source.type === 'Caixa'
-                        ? <AppIcon name="wallet" size={22} className="shrink-0" />
-                        : <BankLogo
-                            name={linkedIdentity?.institution || source.name}
-                            alternateName={linkedIdentity?.nickname || source.name}
-                            customImage={source.logo_url || null}
-                            size="sm"
-                            variant={isCard ? 'card' : 'default'}
-                          />,
+                  options={(() => {
+                    const classifySource = (source: CapitalSource): 'ACCOUNT' | 'CARD' | 'SOURCE' => {
+                      if (source.type === 'CARD' || source.type === 'MISTO' || Boolean(linkedCardIdentityBySource[source.id])) return 'CARD';
+                      if (source.type === 'BANK' || Boolean(linkedAccountIdentityBySource[source.id])) return 'ACCOUNT';
+                      return 'SOURCE';
                     };
-                  })}
+                    const groupOrder: Record<'ACCOUNT' | 'CARD' | 'SOURCE', number> = { ACCOUNT: 0, CARD: 1, SOURCE: 2 };
+                    const groupLabel: Record<'ACCOUNT' | 'CARD' | 'SOURCE', string> = {
+                      ACCOUNT: 'Contas',
+                      CARD: 'Cartões de crédito',
+                      SOURCE: 'Fontes de capital independentes',
+                    };
+                    const mappedSources = [...sources]
+                      .sort((a, b) => groupOrder[classifySource(a)] - groupOrder[classifySource(b)] || a.name.localeCompare(b.name, 'pt-BR'))
+                      .map((source) => {
+                        const kind = classifySource(source);
+                        const isCard = kind === 'CARD';
+                        const isAccount = kind === 'ACCOUNT';
+                        const linked = cardCreditBySource[source.id];
+                        const linkedAccount = linkedAccountIdentityBySource[source.id];
+                        const detail = isCard && linked?.amount != null
+                          ? { label: 'Crédito disponível', value: formatMoney(linked.amount), tone: linked.amount > 0 ? 'emerald' as const : linked.amount < 0 ? 'rose' as const : 'slate' as const }
+                          : isCard && linked?.linkCount > 1
+                            ? { label: 'Vínculo', value: 'Revise os vínculos', tone: 'slate' as const }
+                            : isCard && cardCreditStatus === 'loading'
+                              ? { label: 'Crédito', value: 'Consultando…', tone: 'slate' as const }
+                              : isCard && cardCreditStatus === 'restricted'
+                                ? { label: 'Crédito', value: 'Sem permissão', tone: 'slate' as const }
+                                : isCard && cardCreditStatus === 'error'
+                                  ? { label: 'Crédito', value: 'Indisponível', tone: 'slate' as const }
+                                  : isCard && linked?.cardCount
+                                    ? { label: 'Crédito', value: 'Não confirmado', tone: 'slate' as const }
+                                    : isCard && cardCreditStatus === 'ready'
+                                      ? { label: 'Cartão', value: 'Sem cartão', tone: 'slate' as const }
+                                      : {
+                                          label: isAccount ? (linkedAccount ? 'Conta vinculada' : 'Conta bancária') : 'Saldo da fonte',
+                                          value: formatMoney(source.balance),
+                                          tone: Number(source.balance) > 0 ? 'emerald' as const : Number(source.balance) < 0 ? 'rose' as const : 'slate' as const,
+                                        };
+                        const linkedIdentity = linkedCardIdentityBySource[source.id] || linkedAccount;
+                        return {
+                          value: source.id,
+                          label: source.name,
+                          subtitle: detail.label,
+                          rightValue: detail.value,
+                          rightTone: detail.tone,
+                          group: groupLabel[kind],
+                          icon: source.type === 'CASH' || source.type === 'CAIXA' || source.type === 'Caixa'
+                            ? <AppIcon name="wallet" size={22} className="shrink-0" />
+                            : <BankLogo
+                                name={linkedIdentity?.institution || source.name}
+                                alternateName={linkedIdentity?.nickname || source.name}
+                                customImage={source.logo_url || null}
+                                size="sm"
+                                variant={isCard ? 'card' : 'default'}
+                              />,
+                        };
+                      });
+                    const defaultCapitalOption = {
+                      value: '',
+                      label: 'Capital padrão',
+                      subtitle: 'Criado automaticamente pelo servidor',
+                      rightValue: 'Saldo contábil',
+                      rightTone: 'slate' as const,
+                      group: groupLabel.SOURCE,
+                      icon: <AppIcon name="wallet" size={22} className="shrink-0" />,
+                    };
+                    const firstIndependentIndex = mappedSources.findIndex(item => item.group === groupLabel.SOURCE);
+                    if (firstIndependentIndex === -1) return [...mappedSources, defaultCapitalOption];
+                    return [
+                      ...mappedSources.slice(0, firstIndependentIndex),
+                      defaultCapitalOption,
+                      ...mappedSources.slice(firstIndependentIndex),
+                    ];
+                  })()}
                   onChange={(selectedId) => {
                     setFormData((current: any) => {
                       const next = [...(current.fundingAllocations || fundingAllocations)];

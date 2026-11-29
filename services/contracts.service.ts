@@ -9,6 +9,7 @@ import { calculateAdditionalCapital, isPrincipalReduction } from '../domain/fina
 import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/domain/cardFundingSource';
 import type { CapitalAdvanceOrigin, CapitalAdvanceOriginKind } from '../domain/finance/capitalAdvanceOrigins';
 import { notifyFinancialDataChanged } from '../utils/appSyncEvents';
+import { businessDateInManaus } from '../utils/businessDate';
 
 /* =========================
    Helpers de Sanitização
@@ -55,6 +56,14 @@ const isSchemaColumnError = (error: any) => {
   return message.includes('does not exist') || message.includes('schema cache') || message.includes('could not find');
 };
 
+const isAdvanceSignatureUnavailable = (error: any) => {
+  const message = String(error?.message || error?.details || error || '').toLowerCase();
+  return message.includes('process_wallet_capital_advance_v1')
+    && (message.includes('could not find the function')
+      || (message.includes('function') && message.includes('does not exist'))
+      || message.includes('schema cache'));
+};
+
 const runContractMutationWithSchemaFallback = async (
   payload: Record<string, any>,
   mutate: (nextPayload: Record<string, any>) => any
@@ -88,10 +97,7 @@ export const contractsService = {
     const ownerId = safeUUID((activeUser as any).supervisor_id) || safeUUID(activeUser.id);
     if (!ownerId) throw new Error('Perfil inválido.');
 
-    if (!editingLoan && !safeUUID(loan.sourceId)) {
-      throw new Error('Selecione uma fonte de capital para emitir o contrato.');
-    }
-    if (!editingLoan && !_sources.some(source => safeUUID(source.id) === safeUUID(loan.sourceId))) {
+    if (!editingLoan && safeUUID(loan.sourceId) && !_sources.some(source => safeUUID(source.id) === safeUUID(loan.sourceId))) {
       throw new Error('A fonte de capital selecionada não está disponível. Atualize a lista e escolha uma fonte válida.');
     }
 
@@ -537,7 +543,9 @@ export const contractsService = {
     if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Conecte-se à internet para registrar este aporte com segurança.');
     const extraKey = [normalizedDate || 'today', normalizedInstallments, normalizedPassFee ? 'pass' : 'absorb'].join(':');
     const stableRequest = getStableFinancialRequestKey(`capital-advance:wallet-v1:${contractId}:${installmentId || 'auto'}:${originKind}:${targetId}:${amount.toFixed(2)}:${total.toFixed(2)}:${extraKey}`);
-    const { data, error } = await supabase.rpc('process_wallet_capital_advance_v1', {
+    const isRetroactiveDate = normalizedDate !== null && normalizedDate !== businessDateInManaus();
+    const usesExtendedOptions = isRetroactiveDate || normalizedInstallments !== 1 || normalizedPassFee;
+    const baseParams = {
       p_idempotency_key: stableRequest.idempotencyKey,
       p_loan_id: contractId,
       p_installment_id: safeUUID(installmentId),
@@ -547,10 +555,21 @@ export const contractsService = {
       p_amount: amount,
       p_card_total: originKind === 'CARD' ? total : null,
       p_notes: notes || null,
+    };
+    const routedParams = {
+      ...baseParams,
       p_operation_date: normalizedDate,
       p_card_installments: normalizedInstallments,
       p_pass_card_fee_to_client: normalizedPassFee,
-    });
+    };
+    // Compatibilidade explícita com a assinatura remota de nove parâmetros:
+    // aportes sem opções estendidas vão direto em 1 única chamada (funciona no schema atual e no novo com defaults).
+    const { data, error } = usesExtendedOptions
+      ? await supabase.rpc('process_wallet_capital_advance_v1', routedParams)
+      : await supabase.rpc('process_wallet_capital_advance_v1', baseParams);
+    if (error && isAdvanceSignatureUnavailable(error) && usesExtendedOptions) {
+      throw new Error('A versão do servidor ainda não suporta data retroativa, parcelamento ou repasse de taxa neste aporte. Atualize o banco de dados antes de usar essas opções.');
+    }
     if (error) throw new Error(`Erro ao aplicar aporte: ${error.message}`);
     if (data?.success !== true) throw new Error('Não foi possível confirmar o aporte. Confira o contrato antes de tentar novamente.');
     clearStableFinancialRequestKey(stableRequest.storageKey);

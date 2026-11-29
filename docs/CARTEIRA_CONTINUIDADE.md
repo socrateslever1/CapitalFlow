@@ -53,6 +53,12 @@
 - Verificação isolada da configuração: falha na configuração anterior e aprovação na nova, sem outras mudanças de configuração. Checkout local indisponível por DNS; gates completos e revisão independente deste commit pendentes. A integração direta solicitada serve para reexecutar a validação e a compilação protegida pelo CI; não comprova publicação.
 - Sem alteração de dependências, regras financeiras, RPCs, RLS ou migrations. Rollback: reverter o commit, sabendo que a configuração anterior impede a publicação do APK com notificações locais.
 
+## 29/11/2026 — Correção do botão Confirmar Aporte (fallback RPC + feedback visível)
+
+- **Causa raiz:** `NewAporteModal.tsx` passava `operationDate = todayManaus` sempre, fazendo `contractsService.addAporte` considerar `normalizedDate !== null` como opção estendida e recusar o fallback para a RPC de 9 parâmetros enquanto a migration `20261129043000_wallet_capital_advance_v1_card_options.sql` não está aplicada no banco remoto. Além disso, o botão ficava `disabled` em validação sem feedback e o erro da RPC ficava escondido abaixo do scroll.
+- **Correção:** `NewAporteModal.tsx` só envia `operationDate` quando diferente de hoje, mantém o botão clicável (exceto em `loading`) e exibe o alerta de erro fixo no rodapé acima do botão; `contractsService.addAporte` só considera data retroativa quando `normalizedDate !== businessDateInManaus()`.
+- **Rollback:** `git revert` do commit.
+
 ## 29/11/2026 — Redução de tráfego automático no Supabase e ajustes de Push Web/Mobile
 
 - **Mudanças:**
@@ -2037,3 +2043,26 @@ O ícone do olho já acionava o `FinancialPrivacyProvider`, mas os elementos aba
 - Recuperada seletivamente a parte segura do commit `b1b09e4`: o hook Realtime observa `personal_wallet_card_invoice_facts`, revalida ao retornar por visibilidade/foco/rede, evita callbacks após desmontagem e usa nome de canal único. `BankStack` reutiliza a apresentação projetada ao alternar cartões.
 - Incluído `tests/wallet/wallet-realtime-recovery.test.mjs` (2/2) e `tests/financial/financial-fuzz.ts` (50.000 cenários determinísticos). A migration `20261123103500_wallet_bank_facts_realtime_publication.sql` foi adicionada ao repositório, mas não aplicada em produção.
 - Limitações: a data-base independente do limite, concorrência real no PostgreSQL, revisão independente, gates completos, deploy e validação em aparelho continuam pendentes.
+## 29/11/2026 — Ativação da transferência contábil com saldo negativo
+
+- **Implementado:** a RPC `capital_source_transfer_to_wallet(uuid,uuid,uuid,numeric,uuid)` foi atualizada pela migration local `supabase/migrations/20261129180217_allow_negative_capital_source_wallet_transfer.sql`. A guarda comparou a definição remota antes da alteração: hash observado `cd6eca0aee23739b29f810f94fbd5087`, uma das versões auditadas da candidata. A migration foi aplicada no projeto remoto e registrada como `20261129180217_allow_negative_capital_source_wallet_transfer`.
+- **Regra:** somente fontes não-card e não-espelhadas podem ser usadas; saldo zero/negativo não bloqueia a operação. A RPC mantém autorização do titular master com acesso à Carteira, locks, replay estrito, validação de centavos/finite, proteção de conta arquivada ou oculta, prevenção de duplicação de espelhos, rollback transacional e `CAPITAL_TRANSFER` neutro para receita/lucro. Privilégios verificados: `anon=false`, `authenticated=true`.
+- **Frontend:** `capitalSourceTransfer.ts`, `CapitalSourceTransferModal.tsx` e `SourcesPage.tsx` removem o bloqueio por saldo positivo; a prévia identifica saldo posterior negativo e o botão não é desabilitado por total zero. O destino passado ao modal continua preservado. Não foram alterados os vínculos históricos nem saldos existentes.
+- **Evidências:** teste arquitetural/PGlite da transferência 6/6; suíte `test:wallet-visual-next` 74/74; `test:wallet-overview` 8/8; `test:wallet-pages` 13/13; `test:wallet-invoice-cycle` 10/10; build exit 0. `test:wallet-settlement` executou os casos de domínio, mas o teste PGlite dependente da fixture local já alterada `tests/fixtures/sql/capital-source-transfer-baseline.sql` encontrou hash `5ce9c7ebe60669f99b86b8ce2394b822` em vez do hash contratado; a fixture não foi sobrescrita. `test:quality` não é considerado aprovado por essa interferência.
+- **Revisão independente:** solicitada a agente separado; parecer ainda pendente neste registro. `git diff --check` sem erros nos arquivos editados, com avisos de conversão de fim de linha em alterações locais preexistentes.
+- **Limitações/rollback:** esta entrega não implementa Capital padrão, emissão atômica de contratos, seleção direta em todos os fluxos, recebimentos integrais, desvinculação histórica, Cloudflare ou APK. Rollback de código por reversão do commit; rollback do banco requer migration corretiva compatível, sem apagar lançamentos ou alterar históricos.
+## 29/11/2026 — Compatibilidade temporária da RPC de aportes
+
+- **Divergência confirmada:** o frontend já envia os parâmetros `p_operation_date`, `p_card_installments` e `p_pass_card_fee_to_client`, mas a RPC remota `process_wallet_capital_advance_v1` ainda está na assinatura de nove parâmetros. A migration candidata `20261129043000_wallet_capital_advance_v1_card_options.sql` não foi aplicada.
+- **Correção aplicada no cliente:** `services/contracts.service.ts` tenta a assinatura estendida; quando o PostgREST informa que ela não existe, repete somente aportes sem opções estendidas pela assinatura legada. Se houver data retroativa, parcelamento ou repasse de taxa, o fluxo falha com mensagem explícita em português, sem fingir que a opção foi salva.
+- **Validação:** `npm run test:financial` passou integralmente, incluindo 17 cenários de financiamento por cartão, aportes roteados, reversões e 50.000 cenários determinísticos. Não houve escrita no Supabase nesta correção.
+- **Pendência:** reescrever a migration estendida antes da aplicação para remover bloqueios indevidos de saldo negativo, não criar fontes-espelho para contas/cartões e integrar o Capital padrão. Não declarar as opções estendidas como disponíveis em produção.
+
+## 29/11/2026 — Capital padrão e emissão atômica sem origem
+
+- **Implementado:** o formulário de empréstimo passou a oferecer `Capital padrão`; origem vazia é válida para empréstimos comuns e é convertida em lista de alocações vazia no payload. Cartão sem origem explícita continua bloqueado.
+- **Migration aplicada:** `20261129190000_contract_creation_atomic_v1_default_capital.sql`, registrada remotamente pelo Supabase como `20261129182050_contract_creation_atomic_v1_default_capital`.
+- **Banco:** `fontes.is_default` e o índice parcial `fontes_one_default_per_profile_uidx` garantem uma fonte padrão por perfil. A RPC `create_contract_atomic_v1(jsonb,jsonb,uuid,uuid,numeric,uuid,boolean,boolean)` foi criada/substituída com `SECURITY DEFINER`, `search_path` restrito, replay por `(owner_id, request_id)`, lock transacional e lista explícita de campos do contrato.
+- **Pós-condições verificadas:** assinatura existe; hash remoto da definição `4f0c3481fd424d462c20bdc247bb9469`; `anon` não executa; `authenticated` executa; índice e coluna existem; `contract_creation_requests` está com RLS habilitado e sem grants públicos. Nenhum contrato ou saldo real foi escrito para teste.
+- **Testes:** `tests/financial/contract-creation-atomicity.test.ts` 3/3; `tests/financial/loan-origin-and-card-defaults.test.ts` 15/15; `npm run test:financial` passou; `npm run build` passou. O `test:quality` completo continua não declarado verde pela interferência já documentada na fixture de transferência.
+- **Limitações:** esta etapa ainda usa `fontes` como origem efetiva; seleção direta de contas/cartões em todos os fluxos, recebimentos integrais, aportes estendidos, estornos históricos e desvinculação progressiva permanecem pendentes. Não houve deploy Cloudflare, release Android ou revisão independente concluída.

@@ -717,13 +717,9 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                                                 className={fieldClass} />
                                         </label>
                                     )}
-                                    <label className={labelClass}>Periodicidade
-                                        <select value={frequency} onChange={event => setFrequency(event.target.value as typeof frequency)} className={fieldClass}>
-                                            <option value="MONTHLY">Mensal</option>
-                                            <option value="BIWEEKLY">Quinzenal</option>
-                                            <option value="WEEKLY">Semanal</option>
-                                        </select>
-                                    </label>
+                                    <div className={labelClass}><span className="mb-1 block">Periodicidade</span>
+                                        <div className="cf-seg" role="group" aria-label="Periodicidade">{([['MONTHLY', 'Mensal'], ['BIWEEKLY', 'Quinzenal'], ['WEEKLY', 'Semanal']] as const).map(([value, label]) => (<button key={value} type="button" data-active={frequency === value} aria-pressed={frequency === value} onClick={() => setFrequency(value)} className="cf-seg-tab flex-1">{label}</button>))}</div>
+                                    </div>
                                     <label className={labelClass}>Primeiro vencimento
                                         <input type="date" value={firstDueDate} onChange={event => { setFirstDueDate(event.target.value); setFormError(null); }}
                                             className={fieldClass} />
@@ -737,16 +733,12 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                                                 onChange={event => { setInterestRate(event.target.value); setFormError(null); }} className={fieldClass} />
                                         </label>
                                         <div className="grid grid-cols-2 gap-3">
-                                            <label className={labelClass}>Aplicação dos juros
-                                                <select value={interestApplicationMode} onChange={event => setInterestApplicationMode(event.target.value as InterestApplicationMode)} className={fieldClass}>
-                                                    <option value="TOTAL_ONCE">Uma vez</option><option value="MONTHLY_SIMPLE">Mensal, simples</option>
-                                                </select>
-                                            </label>
-                                            <label className={labelClass}>Base de cálculo
-                                                <select value={interestBaseMode} onChange={event => setInterestBaseMode(event.target.value as InterestBaseMode)} className={fieldClass}>
-                                                    <option value="TOTAL_DEBT">Dívida atual</option><option value="CAPITAL_ONLY">Só capital</option>
-                                                </select>
-                                            </label>
+                                            <div className={labelClass}><span className="mb-1 block">Aplicação dos juros</span>
+                                                <div className="cf-seg" role="group" aria-label="Aplicação dos juros">{([['TOTAL_ONCE', 'Uma vez'], ['MONTHLY_SIMPLE', 'Mensal simples']] as const).map(([value, label]) => (<button key={value} type="button" data-active={interestApplicationMode === value} aria-pressed={interestApplicationMode === value} onClick={() => setInterestApplicationMode(value)} className="cf-seg-tab flex-1">{label}</button>))}</div>
+                                            </div>
+                                            <div className={labelClass}><span className="mb-1 block">Base de cálculo</span>
+                                                <div className="cf-seg" role="group" aria-label="Base de cálculo">{([['TOTAL_DEBT', 'Dívida atual'], ['CAPITAL_ONLY', 'Só capital']] as const).map(([value, label]) => (<button key={value} type="button" data-active={interestBaseMode === value} aria-pressed={interestBaseMode === value} onClick={() => setInterestBaseMode(value)} className="cf-seg-tab flex-1">{label}</button>))}</div>
+                                            </div>
                                         </div>
                                     </section>
                                 )}

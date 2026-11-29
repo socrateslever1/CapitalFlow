@@ -23,12 +23,47 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Capital padrão para novos empréstimos',
+    summary: 'Agora é possível emitir um empréstimo sem cadastrar uma fonte antes; o servidor registra o Capital padrão por perfil.',
+    items: [
+      { kind: 'NOVIDADE', text: 'O seletor oferece Capital padrão, criado automaticamente apenas quando a operação realmente precisa dele.' },
+      { kind: 'CORRECAO', text: 'A emissão valida a operação inteira em uma transação idempotente; cartão continua exigindo uma origem explícita.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Carteira inteira no padrão novo',
     summary: 'As listas e escolhas das janelas da Carteira agora seguem o mesmo visual, com logo de banco e ícones.',
     items: [
       { kind: 'MELHORIA', text: 'Criar conta, editar conta, contas a pagar, recorrentes, cartões e importação de extrato sem listas do sistema: seletor padrão com logo de cada banco.' },
       { kind: 'MELHORIA', text: 'Escolhas de dois valores (despesa ou dívida, pessoa ou empresa, fatura aberta ou fechada) viraram botões lado a lado.' },
       { kind: 'MELHORIA', text: 'Categoria de cada linha do extrato importado aparece com o ícone da categoria.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Confirmação de Novo Aporte corrigida',
+    summary: 'Confirmar Aporte volta a funcionar com a data de hoje e exibe qualquer aviso diretamente acima do botão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Aportes feitos na data de hoje agora funcionam normalmente com a assinatura atual do servidor.' },
+      { kind: 'MELHORIA', text: 'Erros de validação ou do servidor no Novo Aporte agora aparecem visíveis logo acima do botão Confirmar Aporte.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Aportes compatíveis com a versão do servidor',
+    summary: 'Aportes antigos continuam funcionando quando o servidor ainda não possui a assinatura estendida.',
+    items: [
+      { kind: 'CORRECAO', text: 'Opções novas de data, parcelamento e taxa não são mais ignoradas silenciosamente quando a versão do servidor ainda não as suporta.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Transferências com saldo negativo',
+    summary: 'A transferência interna registra fontes zeradas ou negativas sem confundir saldo contábil com crédito bancário.',
+    items: [
+      { kind: 'CORRECAO', text: 'Saldo insuficiente agora é um aviso não bloqueante; a fonte pode ficar negativa e a operação permanece auditável.' },
+      { kind: 'MELHORIA', text: 'A seleção de transferência continua disponível quando o total positivo das fontes é zero.' },
     ],
   },
   {

@@ -15,7 +15,7 @@ import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon } from '../icons/AppIcons';
-import { WalletOptionGlyph } from './WalletAccountLogo';
+import { SourceOptionLogo, WalletOptionGlyph } from './WalletAccountLogo';
 
 export interface CreateAccountModalProps {
   capitalSources?: CapitalSource[];
@@ -509,7 +509,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                     label: source.name,
                     subtitle: [isCardOrMixed ? (source.type === 'CARD' ? 'Cartão' : 'Misto') : 'Fonte de capital', linkedAccount ? `vinculada a ${linkedAccount.nickname}` : ''].filter(Boolean).join(' · '),
                     rightValue: formatMoney(Number(source.balance || 0)),
-                    icon: <BankLogo name={source.name} alternateName={source.name} size="sm" />,
+                    icon: <SourceOptionLogo name={source.name} type={source.type} />,
                   };
                 })}
                 onChange={(nextId) => {

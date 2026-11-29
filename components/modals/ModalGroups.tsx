@@ -16,6 +16,8 @@ import { maskPhone, maskDocument, capitalizeName } from '../../utils/formatters'
 import { resolveProfitBalance } from '../../utils/profitBalance';
 import { findBankBrand, resolveBankLogo } from '../../utils/bankLogoRegistry';
 import { BankLogo } from '../wallet/BankLogo';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { SourceOptionLogo, WalletOptionGlyph, walletOriginOptions } from '../wallet/WalletAccountLogo';
 
 export const ClientModals = () => {
     const { activeModal, closeModal, ui, clientCtrl } = useModal();
@@ -241,9 +243,13 @@ export const FinanceModals = () => {
                         <div className="grid grid-cols-2 gap-4">
                             <div>
                                 <label className="text-[10px] uppercase text-slate-500 font-black ml-1 mb-2 block">Tipo</label>
-                                <select className="w-full bg-slate-950 p-4 rounded-lg text-white outline-none border border-slate-800" value={ui.sourceForm.type || 'BANK'} onChange={e => ui.setSourceForm({...ui.sourceForm, type: e.target.value})}>
-                                    <option value="BANK">Banco / Digital</option><option value="CASH">Espécie</option><option value="WALLET">Carteira</option><option value="CARD">Cartão</option>
-                                </select>
+                                <SelectOptionList ariaLabel="Tipo da fonte" value={ui.sourceForm.type || 'BANK'} onChange={value => ui.setSourceForm({...ui.sourceForm, type: value})}
+                                    options={[
+                                        { value: 'BANK', label: 'Banco / Digital', icon: <WalletOptionGlyph name="bank" /> },
+                                        { value: 'CASH', label: 'Espécie', icon: <WalletOptionGlyph name="banknote" /> },
+                                        { value: 'WALLET', label: 'Carteira', icon: <WalletOptionGlyph name="walletGreen" /> },
+                                        { value: 'CARD', label: 'Cartão', icon: <WalletOptionGlyph name="wallet" /> },
+                                    ]} />
                             </div>
                             <div>
                                 <label className="text-[10px] uppercase text-slate-500 font-black ml-1 mb-2 block">Saldo Inicial</label>
@@ -275,16 +281,13 @@ export const FinanceModals = () => {
                                     <span className="text-[10px] font-black uppercase tracking-widest">Acesso Privado</span>
                                 </div>
                                 <p className="text-[10px] text-slate-400 leading-tight">Ao selecionar um colaborador, esta carteira só poderá ser usada por ele e pelo administrador.</p>
-                                <select
-                                    className="w-full bg-slate-900 border border-indigo-500/30 rounded-full p-3 text-xs text-white outline-none"
+                                <SelectOptionList ariaLabel="Acesso à carteira"
                                     value={ui.sourceForm.operador_permitido_id || ''}
-                                    onChange={e => ui.setSourceForm({...ui.sourceForm, operador_permitido_id: e.target.value || null})}
-                                >
-                                    <option value="">Carteira Pública (Todos)</option>
-                                    {staffMembers.map((s: any) => (
-                                        <option key={s.id} value={s.id}>Acesso exclusivo: {s.name}</option>
-                                    ))}
-                                </select>
+                                    placeholder="Carteira Pública (Todos)"
+                                    clearable
+                                    triggerIcon={<WalletOptionGlyph name="clients" />}
+                                    onChange={value => ui.setSourceForm({...ui.sourceForm, operador_permitido_id: value || null})}
+                                    options={staffMembers.map((s: any) => ({ value: s.id, label: s.name, subtitle: 'Acesso exclusivo', icon: <WalletOptionGlyph name="profile" /> }))} />
                             </div>
                         )}
 
@@ -338,29 +341,24 @@ export const FinanceModals = () => {
 
                             <div>
                                 <label className="text-[10px] uppercase text-slate-500 font-black ml-2 mb-1.5 block tracking-wider">Destino do Capital</label>
-                                <select
-                                    className="w-full bg-slate-950/50 p-4 rounded-lg text-white font-bold outline-none border border-slate-800 focus:border-emerald-500/50 focus:bg-slate-900 transition-all cursor-pointer appearance-none"
+                                <SelectOptionList ariaLabel="Destino do capital"
                                     value={ui.withdrawSourceId || ''}
-                                    onChange={e => { ui.setWithdrawSourceId(e.target.value); if (e.target.value) setWithdrawAccountId(''); }}
-                                >
-                                    <option value="">Selecione o destino...</option>
-                                    <option value="EXTERNAL_WITHDRAWAL">Saque Externo (Dinheiro/PIX)</option>
-                                    {sources.map((s: any) => <option key={s.id} value={s.id}>Reinvestir em: {s.name}</option>)}
-                                </select>
+                                    placeholder="Selecione o destino..."
+                                    onChange={value => { ui.setWithdrawSourceId(value); if (value) setWithdrawAccountId(''); }}
+                                    options={[
+                                        { value: 'EXTERNAL_WITHDRAWAL', label: 'Saque Externo', subtitle: 'Dinheiro ou PIX', icon: <WalletOptionGlyph name="export" /> },
+                                        ...sources.map((s: any) => ({ value: s.id, label: s.name, subtitle: 'Reinvestir nesta fonte', group: 'Reinvestir em', icon: <SourceOptionLogo name={s.name} type={s.type} /> })),
+                                    ]} />
                             </div>
                             {withdrawWalletMaster && (
                                 <div className="space-y-2">
-                                    <label htmlFor="withdraw-wallet-destination" className="block text-sm font-semibold text-white">Enviar para conta da Minha Carteira (opcional)</label>
-                                    <select id="withdraw-wallet-destination" value={withdrawAccountId}
-                                        onChange={e => { setWithdrawAccountId(e.target.value); if (e.target.value) ui.setWithdrawSourceId(''); }}
+                                    <span className="block text-sm font-semibold text-white">Enviar para conta da Minha Carteira (opcional)</span>
+                                    <SelectOptionList ariaLabel="Enviar para conta da Minha Carteira" value={withdrawAccountId}
+                                        placeholder="Padrão · não enviar para conta"
+                                        clearable
                                         disabled={financeBusy}
-                                        aria-describedby="withdraw-wallet-destination-help"
-                                        className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60">
-                                        <option value="">Padrão · não enviar para conta</option>
-                                        {withdrawWalletAccounts.map(account => (
-                                            <option key={account.id} value={account.id}>{account.nickname}</option>
-                                        ))}
-                                    </select>
+                                        onChange={value => { setWithdrawAccountId(value); if (value) ui.setWithdrawSourceId(''); }}
+                                        options={walletOriginOptions({ accounts: withdrawWalletAccounts, accountValue: account => account.id })} />
                                     <p id="withdraw-wallet-destination-help" className="text-xs leading-relaxed text-slate-300">A conta escolhida recebe o valor integral. Sem seleção, o resgate mantém o destino padrão definido acima.</p>
                                     {withdrawWalletError && <p role="status" className="text-xs text-amber-300">{withdrawWalletError}</p>}
                                 </div>

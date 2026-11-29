@@ -306,7 +306,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  disabled={!transferAccounts || !transferableCapital}
+                  disabled={!transferAccounts || transferAccounts.length === 0}
                   onClick={() => setTransferSource(displayedSources.find(source =>
                     canMoveCapitalSource(source, transferAccounts || [])) || null)}
                   className="inline-flex min-h-10 items-center justify-center rounded-lg border border-blue-500/40 bg-blue-600/15 px-3.5 text-[10px] font-black uppercase text-blue-200 transition-colors hover:bg-blue-600 hover:text-white disabled:opacity-40"

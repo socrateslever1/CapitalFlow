@@ -333,26 +333,24 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           <div className="space-y-4 animate-in slide-in-from-top-2">
             <div className="space-y-2">
               <label className="text-xs text-purple-400 font-medium ml-2">Tipo de diária</label>
-              <div className="relative group">
-                <select
-                  value={formData.billingCycle || ''}
-                  onChange={(e) => {
-                    const nextCycle = e.target.value as LoanBillingModality;
-                    setFormData({ ...formData, billingCycle: nextCycle });
-                    if (formData.startDate) {
-                      const suggested = nextCycle === 'DAILY_FIXED_TERM'
-                        ? addCollectionDaysUTC(formData.startDate, Math.max(1, Number(fixedDuration) || 1), collectionDaysMode)
-                        : addCollectionDaysUTC(formData.startDate, 1, collectionDaysMode);
-                      setManualFirstDueDate(toISODateOnlyUTC(suggested));
-                    }
-                  }}
-                  className="w-full appearance-none bg-slate-950/50 border border-purple-500/30 rounded-lg px-4 py-3 pr-10 text-white text-xs outline-none focus:border-purple-500/50 focus:ring-4 focus:ring-purple-500/10 transition-all cursor-pointer"
-                >
-                  <option value="DAILY_FREE">Diária Livre (Somente Juros)</option>
-                  <option value="DAILY_FIXED_TERM">Prazo Fixo (Parcela Fixa)</option>
-                </select>
-                <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-purple-500 pointer-events-none" size={16} />
-              </div>
+              <SelectOptionList
+                ariaLabel="Tipo de diária"
+                value={formData.billingCycle || ''}
+                options={[
+                  { value: 'DAILY_FREE', label: 'Diária Livre', subtitle: 'Somente Juros' },
+                  { value: 'DAILY_FIXED_TERM', label: 'Prazo Fixo', subtitle: 'Parcela Fixa' },
+                ]}
+                onChange={(selectedValue) => {
+                  const nextCycle = selectedValue as LoanBillingModality;
+                  setFormData({ ...formData, billingCycle: nextCycle });
+                  if (formData.startDate) {
+                    const suggested = nextCycle === 'DAILY_FIXED_TERM'
+                      ? addCollectionDaysUTC(formData.startDate, Math.max(1, Number(fixedDuration) || 1), collectionDaysMode)
+                      : addCollectionDaysUTC(formData.startDate, 1, collectionDaysMode);
+                    setManualFirstDueDate(toISODateOnlyUTC(suggested));
+                  }
+                }}
+              />
             </div>
 
             {formData.billingCycle === 'DAILY_FIXED_TERM' && (

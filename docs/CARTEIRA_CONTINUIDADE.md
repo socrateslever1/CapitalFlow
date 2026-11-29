@@ -9,17 +9,33 @@
 - Testes: `test:quality` verde em cópia limpa. Celular físico não testado.
 - Pendência: administração e portal (MasterEditUserModal, MasterEditModal, SystemModalsWrapper, AsaasCheckoutModal) ainda com `<select>` nativo.
 
+## 29/11/2026 — Aportes diretos sem novas fontes-espelho
+
+- Aplicada no Supabase remoto a migration `20261129183842_wallet_capital_advance_v1_direct_origins`. A RPC `process_wallet_capital_advance_v1` mantém os parâmetros estendidos e aceita conta/cartão diretamente, sem exigir saldo positivo e sem provisionar `fontes` espelho. O débito da conta e a compra do cartão continuam atômicos, idempotentes e registrados em `private.capital_advance_wallet_routes`.
+- A RPC `reverse_capital_advance_v4` foi compatibilizada com rotas diretas cujo `mirror_source_id` é nulo; rotas históricas com espelho continuam usando a validação de conciliação original.
+- Aplicada a correção `allow_negative_card_availability` para `list_capital_advance_origins_v1`: cartões passam a retornar `credit_limit - used_limit` arredondado, inclusive negativo, sem alterar saldos históricos.
+- Privilégios verificados: execução negada a `anon` e concedida a `authenticated`; a função de seleção preserva RLS/autorização e recursos arquivados continuam fora da lista.
+- Testes executados: `npx tsx --test tests/financial/capital-advance-origins.test.ts tests/financial/card-funded-loan-wallet-charge.test.ts` — 17/17 aprovados. `git diff --check` e `npm run test:financial` ainda devem ser executados antes de integrar/commitar.
+- Nenhum registro financeiro histórico foi reclassificado. Rollback exige migration corretiva; não remover a função atual sem restaurar primeiro a assinatura e os caminhos diretos.
+
 ## Estado atual e migrations pendentes no Supabase remoto
 
 - **Migrations candidatas no repositório (NÃO aplicadas no Supabase remoto até autorização/revisão):**
   1. `supabase/migrations/20261123103500_wallet_bank_facts_realtime_publication.sql` (publicação Realtime de fatos bancários dos cartões)
-  2. `supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql` (opções estendidas de Novo Aporte: data retroativa, parcelamento 1..48x, repasse de taxa; o aporte padrão de hoje segue compatível em 1 única ida com a assinatura remota de 9 parâmetros)
+  2. `supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql` (fonte do SQL aplicado remotamente em `20261129183842`; opções estendidas de Novo Aporte e origens diretas)
+  3. `supabase/migrations/20261129184500_allow_negative_card_availability.sql` (fonte do SQL aplicado remotamente em `allow_negative_card_availability`)
 - **Migrations aplicadas no remoto em 29/11/2026:**
   - `allow_negative_capital_source_wallet_transfer` (20261129180217)
   - `contract_creation_atomic_v1_default_capital` (20261129182050)
 - **Regra entre agentes:** consultar `CLAUDE.md` → `AGENTS.md`. Para trabalho paralelo, usar `git worktree` em pasta/branch separada; nunca misturar arquivos não commitados de outra sessão na `main`.
 
 ---
+
+## 29/11/2026 — Hook pre-commit e padronização de seletores nos fluxos principais
+
+- Criado `.githooks/pre-commit` (`npm run test:architecture`) com `core.hooksPath=.githooks` para bloquear commits fora do padrão automaticamente.
+- Convertidos para `SelectOptionList`: `LoanFormFinancialSection.tsx` (tipo de diária), `ArchiveReasonFields.tsx`, `CardEditModal.tsx`, `CardOpeningFields.tsx`, `WalletCapitalLinks.tsx` e `DashboardControls.tsx`, travados em `tests/architecture/agent-standards-and-origins.test.mjs`.
+- Sem alteração em RPCs, migrations ou ledger. Rollback: `git revert`.
 
 ## 29/11/2026 — Novo Aporte rápido + separação de modalidades na Fonte de capital + alinhamento de agentes
 

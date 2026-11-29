@@ -122,11 +122,16 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
     </div>
     <label className="text-xs text-slate-300">Limite total<FinancialCalculatorInput required className={field} value={form.credit_limit} onCommit={value=>change('credit_limit',value)} fieldLabel="limite de crédito"/><span className="mt-1 block text-[11px] text-slate-400">Disponível atual: <strong className="text-emerald-300">{formatMoney(Math.max(0,(() => { try { return parseWalletMoney(form.credit_limit); } catch { return 0; } })()-Number(card.used_limit)))}</strong></span></label>
     <div className="grid grid-cols-2 items-start gap-2">
-     <label className="col-span-2 min-w-0 text-xs text-slate-300"><span className="block truncate">Como a fatura fecha</span>
-      <select className={field} value={form.closing_mode} onChange={e=>change('closing_mode',e.target.value)}>
-       <option value="FIXED_DAY">Em um dia fixo do mês</option>
-       <option value="DAYS_BEFORE_DUE">Alguns dias antes do vencimento</option>
-      </select></label>
+     <div className="col-span-2 min-w-0 space-y-1 text-xs text-slate-300"><span className="block truncate">Como a fatura fecha</span>
+      <SelectOptionList
+       ariaLabel="Como a fatura fecha"
+       value={form.closing_mode}
+       options={[
+        { value: 'FIXED_DAY', label: 'Em um dia fixo do mês' },
+        { value: 'DAYS_BEFORE_DUE', label: 'Alguns dias antes do vencimento' },
+       ]}
+       onChange={value=>change('closing_mode',value)}
+      /></div>
      {form.closing_mode==='DAYS_BEFORE_DUE'
       ?<label className="min-w-0 text-xs text-slate-300"><span className="block truncate">Dias antes do vencimento</span><input type="number" min="1" max="20" className={field} value={form.closing_days_before_due} onChange={e=>change('closing_days_before_due',e.target.value)}/></label>
       :<label className="min-w-0 text-xs text-slate-300"><span className="block truncate">Fechamento (dia)</span><input type="number" min="1" max="31" className={field} value={form.closing_day} onChange={e=>change('closing_day',e.target.value)}/></label>}

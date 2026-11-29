@@ -41,3 +41,24 @@ test('contractsService.addAporte usa 1 única chamada de 9 parâmetros quando n�
   assert.match(advance, /normalizedDate !== businessDateInManaus\(\)/);
   assert.match(advance, /usesExtendedOptions\s*\?\s*await supabase\.rpc\('process_wallet_capital_advance_v1',\s*routedParams\)\s*:\s*await supabase\.rpc\('process_wallet_capital_advance_v1',\s*baseParams\)/);
 });
+
+test('hook pre-commit existe e executa test:architecture', () => {
+  const hook = readFileSync('.githooks/pre-commit', 'utf8');
+  assert.match(hook, /npm run test:architecture/);
+});
+
+test('fluxos principais convertidos não voltam a usar <select> nativo', () => {
+  const files = [
+    'components/forms/LoanFormFinancialSection.tsx',
+    'components/contracts/ArchiveReasonFields.tsx',
+    'components/wallet/CardEditModal.tsx',
+    'features/wallet/components/CardOpeningFields.tsx',
+    'features/wallet/components/WalletCapitalLinks.tsx',
+    'components/dashboard/DashboardControls.tsx',
+    'components/modals/NewAporteModal.tsx',
+  ];
+  for (const file of files) {
+    const content = readFileSync(file, 'utf8');
+    assert.doesNotMatch(content, /<select\b/, `${file} deve usar SelectOptionList em vez de <select> nativo`);
+  }
+});

@@ -5,6 +5,7 @@ import { ShieldAlert, ArrowDownWideNarrow, Search, X, Users, ChevronDown, AlertT
 import { SortOption, UserProfile, Loan, CapitalSource } from '../../types';
 import { translateFilter } from '../../utils/translationHelpers';
 import { exportLoansToExcel, exportLoansToCSV } from '../../utils/loanExport';
+import { SelectOptionList } from '../ui/SelectOptionList';
 
 interface DashboardControlsProps {
     statusFilter: string;
@@ -130,24 +131,25 @@ export const DashboardControls: React.FC<DashboardControlsProps> = ({
         <div className="flex flex-col gap-3 relative z-30">
             {/* Seletor de Equipe (Apenas Master) */}
             {isMaster && staffMembers.length > 1 && (
-                <div className="flex items-center gap-2 mb-2">
-                    <div className="p-2 bg-indigo-600 rounded-lg text-white shadow-lg shadow-indigo-600/20">
+                <div className="flex items-start gap-2 mb-2">
+                    <div className="mt-1 p-2 bg-indigo-600 rounded-lg text-white shadow-lg shadow-indigo-600/20 shrink-0">
                         <Users size={16}/>
                     </div>
-                    <div className="flex-1 relative group">
-                        <select
+                    <div className="flex-1 min-w-0">
+                        <SelectOptionList
+                            ariaLabel="Visualizar equipe"
                             value={selectedStaffId}
-                            onChange={e => onStaffChange(e.target.value)}
-                            className="w-full appearance-none bg-slate-900 border border-slate-800 rounded-lg px-4 py-2.5 pr-10 text-[10px] font-black uppercase text-white outline-none focus:border-indigo-500 transition-all cursor-pointer hover:bg-slate-800"
-                        >
-                            <option value="ALL">Visualizar: Toda a Equipe</option>
-                            <optgroup label="Colaboradores">
-                                {staffMembers.map(s => (
-                                    <option key={s.id} value={s.id}>Operador: {s.name}</option>
-                                ))}
-                            </optgroup>
-                        </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none group-hover:text-indigo-500" size={16}/>
+                            options={[
+                                { value: 'ALL', label: 'Toda a Equipe', subtitle: 'Todos os operadores', group: 'Visão geral' },
+                                ...staffMembers.map(s => ({
+                                    value: s.id,
+                                    label: s.name,
+                                    subtitle: 'Operador',
+                                    group: 'Colaboradores',
+                                })),
+                            ]}
+                            onChange={onStaffChange}
+                        />
                     </div>
                 </div>
             )}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ARCHIVE_REASONS, creditImpactFromArchive, type ArchiveReason } from '../../domain/credit/archivePolicy';
+import { SelectOptionList } from '../ui/SelectOptionList';
 
 interface Props {
   reason: ArchiveReason | '';
@@ -13,14 +14,22 @@ export const ArchiveReasonFields: React.FC<Props> = ({ reason, note, onReasonCha
   return (
     <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-left">
       <div>
-        <label htmlFor="archive-reason" className="text-sm font-semibold text-slate-100">Motivo do arquivamento</label>
+        <span className="text-sm font-semibold text-slate-100">Motivo do arquivamento</span>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">A classificação orienta a concessão de novos créditos. Não altera saldos, pagamentos ou parcelas.</p>
       </div>
-      <select id="archive-reason" required value={reason} onChange={e => onReasonChange(e.target.value as ArchiveReason | '')}
-        className="block min-h-12 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 text-sm text-white focus:border-blue-400 focus:outline-none">
-        <option value="">Selecione um motivo</option>
-        {ARCHIVE_REASONS.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
-      </select>
+      <SelectOptionList
+        ariaLabel="Motivo do arquivamento"
+        name="archive-reason"
+        required
+        value={reason}
+        placeholder="Selecione um motivo"
+        options={ARCHIVE_REASONS.map(item => ({
+          value: item.code,
+          label: item.label,
+          subtitle: item.description,
+        }))}
+        onChange={value => onReasonChange(value as ArchiveReason | '')}
+      />
       {selected && <p className={`text-xs leading-relaxed ${impact === 'BLOCK' ? 'text-rose-300' : impact === 'REVIEW' ? 'text-amber-300' : 'text-emerald-300'}`}>{selected.description}</p>}
       <label htmlFor="archive-note" className="block text-xs font-semibold text-slate-200">
         Justificativa {reason === 'ADMINISTRATIVE' ? '(opcional)' : '(obrigatória)'}

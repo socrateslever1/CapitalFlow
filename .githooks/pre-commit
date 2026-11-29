@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+
+echo "[pre-commit] Executando verificacao de arquitetura e padroes..."
+npm run test:architecture

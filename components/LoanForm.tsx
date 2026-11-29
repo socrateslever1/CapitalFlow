@@ -105,6 +105,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                 <div className="space-y-6">
                     <LoanFormFinancialSection
                         sources={props.sources}
+                        profileId={props.userProfile?.supervisor_id || props.userProfile?.id || ''}
                         formData={formData}
                         setFormData={setFormData}
                         isDailyModality={isDailyModality}

@@ -1,4 +1,11 @@
 # Changelog
+
+## 29/11/2026 — Saldos reais e origem padrão na abertura de contrato (correção parcial)
+
+- O seletor consulta o catálogo de origens autorizado por perfil, apresenta contas e cartões reais, inclusive saldos negativos e recursos sem vínculo, sem classificar fontes BANK como contas. Saldo ausente fica indisponível; cada recurso conserva sua identidade. Fontes históricas e emissão pelo cartão anteriormente vinculado permanecem disponíveis pelo fluxo já existente.
+- Novo contrato começa no Capital padrão, não na primeira fonte cadastrada; atualização de fontes não reinicia o formulário. A emissão direta de conta/cartão ainda exige RPC transacional de criação e integração de recebimentos/estornos: não habilitada nesta correção. Não substituir o ID de um recurso pelo ID de uma fonte arbitrária. Nenhuma RPC, RLS, saldo ou histórico alterado.
+- Testes estruturais focados realizados; Quality Gates completo, revisão independente e teste em dispositivo físico ainda pendentes. Rollback por git revert; sem rollback de dados necessário.
+
 ## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
 
 **Correção.** Cartões cuja fatura do ciclo já foi paga ou está zerada não disparam mais avisos de `"Fatura vai fechar"` nem `"Fatura fecha hoje"`:

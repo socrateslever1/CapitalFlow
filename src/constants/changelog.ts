@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Saldos e origens no novo contrato',
+    summary: 'Contas e cartões reais aparecem separados das fontes, com seus próprios saldos.',
+    items: [
+      { kind: 'CORRECAO', text: 'Novos contratos começam no Capital padrão, sem selecionar uma fonte automaticamente.' },
+      { kind: 'CORRECAO', text: 'Os saldos de contas são consultados na Carteira. A emissão direta ainda não está disponível.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Fatura paga não gera mais aviso de fechamento',
     summary: 'Avisos de fechamento de fatura agora respeitam se o ciclo já foi quitado.',
     items: [

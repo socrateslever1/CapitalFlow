@@ -102,17 +102,17 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
       const today = toISODateOnlyUTC(new Date());
       setFormData({
         clientId: '', debtorName: '', debtorPhone: '', debtorDocument: '', debtorAddress: '',
-        sourceId: sources[0]?.id || '', principal: '', interestRate: '', finePercent: '2', dailyInterestPercent: '1',
-        fundingAllocations: [{ sourceId: sources[0]?.id || '', amount: '' }],
+        sourceId: '', principal: '', interestRate: '', finePercent: '2', dailyInterestPercent: '1',
+        fundingAllocations: [{ sourceId: '', amount: '' }],
         startDate: today, billingCycle: 'MONTHLY', fundingTotalPayable: '', fundingInstallmentsCount: '1',
         fundingMonthlyRate: '', fundingInstallmentValue: '', customerMarginPercent: '30', fundingCalculationMode: 'TOTAL', fundingOperatorAbsorbsInterest: false,
-        fundingFeePercent: '', fundingProvider: '', fundingPaymentMethod: sources.length > 0 ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT',
+        fundingFeePercent: '', fundingProvider: '', fundingPaymentMethod: 'BANK_ACCOUNT_DEBIT',
         cardPurchaseAlreadyCharged: false, cardPurchaseChargeDate: '', cardPurchaseChargedAmount: '', cardPurchaseBankReference: '',
         cardOriginInstallmentMode: 'SINGLE', cardPurchaseInstallmentsCount: '1', collectionDaysMode: 'ALL_DAYS', interestFreeInstallment: false
       });
       setManualFirstDueDate(toISODateOnlyUTC(addDaysUTC(today, 30)));
     }
-  }, [initialData, sources]);
+  }, [initialData]);
 
   const isDailyModality = ['DAILY_FREE', 'DAILY_FIXED_TERM'].includes(formData.billingCycle);
 

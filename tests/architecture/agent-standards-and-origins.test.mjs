@@ -25,6 +25,14 @@ test('LoanFormFinancialSection separa Contas, Cartões de crédito e Fontes de c
   assert.match(src, /SOURCE:\s*'Fontes de capital independentes'/);
   assert.match(src, /group:\s*groupLabel\[kind\]/);
   assert.match(src, /rightTone:\s*detail\.tone/);
+  assert.match(src, /contractsService\.listAporteOrigins\(profileId\)/);
+  assert.match(src, /value:\s*legacyCard && source \? source\.id : advanceOriginKey\(origin\)/);
+  assert.match(src, /group:\s*groupLabel\[kind\], disabled: !legacyCard/);
+  assert.match(src, /kind === 'CARD' && source/);
+  assert.match(src, /visibleLegacyCardIds/);
+  assert.match(src, /if \(selectedId && !sources\.some\(source => source\.id === selectedId\)\) return/);
+  assert.doesNotMatch(src, /classifySource/);
+  assert.match(src, /const available = money\(origin\.available\)/);
 });
 
 test('NewAporteModal exibe erro fixo no rodapé, fecha imediatamente após RPC e não envia data de hoje como retroativa', () => {
@@ -61,4 +69,13 @@ test('fluxos principais convertidos não voltam a usar <select> nativo', () => {
     const content = readFileSync(file, 'utf8');
     assert.doesNotMatch(content, /<select\b/, `${file} deve usar SelectOptionList em vez de <select> nativo`);
   }
+});
+
+
+test('Novo contrato começa no Capital padrão e atualização de fontes não reinicia o formulário', () => {
+  const form = readFileSync('features/loans/hooks/useLoanForm.ts', 'utf8');
+  assert.match(form, /sourceId: '', principal: ''/);
+  assert.match(form, /fundingAllocations: \[\{ sourceId: '', amount: '' \}\]/);
+  assert.doesNotMatch(form, /sourceId: sources\[0\]/);
+  assert.doesNotMatch(form, /\[initialData, sources\]/);
 });

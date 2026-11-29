@@ -28,7 +28,10 @@ test('a interface permite consultar todas as fontes e traduz os códigos interno
   const dock=read('features/wallet/components/WalletBalanceDock.tsx');
   const detail=read('components/wallet/AccountDetailsPage.tsx');
   assert.match(links, /getAccountCapitalSourceChoices/);
-  assert.match(links, /disabled=\{!selectable\}/);
+  assert.match(links, /<SelectOptionList\b/);
+  assert.match(links, /disabled:\s*!selectable/);
+  const selector = read('components/ui/SelectOptionList.tsx');
+  assert.match(selector, /disabled=\{disabled \|\| option\.disabled\}/);
   assert.match(links, /!choice\?\.selectable/);
   assert.match(dock, /aria-label="Saldo em contas"/);
   assert.match(accounts, /showTotal=\{false\}/);

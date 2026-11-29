@@ -3,6 +3,10 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 29/11/2026 — Desbloqueio do gate financeiro: hash SQL com LF/CRLF
+
+- Quality Gates 46298254394 e APK 46298162585 falharam na comparação literal de MD5 do fixture de transferência. Os quatro hashes foram confirmados por SELECT no PostgreSQL com os corpos exatos: baseline LF cd6eca0aee23739b29f810f94fbd5087 / CRLF 5ce9c7ebe60669f99b86b8ce2394b822; candidata LF e296ab461f94eddfa4ce3f71bcdb8ce7 / CRLF e1ea6bb90f98b2476d9f22a22368949f. Normalização exclusivamente de CRLF para LF; nenhuma asserção comportamental removida. Não altera RPC, dados, aplicação ou changelog funcional. CI completo e revisão independente ainda não confirmados. Rollback: git revert.
+
 ## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
 
 - `features/notifications/domain/nativeReminderPlan.ts`: avisos de fechamento no APK (`Fatura vai fechar` / `Fatura fecha hoje`) agora só são agendados para ciclos presentes em `invoiceDues` (saldo em aberto > 0).

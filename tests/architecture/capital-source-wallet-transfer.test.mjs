@@ -111,10 +111,12 @@ test('PostgreSQL isolado: candidata de transferência negativa, replay, autoriza
     `);
     await db.exec(read('tests/fixtures/sql/capital-source-transfer-baseline.sql'));
     const candidate = read('docs/migrations-candidatas/negative_capital_transfer.sql');
-    const bodyHash = async () => (await db.query("select md5(prosrc) as hash from pg_proc where oid=to_regprocedure('public.capital_source_transfer_to_wallet(uuid,uuid,uuid,numeric,uuid)')")).rows[0].hash;
-    assert.equal(await bodyHash(),'5ce9c7ebe60669f99b86b8ce2394b822');
+    // PostgreSQL preserves the literal body line endings. Normalize only CRLF to LF;
+    // these fixed hashes still identify the exact known SQL, not arbitrary definitions.
+    const bodyHash = async () => (await db.query("select md5(replace(prosrc, chr(13)||chr(10), chr(10))) as hash from pg_proc where oid=to_regprocedure('public.capital_source_transfer_to_wallet(uuid,uuid,uuid,numeric,uuid)')")).rows[0].hash;
+    assert.equal(await bodyHash(),'cd6eca0aee23739b29f810f94fbd5087');
     await db.exec(candidate);
-    assert.equal(await bodyHash(),'e1ea6bb90f98b2476d9f22a22368949f');
+    assert.equal(await bodyHash(),'e296ab461f94eddfa4ce3f71bcdb8ce7');
     await db.exec(candidate); // safe reapplication
     const invoke = async ({actor=owner,role='authenticated',p=profile,s=source,a=account,amount='100.01',request=id(10),wallet='on'}={}) => {
       await db.query("select set_config('test.user',$1,false),set_config('test.wallet',$2,false)",[actor,wallet]);

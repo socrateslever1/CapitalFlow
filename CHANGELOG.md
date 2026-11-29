@@ -1,5 +1,13 @@
 # Changelog
 
+## 29/11/2026 — Listas de contas com logo do banco no padrão novo
+
+**Melhoria.** O pagamento de fatura e outras janelas da Carteira passam a mostrar o logo da instituição em cada conta das listas de seleção, como já acontecia no lançamento rápido.
+- Novo componente compartilhado `components/wallet/WalletAccountLogo.tsx` (logo do banco ou ícone de carteira para dinheiro em espécie).
+- `PayInvoiceModal`: logo em cada conta de origem, ícone próprio para o registro manual, ícone `AppIcon` no cabeçalho, botões Total/Mínimo/Cancelar/Registrar com animação de toque e escolha do saldo restante como lista com ícones (sem rádio nativo).
+- Logo também em `QuickIncomeModal`, `CapitalSourceTransferModal`, `AccountMovementModal` e na conta vinculada do `CardEditModal`.
+- Somente visual: nenhuma regra de pagamento, RPC, migration ou cálculo alterado. Verificado no navegador local com a lista aberta (sem registrar pagamento). `npm run test:quality` passou (inclui `test:wallet-visual-next`). Não verificado em celular físico. Rollback: `git revert` do commit.
+
 ## 29/11/2026 — Ações da Carteira ao alcance do polegar
 
 **Melhoria.** Na fatura atual, fechamento e vencimento ficam à esquerda do botão verde de pagamento; datas empilham apenas em telas estreitas para evitar sobreposição. Nas despesas de conta/cartão, entradas e movimentações, a confirmação fica à direita e usa o texto Confirmar; o modo salvar e continuar permanece disponível. Nenhum cálculo, RPC, condição de pagamento ou handler financeiro foi alterado. Teste de regressão de layout adicionado; validação CI e revisão independente pendentes no momento do commit.

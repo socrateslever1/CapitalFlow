@@ -9,6 +9,7 @@ import {Modal,modalPrimaryActionClass} from '../ui/Modal';
 import {CardVaultModal} from './CardVaultModal';
 import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {SelectOptionList} from '../ui/SelectOptionList';
+import {WalletAccountLogo} from './WalletAccountLogo';
 import {notifyFinancialDataChanged} from '../../utils/appSyncEvents';
 type Props={card:PersonalWalletCard;accounts:PersonalWalletAccount[];onClose:()=>void;onSaved:()=>Promise<void>};
 const field='mt-1 min-h-12 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white';
@@ -100,7 +101,7 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
       value={form.account_id}
       placeholder="Avulso — apenas crédito"
       clearable
-      options={accounts.map(a=>({value:a.id,label:`Híbrido · ${a.nickname}`}))}
+      options={accounts.map(a=>({value:a.id,label:`Híbrido · ${a.nickname}`,icon:<WalletAccountLogo account={a}/>}))}
       onChange={value=>change('account_id',value)}
      />
     </div>

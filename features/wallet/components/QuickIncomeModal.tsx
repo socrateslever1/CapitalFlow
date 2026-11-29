@@ -12,6 +12,7 @@ import { useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { useModal } from '../../../contexts/ModalContext';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
 
@@ -76,6 +77,7 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           value: account.id,
           label: account.nickname,
           rightValue: formatMoney(Number(account.balance || 0), privacyHidden),
+          icon: <WalletAccountLogo account={account} />,
         }))}
         onChange={setAccountId}
       />

@@ -11,6 +11,7 @@ import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
 import { Modal } from '../ui/Modal';
 import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletAccountLogo } from './WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { buildOpenInvoiceOptions } from './accountStatementDomain';
 import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
@@ -144,6 +145,7 @@ export const AccountMovementModal: React.FC<Props> = ({
             label: account.nickname,
             subtitle: 'Saldo disponível',
             rightValue: formatMoney(Number(account.balance)),
+            icon: <WalletAccountLogo account={account} />,
           }))}
         onChange={onChange}
       />

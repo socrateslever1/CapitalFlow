@@ -1,3 +1,9 @@
+## 29/11/2026 — Logo do banco nas listas de seleção de conta
+
+- Componente `WalletAccountLogo` aplicado em PayInvoiceModal, QuickIncomeModal, CapitalSourceTransferModal, AccountMovementModal e CardEditModal. Escolha do restante da fatura passou de rádio nativo para lista com ícones.
+- Testes: `npm run test:quality` (inclui wallet-visual-next) passou; conferência no navegador local. Celular físico não testado.
+- Pendência: levantamento encontrou cerca de 25 arquivos de janelas ainda com `<select>`/rádio nativo ou lista de contas sem logo (Carteira: CreateAccountModal, WalletPayablesPanel/Page, RecurringObligationsPanel, RecurringIncomePanel, CardInitialBalancesModal, CardInvoiceStatement, WalletStatementImport, FlatSmartStatementReader, NativeWalletFileInbox, QuickWalletActionsModal, WalletCardsPage, AccountDetailsPage, AccountActivityPanel, PersonalWalletPage; contratos: ModalGroups, PaymentManagerModal, RenegotiationModal, AgreementView; outros: MasterEditUserModal, MasterEditModal, SystemModalsWrapper, AsaasCheckoutModal).
+
 ## 29/11/2026 — Ações da Carteira ao alcance do polegar
 
 **Melhoria.** Na fatura atual, fechamento e vencimento ficam à esquerda do botão verde de pagamento; datas empilham apenas em telas estreitas para evitar sobreposição. Nas despesas de conta/cartão, entradas e movimentações, a confirmação fica à direita e usa o texto Confirmar; o modo salvar e continuar permanece disponível. Nenhum cálculo, RPC, condição de pagamento ou handler financeiro foi alterado. Teste de regressão de layout adicionado; validação CI e revisão independente pendentes no momento do commit.

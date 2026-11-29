@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Contas com logo do banco nas listas',
+    summary: 'O pagamento de fatura e outras janelas da Carteira mostram o logo de cada conta ao escolher a origem ou o destino.',
+    items: [
+      { kind: 'MELHORIA', text: 'Pagamento de fatura no padrão novo: logo de cada conta, ícone no registro manual e escolha do saldo restante com ícones.' },
+      { kind: 'MELHORIA', text: 'Logo do banco também em receita rápida, transferência entre fontes, movimentação de conta e conta vinculada do cartão.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Ações da Carteira mais acessíveis',
     summary: 'Confirmações à direita e botão de pagamento da fatura junto das datas.',
     items: [{ kind: 'MELHORIA', text: 'Botões de confirmação mais curtos e posicionados para uso com uma mão.' }],

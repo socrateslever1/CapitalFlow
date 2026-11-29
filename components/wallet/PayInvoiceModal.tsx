@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Receipt, CheckCircle2, AlertCircle, Loader2, ArrowRight, Layers } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, Loader2, Check } from 'lucide-react';
 import { PersonalWalletCard, PersonalWalletAccount } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
@@ -9,6 +9,8 @@ import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liv
 import { stepInvoiceMonth } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { businessMonthInManaus } from '../../utils/businessDate';
 import { SelectOptionList } from '../ui/SelectOptionList';
+import { AppIcon, type AppIconName } from '../icons/AppIcons';
+import { WalletAccountLogo, WalletOptionGlyph } from './WalletAccountLogo';
 
 export type InvoiceRemainderAction =
   | { mode: 'KEEP_IN_CURRENT' }
@@ -135,13 +137,13 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
       <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-y-auto max-h-[100dvh] sm:max-h-[92dvh]">
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex gap-2 items-center">
-            <Receipt className="text-emerald-400" size={20} />
+            <AppIcon name="paid" size={24} />
             <div>
               <h2 className="text-sm font-bold text-white">Pagamento de fatura</h2>
               <p className="text-xs text-slate-400">{card.nickname} •••• {card.last_four || '----'}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" disabled={loading} className="p-2 text-slate-400"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" disabled={loading} className="cf-motion-press rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"><X size={18} /></button>
         </div>
         <form onSubmit={onSubmit} className="p-4 sm:p-5 space-y-4">
           {error && <div role="alert" className="flex gap-2 rounded-lg border border-rose-700/40 bg-rose-950/30 p-3 text-xs text-rose-200">
@@ -175,13 +177,13 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setPaymentText(Number(minimumPayment).toFixed(2).replace('.', ','))}
-                  className="rounded-lg border border-slate-700 px-2.5 text-xs text-slate-300 hover:bg-slate-800"
+                  className="cf-motion-press rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800"
                 >
                   Mínimo
                 </button>
               )}
               <button type="button" onClick={() => setPaymentText(remaining.toFixed(2).replace('.', ','))}
-                className="rounded-lg border border-slate-700 px-3 text-xs text-slate-200">Total</button>
+                className="cf-motion-press rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800">Total</button>
             </div>
           </label>
           <div className="block space-y-1.5">
@@ -191,12 +193,13 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
               value={accountId}
               placeholder="Selecione a origem"
               options={[
-                { value: 'MANUAL', label: 'Pagamento já realizado (registro manual)', subtitle: 'Sem débito em conta' },
+                { value: 'MANUAL', label: 'Pagamento já realizado (registro manual)', subtitle: 'Sem débito em conta', icon: <WalletOptionGlyph name="notes" /> },
                 ...accounts.map((account) => ({
                   value: account.id,
                   label: account.nickname,
                   subtitle: 'Saldo disponível',
                   rightValue: formatMoney(account.balance),
+                  icon: <WalletAccountLogo account={account} />,
                 })),
               ]}
               onChange={setAccountId}
@@ -217,51 +220,25 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                 <span className="font-bold text-slate-300">Saldo restante: {formatMoney(remainderAmount)}</span>
                 <span className="text-[11px] text-slate-400">O que fazer com o restante?</span>
               </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
-                  remainderMode === 'KEEP_IN_CURRENT'
-                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-100'
-                    : 'border-slate-800 bg-slate-900 text-slate-300'
-                }`}>
-                  <input
-                    type="radio"
-                    name="invoice-remainder-mode"
-                    checked={remainderMode === 'KEEP_IN_CURRENT'}
-                    onChange={() => setRemainderMode('KEEP_IN_CURRENT')}
-                    className="accent-emerald-500"
-                  />
-                  <span>Manter restante em aberto nesta fatura</span>
-                </label>
-                <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
-                  remainderMode === 'ROLL_TO_NEXT'
-                    ? 'border-blue-500/50 bg-blue-500/10 text-blue-100'
-                    : 'border-slate-800 bg-slate-900 text-slate-300'
-                }`}>
-                  <input
-                    type="radio"
-                    name="invoice-remainder-mode"
-                    checked={remainderMode === 'ROLL_TO_NEXT'}
-                    onChange={() => setRemainderMode('ROLL_TO_NEXT')}
-                    className="accent-blue-500"
-                  />
-                  <ArrowRight size={13} className="shrink-0 text-blue-400" />
-                  <span>Mover restante para a próxima fatura ({nextCycle.label})</span>
-                </label>
-                <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition ${
-                  remainderMode === 'INSTALLMENT_PLAN'
-                    ? 'border-amber-500/50 bg-amber-500/10 text-amber-100'
-                    : 'border-slate-800 bg-slate-900 text-slate-300'
-                }`}>
-                  <input
-                    type="radio"
-                    name="invoice-remainder-mode"
-                    checked={remainderMode === 'INSTALLMENT_PLAN'}
-                    onChange={() => setRemainderMode('INSTALLMENT_PLAN')}
-                    className="accent-amber-500"
-                  />
-                  <Layers size={13} className="shrink-0 text-amber-400" />
-                  <span>Parcelar fatura restante a partir de {nextCycle.label}</span>
-                </label>
+              <div role="radiogroup" aria-label="O que fazer com o restante" className="grid grid-cols-1 gap-1.5">
+                {([
+                  { mode: 'KEEP_IN_CURRENT', icon: 'clock', label: 'Manter restante em aberto nesta fatura' },
+                  { mode: 'ROLL_TO_NEXT', icon: 'transfer', label: `Mover restante para a próxima fatura (${nextCycle.label})` },
+                  { mode: 'INSTALLMENT_PLAN', icon: 'calendar', label: `Parcelar fatura restante a partir de ${nextCycle.label}` },
+                ] as { mode: typeof remainderMode; icon: AppIconName; label: string }[]).map(option => {
+                  const selected = remainderMode === option.mode;
+                  return (
+                    <button key={option.mode} type="button" role="radio" aria-checked={selected}
+                      onClick={() => setRemainderMode(option.mode)}
+                      className={`cf-motion-press flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 ${
+                        selected ? 'border-blue-500/70 bg-blue-500/15 text-white' : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
+                      }`}>
+                      <WalletOptionGlyph name={option.icon} />
+                      <span className="min-w-0 flex-1">{option.label}</span>
+                      {selected && <Check size={15} className="shrink-0 text-blue-300" />}
+                    </button>
+                  );
+                })}
               </div>
 
               {remainderMode === 'INSTALLMENT_PLAN' && (
@@ -312,9 +289,9 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
             <strong className="text-white">{formatMoney(isValid ? remaining - amount : remaining)}</strong>
           </div>
           <div className="flex items-center justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button type="button" onClick={onClose} disabled={loading} className="rounded-lg bg-slate-800 px-3 py-3 text-xs text-slate-200">Cancelar</button>
+            <button type="button" onClick={onClose} disabled={loading} className="cf-motion-press rounded-lg bg-slate-800 px-3 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700">Cancelar</button>
             <button type="submit" disabled={!isValid || loading}
-              className="flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white disabled:opacity-40">
+              className="cf-motion-press flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40">
               {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
               {loading ? 'Confirmando...' : 'Confirmar'}
             </button>

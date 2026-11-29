@@ -8,6 +8,8 @@ import { parseWalletMoney } from '../utils/parseWalletMoney';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { Modal } from '../../../components/ui/Modal';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo';
+import { BankLogo } from '../../../components/wallet/BankLogo';
 import { canMoveCapitalSource, getMovableCapitalTotal, validateCapitalMovement } from '../domain/capitalSourceTransfer';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 
@@ -153,6 +155,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
               label: item.name,
               subtitle: 'Saldo operacional',
               rightValue: formatMoney(Number(item.balance)),
+              icon: <BankLogo name={item.name} alternateName={item.name} size="sm" />,
             }))}
             onChange={(next) => { setSourceId(next); clearRequest(); }}
           />
@@ -168,6 +171,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
               label: item.nickname,
               subtitle: 'Saldo da conta',
               rightValue: formatMoney(Number(item.balance)),
+              icon: <WalletAccountLogo account={item} />,
             }))}
             onChange={(next) => { setAccountId(next); clearRequest(); }}
           />

@@ -248,8 +248,8 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
       <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-100"><AppIcon name="calendar" size={22} /> Condições</h3>
       <div className="space-y-3">
 
-        {/* Modalidade no padrão das abas da Carteira (ícones próprios, texto normal). */}
-        <div role="group" aria-label="Modalidade de cobrança" className="grid grid-cols-6 gap-0.5 rounded-xl border border-slate-800 bg-slate-900/70 p-0.5">
+        {/* Modalidade em bandeja escura com contraste nítido entre opções inativas e ativa. */}
+        <div role="group" aria-label="Modalidade de cobrança" className="grid grid-cols-6 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/90 p-1.5 shadow-inner shadow-black/40">
           {([
             { value: 'MONTHLY', label: 'Mensal', icon: 'calendar', active: formData.billingCycle === 'MONTHLY', mobileSpan: 'col-span-2' },
             { value: 'BIWEEKLY', label: 'Quinzenal', icon: 'clock', active: formData.billingCycle === 'BIWEEKLY', mobileSpan: 'col-span-2' },
@@ -263,7 +263,11 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
               aria-pressed={active}
               data-active={active}
               onClick={() => selectBillingCycle(value as LoanBillingModality)}
-              className={`cf-seg-tab group ${mobileSpan}`}
+              className={`group ${mobileSpan} flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2.5 py-2 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                active
+                  ? 'border-blue-400/70 bg-blue-600/25 text-white shadow-[0_0_0_1px_rgba(96,165,250,0.2),0_6px_14px_-6px_rgba(37,99,235,0.55)]'
+                  : 'border-slate-700/45 bg-slate-800/55 text-slate-300 hover:border-slate-600/80 hover:bg-slate-800/90 hover:text-white'
+              }`}
             >
               <span data-cf-icon-active={active} className={`inline-flex ${active ? '' : 'cf-icon-interactive'}`}><AppIcon name={icon} size={20} muted={!active} /></span>
               {label}
@@ -418,7 +422,6 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             <label className="ml-1 text-xs font-medium text-slate-300">{periodicRateLabel}</label>
             <FinancialCalculatorInput rate required type="text" step="0.01" value={formData.interestRate || ''} onChange={e => setFormData({ ...formData, interestRate: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-3 sm:px-5 py-4 text-white font-bold tabular-nums outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
           </div>}
-          {isEditing && <p className="col-span-full text-xs leading-relaxed text-slate-400">O aumento registra apenas a diferença como aporte. A redução preserva os recebimentos já registrados.</p>}
           {isEditing && capitalAdvance && capitalAdvance.profileId && (() => {
             const requested = Number(String(formData.principal || '').replace(',', '.')) || 0;
             const advanceAmount = Math.round((requested - capitalAdvance.currentPrincipal) * 100) / 100;
@@ -438,55 +441,6 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         </div>
 
         {!isInstallmentFixed && <LoanTotalPreview formData={formData} setFormData={setFormData} />}
-
-        <div className="grid grid-cols-2 items-end gap-3 sm:gap-4">
-          <div className="min-w-0 space-y-1">
-            <label className="flex min-h-5 items-center gap-1.5 ml-2 text-xs text-slate-300 font-medium">Data do empréstimo</label>
-            <input
-              required
-              type="date"
-              value={formData.startDate || ''}
-              onChange={e => {
-                const startDate = e.target.value;
-                setFormData((current: any) => ({ ...current, startDate }));
-                if (startDate) {
-                  let suggested = addDaysUTC(startDate, formData.billingCycle === 'WEEKLY' ? 7 : formData.billingCycle === 'BIWEEKLY' ? 15 : 30);
-                  if (formData.billingCycle === 'DAILY_FREE') {
-                    suggested = addCollectionDaysUTC(startDate, 1, collectionDaysMode);
-                  } else if (formData.billingCycle === 'DAILY_FIXED_TERM') {
-                    suggested = addCollectionDaysUTC(startDate, Math.max(1, Number(fixedDuration) || 1), collectionDaysMode);
-                  } else if (formData.billingCycle === 'WEEKLY') {
-                    suggested = adjustToCollectionDayUTC(suggested, collectionDaysMode);
-                  }
-                  setManualFirstDueDate(toISODateOnlyUTC(suggested));
-                }
-              }}
-              className={dateInputClass}
-            />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <label className="flex min-h-5 items-center gap-1.5 ml-2 text-xs text-blue-400 font-medium"><AppIcon name="calendar" size={15} /> Vencimento (1º)</label>
-            <input
-              required
-              type="date"
-              value={manualFirstDueDate || ''}
-              onChange={e => setManualFirstDueDate(e.target.value)}
-              className={`${dateInputClass} border-blue-500/30 focus:border-blue-500/50`}
-            />
-          </div>
-          <p className="col-span-2 ml-2 -mt-2 text-[10px] text-slate-500">Sugerido conforme a modalidade. Você pode alterar livremente o vencimento.</p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <div className="space-y-1">
-            <label className="text-xs text-slate-300 font-medium ml-2">Multa (%)</label>
-            <FinancialCalculatorInput rate type="text" step="0.1" value={formData.finePercent || ''} onChange={e => setFormData({ ...formData, finePercent: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white text-sm outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs text-slate-300 font-medium ml-2">Mora diária (%)</label>
-            <FinancialCalculatorInput rate type="text" step="0.1" value={formData.dailyInterestPercent || ''} onChange={e => setFormData({ ...formData, dailyInterestPercent: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white text-sm outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
-          </div>
-        </div>
 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3"><label className="text-xs text-slate-300 font-medium ml-2">Fonte de capital</label>{MULTI_SOURCE_CREATION_ENABLED && !isEditing && <button type="button" onClick={() => setFormData((current: any) => ({ ...current, fundingAllocations: [...(current.fundingAllocations || []), { sourceId: sources.find((source) => source.id !== current.sourceId)?.id || sources[0]?.id || '', amount: '' }] }))} className="flex items-center gap-1 rounded-md border border-purple-500/30 px-2 py-1.5 text-xs font-medium text-purple-300"><Plus size={12} /> Adicionar fonte</button>}</div>
@@ -578,9 +532,11 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                       : selectedCardCredit?.cardCount ? 'Crédito vinculado indisponível ou não confirmado.'
                         : 'Nenhum cartão da Minha Carteira vinculado a esta fonte.'}
             </strong>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">Saldo operacional da fonte: {formatMoney(selectedSource?.balance)}. {chargesLinkedCard
-              ? 'O total financiado será lançado no cartão vinculado e consumirá o crédito disponível após a confirmação.'
-              : 'O método selecionado usa o saldo da fonte; o crédito do cartão vinculado não financia este contrato.'}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+              {chargesLinkedCard
+                ? 'O total financiado será lançado no cartão vinculado e consumirá o crédito disponível após a confirmação.'
+                : `Saldo operacional da fonte: ${formatMoney(selectedSource?.balance)}. O método selecionado usa o saldo da fonte; o crédito do cartão vinculado não financia este contrato.`}
+            </p>
           </div>}
           {!isEditing && !hasMultipleSources && chargesLinkedCard && (
             <div className="space-y-2 rounded-lg border border-slate-700/80 bg-slate-950/45 px-3 py-3">
@@ -629,6 +585,55 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           )}
           {!hasMultipleSources && !isCardSource && <p className="ml-2 text-[10px] text-slate-500">O valor do contrato será retirado desta fonte, mesmo que o saldo fique negativo.</p>}
           {hasMultipleSources && <div className={`rounded-lg border p-3 text-[10px] font-black uppercase ${Math.abs(distributedTotal - principalValue) < 0.005 ? 'border-emerald-500/30 bg-emerald-950/20 text-emerald-300' : 'border-amber-500/30 bg-amber-950/20 text-amber-300'}`}>Distribuído: R$ {distributedTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Capital: R$ {principalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · {Math.abs(distributedTotal - principalValue) < 0.005 ? 'Fechado' : 'Ajuste os valores'}</div>}
+        </div>
+
+        <div className="grid grid-cols-2 items-end gap-3 sm:gap-4">
+          <div className="min-w-0 space-y-1">
+            <label className="flex min-h-5 items-center gap-1.5 ml-2 text-xs text-slate-300 font-medium">Data do empréstimo</label>
+            <input
+              required
+              type="date"
+              value={formData.startDate || ''}
+              onChange={e => {
+                const startDate = e.target.value;
+                setFormData((current: any) => ({ ...current, startDate }));
+                if (startDate) {
+                  let suggested = addDaysUTC(startDate, formData.billingCycle === 'WEEKLY' ? 7 : formData.billingCycle === 'BIWEEKLY' ? 15 : 30);
+                  if (formData.billingCycle === 'DAILY_FREE') {
+                    suggested = addCollectionDaysUTC(startDate, 1, collectionDaysMode);
+                  } else if (formData.billingCycle === 'DAILY_FIXED_TERM') {
+                    suggested = addCollectionDaysUTC(startDate, Math.max(1, Number(fixedDuration) || 1), collectionDaysMode);
+                  } else if (formData.billingCycle === 'WEEKLY') {
+                    suggested = adjustToCollectionDayUTC(suggested, collectionDaysMode);
+                  }
+                  setManualFirstDueDate(toISODateOnlyUTC(suggested));
+                }
+              }}
+              className={dateInputClass}
+            />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <label className="flex min-h-5 items-center gap-1.5 ml-2 text-xs text-blue-400 font-medium"><AppIcon name="calendar" size={15} /> Vencimento (1º)</label>
+            <input
+              required
+              type="date"
+              value={manualFirstDueDate || ''}
+              onChange={e => setManualFirstDueDate(e.target.value)}
+              className={`${dateInputClass} border-blue-500/30 focus:border-blue-500/50`}
+            />
+          </div>
+          <p className="col-span-2 ml-2 -mt-2 text-[10px] text-slate-500">Sugerido conforme a modalidade. Você pode alterar livremente o vencimento.</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="space-y-1">
+            <label className="text-xs text-slate-300 font-medium ml-2">Multa (%)</label>
+            <FinancialCalculatorInput rate type="text" step="0.1" value={formData.finePercent || ''} onChange={e => setFormData({ ...formData, finePercent: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white text-sm outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-slate-300 font-medium ml-2">Mora diária (%)</label>
+            <FinancialCalculatorInput rate type="text" step="0.1" value={formData.dailyInterestPercent || ''} onChange={e => setFormData({ ...formData, dailyInterestPercent: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-5 py-4 text-white text-sm outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
+          </div>
         </div>
 
         {isInstallmentFixed && (

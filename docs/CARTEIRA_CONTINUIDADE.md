@@ -1,10 +1,27 @@
-## 29/11/2026 — Avisos de vencimento no APK
+## 29/11/2026 — Formulário de contrato, Pix direto (+55) e Novo Aporte com data, parcelas e repasse
 
-- Web Push não chega no WebView do APK; agenda local com `@capacitor/local-notifications` (canal "Avisos de vencimento", `allowWhileIdle`). Agenda pura em `features/notifications/domain/nativeReminderPlan.ts` (fora de `domain/` pela regra de arquitetura). Workflow falha se o plugin não for registrado. Pendente: validar no celular após o novo APK; push em tempo real exigiria Firebase.
+- **Mudanças:**
+  - `components/forms/LoanFormClientSection.tsx`: unificação do select antigo + autocomplete em um único combobox pesquisável com seta e limpar.
+  - `components/forms/LoanFormFinancialSection.tsx` e `components/forms/LoanFundingCostFields.tsx`: alinhamento das datas, contraste nítido dos botões de modalidade, `Fonte de capital` abaixo de `Principal + Juros (%)`, limpeza do aviso de saldo operacional em fontes `CARD` e grade `grid-cols-2 sm:grid-cols-3` sem coluna órfã nos custos do cartão.
+  - `utils/pixGenerator.ts`, `components/modals/InstallmentPixModal.tsx` e `tests/pix/pix-generator.test.ts`: correção da normalização de chave celular de 11 dígitos para `+55` (EMVCo/Bacen), validação de CPF por módulo 11, tamanho/CRC16 em bytes UTF-8 e alternância rápida `Celular (+55) / CPF`.
+  - `supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql`, `domain/finance/capitalAdvanceOrigins.ts`, `services/contracts.service.ts`, `components/modals/NewAporteModal.tsx`, `components/LoanForm.tsx` e `components/modals/wrappers/LoanModalsWrapper.tsx`: atalho **Novo Aporte** dentro de **Ajustar Contrato** + suporte na RPC (com defaults retrocompatíveis e estorno `reverse_capital_advance_v4` separando `principal_delta`/`interest_delta`) para data retroativa (`p_operation_date`), parcelamento na fatura (`p_card_installments` 1..48x) e repasse opcional da taxa do cartão ao cliente (`p_pass_card_fee_to_client`).
+  - `tests/financial/contract-creation-sql.test.ts` e `tests/architecture/capital-source-wallet-transfer.test.mjs`: tipagem explícita das queries PGlite e atualização da asserção de grade do `LoanFundingCostFields`.
+- **Pendência operacional:** aplicar as migrations pendentes (`20261129043000_wallet_capital_advance_v1_card_options.sql`, `20261129100000_contract_creation_atomic_v1.sql` e `20261123103500_wallet_bank_facts_realtime_publication.sql`) no Supabase remoto. Sem validação em celular físico.
+- **Rollback:** `git revert` do commit na `main`; aportes já gravados preservam estorno atômico via `reverse_capital_advance_v4`.
 
-## 29/11/2026 — Multa e mora no mensal renovado
+## 29/11/2026 — Retificação da validação de emissão
 
-- `domain/finance/displayedBalance.ts`: saldo salvo só quando o último pagamento é no vencimento atual ou depois; antes disso, estimativa com `max(estimativa, late_fee_accrued)` (regra do servidor). Mapeado `last_payment_date`. Revisão independente reprovou a 1ª versão (multa guardada na renovação); corrigido e coberto por teste.
+- A RPC permanece candidata, sem aprovação para publicação. A revisão anterior e os testes textuais não detectaram o INSERT de registro composto nem a divergência `number`/`numero_parcela`; ambos foram corrigidos.
+- Novo teste `tests/financial/contract-creation-sql.test.ts` executa a migration em PGlite com esquema fictício: emissão, replay sem segundo débito e rollback por parcela inválida passaram (1/1).
+- Autorização foi antecipada ao replay, o valor da fonte deve coincidir com o principal e o fingerprint inclui os campos do contrato exceto metadados regenerados. Compatibilidade de operadores, cartão, concorrência real, schema remoto e revisão independente dessas correções continuam pendentes. Gates anteriores não comprovam este novo estado. Nenhuma migration remota aplicada.
+
+## 29/11/2026 - Emissao de contrato atomica
+
+- **Mudanca:** novas emissoes usam `create_contract_atomic_v1` para gravar contrato, parcelas e saida inicial da fonte na mesma transacao; financiamento por cartao finaliza a compra dentro da mesma RPC. O ID do contrato funciona como chave de replay.
+- **Arquivos:** `services/contracts.service.ts`, `supabase/migrations/20261129100000_contract_creation_atomic_v1.sql`, `tests/financial/contract-creation-atomicity.test.ts`.
+- **Evidencias:** `npm run lint`, `npm run test:quality` e `npm run test:wallet-visual-next` passaram; teste especifico de atomicidade (2/2), gate arquitetural e `npm run test:financial` passaram, incluindo 50.000 cenarios deterministicos. Revisao independente inicial encontrou quatro riscos e a segunda revisao confirmou as correcoes. Migration ainda nao aplicada remotamente; nao houve validacao SQL contra banco de producao.
+- **Limites:** rateio com varias fontes continua bloqueado pela regra existente; criacao automatica do cliente ocorre antes da RPC e permanece fora desta transacao. Aporte continua usando `process_wallet_capital_advance_v1`.
+- **Rollback:** retirar a chamada da RPC e aplicar migration corretiva; preservar registros financeiros ja confirmados e nunca estornar automaticamente.
 
 ## 29/11/2026 — Formulário de contrato no padrão do app
 
@@ -1951,3 +1968,8 @@ O ícone do olho já acionava o `FinancialPrivacyProvider`, mas os elementos aba
 
 - Despesa fixa passa ao modal compartilhado. Movimentações de conta, receitas fixas, compromissos e despesas passam a usar o seletor por ícones. O texto dos atalhos distingue receita avulsa de cadastro mensal. Handlers e cálculos financeiros preservados.
 - `test:wallet-visual-next` 62/62, `test:wallet-visual-simplification` 14/14, `test:ui-copy` e `git diff --check` passaram. Rollback restrito aos componentes de interface e aos registros. Sem conferência em dispositivo físico.
+## 29/11/2026 — Recuperação seletiva de sincronização e testes financeiros
+
+- Recuperada seletivamente a parte segura do commit `b1b09e4`: o hook Realtime observa `personal_wallet_card_invoice_facts`, revalida ao retornar por visibilidade/foco/rede, evita callbacks após desmontagem e usa nome de canal único. `BankStack` reutiliza a apresentação projetada ao alternar cartões.
+- Incluído `tests/wallet/wallet-realtime-recovery.test.mjs` (2/2) e `tests/financial/financial-fuzz.ts` (50.000 cenários determinísticos). A migration `20261123103500_wallet_bank_facts_realtime_publication.sql` foi adicionada ao repositório, mas não aplicada em produção.
+- Limitações: a data-base independente do limite, concorrência real no PostgreSQL, revisão independente, gates completos, deploy e validação em aparelho continuam pendentes.

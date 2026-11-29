@@ -1,17 +1,22 @@
 # Changelog
 
-## 29/11/2026 — Avisos de vencimento no APK
+## 29/11/2026 — Emissão atômica em validação local
 
-**Novidade (Android).** O APK só tinha o canal "Atalhos de lançamento": os avisos do app usam push de navegador, que o Android não entrega dentro do aplicativo. Agora o próprio celular agenda os avisos com `@capacitor/local-notifications` 8.3.1, num canal novo "Avisos de vencimento": fatura que fecha e que vence (véspera e dia, 8h, respeitando o aviso ligado em cada cartão), contratos que vencem no dia e contratos em atraso (manhã seguinte). Sem valores e sem nome de cliente na tela de bloqueio. A agenda é refeita ao abrir o app e quando contratos ou Carteira mudam; acorda o aparelho em repouso. O workflow do APK passa a falhar se o plugin não for registrado. No navegador nada muda.
-- **Arquivos:** `features/notifications/domain/nativeReminderPlan.ts`, `services/nativeReminders.service.ts`, `hooks/useNativeReminders.ts`, `App.tsx`, `.github/workflows/android-apk.yml`.
-- **Testes:** `tests/notifications/native-reminder-plan.test.ts` em `test:bank-notifications`; lint, test:quality, test:android-workflow, test:native-apk-update e build passaram numa cópia limpa da main. Revisão independente: aprovado com ressalvas (aviso em repouso, verificação do plugin no workflow, atrasados), corrigidas. Não validado em celular físico; o aviso só aparece depois de instalar o novo APK e permitir notificações.
-- **Limite:** sem Firebase, a agenda só é atualizada quando o app abre; avisos em tempo real (ex.: cadastro novo de cliente) continuam só no navegador.
+**Correção candidata, não publicada.** Corrigidos INSERT composto e mapeamento do número da parcela na nova RPC. Teste SQL em PGlite passou para emissão, replay e rollback por parcela inválida. Validação completa de autorização, cartão, concorrência e schema remoto permanece pendente; resultados anteriores dos gates não homologam estas correções.
 
-## 29/11/2026 — Multa e mora voltam a aparecer no contrato mensal renovado
+## 29/11/2026 - Emissao de contrato atomica
 
-**Correção (exibição; sem migração ou RPC).** No mensal renovado a mesma parcela é reaproveitada e os valores pagos acumulam ciclos anteriores; `isRecordedPartialMonthlyInstallment` tratava esses pagamentos como recebimento parcial do atraso atual e mostrava o saldo salvo, sem multa nem mora. Agora `last_payment_date` é lido (`lastPaymentDate`) e, quando o último pagamento é anterior ao vencimento atual, a tela usa o cálculo pelo vencimento, mantendo a multa guardada na renovação quando ela for maior — a mesma regra do servidor (`prepare_installment_for_online_payment`). O caso de recebimento parcial depois do vencimento continua com o saldo salvo.
-- **Impacto:** 8 contratos mensais atrasados apareciam sem encargos; o valor cobrado no recebimento já vinha do servidor e não muda.
-- **Testes:** 4 casos novos em `tests/financial/partial-payment-display.test.ts`; lint, test:quality, test:financial, test:i18n, test:ui-copy e build passaram numa cópia limpa da main. Revisão independente: a 1ª rodada apontou a multa guardada na renovação, corrigida. Conferido no painel local. Não validado em celular físico.
+**Correcao.** A criacao de contrato novo agora envia contrato, parcelas e efeito financeiro para `create_contract_atomic_v1`, com replay pelo ID da requisicao e uma unica transacao para fonte ou cartao. A migration esta apenas no repositorio; nao foi aplicada ao banco remoto.
+- O aporte roteado ja existente em `main` foi preservado; nao foi duplicado.
+- `npm run lint`, `npm run test:quality` e `npm run test:wallet-visual-next` passaram; o Quality Gates registrou apenas avisos/itens TODO preexistentes.
+- Rollback: remover a chamada da RPC e aplicar migration corretiva; nao reverter dados financeiros ja confirmados.
+
+## 29/11/2026 — Recuperação seletiva de sincronização da Carteira
+
+**Correção.** Recuperada a atualização das referências bancárias dos cartões via Realtime, com revalidação ao retornar ao aplicativo ou à conexão, descarte de listeners e reutilização do cálculo projetado ao alternar cartões. Incluído teste determinístico de 50.000 cenários financeiros.
+- A migration `20261123103500_wallet_bank_facts_realtime_publication.sql` é candidata no código e não foi aplicada ao banco nesta etapa.
+- Não houve alteração de registros, pagamentos, estornos, ledger ou RLS.
+- Build completo, gates, revisão independente, banco remoto, deploy e aparelho físico ainda precisam de verificação.
 
 ## 29/11/2026 — Formulário de contrato no padrão do app
 
@@ -128,6 +133,22 @@
 - **Melhoria (27/11/2026):** categorias com seletor por ícones em movimentações, despesas e compromissos. Despesas fixas usam a janela compartilhada, e os atalhos distinguem Receita avulsa de Receita fixa.
 
 - **Melhoria (27/11/2026):** os atalhos de movimentação da conta ocupam três colunas e são mais compactos no celular.
+
+## 29/11/2026 — Novo Aporte com data retroativa, parcelamento no cartão (2x–48x) e repasse opcional de taxa
+
+**Novidade (RPC + interface, com autorização expressa).** `supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql`, `domain/finance/capitalAdvanceOrigins.ts`, `services/contracts.service.ts`, `components/modals/NewAporteModal.tsx`, `components/LoanForm.tsx` e `components/modals/wrappers/LoanModalsWrapper.tsx`:
+- Adicionado atalho **Novo Aporte** direto no cabeçalho de **Ajustar Contrato**.
+- Evoluída a RPC `process_wallet_capital_advance_v1` (com defaults retrocompatíveis) para aceitar `p_operation_date` (data retroativa), `p_card_installments` (1 a 48x na fatura do cartão) e `p_pass_card_fee_to_client` (repassar taxa do cartão ao cliente na parcela escolhida, com snapshot em `meta.before`/`meta.after` preservando estorno atômico via `reverse_capital_advance_v4`).
+- Atualizado `NewAporteModal` com `FinancialCalculatorInput`, seletor de data, `LoanFundingCostFields`, parcelamento na fatura e toggle de repasse de taxa, além do reset completo de estado ao trocar de contrato.
+- **Nota operacional:** a migration `20261129043000_wallet_capital_advance_v1_card_options.sql` precisa ser aplicada no Supabase para ativar os novos parâmetros em produção.
+
+## 28/11/2026 — Correção do gerador de Pix direto (chave celular no padrão Bacen +55)
+
+**Correção.** `utils/pixGenerator.ts` e `components/modals/InstallmentPixModal.tsx`: corrigido bug em `normalizePixKey` que tratava chaves celulares de 11 dígitos sem `+55` como CPF (código de telefone de 11 dígitos era inalcançável), fazendo bancos rejeitarem o QR Code / Copia e Cola. Agora valida CPF por módulo 11, formata celulares no padrão E.164 (`+55...`), calcula tamanho EMV e CRC16-CCITT em bytes UTF-8 e oferece alternância rápida `Celular (+55) / CPF` no modal para chaves de 11 dígitos. Adicionados testes em `tests/pix/pix-generator.test.ts`.
+
+## 28/11/2026 — Campo único de devedor, alinhamento de datas e contraste dos botões de modalidade
+
+**Melhoria (só interface).** `components/forms/LoanFormClientSection.tsx` e `components/forms/LoanFormFinancialSection.tsx`: unificados o menu antigo de seleção e o campo de nome do devedor em um único combobox (digitar para buscar/criar + seta para abrir a lista completa); alinhados verticalmente os campos `Data do empréstimo` e `Vencimento (1º)`; melhorado o contraste visual dos botões de modalidade (`Mensal`, `Quinzenal`, `Semanal`, `Parcelado`, `Diário`) sobre bandeja escura (`slate-950`) com superfície própria nos botões inativos (`slate-800/55`).
 
 ## 27/11/2026 — Formulários com campos curtos lado a lado (Carteira, Empréstimos, Simulador, Perfil e Lembretes)
 

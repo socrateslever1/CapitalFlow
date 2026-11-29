@@ -138,24 +138,22 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   const front = selected ? identity(selected) : null;
   // Selection in this carousel precedes the parent's update by one render.
   const currentCardIsResolved = !bankLimitStatusCardId || selected?.id === bankLimitStatusCardId;
-  const cachedReference = selected
-    ? getCardAvailablePresentation(selected, bankAvailableReferences).bankReference : null;
-  const selectedReference = currentCardIsResolved
-    ? bankLimitReference?.cardId === selected?.id
-      ? { card_id: bankLimitReference.cardId, available_limit: bankLimitReference.amount,
-          updated_at: bankLimitReference.updatedAt }
-      : null
-    : cachedReference;
+  const cachedPresentation = selected
+    ? getCardAvailablePresentation(selected, bankAvailableReferences, cardMovements) : null;
+  const explicitReference = currentCardIsResolved && bankLimitReference?.cardId === selected?.id
+    ? bankLimitReference : null;
+  const selectedReference: CardBankAvailableReference | null = explicitReference
+    ? { card_id: explicitReference.cardId, available_limit: explicitReference.amount,
+        updated_at: explicitReference.updatedAt }
+    : cachedPresentation?.bankReference || null;
   const hasBankLimit = Boolean(selectedReference &&
     Number.isFinite(Number(selectedReference.available_limit)) && Number(selectedReference.available_limit) >= 0);
   const limitState = hasBankLimit ? 'READY' : currentCardIsResolved ? bankLimitStatus : 'LOADING';
-  const available = hasBankLimit
-    ? Number(selectedReference!.available_limit)
-    : selected ? Math.max(0, Number(selected.credit_limit) - Number(selected.used_limit)) : 0;
+  const available = explicitReference ? explicitReference.amount : cachedPresentation?.amount ?? 0;
   const availableLabel = limitState === 'LOADING' ? 'Conferindo limite'
     : limitState === 'ERROR' ? 'Referência indisponível'
-      : formatCardAvailableOrigin(hasBankLimit ? selectedReference : null,
-        hasBankLimit && bankLimitReference?.cardId === selected?.id ? bankLimitReference.usageSinceReference : 0);
+      : formatCardAvailableOrigin(selectedReference,
+        explicitReference?.usageSinceReference ?? cachedPresentation?.usageSinceReference ?? 0);
   const maskedNumber = selected?.last_four
     ? `•••• •••• •••• ${selected.last_four}`
     : '•••• •••• •••• ----';

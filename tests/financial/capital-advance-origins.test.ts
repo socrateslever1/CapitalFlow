@@ -80,3 +80,35 @@ test('edição de contrato: aumento usa a RPC do aporte roteado e a redução se
   assert.match(fields, /lastAmount\.current === amount[\s\S]*total: '', fee: ''/);
   assert.match(hook, /setCapitalAdvance\(EMPTY_CAPITAL_ADVANCE_DRAFT\); \}, \[initialData\?\.id\]\)/);
 });
+
+test('novo aporte valida data retroativa, parcelamento no cartão (1..48x) e repasse opcional de taxa', () => {
+  const cardWithLimit = makeOrigin({ kind: 'CARD', origin_id: 'card-opt', source_id: 'card-src', available: 1000 });
+  // Data retroativa válida + parcelado em 6x + repasse de taxa
+  assert.equal(
+    validateAdvanceOrigin(cardWithLimit, 500, 540, {
+      operationDate: '2026-11-20',
+      maxDate: '2026-11-29',
+      cardInstallments: 6,
+      passCardFeeToClient: true,
+    }),
+    null,
+  );
+  // Data futura rejeitada
+  assert.ok(validateAdvanceOrigin(cardWithLimit, 500, 540, { operationDate: '2026-12-01', maxDate: '2026-11-29' }));
+  // Parcelas fora do intervalo rejeitadas
+  assert.ok(validateAdvanceOrigin(cardWithLimit, 500, 540, { cardInstallments: 0 }));
+  assert.ok(validateAdvanceOrigin(cardWithLimit, 500, 540, { cardInstallments: 49 }));
+  // Parcelamento e repasse rejeitados fora do cartão
+  assert.ok(validateAdvanceOrigin(account, 100, 100, { cardInstallments: 3 }));
+  assert.ok(validateAdvanceOrigin(account, 100, 100, { passCardFeeToClient: true }));
+  assert.ok(validateAdvanceOrigin(source, 100, 100, { cardInstallments: 2 }));
+
+  // Verifica contrato da migration aditiva (drop overload 9 args + 12 args com defaults + snapshot de juros + revoke)
+  const migration = readFileSync('supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql', 'utf8');
+  assert.match(migration, /drop function if exists public\.process_wallet_capital_advance_v1\(/i);
+  assert.match(migration, /p_operation_date date default null/);
+  assert.match(migration, /p_card_installments integer default 1/);
+  assert.match(migration, /p_pass_card_fee_to_client boolean default false/);
+  assert.match(migration, /'interest_remaining',\s*round\(coalesce\(v_inst\.interest_remaining,\s*0\)\s*\+\s*v_client_fee,\s*2\)/);
+  assert.match(migration, /revoke all on function public\.process_wallet_capital_advance_v1\([\s\S]*?\) from public, anon;/i);
+});

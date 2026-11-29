@@ -52,9 +52,8 @@ test('a interface distingue movimentação de Capital de receita bancária', () 
   assert.match(income, /op\.operation_type !== 'INCOME'/);
 });
 
-test('campos de financiamento não forçam três colunas estreitas no modal', () => {
+test('campos de financiamento evitam coluna órfã no celular e distribuem 3 colunas em telas maiores', () => {
   const fields=read('components/forms/LoanFundingCostFields.tsx');
-  assert.match(fields, /repeat\(auto-fit, minmax\(min\(100%, 13rem\), 1fr\)\)/);
-  assert.match(fields, /min-h-11 items-end/);
-  assert.doesNotMatch(fields, /grid gap-3 sm:grid-cols-3/);
+  assert.match(fields, /grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3/);
+  assert.match(fields, /col-span-2 sm:col-span-1/);
 });

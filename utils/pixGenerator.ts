@@ -3,13 +3,80 @@
  * Gera códigos Pix válidos para qualquer aplicativo bancário brasileiro (Nubank, Itaú, Bradesco, etc.)
  */
 
+export type PixKeyKind = 'CPF' | 'CNPJ' | 'PHONE' | 'EMAIL' | 'RANDOM' | 'UNKNOWN';
+
 export interface PixPayloadParams {
   pixKey: string;
+  pixKeyType?: Exclude<PixKeyKind, 'UNKNOWN'>;
   merchantName?: string;
   merchantCity?: string;
   amount?: number;
   txid?: string;
   description?: string;
+}
+
+const textEncoder = new TextEncoder();
+
+/**
+ * Validação oficial dos dígitos verificadores do CPF (módulo 11)
+ */
+export function isValidBrazilianCPF(digits: string): boolean {
+  if (!/^\d{11}$/.test(digits)) return false;
+  if (/^(\d)\1{10}$/.test(digits)) return false;
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += Number(digits[i]) * (10 - i);
+  }
+  let check1 = (sum * 10) % 11;
+  if (check1 === 10) check1 = 0;
+  if (check1 !== Number(digits[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += Number(digits[i]) * (11 - i);
+  }
+  let check2 = (sum * 10) % 11;
+  if (check2 === 10) check2 = 0;
+  return check2 === Number(digits[10]);
+}
+
+function isBrazilianPhoneDigits(digits: string): boolean {
+  // 10 dígitos (fixo com DDD) ou 11 dígitos (celular brasileiro: DDD 11-99 + 9 + 8 dígitos)
+  if (/^[1-9]{2}9\d{8}$/.test(digits)) return true;
+  if (/^[1-9]{2}[2-5]\d{7}$/.test(digits)) return true;
+  return false;
+}
+
+/**
+ * Detecta o tipo da chave Pix para exibição e normalização no padrão Bacen (EMVCo).
+ */
+export function detectPixKeyKind(rawKey: string, forcedType?: Exclude<PixKeyKind, 'UNKNOWN'>): PixKeyKind {
+  if (forcedType) return forcedType;
+  if (!rawKey) return 'UNKNOWN';
+  const trimmed = rawKey.trim();
+  if (!trimmed) return 'UNKNOWN';
+  if (trimmed.includes('@')) return 'EMAIL';
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return 'RANDOM';
+
+  const numbersOnly = trimmed.replace(/\D/g, '');
+  if (trimmed.startsWith('+')) return 'PHONE';
+  if (/[()]/.test(trimmed) && (numbersOnly.length === 10 || numbersOnly.length === 11 || numbersOnly.length === 12 || numbersOnly.length === 13)) {
+    return 'PHONE';
+  }
+  if (numbersOnly.length === 14) return 'CNPJ';
+  if (numbersOnly.length === 12 || numbersOnly.length === 13) return 'PHONE';
+  if (numbersOnly.length === 10) return 'PHONE';
+  if (numbersOnly.length === 11) {
+    // Se tiver formatação explícita de CPF (pontos), respeita como CPF.
+    if (trimmed.includes('.')) return 'CPF';
+    // Se não passa no dígito verificador de CPF e bate com celular brasileiro, é telefone (+55).
+    if (!isValidBrazilianCPF(numbersOnly) && isBrazilianPhoneDigits(numbersOnly)) {
+      return 'PHONE';
+    }
+    return isValidBrazilianCPF(numbersOnly) ? 'CPF' : 'PHONE';
+  }
+  return 'UNKNOWN';
 }
 
 /**
@@ -21,67 +88,67 @@ export function sanitizeEMVText(text: string, maxLength: number): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '') // remove acentos
     .replace(/[^a-zA-Z0-9 ]/g, '') // apenas alfanuméricos e espaço
+    .replace(/\s+/g, ' ')
     .trim()
     .toUpperCase()
     .slice(0, maxLength);
 }
 
 /**
- * Normaliza a chave Pix (remove formatação de CPF/CNPJ/Telefone se aplicável)
+ * Normaliza a chave Pix conforme especificação do Banco Central (EMVCo BR Code):
+ * - Telefone sempre em formato internacional E.164 (+55DDDNUMERO)
+ * - CPF/CNPJ somente dígitos
+ * - E-mail e EVP em minúsculas
  */
-export function normalizePixKey(rawKey: string): string {
+export function normalizePixKey(rawKey: string, forcedType?: Exclude<PixKeyKind, 'UNKNOWN'>): string {
   if (!rawKey) return '';
   const trimmed = rawKey.trim();
+  if (!trimmed) return '';
 
-  // Email
-  if (trimmed.includes('@')) {
+  const kind = detectPixKeyKind(trimmed, forcedType);
+  if (kind === 'EMAIL' || kind === 'RANDOM') {
     return trimmed.toLowerCase();
   }
 
-  // Chave aleatória EVP (formato UUID com hífens)
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
-    return trimmed.toLowerCase();
-  }
-
-  // Números (CPF, CNPJ ou Telefone)
   const numbersOnly = trimmed.replace(/\D/g, '');
-
-  // CPF (11 dígitos)
-  if (numbersOnly.length === 11) {
+  if (kind === 'CPF' && numbersOnly.length === 11) {
     return numbersOnly;
   }
-
-  // CNPJ (14 dígitos)
-  if (numbersOnly.length === 14) {
+  if (kind === 'CNPJ' && numbersOnly.length === 14) {
     return numbersOnly;
   }
-
-  // Telefone nacional (com ou sem 55)
-  if (numbersOnly.length === 10 || numbersOnly.length === 11) {
+  if (kind === 'PHONE') {
+    if (!numbersOnly) return trimmed;
+    if (trimmed.startsWith('+')) return `+${numbersOnly}`;
+    if (numbersOnly.length === 10 || numbersOnly.length === 11) {
+      return `+55${numbersOnly}`;
+    }
+    if (numbersOnly.length === 12 || numbersOnly.length === 13) {
+      return `+${numbersOnly}`;
+    }
     return `+55${numbersOnly}`;
-  }
-  if (numbersOnly.length === 12 || numbersOnly.length === 13) {
-    return `+${numbersOnly}`;
   }
 
   return trimmed;
 }
 
 /**
- * Formata um campo no padrão EMV: ID (2 dígitos) + Tamanho (2 dígitos) + Valor
+ * Formata um campo no padrão EMV: ID (2 dígitos) + Tamanho em bytes UTF-8 (2 dígitos) + Valor
  */
 function formatEMV(id: string, value: string): string {
-  const len = String(value.length).padStart(2, '0');
+  const byteLength = textEncoder.encode(value).length;
+  const len = String(byteLength).padStart(2, '0');
   return `${id}${len}${value}`;
 }
 
 /**
- * Cálculo do Checksum CRC16-CCITT (Polinômio 0x1021, Inicial 0xFFFF)
+ * Cálculo do Checksum CRC16-CCITT (Polinômio 0x1021, Inicial 0xFFFF) sobre bytes UTF-8
  */
 export function calculateCRC16(payload: string): string {
+  const bytes = textEncoder.encode(payload);
   let crc = 0xFFFF;
-  for (let i = 0; i < payload.length; i++) {
-    crc ^= payload.charCodeAt(i) << 8;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i] << 8;
     for (let j = 0; j < 8; j++) {
       if ((crc & 0x8000) !== 0) {
         crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
@@ -97,7 +164,7 @@ export function calculateCRC16(payload: string): string {
  * Gera a string do Pix Copia e Cola (BRCode estático com valor)
  */
 export function generatePixCopiaECola(params: PixPayloadParams): string {
-  const cleanKey = normalizePixKey(params.pixKey);
+  const cleanKey = normalizePixKey(params.pixKey, params.pixKeyType);
   if (!cleanKey) {
     throw new Error('Chave Pix não fornecida ou inválida.');
   }
@@ -108,12 +175,15 @@ export function generatePixCopiaECola(params: PixPayloadParams): string {
   // Subcampos da conta do comerciante (ID 26)
   // 00 = GUI (br.gov.bcb.pix)
   // 01 = Chave Pix
-  // 02 = Descrição opcional
+  // 02 = Descrição opcional (respeitando limite máximo de 99 bytes do campo 26)
   let merchantAccountInfo = formatEMV('00', 'br.gov.bcb.pix') + formatEMV('01', cleanKey);
   if (params.description) {
-    const cleanDesc = sanitizeEMVText(params.description, 20);
-    if (cleanDesc) {
-      merchantAccountInfo += formatEMV('02', cleanDesc);
+    const remainingBytes = 99 - textEncoder.encode(merchantAccountInfo).length - 4;
+    if (remainingBytes > 0) {
+      const cleanDesc = sanitizeEMVText(params.description, Math.min(20, remainingBytes));
+      if (cleanDesc) {
+        merchantAccountInfo += formatEMV('02', cleanDesc);
+      }
     }
   }
 

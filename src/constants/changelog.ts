@@ -23,25 +23,24 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
-    title: 'Avisos de vencimento no celular',
-    summary: 'O app Android agenda avisos de faturas e contratos, mesmo sem abrir o app no dia.',
-    items: [
-      { kind: 'NOVIDADE', text: 'No app Android, avisos às 8h quando a fatura vai fechar ou vencer e quando contratos vencem ou estão em atraso, sem mostrar valores nem nomes de clientes.' },
-    ],
+    title: 'Emissao de contrato mais segura',
+    summary: 'Emissão atômica em validação local; publicação pendente.',
+    items: [{ kind: 'CORRECAO', text: 'A emissao de contrato novo usa uma operacao idempotente e transacional, evitando contrato salvo sem parcelas ou sem o registro financeiro correspondente.' }],
   },
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
-    title: 'Multa e mora no contrato renovado',
-    summary: 'Contratos mensais renovados e em atraso voltam a mostrar multa e mora.',
-    items: [
-      { kind: 'CORRECAO', text: 'Contrato mensal renovado e em atraso volta a mostrar multa e mora no painel, igual ao valor cobrado no recebimento.' },
-    ],
+    title: 'Sincronização dos cartões',
+    summary: 'Os cartões revalidam referências bancárias ao retornar ao aplicativo.',
+    items: [{ kind: 'CORRECAO', text: 'A Carteira atualiza referências dos cartões via Realtime e mantém o cálculo projetado ao trocar de cartão.' }],
   },
   {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Formulário de contrato renovado',
     summary: 'Modalidade, forma de lançamento e juros com ícones próprios e texto mais legível.',
     items: [
+      { kind: 'NOVIDADE', text: 'Novo Aporte agora tem atalho dentro de Ajustar Contrato e suporta data retroativa, parcelamento na fatura do cartão (2x a 48x) e opção de repassar a taxa do cartão ao cliente.' },
+      { kind: 'CORRECAO', text: 'Corrigido o gerador de Pix direto (QR Code e Copia e Cola) para chaves de celular de 11 dígitos, agora formatadas corretamente no padrão +55 aceito pelos bancos.' },
+      { kind: 'MELHORIA', text: 'No cadastro de contrato, o cliente agora é escolhido ou digitado em um único campo, as datas ficam alinhadas e os botões de modalidade têm contraste nítido.' },
       { kind: 'MELHORIA', text: 'Novo contrato e Ajustar contrato: escolha de modalidade, cartão ou débito e juros em % ou R$ no mesmo padrão das abas da Carteira, com ícones próprios.' },
     ],
   },

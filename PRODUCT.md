@@ -32,6 +32,14 @@ Gerenciar o ciclo de clientes, contratos, parcelas, recebimentos, renegociaçõe
 - Tratar ambiguidades históricas explicitamente, sem presumir lançamentos sem evidência.
 - Preservar contratos, dados, funcionalidades e identidade existentes em alterações fora de um pedido explícito de mudança.
 
+## Target financial organization (approved, not yet activated)
+
+- A organização financeira é opcional; a contabilização é obrigatória. Operações sem origem ou destino explícito usam uma fonte padrão única por perfil, criada no servidor de forma idempotente. Não atribuir retroativamente operações existentes.
+- Contas e cartões da Minha Carteira e fontes independentes são recursos de primeira classe. Nenhum vínculo cadastral deve ser necessário em novas operações; preservar autorização exclusiva da Carteira ao master e tratar vínculos legados como compatibilidade histórica até migração validada.
+- Saldo insuficiente não impede um registro contábil: fontes e contas podem ficar negativas e o limite disponível do cartão pode ser negativo. Limite total, montante da operação, parcelas, autorização, finitude, precisão monetária e integridade transacional continuam sujeitos a validação. O aplicativo não autoriza crédito bancário real.
+- Cada operação tem origem e destino efetivos auditáveis, com decomposição de principal, juros, multa, taxas e lucro, idempotência e estorno pela movimentação original. Transferência interna não é receita. Não somar espelhos como patrimônio adicional, nem criar créditos fictícios.
+- Nenhuma mudança de saldo, exclusão ou conciliação histórica por mera desvinculação. Compatibilidade de versões, testes de concorrência, isolamento e rollback são critérios de publicação de cada etapa.
+
 ## Brand Commitments
 
 - Nome existente: CapitalFlow.

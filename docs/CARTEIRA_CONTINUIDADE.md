@@ -1,3 +1,13 @@
+## 29/11/2026 — Capital e Carteira independentes: diagnóstico inicial (somente leitura)
+
+- Requisito aprovado: organização financeira opcional, contabilização obrigatória, fonte padrão por perfil, origem/destino diretos e saldos/disponível negativos permitidos, sem alterações históricas.
+- A produção possui dois mecanismos diferentes: `capital_source_wallet_references` (referência informativa, inclusive alocação) e `personal_wallet_accounts.capital_source_id` (espelho com trigger `wallet_keep_capital_mirror`). Não remover tabelas, IDs, triggers nem vínculos sem validar toda a cadeia de recebimento/estorno e eliminar a duplicação nos indicadores.
+- Bloqueio confirmado antes da implantação: `services/contracts.service.ts` na main chama `create_contract_atomic_v1`, ausente no catálogo remoto. Também envia parâmetros de data, parcelas e repasse de taxa para `process_wallet_capital_advance_v1`, cuja assinatura remota ainda é a anterior. Migrations candidatas de emissão e opções de aporte constam no repositório, não no histórico remoto consultado. Não aplicar essas migrations em lote nem substituir a autorização por privilégios de serviço.
+- `fontes.balance` e `personal_wallet_accounts.balance` não têm CHECK de não negatividade; há bloqueios em RPCs e no domínio da interface. A consulta de origens de aporte trunca limite disponível do cartão em zero; fatos bancários também possuem CHECK de disponível não negativo. Não remover restrições sobre valores de operação, limite total, parcelas ou saldo de obrigação por confundir tais conceitos.
+- Transferência de fonte para conta: RPC possui trava transacional e recibo idempotente, mas recusa saldo insuficiente em dois pontos; o domínio e a interface também ocultam fontes sem saldo positivo. A próxima alteração funcional deve incluir todos esses pontos no mesmo recorte, mantendo as verificações de crédito, titularidade e espelhos.
+- A RLS da Carteira depende de `can_access_personal_wallet()`, que não equivale à checagem de super-admin. Revisar a autorização de cada RPC e o frontend antes de ampliar acesso às origens, sem relaxar RLS.
+- Nesta etapa somente leitura e registro da especificação em PRODUCT.md. Nenhuma migration aplicada, vínculo removido ou registro financeiro alterado. Checkout local falhou por DNS; gates integrados e revisão independente de futuras alterações funcionais continuam obrigatórios.
+
 ## 29/11/2026 — Corrigir registro das notificações locais no APK
 
 - A dependência `@capacitor/local-notifications@8.3.1` já estava instalada, mas a lista explícita de plugins do Capacitor permitia apenas `@capacitor/app`. Isso interrompia a sincronização Android antes da montagem do APK.

@@ -33,6 +33,10 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
 }) => {
   const privacyHidden = useFinancialPrivacy();
   const multipleAccounts = accounts.length > 1;
+  // As 4 contas exibidas são as de maior saldo (antes o corte vinha antes da ordenação).
+  const topAccounts = React.useMemo(() => [...accounts].sort((a, b) =>
+    Math.round(Number(b.balance || 0) * 100) - Math.round(Number(a.balance || 0) * 100)
+    || a.nickname.localeCompare(b.nickname, 'pt-BR')).slice(0, 4), [accounts]);
   const multipleCards = cards.length > 1;
   const displayedLimits = cards.map(card =>
     getCardAvailablePresentation(card, bankAvailableReferences, cardMovements));
@@ -67,7 +71,7 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
           </div>
         )}
         <div className="mt-2">
-          <AccountCardStack compact accounts={accounts.slice(0,4)}
+          <AccountCardStack compact accounts={topAccounts}
             onOpen={account => onNavigate(`contas?conta=${encodeURIComponent(account.id)}`)}/>
         </div>
         {accounts.length > 4 && (

@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Contas com mais saldo primeiro',
+    summary: 'A visão geral lista primeiro as contas com mais dinheiro.',
+    items: [
+      { kind: 'CORRECAO', text: 'Na visão geral da Carteira, as contas com maior saldo aparecem primeiro, e as zeradas deixam de ocupar o lugar de contas com fundos.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Flux desativado por enquanto',
     summary: 'O assistente Flux deixou de aparecer no app até ficar preciso.',
     items: [

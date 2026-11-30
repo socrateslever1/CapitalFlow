@@ -8,6 +8,7 @@ import { validateFundingAllocations } from '../domain/finance/fundingAllocations
 import { calculateAdditionalCapital, isPrincipalReduction } from '../domain/finance/capitalAdvance';
 import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/domain/cardFundingSource';
 import type { CapitalAdvanceOrigin, CapitalAdvanceOriginKind } from '../domain/finance/capitalAdvanceOrigins';
+import { toCreateContractV2Args } from '../domain/finance/contractFundingOrigin';
 import { notifyFinancialDataChanged } from '../utils/appSyncEvents';
 import { businessDateInManaus } from '../utils/businessDate';
 
@@ -221,6 +222,7 @@ export const contractsService = {
     const createRequest = !editingLoan
       ? getStableFinancialRequestKey([
         'CREATE_CONTRACT', ownerId, safeUUID(loan.id) || 'draft', safeUUID(loan.sourceId),
+        loan.fundingOrigin?.kind || '', (loan.fundingOrigin as { id?: string } | undefined)?.id || '',
         safeFloat(loan.principal).toFixed(2), loan.startDate || '', loan.debtorName || '',
       ].join(':'))
       : null;
@@ -353,6 +355,37 @@ export const contractsService = {
         if (upsertErr) throw upsertErr;
       }
 
+    } else if (loan.fundingOrigin && !options?.skipTransaction) {
+      // Emissão por origem direta: uma única RPC transacional registra contrato, parcelas, origem e movimentação.
+      const directInstallments = (loan.installments || []).map((inst, index) => ({
+        id: ensureUUID(inst.id),
+        numero_parcela: (inst as any).number ?? (inst as any).numero_parcela ?? index + 1,
+        due_date: inst.dueDate,
+        amount: safeFloat(inst.amount),
+        scheduled_principal: safeFloat(inst.scheduledPrincipal),
+        scheduled_interest: safeFloat(inst.scheduledInterest),
+        principal_remaining: safeFloat(inst.principalRemaining),
+        interest_remaining: safeFloat(inst.interestRemaining),
+        late_fee_accrued: safeFloat(inst.lateFeeAccrued),
+      }));
+      const originArgs = toCreateContractV2Args(
+        loan.fundingOrigin, principal, safeFloat(loan.fundingTotalPayable) || null,
+        Number((loan.policiesSnapshot as { cardPurchaseInstallmentsCount?: number } | undefined)?.cardPurchaseInstallmentsCount) || 1,
+      );
+      const { source_id: _ignoredSource, ...contractWithoutSource } = loanPayload;
+      const { error: directError } = await supabase.rpc('create_contract_atomic_v2', {
+        p_contract: {
+          ...contractWithoutSource,
+          portal_token: loan.portalToken || generateUUID(),
+          portal_shortcode: loan.portalShortcode || Math.floor(100000 + Math.random() * 900000).toString(),
+          created_at: new Date().toISOString(),
+        },
+        p_installments: directInstallments,
+        p_profile_id: ownerId,
+        p_request_id: createRequest?.idempotencyKey || loanId,
+        ...originArgs,
+      });
+      if (directError) throw new Error(directError.message);
     } else {
       let existingCardLoan = false;
       if (isCardFundedLoan) {

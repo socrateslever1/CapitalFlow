@@ -333,6 +333,8 @@ export interface Loan {
   pixKey?: string;
   guaranteeDescription?: string;
   sourceId: string;
+  /** Origem financeira escolhida na emissão (Capital padrão, fonte, conta ou cartão). Ausente em contratos legados. */
+  fundingOrigin?: import('./domain/finance/contractFundingOrigin').ContractFundingOrigin;
   fundingAllocations?: Array<{ sourceId: string; amount: number; percentage?: number }>;
   preferredPaymentMethod: PaymentMethod;
   principal: number;

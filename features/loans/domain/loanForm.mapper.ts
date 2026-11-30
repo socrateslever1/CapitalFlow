@@ -1,4 +1,5 @@
 import { addDaysUTC, normalizeCollectionDaysMode, toISODateOnlyUTC } from '../../../utils/dateHelpers';
+import type { ContractFundingOrigin } from '../../../domain/finance/contractFundingOrigin';
 import { CollectionDaysMode, Loan, LoanBillingModality, PaymentMethod, LoanDocument, Installment, LoanStatus } from '../../../types';
 import { generateUUID } from '../../../utils/generators';
 import { modalityRegistry } from '../../../domain/finance/modalities/registry';
@@ -85,6 +86,7 @@ export interface LoanFormState {
   debtorDocument: string;
   debtorAddress: string;
   sourceId: string;
+  fundingOrigin?: ContractFundingOrigin;
   fundingAllocations?: Array<{ sourceId: string; amount: string }>;
   preferredPaymentMethod: PaymentMethod;
   pixKey: string;
@@ -243,6 +245,7 @@ export const mapFormToLoan = (
     debtorAddress: form.debtorAddress,
 
     sourceId: form.sourceId,
+    ...(!initialData && form.fundingOrigin ? { fundingOrigin: form.fundingOrigin } : {}),
     fundingAllocations: (form.fundingAllocations || []).filter((allocation) => Boolean(allocation.sourceId)).map((allocation, _, allocations) => ({
       sourceId: allocation.sourceId,
       amount: allocations.length === 1 ? principal : parseCurrency(allocation.amount),

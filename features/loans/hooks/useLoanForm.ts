@@ -14,6 +14,7 @@ import { formatContractSaveError } from '../domain/contractSaveError';
 import { addDaysUTC, addMonthsUTC, toISODateOnlyUTC } from '../../../utils/dateHelpers';
 import { calculateAdditionalCapital, isPrincipalReduction } from '../../../domain/finance/capitalAdvance';
 import { EMPTY_CAPITAL_ADVANCE_DRAFT, validateAdvanceOrigin, type CapitalAdvanceDraft } from '../../../domain/finance/capitalAdvanceOrigins';
+import { DEFAULT_FUNDING_ORIGIN, projectedAvailability } from '../../../domain/finance/contractFundingOrigin';
 import { deriveFundingValues, FundingCalculationMode } from '../../../domain/finance/installmentFunding';
 
 interface UseLoanFormProps {
@@ -103,6 +104,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
       setFormData({
         clientId: '', debtorName: '', debtorPhone: '', debtorDocument: '', debtorAddress: '',
         sourceId: '', principal: '', interestRate: '', finePercent: '2', dailyInterestPercent: '1',
+        fundingOrigin: DEFAULT_FUNDING_ORIGIN,
         fundingAllocations: [{ sourceId: '', amount: '' }],
         startDate: today, billingCycle: 'MONTHLY', fundingTotalPayable: '', fundingInstallmentsCount: '1',
         fundingMonthlyRate: '', fundingInstallmentValue: '', customerMarginPercent: '30', fundingCalculationMode: 'TOTAL', fundingOperatorAbsorbsInterest: false,
@@ -329,6 +331,18 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
         return;
     }
 
+    if (!initialData && (formData.fundingOrigin?.kind === 'ACCOUNT' || formData.fundingOrigin?.kind === 'CARD')) {
+        // Aviso contábil, nunca bloqueio: o CapitalFlow registra a operação informada; saldos e limites podem ficar negativos.
+        const available = Number(formData.fundingOrigin.available);
+        const outflow = formData.fundingOrigin.kind === 'CARD'
+            ? (parseCurrency(String(formData.fundingTotalPayable || '')) || requestedPrincipal) : requestedPrincipal;
+        const projected = projectedAvailability(Number.isFinite(available) ? available : null, outflow);
+        if (projected != null && projected < 0) {
+            const money = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (!window.confirm(`AVISO CONTÁBIL:\n\nApós esta emissão, ${formData.fundingOrigin.kind === 'CARD' ? 'a disponibilidade do cartão' : 'o saldo da conta'} ficará em R$ ${money(projected)}.\n\nO CapitalFlow registra a operação informada; nada será compensado por outra origem.\n\nDeseja continuar?`)) return;
+        }
+    }
+
     if (formData.sourceId && !initialData) {
         const selectedSource = sources.find(source => source.id === formData.sourceId);
         const cardFunded = usesSingleCardSource(
@@ -347,7 +361,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setIsSubmitting(true);
     try {
         const selectedFundingSource = sources.find(source => source.id === formData.sourceId);
-        const normalizedForm = normalizeOptionalCardFunding(formData, selectedFundingSource?.type, !!initialData);
+        const normalizedForm = normalizeOptionalCardFunding(formData, formData.fundingOrigin?.kind === 'CARD' ? 'CARD' : selectedFundingSource?.type, !!initialData);
         const loanPayload = mapFormToLoan(
             normalizedForm,
             fixedDuration,

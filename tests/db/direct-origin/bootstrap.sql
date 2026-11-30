@@ -1,0 +1,18 @@
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+create role supabase_admin nologin; create role authenticator nologin noinherit;
+grant anon, authenticated, service_role to authenticator;
+create schema if not exists extensions; create schema if not exists auth; create schema if not exists private; create schema if not exists storage; create schema if not exists vault; create schema if not exists cron; create schema if not exists net; create schema if not exists realtime;
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists "uuid-ossp" with schema extensions;
+create extension if not exists unaccent with schema extensions;
+grant usage on schema public, private, extensions, auth to anon, authenticated, service_role;
+alter database cf_test set search_path = public, extensions;
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}', created_at timestamptz default now(), email_confirmed_at timestamptz, encrypted_password text, last_sign_in_at timestamptz, phone text);
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(coalesce(current_setting('request.jwt.claim.sub', true), (nullif(current_setting('request.jwt.claims', true),'')::jsonb ->> 'sub')),'')::uuid $$;
+create or replace function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true),''),'anon') $$;
+create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
+create or replace function auth.email() returns text language sql stable as $$ select null::text $$;
+create or replace function cron.schedule(text,text,text) returns bigint language sql as $$ select 0::bigint $$;
+create or replace function cron.unschedule(bigint) returns boolean language sql as $$ select true $$;
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, metadata jsonb);
+create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid, status text);

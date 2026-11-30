@@ -10,6 +10,15 @@
 - **Evidência:** PostgreSQL local com o esquema clonado de produção (sem dados): falha reproduzida e corrigida. Teste direto em produção bloqueado pelo ambiente; não afirmado.
 - **Limitação:** a v1 nunca havia emitido um contrato em produção; outros defeitos latentes do mesmo fluxo só aparecem em uso real. Rollback: reaplicar a definição anterior (reintroduz a falha).
 
+## 30/11/2026 — Independência Carteira × Fontes: emissão direta por conta, cartão, fonte e Capital padrão
+
+- **Pedido:** desvincular de fato Minha Carteira e Fontes; contas e cartões financiam contratos sem fonte intermediária.
+- **Banco aplicado e registrado:** `20261130000050` (correção da v1: `NOT NULL` com `jsonb_populate_record`), `…0100` (`create_contract_atomic_v2`), `…0200` (exclusão pela origem real), `…0300` (materialização preguiçosa do Capital padrão + 10 motores). Conferido: 16 funções em produção idênticas às testadas; `anon` negado; nenhum contrato histórico alterado.
+- **Prova:** `tests/db/direct-origin/` — 13 grupos em PostgreSQL local com o esquema clonado de produção, 3 execuções seguidas (conta, conta negativa, cartão 800+40 em 3x, cartão negativo, fonte, Capital padrão, recebimento em conta, aporte, estornos, idempotência, concorrência real, rollback forçado, isolamento, legado, validações).
+- **Revisão independente:** reprovou na 1ª rodada (reembolso duplicado na exclusão após o 1º recebimento); corrigido junto com ordem de locks, autorização do auxiliar, regra do cartão parcial e validações; demais pontos aceitos ou registrados abaixo.
+- **Pendências reais:** crédito direto na conta sem passagem pelo Capital padrão; redução de capital e aporte legado para contrato de origem direta; estorno que recusa devolver principal sem saldo na fonte; indicadores por origem (`funding_origin_*`); desvincular os mecanismos legados (`capital_source_id`, referências); teste de interface ponta a ponta e em aparelho.
+- **Rollback:** `git revert` do cliente; funções anteriores no histórico das migrations.
+
 ## 29/11/2026 — Correção de asserção após migração de seletor
 
 - CI 46325165317 avançou além do teste de hash financeiro e falhou em wallet-report-access.test.mjs: a asserção esperava disabled no elemento option antigo. WalletCapitalLinks fornece disabled: !selectable ao SelectOptionList, o componente aplica disabled={disabled || option.disabled} ao botão e a validação requestLink rejeita opções não selecionáveis. A asserção passa a verificar toda essa cadeia. Não houve alteração das permissões ou da lógica de vínculo. Gates completos da árvore combinada e revisão independente não verificados.

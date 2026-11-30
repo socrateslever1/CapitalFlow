@@ -67,7 +67,14 @@ export const validateLoanForm = (
   }
 
   const fundingPaymentMethod = formData.fundingPaymentMethod || (formData.sourceId ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT');
-  const usesDefaultCapital = !formData.sourceId;
+  const directOrigin = formData.fundingOrigin?.kind === 'ACCOUNT' || formData.fundingOrigin?.kind === 'CARD' ? formData.fundingOrigin : null;
+  const usesDefaultCapital = !formData.sourceId && !directOrigin;
+  if (!isEditing && directOrigin) {
+    if (!directOrigin.id) return { isValid: false, error: 'Selecione a conta ou o cartão de origem.' };
+    if (directOrigin.kind === 'CARD' && fundingPaymentMethod !== 'CREDIT_CARD') return { isValid: false, error: 'Origem em cartão exige pagamento no cartão.' };
+    if (directOrigin.kind === 'ACCOUNT' && fundingPaymentMethod !== 'BANK_ACCOUNT_DEBIT') return { isValid: false, error: 'Origem em conta exige débito em conta.' };
+    if (formData.cardPurchaseAlreadyCharged === true) return { isValid: false, error: 'A compra já cobrada só pode ser registrada com uma fonte vinculada a um único cartão.' };
+  }
   if (usesDefaultCapital && fundingPaymentMethod === 'CREDIT_CARD') {
     return { isValid: false, error: 'Selecione uma fonte/cartão para financiar este contrato ou escolha o Capital padrão.' };
   }

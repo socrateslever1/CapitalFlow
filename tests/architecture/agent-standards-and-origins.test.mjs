@@ -26,9 +26,12 @@ test('LoanFormFinancialSection separa Contas, Cartões de crédito e Fontes de c
   assert.match(src, /group:\s*groupLabel\[kind\]/);
   assert.match(src, /rightTone:\s*detail\.tone/);
   assert.match(src, /contractsService\.listAporteOrigins\(profileId\)/);
-  assert.match(src, /value:\s*legacyCard && source \? source\.id : advanceOriginKey\(origin\)/);
-  assert.match(src, /group:\s*groupLabel\[kind\], disabled: !legacyCard/);
-  assert.match(src, /kind === 'CARD' && source/);
+  // Conta e cartão são selecionáveis e carregam o tipo no valor (ACCOUNT:/CARD:); nunca o id de uma fonte.
+  assert.match(src, /value:\s*encodeWalletChoice\(kind, origin\.origin_id\)/);
+  assert.match(src, /group:\s*groupLabel\[kind\], disabled: !selectable/);
+  assert.match(src, /isWalletOriginSelectable\(origin, walletCatalog\.mirroredAccountIds\)/);
+  assert.doesNotMatch(src, /somente consulta/);
+  assert.doesNotMatch(src, /disabled: !legacyCard/);
   assert.match(src, /visibleLegacyCardIds/);
   assert.match(src, /if \(selectedId && !sources\.some\(source => source\.id === selectedId\)\) return/);
   assert.doesNotMatch(src, /classifySource/);

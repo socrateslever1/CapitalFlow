@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Contas e cartões financiam contratos direto',
+    summary: 'Novo contrato por conta, cartão, fonte ou Capital padrão, sem fonte intermediária.',
+    items: [
+      { kind: 'NOVIDADE', text: 'No novo contrato, contas e cartões da Minha Carteira agora podem ser escolhidos como origem do dinheiro, sem precisar de fonte de capital vinculada.' },
+      { kind: 'MELHORIA', text: 'Saldo da conta ou disponibilidade do cartão negativos são aceitos: o app avisa antes de confirmar, mas não bloqueia.' },
+      { kind: 'CORRECAO', text: 'Excluir um contrato devolve o valor para a conta ou o cartão de onde ele saiu.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Novo contrato volta a ser emitido',
     summary: 'Corrigida uma falha que impedia a emissão de contratos novos.',
     items: [

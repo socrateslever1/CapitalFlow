@@ -1,5 +1,15 @@
 # Changelog
 
+## 30/11/2026 — Independência entre Carteira e Fontes: emissão por conta, cartão, fonte ou Capital padrão
+
+**Novidade (banco + interface).** O novo contrato passa a ser emitido diretamente por **conta** ou **cartão** da Minha Carteira, por **fonte independente** ou pelo **Capital padrão**, sem criar, vincular ou debitar fonte intermediária. Antes, contas e cartões apareciam só para consulta.
+- **Banco (aplicado e registrado):** `20261130000100` (`create_contract_atomic_v2` + `contratos.funding_origin_kind/id`), `20261130000200` (`delete_contract_atomic` devolve pela origem real; remove `contract_creation_requests` e rotas), `20261130000300` (`private.ensure_contract_source` e 10 motores de recebimento/prévia com chamadas aditivas). A v1 e os contratos legados não mudam.
+- **Cliente:** `domain/finance/contractFundingOrigin.ts` (valor do seletor leva o tipo `ACCOUNT:`/`CARD:`), `LoanFormFinancialSection`, `useLoanForm`, `loanForm.mapper/validators`, `contracts.service` (ramo `create_contract_atomic_v2`). Fonte vinculada/cartão-fonte segue o fluxo anterior.
+- **Regras:** conta debita `personal_wallet_accounts`; cartão cria a compra (principal + custo, 1 a 120 parcelas) e não recompõe limite no recebimento; saldos e disponibilidades podem ficar negativos, com aviso contábil e sem bloqueio.
+- **Provas:** `tests/db/direct-origin/` (13 grupos, PostgreSQL real com o esquema clonado de produção, 3 execuções seguidas, inclui concorrência com duas conexões e rollback forçado); definições em produção conferidas idênticas às testadas.
+- **Limitações:** o recebimento sem destino cai no Capital padrão (criado no 1º recebimento); com destino em conta, o roteador passa pelo Capital padrão (efeito líquido zero); juros vão ao lucro do perfil; redução de capital, aporte legado (`process_lend_more_atomic`) e `process_contract_capital_edit_v1` não atendem contrato de origem direta antes do 1º recebimento (falham com erro explícito); estorno de recebimento segue recusando devolver principal quando a fonte não tem saldo; "compra já cobrada" só em fonte vinculada. Sem teste de interface ponta a ponta nem em aparelho.
+- **Rollback:** reverter o commit do cliente; no banco, reaplicar as definições anteriores (v2 e colunas podem permanecer sem efeito).
+
 ## 30/11/2026 — Correção crítica: emissão atômica de contrato falhava em todo contrato novo
 
 **Correção (banco).** `create_contract_atomic_v1`, usada por toda emissão de contrato desde a publicação da emissão atômica, falhava com `null value in column "portal_view_count" violates not-null constraint`: `jsonb_populate_record` não aplica `DEFAULT` de colunas `NOT NULL`, e `portal_view_count`, `portal_view_limit` e `capital_only_recovery` não eram informadas. Migration `20261130000050_fix_contract_creation_v1_not_null_defaults.sql` passa os padrões da tabela (0, 5 e false); nenhuma outra regra da função mudou.

@@ -11,6 +11,10 @@ import { LoanFundingCostFields } from './LoanFundingCostFields';
 import { FinancialCalculatorInput } from './FinancialCalculatorInput';
 import { CapitalAdvanceOriginFields } from './CapitalAdvanceOriginFields';
 import { advanceOriginKey, type CapitalAdvanceDraft, type CapitalAdvanceOrigin } from '../../domain/finance/capitalAdvanceOrigins';
+import {
+  choiceValueFor, DEFAULT_FUNDING_ORIGIN, encodeWalletChoice, isDirectWalletOrigin, isLegacyLinkedSource,
+  isWalletOriginSelectable, originForSourceChoice, parseWalletChoice, projectedAvailability, walletOriginSubtitle,
+} from '../../domain/finance/contractFundingOrigin';
 import { contractsService } from '../../services/contracts.service';
 import { supabase } from '../../lib/supabase';
 import { personalWalletService } from '../../services/personalWallet.service';
@@ -92,7 +96,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   const [cardCreditStatus, setCardCreditStatus] = useState<'loading' | 'ready' | 'restricted' | 'error'>('loading');
   const [linkedCardIdentityBySource, setLinkedCardIdentityBySource] = useState<Record<string, { institution: string; nickname: string }>>({});
   const [linkedAccountIdentityBySource, setLinkedAccountIdentityBySource] = useState<Record<string, { institution: string; nickname: string }>>({});
-  const [walletCatalog, setWalletCatalog] = useState<{ profileId: string; status: 'loading' | 'ready' | 'error'; origins: CapitalAdvanceOrigin[] }>({ profileId: '', status: 'loading', origins: [] });
+  const [walletCatalog, setWalletCatalog] = useState<{ profileId: string; status: 'loading' | 'ready' | 'error'; origins: CapitalAdvanceOrigin[]; mirroredAccountIds: ReadonlySet<string> | null }>({ profileId: '', status: 'loading', origins: [], mirroredAccountIds: null });
   const walletOriginState = walletCatalog.profileId === profileId ? walletCatalog.status : 'loading';
   const walletOrigins = walletCatalog.profileId === profileId && walletCatalog.status === 'ready' ? walletCatalog.origins : [];
   const allSourceIdsKey = [...sources.map(source => source.id)].sort().join(',');
@@ -100,12 +104,15 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   // Consultar o catálogo real, com autorização no servidor; não inferir conta a partir de fontes.
   useEffect(() => {
     let active = true, sequence = 0;
-    if (!profileId) { setWalletCatalog({ profileId: '', status: 'error', origins: [] }); return; }
+    if (!profileId) { setWalletCatalog({ profileId: '', status: 'error', origins: [], mirroredAccountIds: null }); return; }
     const refresh = async () => {
       const request = ++sequence;
-      setWalletCatalog({ profileId, status: 'loading', origins: [] });
+      setWalletCatalog({ profileId, status: 'loading', origins: [], mirroredAccountIds: null });
       try {
-        const rows = await contractsService.listAporteOrigins(profileId);
+        const [rows, mirrored] = await Promise.all([
+          contractsService.listAporteOrigins(profileId),
+          supabase.from('personal_wallet_accounts').select('id').not('capital_source_id', 'is', null),
+        ]);
         if (!active || request !== sequence) return;
         const byKey = new Map<string, CapitalAdvanceOrigin>();
         for (const row of rows) {
@@ -116,9 +123,9 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             byKey.set(key, { ...previous, source_id: null, available: null, selectable: false });
           }
         }
-        setWalletCatalog({ profileId, status: 'ready', origins: [...byKey.values()] });
+        setWalletCatalog({ profileId, status: 'ready', origins: [...byKey.values()], mirroredAccountIds: mirrored.error ? null : new Set((mirrored.data || []).map((row: { id: string }) => row.id)) });
       } catch {
-        if (active && request === sequence) setWalletCatalog({ profileId, status: 'error', origins: [] });
+        if (active && request === sequence) setWalletCatalog({ profileId, status: 'error', origins: [], mirroredAccountIds: null });
       }
     };
     void refresh();
@@ -228,11 +235,24 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   const dateInputClass = `${inputClass} px-4 font-black text-base tabular-nums [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-70 [&::-webkit-calendar-picker-indicator]:ml-auto [&::-webkit-calendar-picker-indicator]:cursor-pointer`;
 
   const selectedSource = sources.find(s => s.id === formData.sourceId);
-  const isCardSource = selectedSource?.type === 'CARD' || selectedSource?.type === 'MISTO';
-  const selectedCardCredit = selectedSource ? cardCreditBySource[selectedSource.id] : undefined;
+  const directOrigin = isDirectWalletOrigin(formData.fundingOrigin) ? formData.fundingOrigin : null;
+  const isDirectCard = directOrigin?.kind === 'CARD';
+  const directWalletOrigin = directOrigin ? walletOrigins.find(origin => origin.kind === directOrigin.kind && origin.origin_id === directOrigin.id) : undefined;
+  const isCardSource = selectedSource?.type === 'CARD' || selectedSource?.type === 'MISTO' || isDirectCard;
+  const selectedCardCredit = isDirectCard
+    ? { amount: directWalletOrigin?.available ?? null, cardCount: 1, linkCount: 1 }
+    : selectedSource ? cardCreditBySource[selectedSource.id] : undefined;
+  // Mantém a disponibilidade usada no aviso contábil em sincronia com o catálogo, sem reiniciar o formulário.
+  const directAvailable = directWalletOrigin?.available ?? null;
+  useEffect(() => {
+    if (!directOrigin || directAvailable === (formData.fundingOrigin as { available?: number | null }).available) return;
+    setFormData((current: any) => current.fundingOrigin && isDirectWalletOrigin(current.fundingOrigin)
+      ? { ...current, fundingOrigin: { ...current.fundingOrigin, available: directAvailable } } : current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [directAvailable, directOrigin?.kind, directOrigin?.id]);
   const isInstallmentFixed = formData.billingCycle === 'INSTALLMENT_FIXED';
   const fundingPaymentMethod = formData.fundingPaymentMethod || 'CREDIT_CARD';
-  const chargesLinkedCard = usesSingleCardSource(selectedSource?.type, fundingPaymentMethod, formData.fundingAllocations?.length || 0);
+  const chargesLinkedCard = isDirectCard || usesSingleCardSource(selectedSource?.type, fundingPaymentMethod, formData.fundingAllocations?.length || 0);
   const interestFreeInstallment = isInstallmentFixed && formData.interestFreeInstallment === true;
   const supportsCollectionDays = isDailyModality || formData.billingCycle === 'WEEKLY';
   const collectionDaysMode = normalizeCollectionDaysMode(formData.collectionDaysMode, !!formData.skipWeekends);
@@ -508,7 +528,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
               <div className="min-w-0 flex-1">
                 <SelectOptionList
                   ariaLabel={`Origem dos recursos ${index + 1}`}
-                  value={allocation.sourceId || ''}
+                  value={index === 0 ? choiceValueFor(formData.fundingOrigin, allocation.sourceId) : (allocation.sourceId || '')}
                   placeholder="Selecione a origem"
                   triggerIcon={<AppIcon name="bank" size={20} className="shrink-0" />}
                   options={(() => {
@@ -521,36 +541,31 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                     const tone = (amount: number | null) => amount == null || amount === 0
                       ? 'slate' as const : amount < 0 ? 'rose' as const : 'emerald' as const;
                     const money = (value: unknown) => value == null || !Number.isFinite(Number(value)) ? null : Number(value);
-                    // Keep the real account/card IDs separate from legacy source IDs.
-                    // The old issuance RPC can still use a previously linked card, but cannot
-                    // issue a loan directly from an account or an unlinked card.
+                    // Conta e cartão são recursos próprios: o valor do seletor leva o tipo (ACCOUNT:/CARD:), nunca o id de uma fonte.
                     const walletOptions = walletOrigins
                       .filter(origin => origin.kind === 'ACCOUNT' || origin.kind === 'CARD')
                       .sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'pt-BR'))
                       .map(origin => {
-                        const kind = origin.kind;
-                        const source = origin.source_id ? sources.find(item => item.id === origin.source_id) : undefined;
-                        const legacyCard = kind === 'CARD' && source && (source.type === 'CARD' || source.type === 'MISTO')
-                          && origin.selectable && cardCreditBySource[source.id]?.linkCount === 1
-                          && cardCreditBySource[source.id]?.cardCount === 1;
+                        const kind = origin.kind as 'ACCOUNT' | 'CARD';
+                        const selectable = isWalletOriginSelectable(origin, walletCatalog.mirroredAccountIds);
                         const available = money(origin.available);
                         const detail = { value: available == null ? 'Indisponível' : formatMoney(available), tone: tone(available) };
                         return {
-                          value: legacyCard && source ? source.id : advanceOriginKey(origin),
+                          value: encodeWalletChoice(kind, origin.origin_id),
                           label: origin.label,
-                          subtitle: kind === 'ACCOUNT' ? 'Saldo em conta · somente consulta'
-                            : legacyCard ? 'Crédito disponível · origem anterior' : 'Crédito disponível · somente consulta',
+                          subtitle: walletOriginSubtitle(origin, selectable),
                           rightValue: detail.value, rightTone: detail.tone,
-                          group: groupLabel[kind], disabled: !legacyCard,
+                          group: groupLabel[kind], disabled: !selectable,
                           icon: <BankLogo name={origin.institution || origin.label} alternateName={origin.label} customImage={origin.logo_url} size="sm" variant={kind === 'CARD' ? 'card' : 'default'} />,
                         };
                       });
-                    const visibleLegacyCardIds = new Set(walletOptions.filter(option => !option.disabled).map(option => option.value));
+                    const visibleLegacyCardIds = new Set<string>();
                     const mappedSources = [...sources]
                       .filter(source => !visibleLegacyCardIds.has(source.id))
                       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
                       .map(source => {
                         const linked = cardCreditBySource[source.id];
+                        const linkedIdentity = linkedCardIdentityBySource[source.id] || linkedAccountIdentityBySource[source.id];
                         const legacy = Boolean(linkedCardIdentityBySource[source.id] || linkedAccountIdentityBySource[source.id]
                           || walletOrigins.some(origin => origin.kind !== 'SOURCE' && origin.source_id === source.id)
                           || source.type === 'CARD');
@@ -561,7 +576,9 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                           subtitle: legacy ? (linked?.amount != null ? 'Fonte de cartão · fluxo anterior' : 'Saldo da fonte · fluxo anterior') : 'Saldo da fonte',
                           rightValue: detail.value, rightTone: detail.tone,
                           group: legacy ? groupLabel.LEGACY : groupLabel.SOURCE,
-                          icon: <BankLogo name={source.name} customImage={source.logo_url || null} size="sm" variant={source.type === 'CARD' ? 'card' : 'default'} />,
+                          icon: source.type === 'CASH' || source.type === 'CAIXA' || source.type === 'Caixa'
+                            ? <AppIcon name="wallet" size={22} className="shrink-0 text-amber-300" />
+                            : <BankLogo name={linkedIdentity?.institution || source.name} alternateName={linkedIdentity?.nickname || source.name} customImage={source.logo_url || null} size="sm" variant={source.type === 'CARD' ? 'card' : 'default'} />,
                         };
                       });
                     const defaultCapitalOption = {
@@ -576,7 +593,29 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                       ...mappedSources.filter(option => option.group === groupLabel.LEGACY)];
                   })()}
                   onChange={(selectedId) => {
+                    const walletChoice = parseWalletChoice(selectedId);
+                    if (walletChoice) {
+                      const chosen = walletOrigins.find(origin => origin.kind === walletChoice.kind && origin.origin_id === walletChoice.id);
+                      if (!chosen || !isWalletOriginSelectable(chosen, walletCatalog.mirroredAccountIds)) return;
+                      setFormData((current: any) => ({
+                        ...current,
+                        sourceId: '',
+                        fundingOrigin: { kind: walletChoice.kind, id: walletChoice.id, available: chosen.available },
+                        fundingAllocations: [{ sourceId: '', amount: current.fundingAllocations?.[0]?.amount || '' }],
+                        fundingPaymentMethod: walletChoice.kind === 'CARD' ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT',
+                        cardPurchaseAlreadyCharged: false, cardPurchaseChargeDate: '', cardPurchaseChargedAmount: '', cardPurchaseBankReference: '',
+                        ...(walletChoice.kind === 'ACCOUNT' && current.billingCycle !== 'INSTALLMENT_FIXED' ? { fundingTotalPayable: '', fundingFeePercent: '' } : {}),
+                      }));
+                      return;
+                    }
                     if (selectedId && !sources.some(source => source.id === selectedId)) return;
+                    const pickedSource = sources.find(source => source.id === selectedId);
+                    const legacySource = pickedSource ? isLegacyLinkedSource(pickedSource, {
+                      cardSourceIds: new Set(Object.keys(linkedCardIdentityBySource)),
+                      accountSourceIds: new Set(Object.keys(linkedAccountIdentityBySource)),
+                      walletOriginSourceIds: new Set(walletOrigins.filter(origin => origin.kind !== 'SOURCE' && origin.source_id).map(origin => origin.source_id as string)),
+                    }) : false;
+                    const nextOrigin = originForSourceChoice(selectedId, legacySource);
                     setFormData((current: any) => {
                       const next = [...(current.fundingAllocations || fundingAllocations)];
                       next[index] = { ...next[index], sourceId: selectedId };
@@ -585,6 +624,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                       return {
                         ...current,
                         sourceId: index === 0 ? selectedId : current.sourceId,
+                        fundingOrigin: index === 0 ? (nextOrigin ?? undefined) : current.fundingOrigin,
                         fundingAllocations: next,
                         ...(index === 0 && chosen?.type === 'CARD' ? { fundingPaymentMethod: 'CREDIT_CARD' } : {}),
                         ...(index === 0 && !cardOrigin ? {
@@ -612,11 +652,11 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           </div>
           {walletOriginState === 'loading' && <p role="status" className="text-xs text-slate-400">Consultando contas e cartões da Carteira…</p>}
           {walletOriginState === 'error' && <p role="alert" className="text-xs text-rose-300">Não foi possível consultar os recursos da Carteira.</p>}
-          {walletOriginState === 'ready' && walletOrigins.some(origin => origin.kind !== 'SOURCE') && <p className="text-xs text-slate-400">Contas e cartões sem origem anterior são exibidos para consulta. A emissão direta pela Carteira ainda não está disponível.</p>}
+          {walletOriginState === 'ready' && walletOrigins.some(origin => origin.kind !== 'SOURCE') && <p className="text-xs text-slate-400">Contas e cartões da Minha Carteira financiam o contrato diretamente, sem fonte intermediária. Saldo ou disponibilidade negativos são aceitos, com aviso na confirmação.</p>}
           {!hasMultipleSources && isCardSource && <div className="rounded-lg border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100" role="status">
             <strong className="block">
               {selectedCardCredit?.amount != null
-                ? 'Crédito disponível no cartão vinculado: ' + formatMoney(selectedCardCredit.amount)
+                ? (isDirectCard ? 'Disponibilidade do cartão: ' : 'Crédito disponível no cartão vinculado: ') + formatMoney(selectedCardCredit.amount)
                 : selectedCardCredit?.linkCount > 1 ? 'Esta fonte tem vários vínculos. Mantenha exatamente um cartão para financiar o contrato.'
                 : cardCreditStatus === 'loading' ? 'Consultando crédito do cartão…'
                   : cardCreditStatus === 'restricted' ? 'Consulta de crédito não autorizada neste perfil.'
@@ -626,11 +666,11 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             </strong>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
               {chargesLinkedCard
-                ? 'O total financiado será lançado no cartão vinculado e consumirá o crédito disponível após a confirmação.'
+                ? (isDirectCard ? 'O total financiado será lançado no cartão escolhido e consumirá a disponibilidade; se ela ficar negativa, a operação é registrada com aviso.' : 'O total financiado será lançado no cartão vinculado e consumirá o crédito disponível após a confirmação.')
                 : `Saldo operacional da fonte: ${formatMoney(selectedSource?.balance)}. O método selecionado usa o saldo da fonte; o crédito do cartão vinculado não financia este contrato.`}
             </p>
           </div>}
-          {!isEditing && !hasMultipleSources && chargesLinkedCard && (
+          {!isEditing && !hasMultipleSources && chargesLinkedCard && !isDirectCard && (
             <div className="space-y-2 rounded-lg border border-slate-700/80 bg-slate-950/45 px-3 py-3">
               <label className="flex cursor-pointer items-start gap-3 text-xs font-medium text-slate-200">
                 <input type="checkbox" checked={formData.cardPurchaseAlreadyCharged === true}
@@ -675,7 +715,8 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
               )}
             </div>
           )}
-          {!hasMultipleSources && !isCardSource && <p className="ml-2 text-[10px] text-slate-500">O valor do contrato será retirado desta fonte, mesmo que o saldo fique negativo.</p>}
+          {!hasMultipleSources && directOrigin?.kind === 'ACCOUNT' && <p className="ml-2 text-[10px] text-slate-500">O valor do contrato será debitado da conta escolhida, mesmo que o saldo fique negativo.</p>}
+          {!hasMultipleSources && !isCardSource && !directOrigin && <p className="ml-2 text-[10px] text-slate-500">O valor do contrato será retirado desta fonte, mesmo que o saldo fique negativo.</p>}
           {hasMultipleSources && <div className={`rounded-lg border p-3 text-[10px] font-black uppercase ${Math.abs(distributedTotal - principalValue) < 0.005 ? 'border-emerald-500/30 bg-emerald-950/20 text-emerald-300' : 'border-amber-500/30 bg-amber-950/20 text-amber-300'}`}>Distribuído: R$ {distributedTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · Capital: R$ {principalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · {Math.abs(distributedTotal - principalValue) < 0.005 ? 'Fechado' : 'Ajuste os valores'}</div>}
         </div>
 

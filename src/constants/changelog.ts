@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Carteira poupa conexão em segundo plano',
+    summary: 'A atualização em tempo real da Carteira pausa quando o app fica em segundo plano.',
+    items: [
+      { kind: 'MELHORIA', text: 'Com o app em segundo plano a Carteira para de escutar alterações e, ao voltar, atualiza os dados.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Fatura Itaú em PDF volta a ser lida',
     summary: 'A importação encontra as compras da fatura do Itaú.',
     items: [

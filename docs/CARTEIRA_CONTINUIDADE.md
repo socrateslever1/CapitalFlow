@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
 
+- 30/11: Carteira: o canal em tempo real (14 tabelas) é fechado após 60 s com o app em segundo plano e reaberto ao voltar, com nova leitura dos dados; reduz o vai-e-vem de assinaturas no Supabase Realtime.
+
 - 30/11: Importação de fatura Itaú em PDF: leitura só da coluna de lançamentos (os quadros de limite/encargos ao lado encerravam o histórico antes da 1ª compra e a leitura retornava 0 compras), parcelas futuras e página de simulação deixam de entrar, ano da compra segue o vencimento em listas crescentes e o marcador `Total …` passou a encerrar o histórico (regex `totais?` não casava `total`). Teste: `tests/wallet/wallet-statement-itau-layout.test.ts` (dados fictícios).
 
 - 30/11: Seletor de origem do Novo Contrato: conta/cartão sem rótulo ganham nome de reserva e fontes que apenas espelham uma conta/cartão já selecionável deixam de repetir no grupo "vínculo anterior". Não verificado visualmente com dados reais.

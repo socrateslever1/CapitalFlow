@@ -1,5 +1,6 @@
 import React from 'react';
 import { installDiagnosticCapture } from './services/localDiagnostics';
+import { installKeyboardAwareFocus } from './utils/keyboardAwareFocus';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
@@ -110,6 +111,8 @@ if (isDevCacheResetting) {
   );
   console.log('CapitalFlow: Render initiated.');
 }
+
+if (typeof window !== 'undefined') installKeyboardAwareFocus();
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.DEV) {
   window.addEventListener('load', async () => {

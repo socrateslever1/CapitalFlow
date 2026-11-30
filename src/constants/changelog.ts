@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Teclado não atrapalha mais os formulários',
+    summary: 'O campo em que você digita fica visível e some a faixa vazia acima do teclado.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao abrir o teclado, o campo em edição é levado para a área visível em todos os formulários.' },
+      { kind: 'CORRECAO', text: 'No Android, deixou de aparecer uma faixa vazia entre o formulário e o teclado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Textos em português e menos restos antigos',
     summary: 'Observações de importação em português, sem fontes que não existem mais e com ícones próprios.',
     items: [

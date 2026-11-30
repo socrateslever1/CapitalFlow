@@ -113,7 +113,10 @@ test('status/navigation bars and cutouts use native dynamic WindowInsets without
   assert.match(activity, /WindowInsetsCompat\.Type\.displayCutout\(\)/);
   assert.match(activity, /view\.setPadding\(/);
   assert.match(activity, /initialTop \+ bars\.top/);
-  assert.match(activity, /initialBottom \+ bars\.bottom/);
+  // Com o teclado aberto o recuo da barra de navegação sai (senão sobra uma faixa vazia acima do teclado).
+  assert.match(activity, /windowInsets\.isVisible\(WindowInsetsCompat\.Type\.ime\(\)\)/);
+  assert.match(activity, /final int bottomBars = imeVisible \? 0 : bars\.bottom;/);
+  assert.match(activity, /initialBottom \+ bottomBars/);
   assert.match(activity, /initialLeft \+ bars\.left/);
   assert.match(activity, /initialRight \+ bars\.right/);
   assert.match(activity, /new WindowInsetsCompat\.Builder\(windowInsets\)/);

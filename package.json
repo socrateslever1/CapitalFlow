@@ -47,7 +47,7 @@
     "test:wallet": "tsx --test --test-concurrency=1 tests/wallet/*.test.ts tests/wallet/*.test.tsx && node --test --test-concurrency=1 tests/wallet/*.test.mjs",
     "test:app-updates": "tsx --test tests/architecture/app-updates.test.ts",
     "test:auth-mobile-layout": "node --test tests/architecture/auth-mobile-layout.test.mjs",
-    "test:native-navigation": "tsx --test tests/architecture/native-back-and-insets.test.ts",
+    "test:native-navigation": "tsx --test tests/architecture/native-back-and-insets.test.ts tests/architecture/keyboard-form-input.test.ts",
     "test:ledger-presentation": "tsx --test tests/financial/ledger-presentation.test.ts",
     "test:tablet-layout": "node --test tests/architecture/tablet-card-focus-icon.test.mjs",
     "test:wallet-money-apk": "tsx --test tests/wallet/wallet-money-input.test.ts tests/wallet/wallet-money-calculator.test.ts tests/wallet/wallet-account-manual-void.test.ts tests/wallet/wallet-account-edit-navigation-text.test.ts tests/wallet/wallet-card-funded-account-statement.test.ts tests/wallet/wallet-card-funding-reconciliation.test.ts",

@@ -2,6 +2,8 @@
 
 ## 30/11/2026 — Independência entre Carteira e Fontes: emissão por conta, cartão, fonte ou Capital padrão
 
+- Seletor de origem do Novo Contrato: conta/cartão sem rótulo ganham nome de reserva e fontes que apenas espelham uma conta/cartão já selecionável deixam de repetir no grupo "vínculo anterior".
+
 **Novidade (banco + interface).** O novo contrato passa a ser emitido diretamente por **conta** ou **cartão** da Minha Carteira, por **fonte independente** ou pelo **Capital padrão**, sem criar, vincular ou debitar fonte intermediária. Antes, contas e cartões apareciam só para consulta.
 - **Banco (aplicado e registrado):** `20261130000100` (`create_contract_atomic_v2` + `contratos.funding_origin_kind/id`), `20261130000200` (`delete_contract_atomic` devolve pela origem real; remove `contract_creation_requests` e rotas), `20261130000300` (`private.ensure_contract_source` e 10 motores de recebimento/prévia com chamadas aditivas). A v1 e os contratos legados não mudam.
 - **Cliente:** `domain/finance/contractFundingOrigin.ts` (valor do seletor leva o tipo `ACCOUNT:`/`CARD:`), `LoanFormFinancialSection`, `useLoanForm`, `loanForm.mapper/validators`, `contracts.service` (ramo `create_contract_atomic_v2`). Fonte vinculada/cartão-fonte segue o fluxo anterior.

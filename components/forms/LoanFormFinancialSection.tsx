@@ -552,7 +552,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                         const detail = { value: available == null ? 'Indisponível' : formatMoney(available), tone: tone(available) };
                         return {
                           value: encodeWalletChoice(kind, origin.origin_id),
-                          label: origin.label,
+                          label: origin.label || origin.institution || (kind === 'CARD' ? 'Cartão' : 'Conta'),
                           subtitle: walletOriginSubtitle(origin, selectable),
                           rightValue: detail.value, rightTone: detail.tone,
                           group: groupLabel[kind], disabled: !selectable,
@@ -562,6 +562,8 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
                     const visibleLegacyCardIds = new Set<string>();
                     const mappedSources = [...sources]
                       .filter(source => !visibleLegacyCardIds.has(source.id))
+                      // Sem grupos duplicados: a fonte que só espelha uma conta/cartão já selecionável diretamente não é listada de novo.
+                      .filter(source => !walletOptions.some(option => !option.disabled && walletOrigins.some(origin => origin.source_id === source.id && encodeWalletChoice(origin.kind as 'ACCOUNT' | 'CARD', origin.origin_id) === option.value)))
                       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
                       .map(source => {
                         const linked = cardCreditBySource[source.id];

@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
 
+- 30/11: Seletor de origem do Novo Contrato: conta/cartão sem rótulo ganham nome de reserva e fontes que apenas espelham uma conta/cartão já selecionável deixam de repetir no grupo "vínculo anterior". Não verificado visualmente com dados reais.
+
 - **Falha:** toda emissão de contrato pelo app falhava com violação de `NOT NULL` em `portal_view_count` (também `portal_view_limit`, `capital_only_recovery`): `jsonb_populate_record` não aplica `DEFAULT`. O app não tem alternativa quando a RPC falha. Produção tinha 0 registros em `contract_creation_requests` e nenhum contrato novo após a publicação.
 - **Correção aplicada em produção:** migration `20261130000050` (somente `create or replace function`, três chaves com os padrões da tabela), registrada em `schema_migrations`; grants conferidos.
 - **Evidência:** PostgreSQL local com o esquema clonado de produção (sem dados): falha reproduzida e corrigida. Teste direto em produção bloqueado pelo ambiente; não afirmado.

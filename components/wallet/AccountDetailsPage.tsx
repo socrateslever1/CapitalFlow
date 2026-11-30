@@ -259,9 +259,11 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
         date: resolveQuickDateShortcuts().today,
         requestId: generateUUID(),
       });
-      await onSaved();
       setAdjustBalanceOpen(false);
       setSuccess(`Saldo reajustado com sucesso (${balanceAdjustmentPreview.accountEntryLabel}: ${formatMoney(balanceAdjustmentPreview.absDelta)}).`);
+      void Promise.resolve().then(() => onSaved()).catch(() => {
+        setError('Saldo gravado. Não foi possível atualizar a carteira; atualize a tela sem repetir o reajuste.');
+      });
     } catch (err: any) {
       setError(err?.message || 'Não foi possível reajustar o saldo da conta.');
     } finally {

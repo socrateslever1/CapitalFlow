@@ -28,6 +28,7 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     items: [
       { kind: 'CORRECAO', text: 'Ao abrir o teclado, o campo em edição é levado para a área visível em todos os formulários.' },
       { kind: 'CORRECAO', text: 'No Android, deixou de aparecer uma faixa vazia entre o formulário e o teclado.' },
+      { kind: 'CORRECAO', text: 'Ao abrir o teclado, as janelas e folhas de edição ficam na área visível em vez de subirem para fora da tela.' },
     ],
   },
   {

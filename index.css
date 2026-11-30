@@ -1015,3 +1015,16 @@ button:active > .cf-icon-interactive {
   .cf-motion-press:active { scale: none; }
   .cf-seg-tab:active { transform: none; }
 }
+
+
+/* Teclado aberto: janelas e folhas ocupam só a área visível (não sobem para fora da tela) e o formulário rola por dentro. */
+html[data-keyboard-open="true"] [role="dialog"][aria-modal="true"].fixed {
+  top: var(--cf-vv-top, 0px);
+  height: var(--cf-vv-height, 100%);
+  bottom: auto;
+}
+html[data-keyboard-open="true"] [role="dialog"][aria-modal="true"].fixed > form {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

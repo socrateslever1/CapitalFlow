@@ -63,7 +63,7 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
   return createPortal((
     <div role="dialog" aria-modal="true" aria-labelledby="edit-expense-title" className="fixed inset-0 z-[2200] flex items-end justify-center bg-slate-950/80 backdrop-blur-sm sm:items-center sm:p-4">
       <button type="button" aria-label="Fechar edição" className="absolute inset-0 cursor-default" onClick={() => !saving && onClose()} />
-      <form onSubmit={submit} className="relative w-full rounded-t-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-md sm:rounded-2xl">
+      <form onSubmit={submit} className="relative max-h-full w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-md sm:rounded-2xl">
         <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-600 sm:hidden" />
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>

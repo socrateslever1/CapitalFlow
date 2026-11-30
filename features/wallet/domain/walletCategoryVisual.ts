@@ -1,8 +1,8 @@
 import {
-  Baby, Beer, BookOpen, Briefcase, Bus, CalendarSync, Car, Coffee, Drama, Droplet, Dumbbell, Ellipsis, Film, Fuel, Gamepad2, Gift,
-  GraduationCap, Hammer, HandHeart, HeartPulse, House, Landmark, Music, ParkingCircle, PawPrint, Percent, Pill, Pizza, Plane,
-  Receipt, Repeat, Scissors, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Tag, Utensils,
-  Wifi, Wrench, Zap,
+  ArrowLeftRight, Banknote, Baby, Beer, BookOpen, Briefcase, Bus, CalendarSync, Car, Coffee, CreditCard, Drama, Droplet, Dumbbell, Ellipsis, Film, Fuel, Gamepad2, Gift,
+  GraduationCap, Hammer, HandCoins, HandHeart, HeartPulse, House, Landmark, Music, ParkingCircle, PawPrint, Percent, PiggyBank, Pill, Pizza, Plane,
+  Receipt, Repeat, Scissors, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Tag, TrendingUp, Utensils,
+  Wallet, Wifi, Wrench, Zap,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -64,6 +64,14 @@ const VISUALS: Array<{ keys: string[]; icon: LucideIcon; color: string }> = [
   { keys: ['moveis', 'decoracao', 'utensilios'], icon: Sofa, color: '#A16207' },
   { keys: ['dizimo', 'caridade', 'ofertas'], icon: HandHeart, color: '#F87171' },
   { keys: ['leitura', 'revistas', 'papelaria'], icon: BookOpen, color: '#60A5FA' },
+  { keys: ['salario', 'ordenado', 'remuneracao', 'pro-labore', 'pro labore', 'decimo terceiro', '13o salario'], icon: Banknote, color: '#22C55E' },
+  { keys: ['pensao', 'pensao alimenticia', 'beneficio', 'aposentadoria'], icon: HandCoins, color: '#2DD4BF' },
+  { keys: ['investimentos', 'investimento', 'rendimentos', 'rendimento', 'dividendos'], icon: TrendingUp, color: '#10B981' },
+  { keys: ['reserva', 'poupanca', 'guardado'], icon: PiggyBank, color: '#F472B6' },
+  { keys: ['cartao de credito', 'cartao', 'fatura', 'pagamento de fatura'], icon: CreditCard, color: '#60A5FA' },
+  { keys: ['saldo inicial', 'saldo', 'saldo anterior', 'saldo de abertura', 'ajuste de saldo'], icon: Wallet, color: '#38BDF8' },
+  { keys: ['transferencia interna', 'transferencia', 'transferencias'], icon: ArrowLeftRight, color: '#A78BFA' },
+  { keys: ['pagamento de contrato', 'recebimento de contrato', 'contrato', 'contratos', 'recebimentos'], icon: HandCoins, color: '#FBBF24' },
   { keys: ['outros', 'sem categoria', 'diversos', 'demais categorias', 'demais'], icon: Ellipsis, color: '#9CA3AF' },
 ];
 

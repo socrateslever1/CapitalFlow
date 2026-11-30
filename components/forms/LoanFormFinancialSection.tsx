@@ -1,5 +1,5 @@
 import { addCollectionDaysUTC, addDaysUTC, adjustToCollectionDayUTC, normalizeCollectionDaysMode, parseDateOnlyUTC, toISODateOnlyUTC } from '../../utils/dateHelpers';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { AppIcon } from '../icons/AppIcons';
 import { SelectOptionList } from '../ui/SelectOptionList';
@@ -100,6 +100,9 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   const walletOriginState = walletCatalog.profileId === profileId ? walletCatalog.status : 'loading';
   const walletOrigins = walletCatalog.profileId === profileId && walletCatalog.status === 'ready' ? walletCatalog.origins : [];
   const allSourceIdsKey = [...sources.map(source => source.id)].sort().join(',');
+  // Conta ligada a fonte arquivada ou inexistente não conta como espelhada: a fonte já não existe.
+  const sourceIdsRef = useRef(new Set<string>());
+  sourceIdsRef.current = new Set(sources.map(source => source.id));
 
   // Consultar o catálogo real, com autorização no servidor; não inferir conta a partir de fontes.
   useEffect(() => {
@@ -111,7 +114,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
       try {
         const [rows, mirrored] = await Promise.all([
           contractsService.listAporteOrigins(profileId),
-          supabase.from('personal_wallet_accounts').select('id').not('capital_source_id', 'is', null),
+          supabase.from('personal_wallet_accounts').select('id, capital_source_id').not('capital_source_id', 'is', null),
         ]);
         if (!active || request !== sequence) return;
         const byKey = new Map<string, CapitalAdvanceOrigin>();
@@ -123,7 +126,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             byKey.set(key, { ...previous, source_id: null, available: null, selectable: false });
           }
         }
-        setWalletCatalog({ profileId, status: 'ready', origins: [...byKey.values()], mirroredAccountIds: mirrored.error ? null : new Set((mirrored.data || []).map((row: { id: string }) => row.id)) });
+        setWalletCatalog({ profileId, status: 'ready', origins: [...byKey.values()], mirroredAccountIds: mirrored.error ? null : new Set((mirrored.data || []).filter((row: { id: string; capital_source_id: string }) => sourceIdsRef.current.has(row.capital_source_id)).map((row: { id: string }) => row.id)) });
       } catch {
         if (active && request === sequence) setWalletCatalog({ profileId, status: 'error', origins: [], mirroredAccountIds: null });
       }

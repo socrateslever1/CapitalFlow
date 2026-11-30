@@ -340,16 +340,16 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
             <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-emerald-400"><PrivateMoney value={formatMoney(Number(account.balance))} /></p>
           </div>
         </div>
-        {(capitalLinkState.status !== 'unlinked' || loanLimitAvailable !== null) && (
+        {((capitalLinkState.status !== 'unlinked' && capitalLinkState.status !== 'unavailable') || loanLimitAvailable !== null) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {capitalLinkState.status === 'linked' && capitalLinkState.source && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-950/30 px-2.5 py-0.5 text-[11px] font-semibold text-blue-200">
                 <Link2 size={12} /> Fonte Capital: {capitalLinkState.source.name} · Sincronizada
               </span>
             )}
-            {(capitalLinkState.status === 'divergent' || capitalLinkState.status === 'unavailable') && (
+            {capitalLinkState.status === 'divergent' && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-950/30 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
-                <AlertCircle size={12} /> {capitalLinkState.status === 'unavailable' ? 'Fonte Capital indisponível' : `Fonte Capital (${capitalLinkState.source?.name}) com saldo divergente`}
+                <AlertCircle size={12} /> {`Fonte Capital (${capitalLinkState.source?.name}) com saldo divergente`}
               </span>
             )}
             {loanLimitAvailable !== null && loanLimitAvailable > 0 && (

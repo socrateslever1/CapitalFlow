@@ -30,6 +30,14 @@ test('as categorias padrão ampliadas não repetem ícone entre si, exceto sinô
   for (const [, names] of byIcon) assert.ok(names.length <= 2, names.join(', '));
 });
 
+test('categorias de receita e de sistema não usam o ícone genérico', () => {
+  const generic = getWalletCategoryVisual('categoria inventada pelo usuário').icon;
+  for (const name of ['Salário', 'Pensão', 'Aluguel recebido', 'Investimentos', 'Cartão de crédito', 'Saldo inicial', 'Saldo',
+    'Transferência interna', 'Pagamento de contrato', 'Serviços']) {
+    assert.notEqual(getWalletCategoryVisual(name).icon, generic, name);
+  }
+});
+
 test('categoria criada pelo usuário recebe ícone genérico com cor estável', () => {
   const first = getWalletCategoryVisual('Pescaria');
   assert.equal(first.color, getWalletCategoryVisual('pescaria').color);

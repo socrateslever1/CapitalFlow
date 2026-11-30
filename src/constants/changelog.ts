@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Textos em português e menos restos antigos',
+    summary: 'Observações de importação em português, sem fontes que não existem mais e com ícones próprios.',
+    items: [
+      { kind: 'CORRECAO', text: 'As observações geradas ao importar fatura em PDF agora ficam em português, inclusive as já gravadas.' },
+      { kind: 'CORRECAO', text: 'A tela da conta deixou de mostrar aviso de fonte de capital que já não existe.' },
+      { kind: 'MELHORIA', text: 'Categorias como Salário, Pensão, Investimentos, Cartão de crédito e Saldo inicial têm ícone próprio.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Tela de transferência no padrão do app',
     summary: 'Transferir / Movimentar ganhou os ícones e o visual do restante da Carteira.',
     items: [

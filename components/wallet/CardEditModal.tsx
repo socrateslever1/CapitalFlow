@@ -1,3 +1,4 @@
+import { AppIcon } from '../icons/AppIcons';
 import React,{useState} from 'react';
 import {Archive,CreditCard,LockKeyhole,Save,Trash2} from 'lucide-react';
 import {PersonalWalletCard,PersonalWalletAccount,personalWalletService} from '../../services/personalWallet.service';
@@ -77,7 +78,7 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
   catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível arquivar o cartão.');}
   finally{setSaving(false);setArchiveConfirm(false);}
  };
- return <><Modal title="Editar cartão" subtitle={card.nickname} icon={<CreditCard size={18}/>} onClose={onClose} busy={saving}
+ return <><Modal title="Editar cartão" subtitle={card.nickname} icon={<AppIcon name="walletGreen" size={18}/>} onClose={onClose} busy={saving}
   footer={<button type="submit" form="wallet-edit-card-form" disabled={saving} className={modalPrimaryActionClass}><Save size={15}/>{saving?'Salvando...':'Salvar alterações'}</button>}>
   <form id="wallet-edit-card-form" onSubmit={submit} className="space-y-4">
    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

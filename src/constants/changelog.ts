@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Flux desativado por enquanto',
+    summary: 'O assistente Flux deixou de aparecer no app até ficar preciso.',
+    items: [
+      { kind: 'MELHORIA', text: 'O assistente Flux foi desativado temporariamente: o botão e os balões não aparecem mais.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Seleção rápida de cartões',
     summary: 'Arraste o cartão para baixo para escolher outro cartão na pilha vertical.',
     items: [

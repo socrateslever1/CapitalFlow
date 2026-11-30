@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
 
+- 30/11: Flux (assistente) desativado por decisão do dono até responder com precisão: `FLUX_ASSISTANT_ENABLED = false` em `src/constants/featureFlags.ts` impede a montagem do `MasterMascot` no `AppShell` (botão, balões e conversa). Nenhum código do Flux foi removido; para religar, trocar a chave para `true`.
+
 - 30/11: Carteira (celular): arrastar o cartão da frente para baixo abre a seleção rápida com os cartões reais empilhados na vertical, no estilo da carteira do celular (cor e logo de cada cartão, faixa de cima visível); um toque traz o cartão para a frente. O arrasto para o lado continua. Sem texto explicativo; teclado: seta para baixo. O cartão passou a `touch-none` para receber o gesto vertical.
 
 - 30/11: Carteira: seletor de categorias de despesa ampliado de 11 para 33 opções (Supermercado, Combustível, Farmácia, Vestuário, Beleza, Viagem, Pets, Filhos, Presentes, Academia, Internet e telefone, Energia, Água, Impostos e taxas, Seguros, Jogos, Bar e bebidas, Estacionamento, Reformas, Móveis, Doações, Trabalho) e 11 novos grupos de ícones por palavra-chave; categorias já salvas não mudam.

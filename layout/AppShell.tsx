@@ -9,6 +9,7 @@ import { ApplePageBackBar } from './ApplePageBackBar';
 import { isAppleMobile } from '../utils/appleMobile';
 import { BottomNav } from './BottomNav';
 import { MasterMascot } from '../components/ai/MasterMascot';
+import { FLUX_ASSISTANT_ENABLED } from '../src/constants/featureFlags';
 import { bindBankNotificationsProfile } from '../features/wallet/bankNotificationsBridge';
 import { UserProfile, Client, AppTab } from '../types';
 import { supabase } from '../lib/supabase';
@@ -254,7 +255,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         addNotification={addNotification}
       />
 
-      <MasterMascot activeUser={activeUser} notifications={notifications} />
+      {FLUX_ASSISTANT_ENABLED && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
       <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>

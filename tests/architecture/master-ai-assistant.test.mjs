@@ -34,3 +34,10 @@ test('master mascot is gated by platform super admin and never mutates the ledge
   assert.match(authFkMigration, /references auth\.users\(id\)/);
   assert.doesNotMatch(functionSource, /personal_wallet_create_expense|personal_wallet_pay_invoice|financial_operations/);
 });
+
+test('Flux está desligado por decisão do dono e só aparece quando a chave é religada', () => {
+  const flags = read('src/constants/featureFlags.ts');
+  const shell = read('layout/AppShell.tsx');
+  assert.match(flags, /export const FLUX_ASSISTANT_ENABLED = false;/);
+  assert.match(shell, /\{FLUX_ASSISTANT_ENABLED && <MasterMascot /);
+});

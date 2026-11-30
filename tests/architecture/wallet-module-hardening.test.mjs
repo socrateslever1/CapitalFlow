@@ -16,7 +16,7 @@ test('realtime refresh does not unmount open forms',()=>{
  assert.match(mod,/capitalflow:wallet-updated/);
  assert.match(page,/addEventListener\('capitalflow:wallet-updated'/);
  assert.match(page,/removeEventListener\('capitalflow:wallet-updated'/);
- assert.match(realtime,/removeChannel\(channel\)/);
+ assert.match(realtime,/removeChannel\((channel|current)\)/);
  assert.match(realtime,/'user_id' : 'owner_user_id'/);
  assert.match(realtime,/=eq\.\$\{userId\}/);
 });

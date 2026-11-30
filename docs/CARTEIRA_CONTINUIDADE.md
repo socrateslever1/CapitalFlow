@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
 
+- 30/11: Despesas recorrentes: ao cadastrar com um dia de vencimento que já passou neste mês, o formulário pergunta se a recorrência começa no próximo mês (padrão) ou se lança também o vencimento deste mês em atraso; antes sempre começava no mês atual e gerava o vencimento passado. Sem migration (start_month já era aceito).
+
 - 30/11: Carteira, visão geral: o cartão Contas passa a mostrar as 4 contas de maior saldo (antes cortava as 4 primeiras e só depois ordenava, deixando contas com saldo de fora e contas zeradas na frente).
 
 - 30/11: Flux (assistente) desativado por decisão do dono até responder com precisão: `FLUX_ASSISTANT_ENABLED = false` em `src/constants/featureFlags.ts` impede a montagem do `MasterMascot` no `AppShell` (botão, balões e conversa). Nenhum código do Flux foi removido; para religar, trocar a chave para `true`.

@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Recorrência não nasce em atraso',
+    summary: 'Despesa recorrente com dia já passado pergunta se começa no próximo mês.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao cadastrar uma despesa recorrente cujo dia deste mês já passou, o app pergunta: começar no próximo mês (padrão) ou lançar o vencimento em atraso.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Contas com mais saldo primeiro',
     summary: 'A visão geral lista primeiro as contas com mais dinheiro.',
     items: [

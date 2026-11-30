@@ -14,22 +14,34 @@ import {walletOriginOptions} from './WalletAccountLogo';
 type Props={accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];items:WalletRecurringObligation[];onSaved:()=>Promise<void>;showCreateButton?:boolean;createRequest?:number};
 const field='mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white';
 const month=()=>businessDateInManaus().slice(0,7)+'-01';
+const nextMonthStart=()=>{const [y,m]=businessDateInManaus().split('-').map(Number);return m===12?`${y+1}-01-01`:`${y}-${String(m+1).padStart(2,'0')}-01`;};
+/** Dia de vencimento efetivo neste mês (dia 31 em mês de 30 dias vence no último dia). */
+const dueDayThisMonth=(dueDay:number)=>{const [y,m]=businessDateInManaus().split('-').map(Number);return Math.min(dueDay,new Date(Date.UTC(y,m,0)).getUTCDate());};
+/** O vencimento deste mês já passou? Hoje ainda não conta como atraso. */
+export const dueDayAlreadyPassed=(dueDay:number,today:string=businessDateInManaus())=>{
+ if(!Number.isInteger(dueDay)||dueDay<1||dueDay>31)return false;
+ const [y,m,d]=today.split('-').map(Number);
+ return Math.min(dueDay,new Date(Date.UTC(y,m,0)).getUTCDate())<d;
+};
 export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,onSaved,showCreateButton=true,createRequest})=>{
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const initialized=useRef(false);
+ const [lateChoice,setLateChoice]=useState<'NEXT'|'NOW'>('NEXT');
  const [form,setForm]=useState({kind:'EXPENSE',description:'',creditor_name:'',creditor_type:'COMPANY',category:'Moradia',amount:'',due_day:'10',origin:''});
  const update=(key:keyof typeof form,value:string)=>setForm(old=>({...old,[key]:value}));
  const run=async(action:()=>Promise<unknown>,msg:string)=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await action();await onSaved();setNotice(msg);}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir');}finally{setBusy(false);}};
  const submit=async(e:React.FormEvent)=>{e.preventDefault();const [origin_type,origin_id]=form.origin.split(':');await run(async()=>{
    if(!origin_id || !['ACCOUNT','CARD'].includes(origin_type))throw new Error('Escolha a origem do pagamento.');
+   // Dia já passado: por padrão a recorrência começa no mês seguinte; só lança em atraso se a pessoa escolher.
+   const startMonth=dueDayAlreadyPassed(Number(form.due_day))&&lateChoice==='NEXT'?nextMonthStart():month();
    await personalWalletService.createRecurringObligation({
     kind:form.kind as 'EXPENSE'|'DEBT',description:form.description,creditor_name:form.creditor_name,
     creditor_type:form.creditor_type as 'PERSON'|'COMPANY',category:form.category,
     amount:parseWalletMoney(form.amount,'valor mensal'),due_day:Number(form.due_day),origin_type:origin_type as 'ACCOUNT'|'CARD',
-    origin_id,start_month:month()
+    origin_id,start_month:startMonth
    });
-   await personalWalletService.generateRecurringObligations(month(),3);
-   setOpen(false);setForm({kind:'EXPENSE',description:'',creditor_name:'',creditor_type:'COMPANY',category:'Moradia',amount:'',due_day:'10',origin:''});
+   await personalWalletService.generateRecurringObligations(startMonth,3);
+   setOpen(false);setLateChoice('NEXT');setForm({kind:'EXPENSE',description:'',creditor_name:'',creditor_type:'COMPANY',category:'Moradia',amount:'',due_day:'10',origin:''});
   },'Recorrência cadastrada e próximos vencimentos gerados.');};
  useEffect(()=>{
    if(initialized.current || !items.some(x=>x.active))return;
@@ -64,6 +76,13 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
      <label className="min-w-0 text-xs">Vencimento (dia)<input className={field} required type="number" min="1" max="31" aria-label="Dia de vencimento" value={form.due_day} onChange={e=>update('due_day',e.target.value)}/></label>
     </div>
     <div className="space-y-1 text-xs sm:col-span-2"><span className="block">Origem do pagamento</span><SelectOptionList required ariaLabel="Origem do pagamento" value={form.origin} placeholder="Selecione" onChange={value=>update('origin',value)} options={walletOriginOptions({accounts,cards,accountValue:a=>'ACCOUNT:'+a.id,cardValue:c=>'CARD:'+c.id})}/></div>
+    {dueDayAlreadyPassed(Number(form.due_day)) && <fieldset className="space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs sm:col-span-2">
+     <legend className="px-1 font-semibold text-amber-200">O dia {String(dueDayThisMonth(Number(form.due_day))).padStart(2,'0')} deste mês já passou</legend>
+     {([['NEXT','Começar no próximo mês'],['NOW','Lançar também o vencimento deste mês, em atraso']] as const).map(([value,label])=>
+      <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 ${lateChoice===value?'border-blue-500/70 bg-blue-500/10 text-white':'border-slate-700 text-slate-300'}`}>
+       <input type="radio" name="late-start" className="accent-blue-500" checked={lateChoice===value} onChange={()=>setLateChoice(value)}/>{label}
+      </label>)}
+    </fieldset>}
     {error&&<p role="alert" className="text-xs text-rose-300 sm:col-span-2">{error}</p>}
    </form>
   </Modal>}

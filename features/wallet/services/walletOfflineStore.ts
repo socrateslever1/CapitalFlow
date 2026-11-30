@@ -97,23 +97,34 @@ export function deriveOverviewFromSnapshot(
 export async function saveWalletOfflineFull(
   userId: string,
   fullSnapshot: WalletSnapshot,
+  canCommit: () => boolean = () => true,
+  canWriteOverview: () => boolean = () => true,
 ): Promise<WalletOverviewSnapshot> {
-  const existing = await readSnapshotRecord(userId);
-  const overviewSnapshot = deriveOverviewFromSnapshot(
-    fullSnapshot,
-    fullSnapshot.cardInvoiceFacts?.length ? undefined : (existing?.overviewSnapshot?.cardInvoiceDates || []),
-  );
-  if (!hasIndexedDb() || !userId) return overviewSnapshot;
+  let overviewSnapshot = deriveOverviewFromSnapshot(fullSnapshot);
+  if (!hasIndexedDb() || !userId || !canCommit()) return overviewSnapshot;
   try {
     const db = await openDb();
+    if (!canCommit()) return overviewSnapshot;
+    // Read and merge inside one readwrite transaction. Separate read/put
+    // transactions can lose the latest overview or full snapshot.
     const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
-    tx.objectStore(SNAPSHOT_STORE).put({
-      userId,
-      savedAt: Date.now(),
+    const done = txComplete(tx);
+    void done.catch(() => undefined);
+    const store = tx.objectStore(SNAPSHOT_STORE);
+    const existing = await requestToPromise<StoredWalletSnapshot | undefined>(store.get(userId));
+    overviewSnapshot = deriveOverviewFromSnapshot(
       fullSnapshot,
-      overviewSnapshot,
-    } satisfies StoredWalletSnapshot);
-    await txComplete(tx);
+      fullSnapshot.cardInvoiceFacts?.length ? undefined : (existing?.overviewSnapshot?.cardInvoiceDates || []),
+    );
+    if (canCommit()) {
+      store.put({
+        userId,
+        savedAt: Date.now(),
+        fullSnapshot,
+        overviewSnapshot: canWriteOverview() ? overviewSnapshot : (existing?.overviewSnapshot || null),
+      } satisfies StoredWalletSnapshot);
+    }
+    await done;
   } catch {
     /* Persistência offline é melhor esforço e não bloqueia a operação principal. */
   }
@@ -123,19 +134,26 @@ export async function saveWalletOfflineFull(
 export async function saveWalletOfflineOverview(
   userId: string,
   overviewSnapshot: WalletOverviewSnapshot,
+  canCommit: () => boolean = () => true,
 ): Promise<void> {
-  if (!hasIndexedDb() || !userId) return;
+  if (!hasIndexedDb() || !userId || !canCommit()) return;
   try {
-    const existing = await readSnapshotRecord(userId);
     const db = await openDb();
+    if (!canCommit()) return;
     const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
-    tx.objectStore(SNAPSHOT_STORE).put({
-      userId,
-      savedAt: Date.now(),
-      fullSnapshot: existing?.fullSnapshot || null,
-      overviewSnapshot,
-    } satisfies StoredWalletSnapshot);
-    await txComplete(tx);
+    const done = txComplete(tx);
+    void done.catch(() => undefined);
+    const store = tx.objectStore(SNAPSHOT_STORE);
+    const existing = await requestToPromise<StoredWalletSnapshot | undefined>(store.get(userId));
+    if (canCommit()) {
+      store.put({
+        userId,
+        savedAt: Date.now(),
+        fullSnapshot: existing?.fullSnapshot || null,
+        overviewSnapshot,
+      } satisfies StoredWalletSnapshot);
+    }
+    await done;
   } catch {
     /* Persistência offline opcional */
   }

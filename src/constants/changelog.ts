@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Novo contrato volta a ser emitido',
+    summary: 'Corrigida uma falha que impedia a emissão de contratos novos.',
+    items: [
+      { kind: 'CORRECAO', text: 'Corrigida a falha que impedia emitir contratos novos depois da emissão atômica: o contrato, as parcelas e a saída do capital agora são gravados juntos.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '29/11/2026',
     title: 'Saldos e origens no novo contrato',
     summary: 'Contas e cartões reais aparecem separados das fontes, com seus próprios saldos.',

@@ -1,12 +1,20 @@
 # Changelog
 
+## 30/11/2026 — Correção crítica: emissão atômica de contrato falhava em todo contrato novo
+
+**Correção (banco).** `create_contract_atomic_v1`, usada por toda emissão de contrato desde a publicação da emissão atômica, falhava com `null value in column "portal_view_count" violates not-null constraint`: `jsonb_populate_record` não aplica `DEFAULT` de colunas `NOT NULL`, e `portal_view_count`, `portal_view_limit` e `capital_only_recovery` não eram informadas. Migration `20261130000050_fix_contract_creation_v1_not_null_defaults.sql` passa os padrões da tabela (0, 5 e false); nenhuma outra regra da função mudou.
+- **Evidência:** reproduzido em PostgreSQL local com o esquema clonado de produção (erro idêntico) e corrigido (contrato, parcela e débito da fonte criados). Em produção, `contract_creation_requests` tinha 0 registros e nenhum contrato foi criado após a publicação da v1. Não foi possível reproduzir o erro direto em produção (chamada de teste bloqueada); a conclusão vem do clone e do estado dos dados.
+- **Aplicação:** migration aplicada em produção e registrada em `schema_migrations`; definição conferida (baseline idêntica à de produção antes do ajuste), permissões `anon` negado e `authenticated` concedido.
+- **Rollback:** reaplicar a definição anterior da função (sem as três chaves), o que reintroduz a falha.
+
 ## 29/11/2026 — Saldos reais e origem padrão na abertura de contrato (correção parcial)
 
 - O seletor consulta o catálogo de origens autorizado por perfil, apresenta contas e cartões reais, inclusive saldos negativos e recursos sem vínculo, sem classificar fontes BANK como contas. Saldo ausente fica indisponível; cada recurso conserva sua identidade. Fontes históricas e emissão pelo cartão anteriormente vinculado permanecem disponíveis pelo fluxo já existente.
 - Novo contrato começa no Capital padrão, não na primeira fonte cadastrada; atualização de fontes não reinicia o formulário. A emissão direta de conta/cartão ainda exige RPC transacional de criação e integração de recebimentos/estornos: não habilitada nesta correção. Não substituir o ID de um recurso pelo ID de uma fonte arbitrária. Nenhuma RPC, RLS, saldo ou histórico alterado.
 - Testes estruturais focados realizados; Quality Gates completo, revisão independente e teste em dispositivo físico ainda pendentes. Rollback por git revert; sem rollback de dados necessário.
 
-## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
+
+## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
 
 **Correção.** Cartões cuja fatura do ciclo já foi paga ou está zerada não disparam mais avisos de `"Fatura vai fechar"` nem `"Fatura fecha hoje"`:
 - **APK Android (`features/notifications/domain/nativeReminderPlan.ts`):** lembretes de fechamento agora só são agendados para ciclos com fatura em aberto (`invoiceDues`), alinhando o comportamento com o aviso de vencimento.
@@ -21,7 +29,8 @@
 - Validações do domínio deixaram de tratar saldo/limite insuficiente como autorização bancária; valores da operação continuam positivos, com centavos e custos do cartão validados.
 - Testes focados de aportes e cartão: 17/17 aprovados. Sem publicação web/Android nesta etapa; sem commit por solicitação.
 
-
+
+
 ## 29/11/2026 — Telas de contratos e capital sem seletores nativos
 
 **Melhoria.** As listas do sistema nas telas de contratos e capital passaram para o seletor padrão do CapitalFlow ou para botões lado a lado.

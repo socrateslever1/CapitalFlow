@@ -3,6 +3,13 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
+
+- **Falha:** toda emissão de contrato pelo app falhava com violação de `NOT NULL` em `portal_view_count` (também `portal_view_limit`, `capital_only_recovery`): `jsonb_populate_record` não aplica `DEFAULT`. O app não tem alternativa quando a RPC falha. Produção tinha 0 registros em `contract_creation_requests` e nenhum contrato novo após a publicação.
+- **Correção aplicada em produção:** migration `20261130000050` (somente `create or replace function`, três chaves com os padrões da tabela), registrada em `schema_migrations`; grants conferidos.
+- **Evidência:** PostgreSQL local com o esquema clonado de produção (sem dados): falha reproduzida e corrigida. Teste direto em produção bloqueado pelo ambiente; não afirmado.
+- **Limitação:** a v1 nunca havia emitido um contrato em produção; outros defeitos latentes do mesmo fluxo só aparecem em uso real. Rollback: reaplicar a definição anterior (reintroduz a falha).
+
 ## 29/11/2026 — Correção de asserção após migração de seletor
 
 - CI 46325165317 avançou além do teste de hash financeiro e falhou em wallet-report-access.test.mjs: a asserção esperava disabled no elemento option antigo. WalletCapitalLinks fornece disabled: !selectable ao SelectOptionList, o componente aplica disabled={disabled || option.disabled} ao botão e a validação requestLink rejeita opções não selecionáveis. A asserção passa a verificar toda essa cadeia. Não houve alteração das permissões ou da lógica de vínculo. Gates completos da árvore combinada e revisão independente não verificados.

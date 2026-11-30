@@ -419,8 +419,11 @@ def t13_isolamento():
         for kind, oid in (("ACCOUNT", acc), ("CARD", card), ("SOURCE", src)):
             msgs.append(expect_error(cur, lambda k=kind, o=oid: create_v2(cur, pb, uuid.uuid4(), 100, k, o), ""))
         msgs.append(expect_error(cur, lambda: create_v2(cur, pa, uuid.uuid4(), 100, "ACCOUNT", acc), "perfil"))
-        catalogo_b = sql(cur, "select kind from public.list_capital_advance_origins_v1(%s)", pb)
-        assert all(r[0] != "ACCOUNT" or False for r in catalogo_b) and not any(True for r in catalogo_b if False)
+        # o catalogo de B nao revela nenhum recurso de A (nem por id, nem por nome)
+        catalogo_b = sql(cur, "select origin_id from public.list_capital_advance_origins_v1(%s)", pb)
+        assert not ({acc, card, src} & {r[0] for r in catalogo_b}), catalogo_b
+        # e B nao consegue consultar o catalogo do perfil de A
+        expect_error(cur, lambda: sql(cur, "select * from public.list_capital_advance_origins_v1(%s)", pa), "autoriz")
         assert snapshot(cur) == b
         assert float(one(cur, "select balance from personal_wallet_accounts where id=%s", acc)) == 1000
         assert float(one(cur, "select balance from fontes where id=%s", src)) == 500
@@ -470,7 +473,10 @@ def t15_validacoes_e_seguranca():
         b = snapshot(cur)
         casos = {}
         for nome, principal in (("NaN", "NaN"), ("Infinity", "Infinity"), ("zero", 0), ("negativo", -5), ("fracao_de_centavo", 10.005), ("estouro", 1e15)):
-            casos[nome] = expect_error(cur, lambda p=principal: create_v2(cur, pa, uuid.uuid4(), p, "ACCOUNT", acc, contract={**cf.contract_json(1), "principal": p}), "")
+            # parcelas validas e principal enviado como texto: o erro tem de vir da validacao da funcao, nao da montagem do JSON
+            msg = expect_error(cur, lambda p=principal: create_v2(cur, pa, uuid.uuid4(), 100, "ACCOUNT", acc, contract={**cf.contract_json(1), "principal": str(p)}, installments=cf.installments_json(100)), "")
+            assert "principal" in msg.lower() or "positivo" in msg.lower() or "numeric" in msg.lower(), (nome, msg)
+            casos[nome] = msg
         cj = cf.contract_json(100); ins = cf.installments_json(100)
         casos["parcela_negativa"] = expect_error(cur, lambda: create_v2(cur, pa, uuid.uuid4(), 100, "ACCOUNT", acc, contract=cj, installments=[{**ins[0], "principal_remaining": -1}]), "negativ")
         casos["cliente_de_outro_perfil"] = expect_error(cur, lambda: create_v2(cur, pa, uuid.uuid4(), 100, "ACCOUNT", acc, contract={**cj, "client_id": str(uuid.uuid4())}, installments=ins), "cliente")

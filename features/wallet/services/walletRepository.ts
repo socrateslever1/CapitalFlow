@@ -21,8 +21,11 @@ const overviewCache = new WalletSnapshotCache<WalletOverviewSnapshot>(25_000);
 const accessCache = new Map<string, { active: boolean; settings: Record<string, unknown>; expiresAt: number }>();
 let initializedUser: string | null = null;
 let initialization: Promise<void> | null = null;
-let prefetchedUser: string | null = null;
-let prefetchInFlight: Promise<boolean> | null = null;
+let prefetchInFlight: { promise: Promise<boolean>; revision: number; force: boolean } | null = null;
+let walletRevision = 0;
+let overviewReadSequence = 0;
+let overviewReadsInFlight = 0;
+let prefetchTimer: ReturnType<typeof setTimeout> | undefined;
 let lastResolvedUserId: string | null = null;
 let lastVerifiedAccess: { userId: string; active: boolean; settings: Record<string, unknown> } | null = null;
 
@@ -39,9 +42,11 @@ function isNetworkFailure(error: unknown): boolean {
 
 function scheduleFullPrefetch(userId: string) {
   if (typeof window === 'undefined' || isBrowserOffline()) return;
-  if (prefetchedUser === userId && snapshotCache.peek(userId)) return;
-  if (prefetchInFlight) return;
-  window.setTimeout(() => {
+  if (snapshotCache.peek(userId) || prefetchInFlight?.revision === walletRevision || prefetchTimer !== undefined) return;
+  const revision = walletRevision;
+  prefetchTimer = setTimeout(() => {
+    prefetchTimer = undefined;
+    if (revision !== walletRevision || lastResolvedUserId !== userId || snapshotCache.peek(userId)) return;
     void walletRepository.prefetchFull().catch(() => undefined);
   }, 150);
 }
@@ -63,9 +68,10 @@ function ensureWalletInitialized(userId: string): Promise<void> {
 // Every write/realtime event invalidates the cache before mounted pages refresh.
 if (typeof window !== 'undefined') {
   window.addEventListener('capitalflow:wallet-updated', () => {
+    walletRevision += 1;
     snapshotCache.invalidate();
     overviewCache.invalidate();
-    prefetchedUser = null;
+    if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined; }
   });
 }
 
@@ -73,15 +79,21 @@ async function resolveSessionUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getSession();
   const userId = data.session?.user?.id;
   if (error || !userId) {
+    walletRevision += 1;
     snapshotCache.invalidate();
     overviewCache.invalidate();
     accessCache.clear();
     initializedUser = null;
     initialization = null;
-    prefetchedUser = null;
     lastResolvedUserId = null;
     lastVerifiedAccess = null;
     throw new Error('Sessão não encontrada. Entre novamente para abrir a Carteira.');
+  }
+  if (lastResolvedUserId !== userId) {
+    walletRevision += 1;
+    snapshotCache.invalidate();
+    overviewCache.invalidate();
+    if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined; }
   }
   lastResolvedUserId = userId;
   return userId;
@@ -125,16 +137,17 @@ export const walletRepository = {
   },
   async prefetchFull(options: { force?: boolean } = {}): Promise<boolean> {
     if (isBrowserOffline()) return false;
-    if (prefetchInFlight) {
-      const currentResult = await prefetchInFlight;
-      if (!options.force || isBrowserOffline()) return currentResult;
-    }
     const force = options.force === true;
-    prefetchInFlight = this.load({ force, requireFresh: force })
+    const revision = walletRevision;
+    if (prefetchInFlight?.revision === revision && (!force || prefetchInFlight.force)) {
+      return prefetchInFlight.promise;
+    }
+    const promise = this.load({ force, requireFresh: force })
       .then(() => true)
       .catch(() => false)
-      .finally(() => { prefetchInFlight = null; });
-    return prefetchInFlight;
+      .finally(() => { if (prefetchInFlight?.promise === promise) prefetchInFlight = null; });
+    prefetchInFlight = { promise, revision, force };
+    return promise;
   },
   async load(options: { force?: boolean; requireFresh?: boolean } = {}): Promise<WalletSnapshot> {
     const startedAt = nowMs();
@@ -156,17 +169,27 @@ export const walletRepository = {
         return cached;
       }
     }
-    return snapshotCache.load(userId, async () => {
+    return snapshotCache.load(userId, async isCurrent => {
+      const overviewSequence = overviewReadSequence;
+      const mayDeriveOverview = overviewReadsInFlight === 0;
+      const canCommit = () => isCurrent() && lastResolvedUserId === userId;
+      const canWriteOverview = () => canCommit() && mayDeriveOverview
+        && overviewReadsInFlight === 0 && overviewReadSequence === overviewSequence;
       try {
         await ensureWalletInitialized(userId);
         const fullSnapshot = await personalWalletService.load();
-        prefetchedUser = userId;
-        const derivedOverview = await saveWalletOfflineFull(userId, fullSnapshot);
-        overviewCache.prime(userId, derivedOverview);
+        if (canCommit()) {
+          if (canWriteOverview()) {
+            const existingDates = overviewCache.peekLast(userId)?.cardInvoiceDates;
+            overviewCache.prime(userId, deriveOverviewFromSnapshot(fullSnapshot,
+              fullSnapshot.cardInvoiceFacts?.length ? undefined : existingDates));
+          }
+          void saveWalletOfflineFull(userId, fullSnapshot, canCommit, canWriteOverview).catch(() => undefined);
+        }
         recordWalletLoadSample({ target: 'snapshot', source: 'network', durationMs: nowMs() - startedAt });
         return fullSnapshot;
       } catch (error) {
-        if (!options.requireFresh && isNetworkFailure(error)) {
+        if (!options.requireFresh && !options.force && isNetworkFailure(error)) {
           const offlineSnapshot = await loadWalletOfflineFull(userId);
           if (offlineSnapshot) {
             recordWalletLoadSample({ target: 'snapshot', source: 'offline', durationMs: nowMs() - startedAt });
@@ -198,23 +221,27 @@ export const walletRepository = {
       }
       const fullInMemory = snapshotCache.peek(userId);
       if (fullInMemory) {
-        const storedOverview = await loadWalletOfflineOverview(userId);
-        const derived = deriveOverviewFromSnapshot(fullInMemory, storedOverview?.cardInvoiceDates || []);
+        const derived = deriveOverviewFromSnapshot(fullInMemory, overviewCache.peekLast(userId)?.cardInvoiceDates);
         overviewCache.prime(userId, derived);
         recordWalletLoadSample({ target: 'overview', source: 'memory', durationMs: nowMs() - startedAt });
         return derived;
       }
     }
-    return overviewCache.load(userId, async () => {
+    return overviewCache.load(userId, async isCurrent => {
+      overviewReadSequence += 1;
+      overviewReadsInFlight += 1;
+      const canCommit = () => isCurrent() && lastResolvedUserId === userId;
       try {
         await ensureWalletInitialized(userId);
         const overview = await personalWalletService.loadOverview();
-        await saveWalletOfflineOverview(userId, overview);
-        scheduleFullPrefetch(userId);
+        if (canCommit()) {
+          void saveWalletOfflineOverview(userId, overview, canCommit).catch(() => undefined);
+          scheduleFullPrefetch(userId);
+        }
         recordWalletLoadSample({ target: 'overview', source: 'network', durationMs: nowMs() - startedAt });
         return overview;
       } catch (error) {
-        if (isNetworkFailure(error)) {
+        if (!options.force && isNetworkFailure(error)) {
           const offlineOverview = await loadWalletOfflineOverview(userId);
           if (offlineOverview) {
             recordWalletLoadSample({ target: 'overview', source: 'offline', durationMs: nowMs() - startedAt });
@@ -222,6 +249,8 @@ export const walletRepository = {
           }
         }
         throw error;
+      } finally {
+        overviewReadsInFlight -= 1;
       }
     }, options.force === true);
   },
@@ -250,18 +279,23 @@ export const walletRepository = {
       return (await readCachedCardFacts()) || [];
     }
 
+    const revision = walletRevision;
     try {
       const facts = await personalWalletService.loadCardInvoiceFacts(cardId);
-      if (userId) {
-        const cachedFull = snapshotCache.peek(userId) || await loadWalletOfflineFull(userId);
+      if (userId && lastResolvedUserId === userId && revision === walletRevision) {
+        // Never rebuild a complete financial snapshot from a stale disk copy.
+        const cachedFull = snapshotCache.peek(userId);
         if (cachedFull) {
           const otherCardFacts = (cachedFull.cardInvoiceFacts || []).filter(fact => fact.card_id !== cardId);
           const updatedSnapshot: WalletSnapshot = {
             ...cachedFull,
             cardInvoiceFacts: [...facts, ...otherCardFacts],
           };
-          if (snapshotCache.peek(userId)) snapshotCache.prime(userId, updatedSnapshot);
-          await saveWalletOfflineFull(userId, updatedSnapshot);
+          snapshotCache.prime(userId, updatedSnapshot);
+          const owner = userId;
+          void saveWalletOfflineFull(owner, updatedSnapshot,
+            () => lastResolvedUserId === owner && revision === walletRevision && snapshotCache.peekLast(owner) === updatedSnapshot,
+            () => false).catch(() => undefined);
         }
       }
       return facts;

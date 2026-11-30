@@ -3,6 +3,14 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
+
+- Ajuste de saldo: leitura autenticada antes da RPC, reutilização de request_id enquanto a solicitação permanecer na tela, confirmação por consulta após falha/timeout; a gravação confirmada não espera refresh global. Atualiza a tela com saldo lido do servidor e notifica a Carteira.
+- Sincronização global preserva o perfil já carregado se falhar temporariamente a conexão; erros de autenticação explícitos permanecem no tratamento de erro.
+- Cache em memória descarta respostas substituídas; persistência no IndexedDB usa transação única e verifica geração. Pré-carregamento coalescido; telas ignoram respostas fora de ordem. Atualizações forçadas online não usam cópia offline como sucesso silencioso.
+- Commits: `39272c60`, `ffd22866`, `dd5a62a1`, `f819237e`, `55f11352`, `0d8c8b70`, `6fe30478`, `c2817de2`, `a8bca6a9`. Testes de regressão adicionados, execução integral não comprovada; revisão independente, publicação web e APK pendentes de verificação. O ambiente não conseguiu clonar o GitHub (DNS indisponível); o conector não retornou status de CI.
+- Limitações: request_id pendente vive na instância da tela; leitura prévia não garante ajuste absoluto atômico sob escrita simultânea em outro dispositivo. Nenhuma alteração no banco. Rollback por reversão dos commits funcionais e de registro.
+
 ## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
 
 - 30/11: Teclado (correção do sintoma real: a folha/formulário sobe e some da visão ao abrir o teclado): `interactive-widget=resizes-content` no viewport; janelas e folhas passam a seguir a área visível (variáveis `--cf-vv-top`/`--cf-vv-height` e `data-keyboard-open`, em `utils/keyboardAwareFocus.ts` e `index.css`); a folha Editar lançamento rola por dentro (`max-h-full overflow-y-auto`). Não verificado em aparelho.

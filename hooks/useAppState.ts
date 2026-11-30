@@ -102,6 +102,16 @@ const isRecoverableSyncError = (error: any) => {
   ].some((part) => text.includes(part));
 };
 
+// Auth failures must not be treated as temporary connectivity failures.
+const isTransientConnectionFailure = (error: unknown): boolean => {
+  const candidate = error as { message?: unknown; code?: unknown; status?: unknown } | null;
+  const message = String(candidate?.message || error || '').toLowerCase();
+  if (/jwt|refresh token|session not found|auth session missing|unauthori[sz]ed|forbidden|permission denied|invalid token/.test(message)
+      || ['401', '403', '42501', 'PGRST301'].includes(String(candidate?.status ?? candidate?.code ?? ''))) return false;
+  return /failed to fetch|network|load failed|offline|fetch failed|connection|timeout|timed out|gateway|service unavailable|temporarily unavailable/.test(message)
+    || [502, 503, 504].includes(Number(candidate?.status));
+};
+
 const markSyncPaused = (reason: string) => {
   try {
     const detail = { status: 'PAUSED', reason, ts: Date.now() };
@@ -174,6 +184,7 @@ const DEMO_USER: UserProfile = {
 
 export const useAppState = (activeProfileId: string | null, onProfileNotFound?: () => void) => {
   const fetchInFlightRef = useRef<Map<string, Promise<void>>>(new Map());
+  const lastCompleteProfileRef = useRef<string | null>(null);
   const [activeUser, setActiveUser] = useState<UserProfile | null>(null);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -233,7 +244,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
 
     const cached = readCache(searchId);
     const hasCachedBootstrap = !!cached?.activeUser;
-    if (!hasCachedBootstrap) setIsLoadingData(true);
+    if (!hasCachedBootstrap && lastCompleteProfileRef.current !== searchId) setIsLoadingData(true);
     setLoadError(null);
 
     try {
@@ -281,7 +292,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
         .order('created_at', { ascending: false })
         .limit(1);
 
-      if (profileError && !isRecoverableSyncError(profileError)) throw profileError;
+      if (profileError) throw profileError;
       let profileData = dbProfiles?.[0];
 
       if (!profileData) {
@@ -318,11 +329,16 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       setSources(updated.sources);
       if ((updated as any).staffMembers) setStaffMembers((updated as any).staffMembers);
 
-      localStorage.removeItem(CACHE_KEY(searchId));
+      lastCompleteProfileRef.current = searchId;
+      try { localStorage.removeItem(CACHE_KEY(searchId)); } catch { /* Cache opcional. */ }
     } catch (error: any) {
       console.warn('[useAppState] Sincronização remota falhou:', error);
-      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-      if (isRecoverableSyncError(error) && hydrateCache(searchId, cached)) {
+      if (isTransientConnectionFailure(error) && lastCompleteProfileRef.current === searchId) {
+        // Preserve the already loaded profile and its current data, not an older cache.
+        markSyncPaused('REMOTE_REFRESH_PAUSED');
+        return;
+      }
+      if (isTransientConnectionFailure(error) && hydrateCache(searchId, cached)) {
         markSyncPaused('OFFLINE_CACHE_RECOVERY');
         return;
       }
@@ -353,6 +369,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
 
   useEffect(() => {
     if (!activeProfileId || activeProfileId === 'undefined' || activeProfileId === 'null') {
+      lastCompleteProfileRef.current = null;
       setActiveUser(null);
       setNavOrder(DEFAULT_NAV);
       setHubOrder(DEFAULT_HUB);

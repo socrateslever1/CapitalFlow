@@ -1,5 +1,5 @@
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Archive, ArrowLeftRight, CheckCircle2, Clock3, Copy, QrCode, ReceiptText, ImagePlus, Landmark, Link2, Pencil, Plus, Save, Trash2, MoreHorizontal } from 'lucide-react';
 import {
   PersonalWalletAccount,
@@ -35,6 +35,9 @@ import { calculateBalanceAdjustment, resolveQuickDateShortcuts } from '../../fea
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { generateUUID } from '../../utils/generators';
+import { supabase } from '../../lib/supabase';
+import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
+import { withWalletOperationDeadline } from '../../features/wallet/utils/operationConfirmation';
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { describeWalletBalanceFact, buildWalletBalanceFacts } from './walletBalanceDomain';
 import { RecurringIncomePanel } from './RecurringIncomePanel';
@@ -92,6 +95,14 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
   const [pendingOpen, setPendingOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [adjustBalanceOpen, setAdjustBalanceOpen] = useState(false);
+  const adjustmentRef = useRef<{ target: number; accountId: string; input: Parameters<typeof personalWalletService.recordAccountOperation>[0] } | null>(null);
+  const adjustmentBusy = useRef(false);
+  const [confirmedBalance, setConfirmedBalance] = useState<{ id: string; previous: number; balance: number } | null>(null);
+  const visibleBalance = confirmedBalance?.id === account.id && confirmedBalance.previous === Number(account.balance)
+    ? confirmedBalance.balance : Number(account.balance || 0);
+  useEffect(() => {
+    setConfirmedBalance(previous => previous && (previous.id !== account.id || previous.previous !== Number(account.balance)) ? null : previous);
+  }, [account.id, account.balance]);
   const [realBalanceInput, setRealBalanceInput] = useState(() => formatWalletMoneyInput(String(Number(account.balance || 0))));
   const [adjustDescription, setAdjustDescription] = useState('Reajuste de saldo bancário');
   const [saving, setSaving] = useState(false);
@@ -131,10 +142,10 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
 
   const accountBalanceFacts = useMemo(
     () => buildWalletBalanceFacts({
-      effectiveBalance: Number(account.balance || 0),
-      reconciledBalance: Number(account.balance || 0),
+      effectiveBalance: visibleBalance,
+      reconciledBalance: visibleBalance,
     }),
-    [account.balance],
+    [visibleBalance],
   );
 
   useEffect(() => () => {
@@ -230,41 +241,88 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
   }, [realBalanceInput]);
 
   const balanceAdjustmentPreview = useMemo(
-    () => calculateBalanceAdjustment(Number(account.balance || 0), Number.isFinite(parsedRealBalance) ? parsedRealBalance : Number(account.balance || 0)),
-    [account.balance, parsedRealBalance],
+    () => calculateBalanceAdjustment(visibleBalance, Number.isFinite(parsedRealBalance) ? parsedRealBalance : visibleBalance),
+    [visibleBalance, parsedRealBalance],
   );
 
   const submitBalanceAdjustment = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || adjustmentBusy.current) return;
     if (!Number.isFinite(parsedRealBalance) || parsedRealBalance < 0) {
       setError('Informe um saldo real válido (zero ou positivo).');
       return;
     }
-    if (balanceAdjustmentPreview.kind === 'NONE' || !balanceAdjustmentPreview.accountOperationType) {
+    const pending = adjustmentRef.current;
+    if (pending && (pending.accountId !== account.id || pending.target !== parsedRealBalance)) {
+      setError('Existe um reajuste sem confirmação. Confira o extrato ou repita o mesmo valor para confirmar a solicitação original.');
+      return;
+    }
+    if (!pending && (balanceAdjustmentPreview.kind === 'NONE' || !balanceAdjustmentPreview.accountOperationType)) {
       setAdjustBalanceOpen(false);
       return;
     }
+    adjustmentBusy.current = true;
     setSaving(true);
     setError('');
     setSuccess('');
     try {
-      await personalWalletService.recordAccountOperation({
-        type: balanceAdjustmentPreview.accountOperationType,
-        fromAccountId: balanceAdjustmentPreview.kind === 'DECREASE' ? account.id : null,
-        toAccountId: balanceAdjustmentPreview.kind === 'INCREASE' ? account.id : null,
-        amount: balanceAdjustmentPreview.absDelta,
-        description: adjustDescription.trim() || 'Reajuste de saldo bancário',
-        category: 'Ajuste de Saldo',
-        date: resolveQuickDateShortcuts().today,
-        requestId: generateUUID(),
-      });
-      await onSaved();
+      let operation = pending;
+      if (!operation) {
+        // Nunca calcular o débito/crédito sobre um saldo offline ou antigo.
+        const { data: current, error: readError } = await withWalletOperationDeadline(
+          Promise.resolve(supabase.from('personal_wallet_accounts').select('balance').eq('id', account.id).single()), 8000,
+        );
+        if (readError || !current || !Number.isFinite(Number(current.balance))) {
+          throw new Error('Não foi possível verificar o saldo atual. Nenhum reajuste foi enviado.');
+        }
+        if (Math.round(Number(current.balance) * 100) !== Math.round(visibleBalance * 100)) {
+          setConfirmedBalance({ id: account.id, previous: Number(account.balance), balance: Number(current.balance) });
+          notifyFinancialDataChanged({ wallet: true });
+          setError('O saldo mudou no servidor. Confira o valor atualizado antes de confirmar.');
+          return;
+        }
+        const type = balanceAdjustmentPreview.accountOperationType;
+        if (!type) return;
+        operation = { target: parsedRealBalance, accountId: account.id, input: {
+          type,
+          fromAccountId: balanceAdjustmentPreview.kind === 'DECREASE' ? account.id : null,
+          toAccountId: balanceAdjustmentPreview.kind === 'INCREASE' ? account.id : null,
+          amount: balanceAdjustmentPreview.absDelta,
+          description: adjustDescription.trim() || 'Reajuste de saldo bancário',
+          category: 'Ajuste de Saldo',
+          date: resolveQuickDateShortcuts().today,
+          requestId: generateUUID(),
+        } };
+        adjustmentRef.current = operation;
+      }
+      try {
+        await withWalletOperationDeadline(personalWalletService.recordAccountOperation(operation.input), 18000);
+      } catch {
+        const confirmed = await withWalletOperationDeadline(
+          personalWalletService.hasRecordedAccountOperation(operation.input.requestId), 6000,
+        ).catch(() => false);
+        if (!confirmed) {
+          setError('Não foi possível confirmar o reajuste. Confira o extrato. Uma nova tentativa com o mesmo valor reutilizará a solicitação original.');
+          notifyFinancialDataChanged({ wallet: true });
+          return;
+        }
+      }
+      adjustmentRef.current = null;
       setAdjustBalanceOpen(false);
-      setSuccess(`Saldo reajustado com sucesso (${balanceAdjustmentPreview.accountEntryLabel}: ${formatMoney(balanceAdjustmentPreview.absDelta)}).`);
-    } catch (err: any) {
-      setError(err?.message || 'Não foi possível reajustar o saldo da conta.');
+      setSuccess('Saldo reajustado com sucesso.');
+      // A gravação já foi confirmada: não aguardar o carregamento integral.
+      notifyFinancialDataChanged({ wallet: true, capital: Boolean(account.capital_source_id) });
+      void withWalletOperationDeadline(
+        Promise.resolve(supabase.from('personal_wallet_accounts').select('balance').eq('id', account.id).single()), 8000,
+      ).then(({ data, error }) => {
+        if (!error && data && Number.isFinite(Number(data.balance))) {
+          setConfirmedBalance({ id: account.id, previous: Number(account.balance), balance: Number(data.balance) });
+        }
+      }).catch(() => { /* O refresh da carteira continua independente. */ });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Não foi possível reajustar o saldo da conta.');
     } finally {
+      adjustmentBusy.current = false;
       setSaving(false);
     }
   };
@@ -291,7 +349,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
           </button>
           <div className={`${showMoreActions ? 'flex w-full flex-wrap' : 'hidden'} gap-1.5 sm:flex sm:w-auto sm:flex-wrap`}>
           <button type="button" onClick={() => {
-            setRealBalanceInput(formatWalletMoneyInput(String(Number(account.balance || 0))));
+            setRealBalanceInput(formatWalletMoneyInput(String(adjustmentRef.current?.accountId === account.id ? adjustmentRef.current.target : visibleBalance)));
             setAdjustDescription('Reajuste de saldo bancário');
             setAdjustBalanceOpen(true);
           }}
@@ -337,7 +395,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
           </div>
           <div className="shrink-0 text-right">
             <p className="text-[10px] uppercase tracking-wide text-slate-400">Saldo</p>
-            <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-emerald-400"><PrivateMoney value={formatMoney(Number(account.balance))} /></p>
+            <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-emerald-400"><PrivateMoney value={formatMoney(visibleBalance)} /></p>
           </div>
         </div>
         {((capitalLinkState.status !== 'unlinked' && capitalLinkState.status !== 'unavailable') || loanLimitAvailable !== null) && (
@@ -418,7 +476,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
             <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-xs">
               <div>
                 <span className="block text-[10px] uppercase text-slate-400">Saldo atual no app</span>
-                <strong className="text-sm text-white"><PrivateMoney value={formatMoney(Number(account.balance || 0))} /></strong>
+                <strong className="text-sm text-white"><PrivateMoney value={formatMoney(visibleBalance)} /></strong>
               </div>
               <div>
                 <span className="block text-[10px] uppercase text-slate-400">Ajuste calculado</span>

@@ -1,7 +1,7 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, CalendarClock, ChevronDown,
   Scale, TrendingDown, TrendingUp, AlertCircle,
@@ -193,41 +193,46 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     cardId?: string | null;
     accountId?: string | null;
   } | null>(null);
+  const refreshGeneration = useRef(0);
+  const mountedRef = useRef(true);
   const refresh = useCallback(async () => {
-    const result = await walletRepository.loadOverview({ force: true });
-    setSnapshot(result);
-    setToday(businessDateInManaus());
-    setError('');
+    const generation = ++refreshGeneration.current;
+    try {
+      const result = await walletRepository.loadOverview({ force: true });
+      if (mountedRef.current && generation === refreshGeneration.current) {
+        setSnapshot(result);
+        setToday(businessDateInManaus());
+        setError('');
+      }
+    } catch (reason) {
+      if (mountedRef.current && generation === refreshGeneration.current) {
+        setError('Falha ao atualizar. Os valores apresentados podem estar desatualizados.');
+      }
+      throw reason;
+    }
   }, []);
 
   useEffect(() => {
     let mounted = true;
-    let hasCached = false;
+    mountedRef.current = true;
+    const generation = refreshGeneration.current + 1;
     void walletRepository.peekCachedOverview().then(cached => {
-      if (mounted && cached) {
-        hasCached = true;
+      if (mounted && generation === refreshGeneration.current && cached) {
         setSnapshot(current => current ?? cached);
         setToday(businessDateInManaus());
       }
     });
-    // Um resumo em cache é útil para o primeiro quadro, mas ao entrar na
-    // Visão geral os valores devem ser revalidados com a mesma fonte do detalhe.
-    walletRepository.loadOverview({ force: true })
-      .then(result => { if (mounted) { setSnapshot(result); setToday(businessDateInManaus()); setError(''); } })
-      .catch(reason => {
-        if (mounted) setError(hasCached
-          ? 'Falha ao atualizar. Os valores apresentados podem estar desatualizados.'
-          : reason instanceof Error ? reason.message : 'Não foi possível carregar a carteira.');
-      });
-    const onChange = () => {
-      void refresh().catch(() => {
-        if (mounted) setError('Falha ao sincronizar. Os valores podem estar desatualizados.');
-      });
-    };
+    // Revalidar sem substituir um resultado mais novo por uma cópia atrasada.
+    void refresh().catch(() => undefined);
+    const onChange = () => { void refresh().catch(() => undefined); };
     window.addEventListener('capitalflow:wallet-updated', onChange);
+    window.addEventListener('online', onChange);
     return () => {
       mounted = false;
+      mountedRef.current = false;
+      refreshGeneration.current += 1;
       window.removeEventListener('capitalflow:wallet-updated', onChange);
+      window.removeEventListener('online', onChange);
     };
   }, [refresh]);
 

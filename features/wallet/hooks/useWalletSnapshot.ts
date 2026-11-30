@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { walletRepository, type WalletSnapshot } from '../services/walletRepository';
 
 /** A shared data boundary; financial writes remain in the canonical service/RPCs. */
@@ -10,45 +10,55 @@ export function useWalletSnapshot() {
     !(typeof walletRepository.peekSyncFull === 'function' && walletRepository.peekSyncFull())
   );
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  const generation = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++generation.current;
     try {
       const snapshot = await walletRepository.load({ force: true });
-      setData(snapshot);
-      setError('');
+      if (mountedRef.current && request === generation.current) {
+        setData(snapshot);
+        setError('');
+        setLoading(false);
+      }
       return snapshot;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Falha ao carregar a carteira.');
+      if (mountedRef.current && request === generation.current) {
+        setError(cause instanceof Error ? cause.message : 'Falha ao carregar a carteira.');
+        setLoading(false);
+      }
       throw cause;
     }
   }, []);
   useEffect(() => {
+    mountedRef.current = true;
     let active = true;
-    let hasCachedData = false;
+    const request = ++generation.current;
     void walletRepository.peekCachedFull().then(cached => {
-      if (active && cached) {
-        hasCachedData = true;
+      if (active && request === generation.current && cached) {
         setData(current => current ?? cached);
         setLoading(false);
-        setError('');
       }
     });
     walletRepository.load().then(result => {
-      if (active) { setData(result); setError(''); }
+      if (active && request === generation.current) { setData(result); setError(''); }
     }).catch(cause => {
-      if (active && !hasCachedData) setError(cause instanceof Error ? cause.message : 'Falha ao carregar a carteira.');
-    }).finally(() => { if (active) setLoading(false); });
+      if (active && request === generation.current) {
+        setError(cause instanceof Error ? cause.message : 'Falha ao carregar a carteira.');
+      }
+    }).finally(() => { if (active && request === generation.current) setLoading(false); });
     const onChange = () => {
-      void walletRepository.load({ force: true }).then(result => {
-        if (active) { setData(result); setError(''); }
-      }).catch(cause => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Falha ao sincronizar a carteira.');
-      });
+      void refresh().catch(() => { /* refresh retains the last confirmed snapshot. */ });
     };
     window.addEventListener('capitalflow:wallet-updated', onChange);
+    window.addEventListener('online', onChange);
     return () => {
       active = false;
+      mountedRef.current = false;
+      generation.current += 1;
       window.removeEventListener('capitalflow:wallet-updated', onChange);
+      window.removeEventListener('online', onChange);
     };
-  }, []);
+  }, [refresh]);
   return { data, loading, error, refresh };
 }

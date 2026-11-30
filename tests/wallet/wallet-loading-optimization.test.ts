@@ -46,7 +46,7 @@ test('concurrent loads deduplicate requests; invalidated older requests cannot p
   cache.invalidate();
   const second = await cache.load('a', async () => ({ balance: 200 }));
   releaseOld({ balance: 100 });
-  assert.equal((await first).balance, 100);
+  assert.equal((await first).balance, 200, 'invalidated callers must also receive the newer balance');
   assert.equal(second.balance, 200);
   assert.equal((await cache.load('a', async () => ({ balance: -1 }))).balance, 200);
   assert.equal(calls, 1);
@@ -107,4 +107,23 @@ test('walletLoadingMetrics records latency, cache hit rate and caps sample histo
   assert.equal(getWalletLoadingSummary()?.count, 30);
   clearWalletLoadingMetrics();
   assert.equal(getWalletLoadingSummary(), null);
+});
+
+
+test('superseded snapshot cannot be returned after a user switch', async () => {
+  const cache = new WalletSnapshotCache<number>();
+  let release!: (value: number) => void;
+  let wasCurrent: (() => boolean) | undefined;
+  const old = cache.load('user-a', current => {
+    wasCurrent = current;
+    return new Promise<number>(resolve => { release = resolve; });
+  });
+  await Promise.resolve();
+  assert.equal(wasCurrent?.(), true);
+  await cache.load('user-b', async () => 20);
+  assert.equal(wasCurrent?.(), false);
+  const rejected = assert.rejects(old, /sincronização mais recente/);
+  release(10);
+  await rejected;
+  assert.equal(cache.peek('user-b'), 20);
 });

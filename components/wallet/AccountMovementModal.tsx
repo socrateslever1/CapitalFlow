@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Building2, CreditCard, Send } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import {
   PersonalWalletAccount,
   PersonalWalletCard,
@@ -11,7 +12,7 @@ import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
 import { Modal } from '../ui/Modal';
 import { SelectOptionList } from '../ui/SelectOptionList';
-import { WalletAccountLogo } from './WalletAccountLogo';
+import { WalletAccountLogo, WalletCardLogo } from './WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { buildOpenInvoiceOptions } from './accountStatementDomain';
 import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
@@ -138,6 +139,7 @@ export const AccountMovementModal: React.FC<Props> = ({
         ariaLabel={label}
         value={value}
         placeholder="Selecione uma conta"
+        triggerIcon={<AppIcon name="bank" size={20} className="shrink-0" />}
         options={accounts
           .filter(account => account.id !== exclude)
           .map(account => ({
@@ -152,21 +154,21 @@ export const AccountMovementModal: React.FC<Props> = ({
     </div>
   );
 
-  return <Modal onClose={onClose} title="Transferir / Movimentar" subtitle="Operações atômicas e rastreáveis" icon={<ArrowLeftRight size={18}/>} size="lg" busy={saving}>
-    <div role="tablist" aria-label="Tipo de movimentação" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
+  return <Modal onClose={onClose} title="Transferir / Movimentar" subtitle="Entre suas contas, para fora ou pagando fatura" icon={<AppIcon name="transfer" size={18}/>} size="lg" busy={saving}>
+    <div role="tablist" aria-label="Tipo de movimentação" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
       {([
-        ['INTERNAL', 'Minhas contas', ArrowLeftRight],
-        ['EXTERNAL', 'Para fora', Send],
-        ['INVOICE', 'Pagar fatura', CreditCard],
-      ] as const).map(([value, label, Icon]) => <button key={value} type="button" role="tab" aria-selected={tab === value}
+        ['INTERNAL', 'Minhas contas', 'transfer'],
+        ['EXTERNAL', 'Para fora', 'pix'],
+        ['INVOICE', 'Pagar fatura', 'walletGreen'],
+      ] as ReadonlyArray<readonly [Tab, string, AppIconName]>).map(([value, label, iconName]) => <button key={value} type="button" role="tab" aria-selected={tab === value}
         onClick={() => changeTab(value)} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold sm:flex-row sm:text-xs ${tab === value ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Icon size={15}/>{label}
+        <AppIcon name={iconName} size={18}/>{label}
       </button>)}
     </div>
 
-    <form onSubmit={submit} className="space-y-4">
+    <form id="account-movement-form" onSubmit={submit} className="space-y-4">
       {tab === 'INTERNAL' && <>
-        <p className="rounded-lg border border-cyan-800/50 bg-cyan-950/20 p-3 text-xs text-cyan-200">Uma única operação liga a conta de origem à conta de destino e atualiza ambos os saldos atomicamente.</p>
+        <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">O valor sai de uma conta e entra na outra na mesma operação.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {accountSelect('De qual conta sai?', sourceId, value => { setSourceId(value); if (value === destinationId) setDestinationId(''); }, destinationId)}
           {accountSelect('Para qual conta vai?', destinationId, setDestinationId, sourceId)}
@@ -237,7 +239,7 @@ export const AccountMovementModal: React.FC<Props> = ({
       </>}
 
       {tab === 'INVOICE' && <>
-        <p className="rounded-lg border border-emerald-800/50 bg-emerald-950/20 p-3 text-xs text-emerald-200">O saldo da conta, a fatura, o limite utilizado e o extrato são atualizados na mesma transação.</p>
+        <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">Saldo da conta, fatura, limite e extrato são atualizados juntos.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {accountSelect('Debitar da conta', sourceId, setSourceId)}
           <div className={labelClass}>
@@ -246,12 +248,13 @@ export const AccountMovementModal: React.FC<Props> = ({
               ariaLabel="Cartão e fatura em aberto"
               value={invoiceKey}
               placeholder="Selecione uma fatura"
+              triggerIcon={<AppIcon name="walletGreen" size={20} className="shrink-0" />}
               options={invoiceOptions.map(option => ({
                 value: `${option.cardId}|${option.dueMonth}`,
                 label: option.cardName,
                 subtitle: `Fatura ${new Date(`${option.dueMonth}T12:00:00`).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })}`,
                 rightValue: formatMoney(option.openAmount),
-                icon: <CreditCard size={15} className="text-blue-300" />,
+                icon: (() => { const card = cards.find(item => item.id === option.cardId); return card ? <WalletCardLogo card={card} accounts={accounts} /> : <AppIcon name="walletGreen" size={22} />; })(),
               }))}
               onChange={setInvoiceKey}
             />
@@ -268,7 +271,7 @@ export const AccountMovementModal: React.FC<Props> = ({
       <div data-account-confirm-actions className="flex justify-end">
         <button type="submit" disabled={saving || !accounts.length || (tab === 'INVOICE' && !invoiceOptions.length)}
           className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:opacity-50">
-          <Building2 size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
+          <Check size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
         </button>
       </div>
     </form>

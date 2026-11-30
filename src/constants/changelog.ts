@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Tela de transferência no padrão do app',
+    summary: 'Transferir / Movimentar ganhou os ícones e o visual do restante da Carteira.',
+    items: [
+      { kind: 'MELHORIA', text: 'A tela Transferir / Movimentar usa os ícones do app e o logo do banco nas faturas, com textos mais simples.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Recorrências sob controle e radar de contas',
     summary: 'Edite, pause, encerre, arquive e exclua recorrências; contas avisam 10 dias antes.',
     items: [

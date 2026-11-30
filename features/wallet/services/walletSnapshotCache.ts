@@ -40,7 +40,7 @@ export class WalletSnapshotCache<T> {
     this.cached = { value, expiresAt: Date.now() + this.ttlMs };
   }
 
-  load(ownerId: string, loader: () => Promise<T>, force = false): Promise<T> {
+  load(ownerId: string, loader: (isCurrent: () => boolean) => Promise<T>, force = false): Promise<T> {
     this.switchOwner(ownerId);
     if (!force && this.cached && Date.now() < this.cached.expiresAt) {
       return Promise.resolve(this.cached.value);
@@ -48,11 +48,19 @@ export class WalletSnapshotCache<T> {
     if (this.pending?.generation === this.generation) return this.pending.promise;
 
     const generation = this.generation;
-    const promise = Promise.resolve().then(loader).then(value => {
-      if (this.ownerId === ownerId && this.generation === generation) {
+    const isCurrent = () => this.ownerId === ownerId && this.generation === generation;
+    const promise: Promise<T> = Promise.resolve().then(() => loader(isCurrent)).then(value => {
+      if (isCurrent()) {
         this.cached = { value, expiresAt: Date.now() + this.ttlMs };
+        return value;
       }
-      return value;
+      // An invalidated request must not publish its older result to a mounted
+      // consumer, even when it is prevented from updating the memory cache.
+      if (this.ownerId === ownerId) {
+        if (this.pending?.generation === this.generation) return this.pending.promise;
+        if (this.cached) return this.cached.value;
+      }
+      throw new Error('A atualização foi substituída por uma sincronização mais recente.');
     }).finally(() => {
       if (this.pending?.promise === promise) this.pending = null;
     });

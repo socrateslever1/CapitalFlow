@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Seleção rápida de cartões',
+    summary: 'Arraste o cartão para baixo para escolher outro cartão em uma lista.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Na Carteira, arrastar o cartão para baixo abre uma lista vertical para trocar de cartão com um toque.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Mais categorias e ícones na Carteira',
     summary: 'O seletor de categorias de despesa ganhou 22 opções novas, cada uma com ícone próprio.',
     items: [

@@ -132,7 +132,7 @@ export function isCardInvoicePaymentDescription(description: string): boolean {
 }
 
 const historyStartRx = /compras\s+no\s+app|outros\s+lan[cç]amentos|transa[cç][oõ]es\s+do\s+cart[aã]o\s+principal|detalhes?\s+de\s+consumo|(?:detalhamento|detalhe|discriminacao)\s+(?:da\s+)?fatura|(?:compras\s+e\s+saques)|(?:lancamentos|lan[cç]amentos)\s+(?:do\s+cartao|do\s+cartão)|hist[oó]rico\s+de\s+(?:lan[cç]amentos|movimenta[cç][oõ]es)|lan[cç]amentos\s+(?:do\s+per[ií]odo|realizados|da\s+fatura)|movimenta[cç][oõ]es\s+do\s+per[ií]odo|transa[cç][oõ]es/i;
-const historyEndRx = /^(resumo|totais?|total\s+(?:da|fatura)|limite|cr[eé]dito\s+dispon[ií]vel|vencimento|pagamento\s+m[ií]nimo|anualidade|observa[cç][oõ]es|legenda|lan[cç]amentos\s+futuros)/i;
+const historyEndRx = /^(resumo|tota(?:l|is)\b|total\s+(?:da|fatura)|limite|cr[eé]dito\s+dispon[ií]vel|vencimento|pagamento\s+m[ií]nimo|anualidade|observa[cç][oõ]es|legenda|lan[cç]amentos\s+futuros)/i;
 
 function normalizePdfLabel(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -172,6 +172,11 @@ function extractInstallment(raw: string, dateToken: string): { number: number; t
 function statementReferenceDate(lines: readonly { text: string }[]): string | null {
   for (const line of lines) {
     const match = /\bdata\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})\b/i.exec(line.text);
+    if (match) return normalizeDate(match[1]);
+  }
+  // Faturas como a do Itaú trazem só o vencimento; nenhuma compra é posterior a ele.
+  for (const line of lines) {
+    const match = /\bvencimento\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})\b/i.exec(line.text);
     if (match) return normalizeDate(match[1]);
   }
   return null;
@@ -226,9 +231,42 @@ export function groupBradescoStatementRows(
   });
 }
 
+/**
+ * Fatura Itaú: a tabela de lançamentos ocupa a coluna esquerda e os quadros de limite/encargos
+ * ficam ao lado, na mesma linha visual. Misturados, o rótulo "Limites de crédito" encerrava o
+ * histórico antes da primeira compra. Aqui só a coluna esquerda vira linhas de texto.
+ */
+export function isItauInvoiceText(lines: readonly { text: string }[]): boolean {
+  // pdfjs pode separar letras acentuadas ("Ita ú"), por isso o espaço opcional.
+  const all = normalizePdfLabel(lines.map(line => line.text).join(' '));
+  return /banco\s+ita\s?u\b/.test(all) && /compras\s+e\s+saques/.test(all);
+}
+
+export function groupItauLeftColumnRows(
+  items: readonly PositionedPdfText[],
+  pageNumber: number,
+  pageWidth: number,
+): { key: string; text: string }[] {
+  const limit = pageWidth * 0.58;
+  const rows: { y: number; items: { x: number; str: string }[] }[] = [];
+  for (const item of items) {
+    const x = Number(item.transform[4]);
+    if (!item.str.trim() || x >= limit) continue;
+    const y = Math.round(Number(item.transform[5]) * 2) / 2;
+    let row = rows.find(candidate => Math.abs(candidate.y - y) < 2.5);
+    if (!row) { row = { y, items: [] }; rows.push(row); }
+    row.items.push({ x, str: item.str });
+  }
+  return rows.sort((a, b) => b.y - a.y).map((row, index) => ({
+    key: `p${pageNumber}-itau-${index}`,
+    // Letras laterais do layout ("L Total dos lançamentos atuais") escondem o marcador de fim.
+    text: row.items.sort((a, b) => a.x - b.x).map(item => item.str).join(' ').replace(/^[A-Z]\s+(?=Total\b|Lan)/, ''),
+  }));
+}
+
 /** Conservative extractor: ambiguous entries are left unselected for review. */
 /** Conservative extractor: values, dates and uncertain credits remain editable before saving. */
-export function parseStatementLines(lines: {key:string;text:string}[], kind: 'ACCOUNT' | 'CARD'): { rows: ParsedStatementRow[]; skipped: number } {
+export function parseStatementLines(lines: {key:string;text:string}[], kind: 'ACCOUNT' | 'CARD', options: { fixedDateCeiling?: boolean } = {}): { rows: ParsedStatementRow[]; skipped: number } {
   const rows: ParsedStatementRow[] = [];
   let skipped = 0;
   const recargaPayLayout = lines.some(line => /compras\s+no\s+app/i.test(line.text));
@@ -283,7 +321,8 @@ export function parseStatementLines(lines: {key:string;text:string}[], kind: 'AC
       date = normalizeDate(matchedDate[0], Number(date.slice(0, 4)) - 1);
     }
     if (!date) { skipped++; continue; }
-    if (isYearlessDate(matchedDate[0])) dateUpperBound = date;
+    // Faturas em ordem crescente (Itaú) mantêm o teto fixo na data de referência; as demais recuam linha a linha.
+    if (isYearlessDate(matchedDate[0]) && !options.fixedDateCeiling) dateUpperBound = date;
     const valueMatches = findMoneyTokens(raw);
     if (valueMatches.length === 0) { skipped++; continue; }
     const last = valueMatches[valueMatches.length - 1];
@@ -359,6 +398,7 @@ export async function parseStatementPdf(file: File, kind: 'ACCOUNT' | 'CARD', pa
     if (document.numPages > 30) throw new Error('PDF extenso: envie até 30 páginas por arquivo.');
     const lines: {key:string;text:string}[] = [];
     const bradescoPages: PositionedPdfText[][] = [];
+    const pageWidths: number[] = [];
     for (let p=1;p<=document.numPages;p++) {
       const page = await document.getPage(p);
       const text = await page.getTextContent();
@@ -378,19 +418,26 @@ export async function parseStatementPdf(file: File, kind: 'ACCOUNT' | 'CARD', pa
         text:g.items.sort((a,b)=>a.x-b.x).map(it=>it.str).join(' '),
       }));
       bradescoPages.push(positionedItems);
+      pageWidths.push(Number(page.view?.[2]) || 595);
       page.cleanup();
     }
     if (!lines.length) throw new Error('PDF sem texto selecionável. Para faturas digitalizadas, use a opção Ler PDF com IA.');
     const bradescoLayout = normalizePdfLabel(lines.map(line => line.text).join(' '))
       .includes('aplicativo bradesco cartoes');
+    const itauLayout = !bradescoLayout && isItauInvoiceText(lines);
     const parserLines = bradescoLayout
       ? [
           ...lines.filter(line => /\bdata\s*:/i.test(line.text)),
           { key: 'bradesco-history', text: 'Historico de lancamentos' },
           ...bradescoPages.flatMap((items, pageIndex) => groupBradescoStatementRows(items, pageIndex + 1)),
         ]
-      : lines;
-    const {rows,skipped}=parseStatementLines(parserLines,kind);
+      : itauLayout
+        ? [
+            ...lines.filter(line => /\bvencimento\s*:/i.test(line.text)),
+            ...bradescoPages.flatMap((items, pageIndex) => groupItauLeftColumnRows(items, pageIndex + 1, pageWidths[pageIndex])),
+          ]
+        : lines;
+    const {rows,skipped}=parseStatementLines(parserLines,kind,{ fixedDateCeiling: itauLayout });
     return {hash,rows,skipped,pages:document.numPages,
       invoiceSummary: kind === 'CARD' ? parseCardInvoiceSummary(lines.map(line => line.text)) : undefined};
   } catch (error: unknown) {

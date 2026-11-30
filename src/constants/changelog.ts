@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Fatura Itaú em PDF volta a ser lida',
+    summary: 'A importação encontra as compras da fatura do Itaú.',
+    items: [
+      { kind: 'CORRECAO', text: 'Faturas do Itaú em PDF agora têm as compras do mês reconhecidas; parcelas de faturas futuras não entram na importação.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Contas e cartões financiam contratos direto',
     summary: 'Novo contrato por conta, cartão, fonte ou Capital padrão, sem fonte intermediária.',
     items: [

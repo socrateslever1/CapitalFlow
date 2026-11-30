@@ -2,6 +2,8 @@
 
 ## 30/11/2026 — Independência entre Carteira e Fontes: emissão por conta, cartão, fonte ou Capital padrão
 
+- Importação de fatura Itaú em PDF: leitura só da coluna de lançamentos (os quadros de limite/encargos ao lado encerravam o histórico antes da 1ª compra e a leitura retornava 0 compras), parcelas futuras e página de simulação deixam de entrar, ano da compra segue o vencimento em listas crescentes e o marcador `Total …` passou a encerrar o histórico (regex `totais?` não casava `total`).
+
 - Seletor de origem do Novo Contrato: conta/cartão sem rótulo ganham nome de reserva e fontes que apenas espelham uma conta/cartão já selecionável deixam de repetir no grupo "vínculo anterior".
 
 **Novidade (banco + interface).** O novo contrato passa a ser emitido diretamente por **conta** ou **cartão** da Minha Carteira, por **fonte independente** ou pelo **Capital padrão**, sem criar, vincular ou debitar fonte intermediária. Antes, contas e cartões apareciam só para consulta.

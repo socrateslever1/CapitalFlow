@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Mais categorias e ícones na Carteira',
+    summary: 'O seletor de categorias de despesa ganhou 22 opções novas, cada uma com ícone próprio.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Novas categorias de despesa com ícone: Supermercado, Combustível, Farmácia, Vestuário, Beleza, Viagem, Pets, Filhos, Presentes, Academia, Seguros, Jogos e outras.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Carteira poupa conexão em segundo plano',
     summary: 'A atualização em tempo real da Carteira pausa quando o app fica em segundo plano.',
     items: [

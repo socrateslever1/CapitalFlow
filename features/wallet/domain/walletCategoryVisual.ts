@@ -1,7 +1,8 @@
 import {
-  Baby, Briefcase, Bus, CalendarSync, Car, Coffee, Drama, Droplet, Dumbbell, Ellipsis, Film, Fuel, Gift,
-  GraduationCap, HeartPulse, House, Landmark, PawPrint, Percent, Pill, Plane, Receipt, Repeat, Shirt,
-  ShoppingBag, ShoppingCart, Smartphone, Sparkles, Tag, Utensils, Wifi, Wrench, Zap,
+  Baby, Beer, BookOpen, Briefcase, Bus, CalendarSync, Car, Coffee, Drama, Droplet, Dumbbell, Ellipsis, Film, Fuel, Gamepad2, Gift,
+  GraduationCap, Hammer, HandHeart, HeartPulse, House, Landmark, Music, ParkingCircle, PawPrint, Percent, Pill, Pizza, Plane,
+  Receipt, Repeat, Scissors, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Tag, Utensils,
+  Wifi, Wrench, Zap,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -52,6 +53,17 @@ const VISUALS: Array<{ keys: string[]; icon: LucideIcon; color: string }> = [
   { keys: ['juros e encargos', 'juros', 'encargos'], icon: Percent, color: '#DC2626' },
   { keys: ['parcelamento de fatura', 'parcelamento'], icon: CalendarSync, color: '#C2410C' },
   { keys: ['impostos e taxas', 'impostos', 'imposto', 'taxas', 'contas'], icon: Receipt, color: '#F87171' },
+  { keys: ['pizza', 'pizzaria', 'hamburguer', 'fast food'], icon: Pizza, color: '#FB923C' },
+  { keys: ['bar', 'bebidas', 'cerveja', 'balada'], icon: Beer, color: '#EAB308' },
+  { keys: ['seguros', 'seguro'], icon: ShieldCheck, color: '#2DD4BF' },
+  { keys: ['jogos', 'games', 'game'], icon: Gamepad2, color: '#22C55E' },
+  { keys: ['musica', 'shows', 'show', 'festas', 'festa'], icon: Music, color: '#D946EF' },
+  { keys: ['estacionamento', 'pedagio', 'multas'], icon: ParkingCircle, color: '#38BDF8' },
+  { keys: ['cabeleireiro', 'barbearia', 'barbeiro'], icon: Scissors, color: '#F9A8D4' },
+  { keys: ['reformas', 'reforma', 'obra', 'construcao'], icon: Hammer, color: '#F59E0B' },
+  { keys: ['moveis', 'decoracao', 'utensilios'], icon: Sofa, color: '#A16207' },
+  { keys: ['dizimo', 'caridade', 'ofertas'], icon: HandHeart, color: '#F87171' },
+  { keys: ['leitura', 'revistas', 'papelaria'], icon: BookOpen, color: '#60A5FA' },
   { keys: ['outros', 'sem categoria', 'diversos', 'demais categorias', 'demais'], icon: Ellipsis, color: '#9CA3AF' },
 ];
 

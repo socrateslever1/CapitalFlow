@@ -18,6 +18,18 @@ test('toda categoria padrão tem ícone próprio, e a busca ignora acentos e mai
   assert.equal(getWalletCategoryVisual('Saúde e bem-estar').icon, getWalletCategoryVisual('Saúde').icon);
 });
 
+test('as categorias padrão ampliadas não repetem ícone entre si, exceto sinônimos declarados', () => {
+  const byIcon = new Map<unknown, string[]>();
+  for (const name of DEFAULT_EXPENSE_CATEGORIES) {
+    const icon = getWalletCategoryVisual(name).icon;
+    byIcon.set(icon, [...(byIcon.get(icon) || []), name]);
+  }
+  assert.ok(DEFAULT_EXPENSE_CATEGORIES.length >= 30);
+  assert.equal(new Set(DEFAULT_EXPENSE_CATEGORIES.map(normalizeCategoryKey)).size, DEFAULT_EXPENSE_CATEGORIES.length);
+  assert.equal(getWalletCategoryVisual('Seguros').icon !== getWalletCategoryVisual('Jogos').icon, true);
+  for (const [, names] of byIcon) assert.ok(names.length <= 2, names.join(', '));
+});
+
 test('categoria criada pelo usuário recebe ícone genérico com cor estável', () => {
   const first = getWalletCategoryVisual('Pescaria');
   assert.equal(first.color, getWalletCategoryVisual('pescaria').color);

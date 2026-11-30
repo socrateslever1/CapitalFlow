@@ -22,6 +22,16 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, commit: 'a8bca6a9', date: '30/11/2026',
+    title: 'Sincronização dos saldos da Carteira',
+    summary: 'Melhorias na confirmação de reajustes e na atualização dos dados da Carteira.',
+    items: [
+      { kind: 'CORRECAO', text: 'Reajustes confirmados deixam de aguardar o carregamento completo da Carteira.' },
+      { kind: 'CORRECAO', text: 'Uma resposta antiga não deve substituir os valores já atualizados.' },
+      { kind: 'MELHORIA', text: 'Falhas temporárias de conexão preservam os dados já carregados, e o app reduz atualizações repetidas.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Teclado não atrapalha mais os formulários',
     summary: 'O campo em que você digita fica visível e some a faixa vazia acima do teclado.',

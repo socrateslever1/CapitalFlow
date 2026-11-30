@@ -22,6 +22,7 @@ import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
 import { WalletSpendingGuide } from '../components/WalletSpendingGuide';
 import { getWalletSpendingOverview } from '../domain/walletSpendingInsights';
 import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletTimeline';
+import { daysUntilDue, PAYABLE_RADAR_DAYS } from '../domain/payableRadar';
 import { QuickWalletActionsModal, type QuickActionMode } from '../components/QuickWalletActionsModal';
 import { CreateAccountModal } from '../components/CreateAccountModal';
 
@@ -310,9 +311,17 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       const reminders = buildInvoiceReminders(cards, today)
         .filter(item => item.kind === 'CLOSE' || overview.invoiceList.some(invoice => invoice.id.startsWith(item.cardId + ':') && invoice.dueDate === item.dueDate))
         .map(item => ({ key: item.key, text: item.text }));
+      // Contas a pagar no radar: já vencidas ou vencendo em até 10 dias (os meses mais à frente ficam fora).
+      for (const payable of snapshot.payables.filter(isOpenPayable)) {
+        const days = daysUntilDue(payable.due_date, today);
+        if (days === null || days > PAYABLE_RADAR_DAYS || days < 0) continue;
+        const title = payable.description || payable.creditor_name;
+        reminders.push({ key: 'payable:' + payable.id,
+          text: `${title} vence ${days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`} (${String(payable.due_date).slice(8, 10)}/${String(payable.due_date).slice(5, 7)}).` });
+      }
       if (!reminders.length) return null;
       return <aside aria-label="Lembretes de fatura" className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3">
-        <p className="text-xs font-bold text-amber-200">Lembretes de fatura</p>
+        <p className="text-xs font-bold text-amber-200">Lembretes de fatura e contas</p>
         <ul className="mt-1 space-y-0.5 text-xs text-amber-100/90">{reminders.map(item => <li key={item.key}>{item.text}</li>)}</ul>
       </aside>;
     })()}

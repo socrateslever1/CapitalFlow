@@ -6,6 +6,8 @@ import {PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable} from '..
 import {formatMoney} from '../../utils/formatters';
 import {generateUUID} from '../../utils/generators';
 import {derivePayableStatus,summarizePayables} from './payablesDomain';
+import {splitPayablesByRadar,PAYABLE_RADAR_DAYS} from '../../features/wallet/domain/payableRadar';
+import {businessDateInManaus as radarToday} from '../../utils/businessDate';
 import {WalletMetricStrip} from './WalletMetricStrip';
 import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
@@ -28,7 +30,9 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
  const activePayables=useMemo(()=>payables.filter(p=>!['PAID','CANCELED'].includes(derivePayableStatus(p))),[payables]);
  const historicalPayables=useMemo(()=>payables.filter(p=>['PAID','CANCELED'].includes(derivePayableStatus(p)))
    .sort((a,b)=>String(b.paid_at||b.due_date||'').localeCompare(String(a.paid_at||a.due_date||''))),[payables]);
- const visiblePayables=listMode==='open'?activePayables:historicalPayables;
+ const [showUpcoming,setShowUpcoming]=useState(false);
+ const radarSplit=useMemo(()=>splitPayablesByRadar(activePayables,radarToday()),[activePayables]);
+ const visiblePayables=listMode==='open'?(showUpcoming?[...radarSplit.radar,...radarSplit.upcoming]:radarSplit.radar):historicalPayables;
  const [selected,setSelected]=useState<PersonalWalletPayable|null>(null);
  const [value,setValue]=useState('');
  const [source,setSource]=useState('');
@@ -102,7 +106,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   <div role="group" aria-label="Situação das contas a pagar" className="flex gap-2">
     <button type="button" onClick={()=>setListMode('open')} aria-pressed={listMode==='open'}
       className={'min-h-10 rounded-lg border px-3 text-xs font-semibold '+(listMode==='open'?'border-blue-500 bg-blue-950/40 text-blue-200':'border-slate-700 text-slate-300')}>
-      Em aberto ({activePayables.length})
+      Em aberto ({radarSplit.radar.length})
     </button>
     <button type="button" onClick={()=>setListMode('history')} aria-pressed={listMode==='history'}
       className={'min-h-10 rounded-lg border px-3 text-xs font-semibold '+(listMode==='history'?'border-emerald-500 bg-emerald-950/30 text-emerald-200':'border-slate-700 text-slate-300')}>
@@ -110,7 +114,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     </button>
   </div>
   {!visiblePayables.length?<p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-300">
-    {listMode==='open'?'Nenhuma conta a pagar em aberto.':'Nenhum compromisso liquidado ou cancelado no histórico.'}
+    {listMode==='open'?(radarSplit.upcoming.length?`Nada vence nos próximos ${PAYABLE_RADAR_DAYS} dias.`:'Nenhuma conta a pagar em aberto.'):'Nenhum compromisso liquidado ou cancelado no histórico.'}
   </p>:<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
    const status=derivePayableStatus(p);return <article key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
     <div className="flex items-start justify-between gap-2">
@@ -129,6 +133,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     {listMode==='open'&&!['PAID','CANCELED'].includes(status)&&<button type="button" onClick={()=>start(p)} className="mt-3 w-full rounded-lg bg-emerald-600 py-2.5 text-xs font-bold text-white">Pagar dívida</button>}
    </article>;
   })}</div>}
+  {listMode==='open'&&radarSplit.upcoming.length>0&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)} className="min-h-11 w-full rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
   {selected&&createPortal(<div role="dialog" aria-modal="true" aria-label="Pagar dívida" className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4">
    <form onSubmit={submit} className="max-h-[calc(100dvh-1rem)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 pb-8 text-white sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
     <header className="flex items-center justify-between"><div><span className="text-xs text-emerald-400">Registrar pagamento</span><h3 className="text-lg font-bold">{selected.creditor_name}</h3></div><button type="button" aria-label="Fechar" onClick={reset}><X size={18}/></button></header>

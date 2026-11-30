@@ -7,7 +7,9 @@ test('contas quitadas saem do ativo, mas permanecem no histórico sem alterar da
   const panel = read('components/wallet/WalletPayablesPanel.tsx');
   assert.match(panel, /activePayables/);
   assert.match(panel, /historicalPayables/);
-  assert.match(panel, /visiblePayables=listMode==='open'\?activePayables:historicalPayables/);
+  // Em aberto mostra o radar (vencidas e até 10 dias; o resto recolhido), derivado das contas ativas; histórico segue separado.
+  assert.match(panel, /radarSplit=useMemo\(\(\)=>splitPayablesByRadar\(activePayables/);
+  assert.match(panel, /visiblePayables=listMode==='open'\?\(showUpcoming\?\[\.\.\.radarSplit\.radar,\.\.\.radarSplit\.upcoming\]:radarSplit\.radar\):historicalPayables/);
   assert.match(panel, /Nenhuma conta a pagar em aberto/);
   assert.match(panel, /Histórico \(\{historicalPayables\.length\}\)/);
   assert.doesNotMatch(panel, /deletePayable|supabase\.from\(/);

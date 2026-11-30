@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Correção crítica da emissão atômica (create_contract_atomic_v1)
 
+- 30/11: Despesas recorrentes: gerenciar pelo botão de engrenagem da recorrência (editar valor/dia/credor/origem com efeito nos vencimentos futuros sem pagamento; pausar; encerrar serviço com último mês; arquivar; excluir sem pagamentos; remover um vencimento). Migration `20261130000400` (colunas `end_month`/`archived_at` e 5 funções; geração respeita encerramento e arquivamento) aplicada e registrada em produção; testada em PostgreSQL local (`tests/db/recurring/test_recurring_management.py`, 10 cenários). Vencimento 06/11 da Internet (I_mais) cancelado em produção por pedido do dono. Radar de 10 dias: a lista de contas mostra vencidas e as que vencem em até 10 dias, com os meses à frente recolhidos em "Próximos vencimentos"; aviso no celular quando a conta entra no radar (10 dias antes) e no dia, e lembrete na visão geral.
+
 - 30/11: Despesas recorrentes: ao cadastrar com um dia de vencimento que já passou neste mês, o formulário pergunta se a recorrência começa no próximo mês (padrão) ou se lança também o vencimento deste mês em atraso; antes sempre começava no mês atual e gerava o vencimento passado. Sem migration (start_month já era aceito).
 
 - 30/11: Carteira, visão geral: o cartão Contas passa a mostrar as 4 contas de maior saldo (antes cortava as 4 primeiras e só depois ordenava, deixando contas com saldo de fora e contas zeradas na frente).

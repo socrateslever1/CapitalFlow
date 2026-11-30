@@ -2,6 +2,7 @@ import type { Loan } from '../../../types';
 import type { PersonalWalletCard } from '../../../services/personalWallet.service';
 import { getInvoiceCycleDates } from '../../../components/wallet/invoiceStatementDomain';
 import { isInstallmentPaid } from '../../../domain/finance/calculations';
+import { PAYABLE_RADAR_DAYS, radarEntryDate } from '../../wallet/domain/payableRadar';
 
 /**
  * Avisos agendados no próprio celular (APK). Somente leitura: monta a agenda a partir
@@ -9,6 +10,8 @@ import { isInstallmentPaid } from '../../../domain/finance/calculations';
  * de bloqueio — só cartão (escolhido pelo usuário) e quantidade de contratos.
  */
 export type NativeReminder = { id: number; at: string; title: string; body: string };
+
+export type NativePayableDue = { id: string; title: string; dueDate: string };
 
 export type NativeInvoiceDue = { cardId: string; dueDate: string; closingDate?: string };
 
@@ -38,6 +41,8 @@ export function buildNativeReminderPlan(input: {
   cards: PersonalWalletCard[];
   /** Faturas com saldo a pagar e o vencimento real (dia útil e data informada). */
   invoiceDues: NativeInvoiceDue[];
+  /** Contas a pagar em aberto (descrição/credor e vencimento); avisa ao entrar no radar e no dia. */
+  payables?: NativePayableDue[];
   loans: Loan[];
 }): NativeReminder[] {
   const until = addDays(input.today, JANELA_DIAS);
@@ -71,6 +76,15 @@ export function buildNativeReminderPlan(input: {
     }
     push(`due:${card.id}:${due.dueDate}:-1`, addDays(due.dueDate, -1), 'Fatura vai vencer', `${card.nickname}: fatura vence amanhã (${shortDate(due.dueDate)}).`);
     push(`due:${card.id}:${due.dueDate}:0`, due.dueDate, 'Fatura vence hoje', `${card.nickname}: fatura vence hoje (${shortDate(due.dueDate)}).`);
+  }
+
+  // Contas a pagar: aviso quando a conta entra no radar (10 dias antes) e no dia do vencimento.
+  for (const payable of input.payables || []) {
+    const due = payable.dueDate.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !payable.title.trim()) continue;
+    push(`payable-radar:${payable.id}`, radarEntryDate(due), 'Conta entrou no radar',
+      `${payable.title}: vence em ${PAYABLE_RADAR_DAYS} dias (${shortDate(due)}).`);
+    push(`payable-due:${payable.id}`, due, 'Conta vence hoje', `${payable.title}: vence hoje (${shortDate(due)}).`);
   }
 
   // Contratos: quantos vencem em cada dia (sem nome do cliente na tela de bloqueio).

@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Recorrências sob controle e radar de contas',
+    summary: 'Edite, pause, encerre, arquive e exclua recorrências; contas avisam 10 dias antes.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Despesas recorrentes agora podem ser editadas, pausadas, encerradas, arquivadas ou excluídas, e um vencimento específico pode ser removido.' },
+      { kind: 'NOVIDADE', text: 'Contas a pagar avisam quando entram no radar, 10 dias antes do vencimento, e os próximos meses ficam recolhidos até você abrir.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Recorrência não nasce em atraso',
     summary: 'Despesa recorrente com dia já passado pergunta se começa no próximo mês.',
     items: [

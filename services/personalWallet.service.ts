@@ -13,6 +13,14 @@ export type WalletRecurringObligation = {
   creditor_type: 'PERSON' | 'COMPANY'; category: string; amount: number; due_day: number;
   origin_type: 'ACCOUNT' | 'CARD'; origin_account_id: string | null; origin_card_id: string | null;
   start_month: string; active: boolean; created_at: string;
+  /** Último mês cobrado (serviço encerrado). */
+  end_month?: string | null;
+  archived_at?: string | null;
+};
+export type WalletRecurringIssue = { reference_month: string; payable_id: string; status: string; due_date: string | null; amount: number; paid: boolean };
+export type WalletRecurringObligationInput = {
+  description: string; creditor_name: string; creditor_type: 'PERSON' | 'COMPANY'; category: string;
+  amount: number; due_day: number; origin_type: 'ACCOUNT' | 'CARD'; origin_id: string;
 };
 import { supabase } from '../lib/supabase';
 import { filterCurrentWalletRows, type WalletResetArchive } from '../features/wallet/domain/walletResetScope';
@@ -1038,6 +1046,53 @@ const personalWalletServiceImpl = {
     });
     if (error) throw new Error(error.message);
     return Number(data || 0);
+  },
+  /** Edita a recorrência e os vencimentos futuros ainda sem pagamento; retorna quantos vencimentos foram atualizados. */
+  async updateRecurringObligation(id: string, input: WalletRecurringObligationInput): Promise<number> {
+    const { data, error } = await supabase.rpc('personal_wallet_update_recurring_obligation', {
+      p_id: id, p_description: input.description, p_creditor: input.creditor_name, p_creditor_type: input.creditor_type,
+      p_category: input.category, p_amount: input.amount, p_due_day: input.due_day,
+      p_origin_type: input.origin_type, p_origin_id: input.origin_id, p_apply_from: null,
+    });
+    if (error) throw new Error(error.message);
+    return Number(data || 0);
+  },
+  /** Último mês cobrado; null reabre o serviço. */
+  async endRecurringObligation(id: string, endMonth: string | null): Promise<number> {
+    const { data, error } = await supabase.rpc('personal_wallet_end_recurring_obligation', {
+      p_id: id, p_end_month: endMonth ? endMonth.slice(0, 7) + '-01' : null,
+    });
+    if (error) throw new Error(error.message);
+    return Number(data || 0);
+  },
+  async archiveRecurringObligation(id: string, archived: boolean) {
+    const { error } = await supabase.rpc('personal_wallet_archive_recurring_obligation', { p_id: id, p_archived: archived });
+    if (error) throw new Error(error.message);
+  },
+  async deleteRecurringObligation(id: string) {
+    const { error } = await supabase.rpc('personal_wallet_delete_recurring_obligation', { p_id: id });
+    if (error) throw new Error(error.message);
+  },
+  /** Remove um único vencimento (fica cancelado e não é recriado). */
+  async skipRecurringIssue(obligationId: string, referenceMonth: string) {
+    const { error } = await supabase.rpc('personal_wallet_skip_recurring_issue', {
+      p_obligation_id: obligationId, p_reference_month: referenceMonth.slice(0, 7) + '-01',
+    });
+    if (error) throw new Error(error.message);
+  },
+  async listRecurringObligationIssues(obligationId: string): Promise<WalletRecurringIssue[]> {
+    const { data, error } = await supabase.from('personal_wallet_recurring_obligation_issues')
+      .select('reference_month, payable_id, payable:personal_wallet_payables(status, due_date, amount, outstanding_balance, total_amount)')
+      .eq('obligation_id', obligationId).order('reference_month', { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data || []).map((row: any) => {
+      const payable = Array.isArray(row.payable) ? row.payable[0] : row.payable;
+      return {
+        reference_month: row.reference_month, payable_id: row.payable_id, status: payable?.status || 'PENDING',
+        due_date: payable?.due_date || null, amount: Number(payable?.amount || 0),
+        paid: payable ? Number(payable.outstanding_balance) < Number(payable.total_amount) || payable.status === 'PAID' : false,
+      };
+    });
   },
   async setRecurringObligationActive(id: string, active: boolean) {
     const { error } = await supabase.rpc('personal_wallet_set_recurring_obligation_active', {

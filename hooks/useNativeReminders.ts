@@ -30,8 +30,11 @@ export function useNativeReminders(activeUser: UserProfile | null, loans: Loan[]
             cards, expenses: snapshot.expenses, installments: snapshot.installments,
             exactDueDates: snapshot.cardInvoiceDates || [],
           }).map(invoice => ({ cardId: invoice.cardId, dueDate: invoice.dueDate })) : [];
+          const payables = (snapshot?.payables || [])
+            .filter(payable => !['PAID', 'CANCELED'].includes(payable.status) && Number(payable.outstanding_balance) > 0 && payable.due_date)
+            .map(payable => ({ id: payable.id, title: payable.description || payable.creditor_name, dueDate: String(payable.due_date) }));
           if (cancelled) return;
-          const plan = buildNativeReminderPlan({ today: businessDateInManaus(), cards, invoiceDues, loans });
+          const plan = buildNativeReminderPlan({ today: businessDateInManaus(), cards, invoiceDues, payables, loans });
           await nativeRemindersService.sync(plan);
         } catch (error) {
           console.warn('[AVISOS] Não foi possível agendar os avisos de vencimento.', error);

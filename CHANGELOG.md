@@ -1,5 +1,13 @@
 # Changelog
 
+## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
+
+- Reajuste: verifica o saldo no servidor antes de registrar a diferença, reutiliza o identificador de uma solicitação sem confirmação durante a sessão da tela e consulta a operação após falha ou timeout. Após confirmação, atualiza em segundo plano sem prender o modal.
+- Sincronização global: preserva dados já carregados diante de falha temporária de conexão, distinguindo falhas explícitas de autenticação e autorização.
+- Carteira: rejeita snapshots substituídos, protege gravações offline contra invalidação, serializa a atualização do IndexedDB e reduz pré-carregamentos repetidos. Visão geral e detalhes descartam respostas fora de ordem.
+- Commits funcionais: `39272c60`, `ffd22866`, `dd5a62a1`, `f819237e`, `0d8c8b70`, `6fe30478`, `c2817de2`, `a8bca6a9`. Teste de regressão adicionado em `55f11352`.
+- Sem alteração de dados, RPCs, migrations ou RLS. A verificação prévia do saldo não equivale a compare-and-swap atômico no banco; o identificador pendente não persiste após fechamento da tela. Build, gates, revisão independente, deploy e APK não confirmados. Rollback: reverter os commits desta sequência.
+
 ## 30/11/2026 — Independência entre Carteira e Fontes: emissão por conta, cartão, fonte ou Capital padrão
 
 - Teclado nos formulários: (1) Android — com o teclado aberto o recuo inferior da barra de navegação sai (`MainActivity`), eliminando a faixa vazia entre o formulário e o teclado (exige novo APK); (2) em todo o app, o campo que recebe foco é levado ao centro da área visível depois que o teclado abre (`utils/keyboardAwareFocus.ts`, instalado em `main.tsx`). Não verificado em aparelho.

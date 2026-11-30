@@ -24,9 +24,9 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '30/11/2026',
     title: 'Seleção rápida de cartões',
-    summary: 'Arraste o cartão para baixo para escolher outro cartão em uma lista.',
+    summary: 'Arraste o cartão para baixo para escolher outro cartão na pilha vertical.',
     items: [
-      { kind: 'NOVIDADE', text: 'Na Carteira, arrastar o cartão para baixo abre uma lista vertical para trocar de cartão com um toque.' },
+      { kind: 'NOVIDADE', text: 'Na Carteira, arrastar o cartão para baixo abre os cartões empilhados na vertical para trocar de cartão com um toque.' },
     ],
   },
   {

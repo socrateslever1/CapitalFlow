@@ -53,6 +53,10 @@ test('arrastar o cartão para baixo abre a seleção vertical de cartões, sem t
   assert.match(stack, /axis === 'y' && gesture\.deltaY > 60 && availableCards\.length > 1\) setPickerOpen\(true\)/);
   assert.match(stack, /createPortal\(/);
   assert.match(stack, /role="listbox" aria-label="Cartões"/);
+  // Cartões reais empilhados na vertical (cada um mostra só a faixa de cima), não uma lista de linhas.
+  assert.match(stack, /const CardPickerStack/);
+  assert.match(stack, /background: cardIdentity\.visual\.background/);
+  assert.match(stack, /top: position \* STRIP/);
   assert.match(stack, /setSelectedId\(card\.id\); setPickerOpen\(false\)/);
   assert.doesNotMatch(stack, /Arraste para baixo|Deslize para baixo/);
 });

@@ -2,7 +2,7 @@
 
 ## 30/11/2026 — Independência entre Carteira e Fontes: emissão por conta, cartão, fonte ou Capital padrão
 
-- Carteira (celular): arrastar o cartão da frente para baixo abre a seleção rápida em lista vertical (logo, apelido, final e disponível); um toque seleciona. O arrasto para o lado continua. Sem texto explicativo; teclado: seta para baixo. O cartão passou a `touch-none` para receber o gesto vertical.
+- Carteira (celular): arrastar o cartão da frente para baixo abre a seleção rápida com os cartões reais empilhados na vertical, no estilo da carteira do celular (cor e logo de cada cartão, faixa de cima visível); um toque traz o cartão para a frente. O arrasto para o lado continua. Sem texto explicativo; teclado: seta para baixo. O cartão passou a `touch-none` para receber o gesto vertical.
 
 - Carteira: seletor de categorias de despesa ampliado de 11 para 33 opções (Supermercado, Combustível, Farmácia, Vestuário, Beleza, Viagem, Pets, Filhos, Presentes, Academia, Internet e telefone, Energia, Água, Impostos e taxas, Seguros, Jogos, Bar e bebidas, Estacionamento, Reformas, Móveis, Doações, Trabalho) e 11 novos grupos de ícones por palavra-chave; categorias já salvas não mudam.
 

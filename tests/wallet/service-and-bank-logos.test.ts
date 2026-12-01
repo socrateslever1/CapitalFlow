@@ -23,6 +23,7 @@ test('serviços: Netflix, outros streamings, Microsoft e I_mais são reconhecido
   assert.equal(findService('I_mais', 'Internet')?.id, 'imais');
   assert.equal(findService('Apple Music')?.id, 'applemusic');   // frase mais longa vence "Apple"
   assert.equal(findService('Apple')?.id, 'apple');
+  assert.equal(findService('DL *UberRides')?.id, 'uber');
 });
 
 test('serviços: só palavras inteiras, sem falsos positivos', () => {

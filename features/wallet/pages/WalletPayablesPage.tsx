@@ -225,7 +225,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           </div>
         </section>
       )}
-      {createChooserOpen && <Modal compact title="Novo compromisso" subtitle="Escolha o tipo de obrigação" icon={<ClipboardList size={17} />} onClose={() => setCreateChooserOpen(false)}>
+      {createChooserOpen && <Modal compact title="Novo compromisso" subtitle="Escolha o tipo de obrigação" icon={<AppIcon name="notes" size={18} />} onClose={() => setCreateChooserOpen(false)}>
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={() => { setCreateChooserOpen(false); setCreating(true); }}
             className="group rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 text-left transition hover:border-rose-400/40 hover:bg-rose-500/10">
@@ -239,7 +239,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           </button>
         </div>
       </Modal>}
-      {creating && <Modal title="Nova conta a pagar" subtitle="Dívida, parcela ou obrigação pontual" icon={<ClipboardList size={17} />} panelClassName="sm:rounded-xl" onClose={() => setCreating(false)} busy={saving}
+      {creating && <Modal title="Nova conta a pagar" subtitle="Dívida, parcela ou obrigação pontual" icon={<AppIcon name="notes" size={18} />} panelClassName="sm:rounded-xl" onClose={() => setCreating(false)} busy={saving}
         footer={<button type="submit" form="new-payable-form" disabled={saving} className={modalPrimaryActionClass}>{saving ? 'Salvando...' : 'Salvar compromisso'}</button>}>
         <form id="new-payable-form" onSubmit={event => { void create(event); }} className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs text-slate-300">Descrição

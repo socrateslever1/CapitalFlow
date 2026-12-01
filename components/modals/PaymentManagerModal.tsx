@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AppIcon } from '../icons/AppIcons';
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { LateFeeWaiverOptions } from './payment/LateFeeWaiverOptions';
 import { Loader2, MessageSquare, DollarSign, Calendar, CalendarClock, AlertCircle, Banknote, CheckCircle2, TrendingUp, AlertTriangle, Clock, Receipt, ShieldCheck } from 'lucide-react';
@@ -248,7 +249,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     };
 
     return (
-        <Modal onClose={onClose} title="Recebimento" subtitle={loan.debtorName} icon={<DollarSign size={22} />} size="xl" busy={isProcessing} animateClose
+        <Modal onClose={onClose} title="Recebimento" subtitle={loan.debtorName} icon={<AppIcon name="receive" size={22} />} size="xl" busy={isProcessing} animateClose
           footer={<div className="flex gap-2">
             <button type="button" aria-label="Abrir mensagem" onClick={() => onOpenMessage(loan)} disabled={isProcessing} className="min-h-11 shrink-0 rounded-lg border border-slate-700 px-3 text-slate-400"><MessageSquare size={18} /></button>
             <button type="button" onClick={handleConfirmWrapper} disabled={isProcessing || isPreviewing || !avAmount || safeParse(avAmount) <= 0} className={modalPrimaryActionClass}>

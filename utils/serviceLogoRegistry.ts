@@ -47,7 +47,7 @@ const SERVICES: ServiceEntry[] = [
   { id: 'udemy', title: 'Udemy', aliases: ['udemy'] },
   { id: 'coursera', title: 'Coursera', aliases: ['coursera'] },
   { id: 'ifood', title: 'iFood', aliases: ['ifood'] },
-  { id: 'uber', title: 'Uber', aliases: ['uber', 'uber one'] },
+  { id: 'uber', title: 'Uber', aliases: ['uber', 'uber one', 'uberrides', 'uber rides', 'uber eats', 'ubereats'] },
   { id: 'vivo', title: 'Vivo', aliases: ['vivo', 'vivo fibra', 'telefonica vivo'] },
   { id: 'microsoft', title: 'Microsoft', aliases: ['microsoft', 'microsoft 365', 'office 365', 'microsoft office', 'xbox', 'xbox game pass', 'onedrive', 'outlook'] },
   { id: 'disneyplus', title: 'Disney+', aliases: ['disney', 'disney plus'], mono: { text: 'D+', bg: '#113CCF' } },

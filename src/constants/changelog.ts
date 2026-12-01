@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones certos nos próximos compromissos',
+    summary: 'Internet, Microsoft e outras contas mostram o ícone do serviço, e mais categorias têm ícone próprio.',
+    items: [
+      { kind: 'CORRECAO', text: 'Na visão geral, contas como Internet (I_mais) e Assinatura (Microsoft) mostram o ícone do serviço em vez de uma letra.' },
+      { kind: 'MELHORIA', text: 'Categorias como Auditoria, Despesas, Outras receitas e Recebimento têm ícone próprio, e janelas de cadastro da Carteira usam os ícones do app.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
     title: 'Pilha de cartões rola e aparece por cima',
     summary: 'A seleção rápida de cartões deixou de ficar atrás do cabeçalho e agora rola.',
     items: [

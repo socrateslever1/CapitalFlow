@@ -70,8 +70,11 @@ const VISUALS: Array<{ keys: string[]; icon: LucideIcon; color: string }> = [
   { keys: ['reserva', 'poupanca', 'guardado'], icon: PiggyBank, color: '#F472B6' },
   { keys: ['cartao de credito', 'cartao', 'fatura', 'pagamento de fatura'], icon: CreditCard, color: '#60A5FA' },
   { keys: ['saldo inicial', 'saldo', 'saldo anterior', 'saldo de abertura', 'ajuste de saldo'], icon: Wallet, color: '#38BDF8' },
-  { keys: ['transferencia interna', 'transferencia', 'transferencias'], icon: ArrowLeftRight, color: '#A78BFA' },
-  { keys: ['pagamento de contrato', 'recebimento de contrato', 'contrato', 'contratos', 'recebimentos'], icon: HandCoins, color: '#FBBF24' },
+  { keys: ['transferencia interna', 'transferencia', 'transferencias', 'movimentacao interna de capital', 'movimentacao interna'], icon: ArrowLeftRight, color: '#A78BFA' },
+  { keys: ['pagamento de contrato', 'recebimento de contrato', 'contrato', 'contratos', 'recebimentos', 'recebimento'], icon: HandCoins, color: '#FBBF24' },
+  { keys: ['outras receitas', 'receitas', 'receita', 'renda extra'], icon: Banknote, color: '#34D399' },
+  { keys: ['despesas', 'despesa', 'gastos', 'gasto'], icon: Receipt, color: '#FB7185' },
+  { keys: ['auditoria', 'conferencia', 'ajuste'], icon: ShieldCheck, color: '#94A3B8' },
   { keys: ['outros', 'sem categoria', 'diversos', 'demais categorias', 'demais'], icon: Ellipsis, color: '#9CA3AF' },
 ];
 

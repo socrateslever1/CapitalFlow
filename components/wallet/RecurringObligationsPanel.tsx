@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {Repeat,Plus,Check,CalendarDays,PauseCircle,PlayCircle,Pencil,Trash2,Archive,ArchiveRestore,CalendarX2,Settings2} from 'lucide-react';
 import {Modal,modalPrimaryActionClass} from '../ui/Modal';
+import {AppIcon} from '../icons/AppIcons';
 import {CreditorLogo} from './ServiceLogo';
 import {CategoryPickerField} from './CategoryIconPicker';
 import {personalWalletService,PersonalWalletAccount,PersonalWalletCard,WalletRecurringObligation,WalletRecurringIssue} from '../../services/personalWallet.service';
@@ -91,7 +92,7 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
    {archivedItems.length>0&&<button type="button" aria-expanded={showArchived} onClick={()=>setShowArchived(value=>!value)} className="w-full rounded-lg border border-dashed border-slate-700 py-2 text-xs font-semibold text-slate-400">{showArchived?'Ocultar arquivadas':`Arquivadas (${archivedItems.length})`}</button>}</div>
   {notice&&<p role="status" className="text-xs text-emerald-300">{notice}</p>}
   {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
-  {open&&<Modal onClose={closeForm} title={editingId?'Editar despesa ou dívida fixa':'Nova despesa ou dívida fixa'} icon={<Repeat size={16}/>} size="lg" busy={busy}
+  {open&&<Modal onClose={closeForm} title={editingId?'Editar despesa ou dívida fixa':'Nova despesa ou dívida fixa'} icon={<AppIcon name="calendar" size={18}/>} size="lg" busy={busy}
    footer={<button type="submit" form="recurring-obligation-form" disabled={busy} className={modalPrimaryActionClass}><Check size={16}/>{busy?'Salvando...':editingId?'Salvar alterações':'Salvar recorrência'}</button>}>
    <form id="recurring-obligation-form" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
     <div className="grid grid-cols-2 gap-3 sm:col-span-2">

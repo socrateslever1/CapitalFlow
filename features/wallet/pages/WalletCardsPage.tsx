@@ -1,4 +1,5 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
+import { AppIcon } from '../../../components/icons/AppIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Camera, CreditCard } from 'lucide-react';
@@ -1156,7 +1157,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
           </div>
         </div>
       </Modal>}
-      {creating && <Modal title="Novo cartão" subtitle="Identificação e valores opcionais" icon={<CreditCard size={17} />} onClose={() => {
+      {creating && <Modal title="Novo cartão" subtitle="Identificação e valores opcionais" icon={<AppIcon name="walletGreen" size={18} />} onClose={() => {
         setCreating(false);
         setThirdPartyCard(false);
         setCreateError('');

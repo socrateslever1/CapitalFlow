@@ -12,6 +12,7 @@ import type {
 } from '../../../services/personalWallet.service';
 import { formatMoney } from '../../../utils/formatters';
 import { BankLogo } from '../../../components/wallet/BankLogo';
+import { CreditorLogo } from '../../../components/wallet/ServiceLogo';
 import { buildInvoiceReminders } from '../utils/invoiceReminders';
 import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel, type WalletMonthItem } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
@@ -434,9 +435,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
               className="flex items-center justify-between gap-2.5 py-2"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-950 text-slate-200">
-                  <BankLogo name={item.institution} alternateName={item.title} size="sm" />
-                </div>
+                {item.category === 'PAYABLE'
+                  ? <CreditorLogo name={item.institution} description={item.title} size="sm" />
+                  : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-950 text-slate-200">
+                    <BankLogo name={item.institution} alternateName={item.title} size="sm" />
+                  </div>}
                 <div className="min-w-0">
                   <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
                   <p className="truncate text-[11px] text-slate-400">{subtitle}</p>

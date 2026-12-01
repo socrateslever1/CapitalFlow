@@ -60,3 +60,11 @@ test('arrastar o cartão para baixo abre a seleção vertical de cartões, sem t
   assert.match(stack, /setSelectedId\(card\.id\); setPickerOpen\(false\)/);
   assert.doesNotMatch(stack, /Arraste para baixo|Deslize para baixo/);
 });
+
+test('seleção vertical de cartões: fica acima do cabeçalho, rola até o topo e não fecha ao rolar', () => {
+  const stack = fs.readFileSync('components/wallet/BankStack.tsx', 'utf8');
+  assert.match(stack, /fixed inset-0 z-\[2500\] overflow-y-auto overscroll-contain/);   // acima do cabeçalho (z-1000) e das janelas
+  assert.match(stack, /<div className="my-auto"/);                                       // sem justify-center: o topo continua alcançável
+  assert.doesNotMatch(stack, /justify-center px-6 py-10/);
+  assert.doesNotMatch(stack, /startY\.current - event\.clientY > 90/);                   // rolar a lista não fecha mais a seleção
+});

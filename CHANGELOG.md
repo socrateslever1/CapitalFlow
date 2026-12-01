@@ -2,6 +2,8 @@
 
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
+- Seleção vertical de cartões: a pilha passou a ficar acima do cabeçalho (z-[2500]) e a rolar até o topo (container com `my-auto` no lugar de `justify-center`, que cortava o início da lista); arrastar a lista para cima deixou de fechar a seleção (fecha ao tocar fora ou com Esc). Conferido em navegador de teste com 12 cartões; não verificado em aparelho.
+
 - Ícones: bancos BV e BMG (logotipos do pacote logos-bancos-br, MIT) e ícones de serviços nas contas a pagar e nas recorrências, pelo nome do credor ou da despesa (empresa): Netflix, Spotify, YouTube, HBO Max, Apple TV/Music, Paramount+, Crunchyroll, Deezer, Tidal, Google, Apple, iCloud, Dropbox, GitHub, Notion, Claude, WhatsApp, Telegram, PlayStation, Steam, Uber, iFood, Vivo e outros (marcas do simple-icons, CC0) e Microsoft/Xbox desenhado no app; Disney+, Prime Video, Amazon, Globoplay, Claro, TIM, Oi e I_mais usam etiqueta com iniciais por não haver marca vetorial livre; correspondência só por palavras inteiras. Código: `utils/serviceLogoRegistry.ts`, `components/wallet/ServiceLogo.tsx`, `assets/serviceLogoAssets.ts`, `assets/bankLogoAssetsC.ts`.
 
 - Reajuste: verifica o saldo no servidor antes de registrar a diferença, reutiliza o identificador de uma solicitação sem confirmação durante a sessão da tela e consulta a operação após falha ou timeout. Após confirmação, atualiza em segundo plano sem prender o modal.

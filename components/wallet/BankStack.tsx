@@ -107,7 +107,6 @@ export const CardPickerStack: React.FC<{
   onClose: () => void;
 }> = ({ cards, selectedId, identity, availabilityFor, onPick, onClose }) => {
   const [entered, setEntered] = useState(false);
-  const startY = useRef<number | null>(null);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setEntered(true));
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
@@ -117,11 +116,9 @@ export const CardPickerStack: React.FC<{
   const CARD_HEIGHT = 168;
   const STRIP = 84;
   return <div role="listbox" aria-label="Cartões"
-    className="fixed inset-0 z-[300] overflow-y-auto bg-black/90 backdrop-blur-md"
-    onClick={onClose}
-    onPointerDown={event => { startY.current = event.clientY; }}
-    onPointerUp={event => { if (startY.current !== null && startY.current - event.clientY > 90) onClose(); startY.current = null; }}>
-    <div className="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center px-6 py-10" onClick={event => event.stopPropagation()}>
+    className="fixed inset-0 z-[2500] overflow-y-auto overscroll-contain bg-black/90 backdrop-blur-md touch-pan-y"
+    onClick={onClose}>
+    <div className="mx-auto flex min-h-full w-full max-w-sm flex-col px-6 pb-10 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1rem))]"><div className="my-auto" onClick={event => event.stopPropagation()}>
       <div className="relative" style={{ height: STRIP * (cards.length - 1) + CARD_HEIGHT }}>
         {cards.map((card, position) => {
           const cardIdentity = identity(card);
@@ -155,7 +152,7 @@ export const CardPickerStack: React.FC<{
           </button>;
         })}
       </div>
-    </div>
+    </div></div>
   </div>;
 };
 

@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Pilha de cartões rola e aparece por cima',
+    summary: 'A seleção rápida de cartões deixou de ficar atrás do cabeçalho e agora rola.',
+    items: [
+      { kind: 'CORRECAO', text: 'A seleção rápida de cartões passou a aparecer acima do cabeçalho e permite rolar até o último cartão.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
     title: 'Ícones de BV, BMG e serviços',
     summary: 'Bancos BV e BMG e serviços como Netflix e Microsoft ganharam ícone.',
     items: [

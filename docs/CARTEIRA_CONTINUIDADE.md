@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
+- 01/12: Seleção vertical de cartões: a pilha passou a ficar acima do cabeçalho (z-[2500]) e a rolar até o topo (container com `my-auto` no lugar de `justify-center`, que cortava o início da lista); arrastar a lista para cima deixou de fechar a seleção (fecha ao tocar fora ou com Esc). Conferido em navegador de teste com 12 cartões; não verificado em aparelho.
+
 - 01/12: Ícones: bancos BV e BMG (logotipos do pacote logos-bancos-br, MIT) e ícones de serviços nas contas a pagar e nas recorrências, pelo nome do credor ou da despesa (empresa): Netflix, Spotify, YouTube, HBO Max, Apple TV/Music, Paramount+, Crunchyroll, Deezer, Tidal, Google, Apple, iCloud, Dropbox, GitHub, Notion, Claude, WhatsApp, Telegram, PlayStation, Steam, Uber, iFood, Vivo e outros (marcas do simple-icons, CC0) e Microsoft/Xbox desenhado no app; Disney+, Prime Video, Amazon, Globoplay, Claro, TIM, Oi e I_mais usam etiqueta com iniciais por não haver marca vetorial livre; correspondência só por palavras inteiras. Código: `utils/serviceLogoRegistry.ts`, `components/wallet/ServiceLogo.tsx`, `assets/serviceLogoAssets.ts`, `assets/bankLogoAssetsC.ts`.
 
 - Ajuste de saldo: leitura autenticada antes da RPC, reutilização de request_id enquanto a solicitação permanecer na tela, confirmação por consulta após falha/timeout; a gravação confirmada não espera refresh global. Atualiza a tela com saldo lido do servidor e notifica a Carteira.

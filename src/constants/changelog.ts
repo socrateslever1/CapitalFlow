@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones de BV, BMG e serviços',
+    summary: 'Bancos BV e BMG e serviços como Netflix e Microsoft ganharam ícone.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Os bancos BV e BMG agora têm logotipo.' },
+      { kind: 'NOVIDADE', text: 'Contas a pagar e recorrências mostram o ícone do serviço (Netflix, Spotify, Microsoft e outros) pelo nome do credor.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, commit: 'a8bca6a9', date: '30/11/2026',
     title: 'Sincronização dos saldos da Carteira',
     summary: 'Melhorias na confirmação de reajustes e na atualização dos dados da Carteira.',

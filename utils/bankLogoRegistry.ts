@@ -1,5 +1,6 @@
 import { bankLogoAssetsA } from '../assets/bankLogoAssetsA';
 import { bankLogoAssetsB } from '../assets/bankLogoAssetsB';
+import { bankLogoAssetsC } from '../assets/bankLogoAssetsC';
 import { bankLogoBounds } from '../assets/bankLogoBounds';
 
 /**
@@ -212,9 +213,30 @@ export const BANK_CATALOG: BankBrand[] = [
       "banco da amazonia",
       "basA"
     ]
+  },
+  {
+    "id": "bv",
+    "name": "Banco BV",
+    "ispb": "59588111",
+    "aliases": [
+      "bv",
+      "banco bv",
+      "banco votorantim",
+      "votorantim",
+      "bv financeira"
+    ]
+  },
+  {
+    "id": "bmg",
+    "name": "Banco BMG",
+    "ispb": "61186680",
+    "aliases": [
+      "bmg",
+      "banco bmg"
+    ]
   }
 ];
-const svgs: Record<string,string> = { ...bankLogoAssetsA, ...bankLogoAssetsB };
+const svgs: Record<string,string> = { ...bankLogoAssetsA, ...bankLogoAssetsB, ...bankLogoAssetsC };
 const cache = new Map<string,string>();
 export function normalizeBankName(value: string | null | undefined): string {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')

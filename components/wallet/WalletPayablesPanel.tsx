@@ -1,7 +1,8 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
 import React,{useEffect,useMemo,useState,useRef} from 'react';
 import { createPortal } from 'react-dom';
-import {Building2,CheckCircle2,FileUp,HandCoins,Plus,UserRound,X} from 'lucide-react';
+import {CheckCircle2,FileUp,HandCoins,Plus,X} from 'lucide-react';
+import {CreditorLogo} from './ServiceLogo';
 import {PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable} from '../../services/personalWallet.service';
 import {formatMoney} from '../../utils/formatters';
 import {generateUUID} from '../../utils/generators';
@@ -118,7 +119,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   </p>:<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
    const status=derivePayableStatus(p);return <article key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
     <div className="flex items-start justify-between gap-2">
-     <div className="flex min-w-0 items-center gap-2">{p.creditor_type==='COMPANY'?<Building2 size={18} className="shrink-0 text-slate-300"/>:<UserRound size={18} className="shrink-0 text-slate-300"/>}<div className="min-w-0"><strong className="block truncate text-sm text-white">{p.creditor_name}</strong><span className="block truncate text-xs text-slate-400">{p.description}</span></div></div>
+     <div className="flex min-w-0 items-center gap-2"><CreditorLogo name={p.creditor_name} description={p.description} type={p.creditor_type}/><div className="min-w-0"><strong className="block truncate text-sm text-white">{p.creditor_name}</strong><span className="block truncate text-xs text-slate-400">{p.description}</span></div></div>
      <span className={'text-[10px] font-bold '+badge[status]}>{labels[status]}</span>
     </div>
     <div className="mt-3 flex items-end justify-between gap-2"><div>

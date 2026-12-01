@@ -5,6 +5,8 @@
 
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
+- 01/12: Ícones: bancos BV e BMG (logotipos do pacote logos-bancos-br, MIT) e ícones de serviços nas contas a pagar e nas recorrências, pelo nome do credor ou da despesa (empresa): Netflix, Spotify, YouTube, HBO Max, Apple TV/Music, Paramount+, Crunchyroll, Deezer, Tidal, Google, Apple, iCloud, Dropbox, GitHub, Notion, Claude, WhatsApp, Telegram, PlayStation, Steam, Uber, iFood, Vivo e outros (marcas do simple-icons, CC0) e Microsoft/Xbox desenhado no app; Disney+, Prime Video, Amazon, Globoplay, Claro, TIM, Oi e I_mais usam etiqueta com iniciais por não haver marca vetorial livre; correspondência só por palavras inteiras. Código: `utils/serviceLogoRegistry.ts`, `components/wallet/ServiceLogo.tsx`, `assets/serviceLogoAssets.ts`, `assets/bankLogoAssetsC.ts`.
+
 - Ajuste de saldo: leitura autenticada antes da RPC, reutilização de request_id enquanto a solicitação permanecer na tela, confirmação por consulta após falha/timeout; a gravação confirmada não espera refresh global. Atualiza a tela com saldo lido do servidor e notifica a Carteira.
 - Sincronização global preserva o perfil já carregado se falhar temporariamente a conexão; erros de autenticação explícitos permanecem no tratamento de erro.
 - Cache em memória descarta respostas substituídas; persistência no IndexedDB usa transação única e verifica geração. Pré-carregamento coalescido; telas ignoram respostas fora de ordem. Atualizações forçadas online não usam cópia offline como sucesso silencioso.

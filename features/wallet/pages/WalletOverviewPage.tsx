@@ -263,7 +263,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     </section>;
   }
 
-  const { accounts, cards, balance, currentBalance, credit, upcoming, accountProjections, relation, monthItems } = overview;
+  const { accounts, cards, accountBalance, balance, currentBalance, credit, upcoming, accountProjections, relation, monthItems } = overview;
   const deficit = Boolean(balance && balance.projectedBalance < 0);
   const monthTitle = walletMonthLabel(selectedMonth);
   const horizonEnd = relation === 'FUTURE' && balance ? selectedMonth : null;
@@ -308,7 +308,29 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       dueSoonCount={overview.dueSoonCount}
       pendingIncome={currentBalance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
 
-    <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+    <div className="grid min-w-0 gap-2.5 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
+      <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+      <section aria-label="Saldo atual e previsto" className="min-w-0 rounded-xl border border-emerald-500/20 bg-slate-900/90 p-2.5 sm:p-3">
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+              <AppIcon name="bank" size={14} className="text-emerald-300" /> Saldo atual (hoje)
+            </dt>
+            <dd className="mt-0.5 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg">
+              <PrivateMoney value={money(accountBalance)} />
+            </dd>
+          </div>
+          <div className="min-w-0 border-l border-slate-800 pl-3">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+              <TrendingUp size={14} className="text-sky-300" /> Previsto (30 dias)
+            </dt>
+            <dd className={`mt-0.5 break-words text-base font-bold tabular-nums sm:text-lg ${privacyHidden ? 'text-slate-300' : currentBalance.projectedBalance < 0 ? 'text-rose-300' : 'text-sky-300'}`}>
+              <PrivateMoney value={money(currentBalance.projectedBalance)} />
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
 
     {/* 1. SEÇÃO BALANÇO DO MÊS */}
     <article className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">

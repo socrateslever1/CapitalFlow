@@ -519,7 +519,8 @@ export const useAppNotifications = ({
             notificationService.notify(
               'Pagamento aguardando conferência',
               message,
-              onClick
+              onClick,
+              `/contrato/${encodeURIComponent(payload.new.loan_id)}?tab=extrato&highlight=${encodeURIComponent(payload.new.id)}`
             );
             addNotificationRef.current({
                 title: 'Pagamento aguardando conferência',
@@ -553,7 +554,7 @@ export const useAppNotifications = ({
           const message = payload.new.category === 'PAYMENT_PROOF'
             ? 'Cliente enviou um comprovante pelo portal. Revise antes de dar baixa.'
             : 'Cliente enviou um arquivo pelo portal. Revise no contrato.';
-          notificationService.notify('Arquivo recebido pelo portal', message, onClick);
+          notificationService.notify('Arquivo recebido pelo portal', message, onClick, `/contrato/${encodeURIComponent(payload.new.loan_id)}?tab=arquivos&highlight=${encodeURIComponent(payload.new.id)}`);
           addNotificationRef.current({
               title: 'Arquivo recebido pelo portal',
               message,
@@ -581,7 +582,7 @@ export const useAppNotifications = ({
               setSelectedLoanIdRef.current(payload.new.loan_id);
           };
           const message = 'Cliente enviou uma mensagem pelo portal. Abra o atendimento para responder.';
-          notificationService.notify('Mensagem do cliente', message, onClick);
+          notificationService.notify('Mensagem do cliente', message, onClick, `/contrato/${encodeURIComponent(payload.new.loan_id)}?tab=atendimento&highlight=${encodeURIComponent(payload.new.id)}`);
           addNotificationRef.current({
               title: 'Mensagem do cliente',
               message,
@@ -645,7 +646,8 @@ export const useAppNotifications = ({
             notificationService.notify(
               milestone.title,
               message,
-              onClick
+              onClick,
+              `/contrato/${encodeURIComponent(loan.id)}?tab=parcelas&highlight=${encodeURIComponent(inst.id)}`
             );
             addNotification({
                 title: milestone.title,
@@ -716,7 +718,8 @@ export const useAppNotifications = ({
           notificationService.notify(
             'Ação jurídica pendente',
             message,
-            onClick
+            onClick,
+            `/contrato/${encodeURIComponent(loan.id)}?tab=juridico`
           );
           addNotification({
               title: 'Ação jurídica pendente',

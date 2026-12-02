@@ -8,8 +8,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cada push de produção conserva seu resultado: o APK exige o SHA exato.
+  group: quality-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -47,7 +48,7 @@ jobs:
         run: node --test tests/architecture/wallet-issuer-invoice-atomic.test.mjs
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
-      - run: npm run test:quality
+      # A suíte completa permanece obrigatória no job wallet-functional-regression.
 
   wallet-functional-regression:
     runs-on: ubuntu-latest

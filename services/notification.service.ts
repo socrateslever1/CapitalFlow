@@ -63,7 +63,7 @@ export const notificationService = {
             title,
             body,
             channelId: NATIVE_CHANNEL_ID,
-            extra: { source: NATIVE_CHANNEL_ID, url },
+            extra: { source: 'capitalflow-acao', url },
             schedule: { at: new Date(Date.now() + 250) },
           }],
         });

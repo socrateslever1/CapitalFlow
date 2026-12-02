@@ -187,10 +187,10 @@ export const App: React.FC = () => {
     if (isWalletPath && activeTab !== 'MY_WALLET') {
       processedPathRef.current = location.pathname;
       setActiveTab('MY_WALLET');
-    } else if (contractIdFromUrl && activeTab !== 'CONTRACT_DETAILS') {
+    } else if (contractIdFromUrl) {
       processedPathRef.current = location.pathname;
       ui.setSelectedLoanId(contractIdFromUrl);
-      handleSetActiveTab('CONTRACT_DETAILS');
+      if (activeTab !== 'CONTRACT_DETAILS') handleSetActiveTab('CONTRACT_DETAILS');
     } else if (legalIdFromUrl) {
       processedPathRef.current = location.pathname;
       ui.setSelectedLoanId(legalIdFromUrl);

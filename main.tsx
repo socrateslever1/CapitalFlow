@@ -12,6 +12,30 @@ import { hasIncomingWalletFile } from './features/wallet/walletFileInboxBridge';
 import { platformAdminService } from './services/platformAdmin.service';
 
 /** Opening a Gmail attachment starts the relevant wallet route, including cold launch. */
+// Capacitor delivers retained notification actions on cold start as well as resume.
+const NativeReminderRouter: React.FC = () => {
+  const navigate = useNavigate();
+  React.useEffect(() => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android' || !Capacitor.isPluginAvailable('LocalNotifications')) return;
+    let active = true;
+    let handle: { remove: () => Promise<void> } | undefined;
+    void import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
+      if (!active) return;
+      const subscription = await LocalNotifications.addListener('localNotificationActionPerformed', event => {
+        if (!active) return;
+        const extra = event.notification.extra as { source?: string; url?: unknown } | undefined;
+        if (extra?.source !== 'capitalflow-vencimentos' || typeof extra.url !== 'string') return;
+        if (!/^\/(?:carteira\/(?:dividas|cartoes)|contrato\/[a-f0-9-]+)(?:\?[^#]*)?$/i.test(extra.url)) return;
+        navigate(extra.url);
+      });
+      if (active) handle = subscription;
+      else void subscription.remove();
+    }).catch(() => undefined);
+    return () => { active = false; void handle?.remove(); };
+  }, [navigate]);
+  return null;
+};
+
 const NativeWalletImportRouter: React.FC = () => {
   const navigate = useNavigate();
   React.useEffect(() => {
@@ -103,6 +127,7 @@ if (isDevCacheResetting) {
         <BrowserRouter>
           <PlatformAdminMfaGate>
             <NativeWalletImportRouter />
+            <NativeReminderRouter />
             <App />
           </PlatformAdminMfaGate>
         </BrowserRouter>

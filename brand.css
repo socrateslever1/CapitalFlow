@@ -68,7 +68,7 @@
   position: relative;
   display: grid;
   width: min(100%, 390px);
-  height: 168px;
+  height: 184px;
   place-items: center;
   overflow: hidden;
   isolation: isolate;
@@ -145,8 +145,8 @@
 .cf-launch-logo-shell {
   position: absolute;
   z-index: 5;
-  width: 148px;
-  height: 148px;
+  width: min(100%, 176px);
+  height: 176px;
   display: grid;
   place-items: center;
   opacity: 0;

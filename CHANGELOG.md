@@ -1,5 +1,11 @@
 # Changelog
 
+## 02/12/2026 — Reconstrução da marca e abertura Android
+
+- Símbolo CF desenhado em grade vetorial própria; variantes claras, monocromáticas, ícone, loader e splash com área segura. PNGs PWA opacos substituídos. O gerador Android instala recursos de abertura e launcher a cada densidade, mantendo o mesmo pacote e certificado.
+- A abertura mostra o identificador real do commit de build, em vez da data fixa de 19/11. Ajustado teste de rótulo do saldo rápido à mudança anteriormente aprovada para Crédito disponível; os demais asserts e gates continuam obrigatórios.
+- Evidência anterior: Quality Gates 46865772353 falhou em wallet-payable-split.test.ts (505/506 nessa suíte); Android 46865772350 bloqueado pelo gate; release 100759 do commit 50bb71ed. A nova release depende de CI e assinatura. Sem mudanças financeiras. Revisão independente e suíte integral local não disponíveis; rollback por reversão deste commit.
+
 ## 02/12/2026 — Abrir o compromisso a partir da notificação
 
 - Avisos Android agendados incluem o destino específico da conta a pagar, cartão/ciclo ou contrato individual; alertas imediatos de parcelas, pagamentos, arquivos e mensagens incluem a rota do contrato. O manipulador nativo registra a ação independentemente da navegação e do MFA, sem contornar o controle de acesso.

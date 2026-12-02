@@ -38,3 +38,24 @@ test('launch surface is opaque and clips all animation within its own viewport',
   assert.doesNotMatch(screen, /cf-launch-logo-shine/);
   assert.match(read('public/service-worker.js'), /capitalflow-v\d+-full-app-precache/);
 });
+
+test('native splash has its own safe canvas, launcher density and launch theme', () => {
+  const splash = read('public/brand/capitalflow-splash.svg');
+  const mark = read('public/brand/capitalflow-mark-dark.svg');
+  const paths = value => [...value.matchAll(/<path[^>]+>/g)].map(([path]) => path);
+  assert.deepEqual(paths(splash), paths(mark));
+  assert.match(splash, /scale\(\.78\)/);
+  assert.doesNotMatch(splash, /<(?:image|rect|clipPath|mask)\b/);
+  const generator = read('scripts/android/install_launcher_icon.py');
+  assert.match(generator, /cf_splash_mark\.png/);
+  assert.match(generator, /windowSplashScreenAnimatedIcon/);
+  assert.match(generator, /if configured == 0/);
+  for (const size of [192, 512]) {
+    const bytes = readFileSync('public/icon-' + size + '.png');
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(bytes.readUInt32BE(16), size);
+    assert.equal(bytes.readUInt32BE(20), size);
+    assert.equal(bytes[25], 2, 'PWA maskable icon must have an opaque RGB background');
+  }
+  assert.match(read('components/ui/LoadingScreen.tsx'), /__CAPITALFLOW_BUILD_ID__/);
+});

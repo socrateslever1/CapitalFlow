@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, LogOut, Lightbulb } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { SYSTEM_VERSION } from '../../src/constants/version';
+declare const __CAPITALFLOW_BUILD_ID__: string;
+const buildCommit = typeof __CAPITALFLOW_BUILD_ID__ === 'string' ? __CAPITALFLOW_BUILD_ID__.split('-')[0].slice(0, 12) : 'local';
 import '../../brand.css';
 
 const TIPS = [
@@ -60,7 +61,6 @@ export const LoadingScreen: React.FC = () => {
                 className="cf-launch-logo"
                 draggable={false}
               />
-              
             </div>
           </div>
         </div>
@@ -97,7 +97,7 @@ export const LoadingScreen: React.FC = () => {
         <ShieldCheck size={16} className="text-[#22A06B]" />
         <p className="text-[8px] font-black uppercase tracking-[0.24em] text-slate-600">Ambiente criptografado</p>
         <p className="font-mono text-[7px] font-bold text-slate-700">
-          REV {SYSTEM_VERSION.version} • BUILD {SYSTEM_VERSION.build}
+          BUILD {buildCommit}
         </p>
       </footer>
     </div>

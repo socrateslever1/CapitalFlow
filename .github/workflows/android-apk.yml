@@ -203,6 +203,8 @@ jobs:
           test -s android/app/src/main/res/mipmap-anydpi-v26/cf_launcher.xml
           test -s android/app/src/main/res/drawable-xxxhdpi/cf_launcher_foreground.png
           test -s android/app/src/main/res/drawable-xxxhdpi/cf_launcher_monochrome.png
+          test -s android/app/src/main/res/drawable-xxxhdpi/cf_splash_mark.png
+          grep -q '@drawable/cf_splash_mark' android/app/src/main/res/values/styles.xml
           "$RUNNER_TEMP/capitalflow-icon-venv/bin/python" - <<'PY'
           from PIL import Image
           from pathlib import Path

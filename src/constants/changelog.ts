@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Nova apresentação da marca CapitalFlow',
+    summary: 'Marca redesenhada, ícones e tela de abertura consistentes no navegador e no Android.',
+    items: [
+      { kind: 'CORRECAO', text: 'A abertura nativa utiliza uma versão própria do símbolo, centralizada na área segura.' },
+      { kind: 'MELHORIA', text: 'Os ícones do aplicativo e a abertura utilizam a mesma identidade e mostram o build instalado.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, commit: 'de4ff6f2', date: '02/12/2026',
     title: 'Notificações que abrem o compromisso certo',
     summary: 'Os novos avisos apontam para a conta, fatura ou contrato que motivou o alerta.',

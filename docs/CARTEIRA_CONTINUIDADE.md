@@ -3,6 +3,12 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 02/12/2026 — Marca e recuperação da compilação Android
+
+- Refeito monograma em grade 512, sem recorte. SVG independente de splash, PNGs PWA e variantes claro/mono/loader. Script Android gera ícone de splash por densidade e configura apenas tema de lançamento; mantém assinatura, pacote e versionCode do pipeline existente. O footer usa o identificador de build do Vite.
+- Logs confirmados: Quality Gates run 46865772353/job 143406622581, falha única na suíte de 506 testes por rótulo antigo Cartões disponíveis em wallet-payable-split.test.ts; alteração aprovada anteriormente para Crédito disponível consta em changelog. Corrigida expectativa sem remover as outras asserções. Run Android 46865772350 bloqueada pelo gate; release assinada 100759/50bb71ed. Nova execução depende de CI. Não houve alteração de dados, segurança ou regras financeiras.
+- Revisão independente e execução integral local indisponíveis (DNS do GitHub); confirmação de nova release e teste físico pendentes. Rollback: reverter este commit.
+
 ## 02/12/2026 — Destino de notificações Android e Web Push
 
 - Causa: agenda Android enviava somente source no extra, sem listener de clique; alertas imediatos descartavam callback no fallback nativo/SW. Edge Function de faturas usava rota genérica. Corrigidos payloads, listener, URL do SW, seleção de mês e destaque de compromisso. A função wallet-invoice-reminders v3 foi publicada e relida: ACTIVE, verify_jwt=true, destino inclui card. Sem alterar schema ou registros financeiros.

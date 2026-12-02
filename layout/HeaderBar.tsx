@@ -155,7 +155,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                   onRemove?.(notif.id);
                 }}
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/5 bg-slate-950/70 transition-colors hover:border-rose-500/30 hover:bg-rose-500/15"
-                aria-label="Remover notificacao"
+                aria-label="Marcar notificação como lida" title="Marcar como lida"
               >
                 <AppIcon name="trash" size={15} />
               </button>
@@ -530,7 +530,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
       <div className="shrink-0 border-t border-white/5 bg-slate-900/72 px-4 py-2.5">
         <p className="text-[9px] text-slate-500 font-black uppercase tracking-[0.18em] text-center">
-          Deslize para a esquerda para remover
+          Deslize para a esquerda para marcar como lida
         </p>
       </div>
     </motion.div>

@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Menos notificações repetidas',
+    summary: 'Avisos lidos deixam de reaparecer no sino durante o mesmo evento.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao abrir ou dispensar um aviso, a leitura é registrada e duplicatas são descartadas.' },
+      { kind: 'MELHORIA', text: 'Novos vencimentos e marcos de atraso continuam gerando alertas próprios.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
     title: 'Nova apresentação da marca CapitalFlow',
     summary: 'Marca redesenhada, ícones e tela de abertura consistentes no navegador e no Android.',
     items: [

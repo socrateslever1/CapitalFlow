@@ -23,3 +23,24 @@ export function isCurrentInvoiceNotification(item: NotificationIdentity, today: 
   if (item.metadata?.kind === 'CLOSE') return days > 0;
   return item.metadata?.kind === 'DUE';
 }
+
+
+// A dated billing/invoice event has a finite life; keep its receipt beyond
+// the entire validity window. Other recurring item types retain the old 48h rule.
+export const NOTIFICATION_READ_HISTORY_MS = 7 * 24 * 60 * 60 * 1000;
+const LEGACY_READ_MS = 48 * 60 * 60 * 1000;
+type ReadIdentity = NotificationIdentity & { id?: string | null; dbId?: string | null };
+export function notificationReadKey(item: ReadIdentity): string | null {
+  return notificationEventKey(item) || (item.id ? 'id:' + item.id : item.dbId ? 'id:' + item.dbId : null);
+}
+function retention(key: string): number {
+  return key.startsWith('billing:') || key.startsWith('wallet:') || key.startsWith('id:') ? NOTIFICATION_READ_HISTORY_MS : LEGACY_READ_MS;
+}
+export function isNotificationRead(receipts: Record<string, number>, item: ReadIdentity, now = Date.now()): boolean {
+  const keys = [notificationReadKey(item), item.dbId ? 'id:' + item.dbId : null];
+  return keys.some(key => key !== null && Number.isFinite(receipts[key]) && receipts[key] <= now && now - receipts[key] < retention(key));
+}
+export function pruneNotificationReads(value: unknown, now = Date.now()): Record<string, number> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([key, at]) => typeof at === 'number' && Number.isFinite(at) && at <= now && now - at < retention(key)));
+}

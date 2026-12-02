@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 02/12/2026 — Persistência indevida de notificações lidas
+
+- Diagnóstico: fila sem checagem de leitura, hidratação concorrente de lidas/não lidas e persistência do ID após o clique. RPC de fatura pode recriar evento sem linha não lida. Recibo por perfil e chave do evento, gravação síncrona local e atualização exata do read_at; carrega recibos antes da varredura. Fatura/marco datado: retenção de 7 dias; demais tipos mantêm 48h. Outros marcos/ciclos seguem independentes. Nada de marcar todos apenas ao abrir o sino.
+- Testes em notification-lifecycle.test.ts. Sem migration, sem alterações financeiras. O servidor ainda pode recriar linha, cliente reconhece e confirma leitura; não há garantia de supressão de alertas nativos já agendados ou de duplicatas em cliente antigo. Suíte completa local/revisão independente não realizadas; verificar CI e APK. Rollback: reverter commit.
+
 ## 02/12/2026 — Marca e recuperação da compilação Android
 
 - Refeito monograma em grade 512, sem recorte. SVG independente de splash, PNGs PWA e variantes claro/mono/loader. Script Android gera ícone de splash por densidade e configura apenas tema de lançamento; mantém assinatura, pacote e versionCode do pipeline existente. O footer usa o identificador de build do Vite.

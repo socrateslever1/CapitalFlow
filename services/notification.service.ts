@@ -85,7 +85,7 @@ export const notificationService = {
           badge: '/icon-192.png',
           tag: `capitalflow-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           renotify: false,
-          requireInteraction: true,
+          requireInteraction: false,
           silent: true,
           vibrate: [],
           data: {

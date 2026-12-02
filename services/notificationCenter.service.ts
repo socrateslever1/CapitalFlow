@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { repairMojibake } from '../utils/textEncoding';
+import { notificationEventKey, isWalletInvoiceNotification } from '../utils/notificationLifecycle';
 
 export type NotificationTone = 'info' | 'warning' | 'error' | 'success';
 
@@ -101,7 +102,7 @@ export const notificationCenterService = {
         .not('read_at', 'is', null)
         .gte('read_at', sinceIso)
         .order('read_at', { ascending: false })
-        .limit(100);
+        .limit(500);
 
       if (error) {
         console.warn('[NotificationCenter] Falha ao listar notificacoes lidas recentes:', error.message);
@@ -172,6 +173,7 @@ export const notificationCenterService = {
       .from('notificacoes')
       .update({ read_at: new Date().toISOString() })
       .eq('id', notificationId)
+      .is('read_at', null)
       .select('profile_id')
       .maybeSingle();
 
@@ -181,6 +183,28 @@ export const notificationCenterService = {
     }
 
     invalidateProfileCache(data?.profile_id);
+  },
+
+  /** Acknowledge duplicates of this exact event, never a later billing milestone. */
+  async markEventAsRead(profileId: string, item: { item_type?: string; item_id?: string; metadata?: Record<string, unknown> | null }) {
+    if (!profileId || profileId === 'DEMO' || !notificationEventKey(item) || !item.item_type) return;
+    let query = supabase.from('notificacoes').update({ read_at: new Date().toISOString() })
+      .eq('profile_id', profileId).eq('item_type', item.item_type).is('read_at', null);
+    const m = item.metadata;
+    if (isWalletInvoiceNotification(item) && m?.card_id && m.kind && m.date) {
+      query = query.contains('metadata', { notification_rule: 'wallet_invoice_reminder', card_id: m.card_id, kind: m.kind, date: m.date });
+    } else if (item.item_type === 'parcela' && m?.notification_rule === 'billing_milestone' && m.installment_id && m.milestone && m.milestone_date) {
+      query = query.contains('metadata', { notification_rule: 'billing_milestone', installment_id: m.installment_id, milestone: m.milestone, milestone_date: m.milestone_date });
+    } else {
+      if (!item.item_id || !UUID_REGEX.test(item.item_id)) return;
+      query = query.eq('item_id', item.item_id);
+    }
+    const { error } = await query;
+    if (error) {
+      console.warn('[NotificationCenter] Falha ao confirmar leitura do evento:', error.message);
+      return;
+    }
+    invalidateProfileCache(profileId);
   },
 
   async markItemAsRead(profileId: string, itemType: string, itemId: string) {

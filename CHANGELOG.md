@@ -1,5 +1,10 @@
 # Changelog
 
+## 02/12/2026 — Avisos lidos não voltam ao sino
+
+- Leitura por evento e perfil; remove duplicatas na fila, protege confirmação tardia, hidrata leituras antes de novos alertas e reconhece eventos lidos em outro dispositivo. Avisos de fatura recriados pelo servidor são ocultados e marcados como lidos sem suprimir outro ciclo ou marco de cobrança. Notificações web deixam de exigir interação permanente. Não altera vencimentos, parcelas, saldos ou regras de cobrança.
+- Testes unitários de identidade, validade e confirmação tardia adicionados. Não foi executada a suíte completa local nem revisão independente. Rollback: reverter o commit. A função de sincronização no banco continua podendo criar linhas duplicadas; esta correção age no cliente e no registro de leitura, sem migration.
+
 ## 02/12/2026 — Reconstrução da marca e abertura Android
 
 - Símbolo CF desenhado em grade vetorial própria; variantes claras, monocromáticas, ícone, loader e splash com área segura. PNGs PWA opacos substituídos. O gerador Android instala recursos de abertura e launcher a cada densidade, mantendo o mesmo pacote e certificado.

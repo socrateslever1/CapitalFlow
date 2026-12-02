@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'public/brand/capitalflow-app-icon.svg'
+GLYPH = ROOT / 'public/brand/capitalflow-mark-dark.svg'
 RES = ROOT / 'android/app/src/main/res'
 MANIFEST = ROOT / 'android/app/src/main/AndroidManifest.xml'
 NAVY = '#08295d'
@@ -22,13 +23,15 @@ def save_png(img: Image.Image, folder: Path, name: str):
     img.save(folder / name, format='PNG', optimize=True)
 
 def install():
-    if not SOURCE.is_file() or not MANIFEST.is_file():
+    if not SOURCE.is_file() or not GLYPH.is_file() or not MANIFEST.is_file():
         raise SystemExit('Official SVG or native AndroidManifest is missing')
     full_svg = SOURCE.read_text(encoding='utf-8')
     if full_svg.count('<rect') != 1 or full_svg.count('<path') != 3:
         raise SystemExit('Unexpected official icon geometry')
     # Adaptive launcher: the white-and-turquoise CF is independent of its background.
-    glyph_svg = re.sub(r'<rect\b[^>]*/>', '', full_svg, count=1)
+    glyph_svg = GLYPH.read_text(encoding='utf-8')
+    if '<rect' in glyph_svg or '<image' in glyph_svg or glyph_svg.count('<path') != 3:
+        raise SystemExit('Invalid independent brand symbol')
     for density, scale in DENSITIES.items():
         size = round(48 * scale)
         legacy = render(full_svg, size)

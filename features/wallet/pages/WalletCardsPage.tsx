@@ -107,7 +107,13 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
   const [clearInvoiceConfirm, setClearInvoiceConfirm] = useState<{ cardId: string; month: string; nickname: string } | null>(null);
   const [clearInvoiceError, setClearInvoiceError] = useState('');
   const clearInvoiceRequest = useRef({ signature: '', id: generateUUID() });
+  const notificationMonth = searchParams.get('mes');
   const [requestedStatementMonth, setStatementMonth] = useState<string | null>(null);
+  useEffect(() => {
+    if (notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth)) {
+      setStatementMonth(notificationMonth + '-01');
+    }
+  }, [notificationMonth, requestedCardId]);
   const [saving, setSaving] = useState(false);
   const [fetchedInvoiceFacts, setFetchedInvoiceFacts] = useState<{
     cardId: string;

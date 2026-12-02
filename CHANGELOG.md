@@ -1,5 +1,11 @@
 # Changelog
 
+## 02/12/2026 — Abrir o compromisso a partir da notificação
+
+- Avisos Android agendados incluem o destino específico da conta a pagar, cartão/ciclo ou contrato individual; alertas imediatos de parcelas, pagamentos, arquivos e mensagens incluem a rota do contrato. O manipulador nativo registra a ação independentemente da navegação e do MFA, sem contornar o controle de acesso.
+- Contas a pagar destacam o compromisso, inclusive fora do radar ou no histórico. Cartões selecionam o mês informado. Web Push navega para o destino mesmo quando o aplicativo ainda está inicializando; função `wallet-invoice-reminders` versão 3 aplicada no Supabase com JWT preservado.
+- Testes regressivos adicionados. Build, Quality Gates, APK e toque em aparelho físico ainda não verificados. Alertas antigos não recebem retroativamente o novo destino; lembretes agrupados sem item individual continuam genéricos. Nenhuma operação financeira alterada.
+
 ## 02/12/2026 — Correção da integração e publicação Android
 
 - Quality Gates na main não cancela mais verificações de commits anteriores; a publicação continua exigindo aprovação do SHA exato. A suíte completa permanece obrigatória no job de regressão, sem execução duplicada no job de auditoria.

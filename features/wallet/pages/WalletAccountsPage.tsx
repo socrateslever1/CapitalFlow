@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { History, Plus, Search } from 'lucide-react';
+import { History, Plus, Search, TrendingUp, WalletCards } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { UserProfile } from '../../../types';
 import { AccountCardStack } from '../../../components/wallet/AccountCardStack';
@@ -12,7 +12,7 @@ import { formatMoney } from '../../../utils/formatters';
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { createFinancialSearchMatcher } from '../utils/financialSearch';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, walletMonthLabel } from '../domain/walletMonthView';
+import { buildWalletInvoiceCommitments, buildWalletMonthProjection, walletMonthLabel } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 
@@ -112,6 +112,7 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
     })),[generalStatement,statementSearchMatches]);
 
   const visibleStatement = showAllStatement ? filteredStatement : filteredStatement.slice(0, 20);
+  const splitStatementLayout = data ? data.accounts.length > 0 && generalStatement.length > 0 : false;
 
     return <WalletPageFrame error={error} loading={loading}>
         {data && (selected ? <AccountDetailsPage account={selected} accounts={data.accounts} cards={data.cards} capitalSources={data.capitalSources}
@@ -122,32 +123,32 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
             canTransferCapital={canTransferCapital} profileId={activeUser?.profile_id || activeUser?.id}
             onCreateAccount={() => startCreate('CHECKING')} /> : <>
             <div className="min-w-0 space-y-2.5">
-                {data.accounts.length > 0 && <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />}
-                {data.accounts.length > 0 && projection && <section aria-label="Saldo atual e previsto" className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+                {data.accounts.length > 0 && <div className="grid min-w-0 gap-2.5 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
+                    <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+                    {projection && <section aria-label="Saldo atual e previsto" className="min-w-0 rounded-xl border border-emerald-500/20 bg-slate-900/90 p-2.5 sm:p-3">
                     <dl className="grid grid-cols-2 gap-3">
                         <div className="min-w-0">
-                            <dt className="text-xs font-medium text-slate-300">Saldo atual (hoje)</dt>
-                            <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg">
+                            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300"><WalletCards size={13} className="text-emerald-300" /> Saldo atual (hoje)</dt>
+                            <dd className="mt-0.5 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg">
                                 <PrivateMoney value={formatMoney(data.accounts.reduce((sum, account) => sum + Number(account.balance || 0), 0))} />
                             </dd>
                         </div>
                         <div className="min-w-0 border-l border-slate-800 pl-3">
-                            <dt className="text-xs font-medium text-slate-300">{projection.balance ? forecastLabel : 'Previsto'}</dt>
-                            <dd className={`mt-1 break-words text-base font-bold tabular-nums sm:text-lg ${!projection.balance ? 'text-slate-400' : privacyHidden ? 'text-slate-300' : projection.balance.projectedBalance < 0 ? 'text-rose-300' : 'text-sky-300'}`}>
+                            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300"><TrendingUp size={13} className="text-sky-300" /> {projection.balance ? forecastLabel : 'Previsto'}</dt>
+                            <dd className={`mt-0.5 break-words text-base font-bold tabular-nums sm:text-lg ${!projection.balance ? 'text-slate-400' : privacyHidden ? 'text-slate-300' : projection.balance.projectedBalance < 0 ? 'text-rose-300' : 'text-sky-300'}`}>
                                 {projection.balance ? <PrivateMoney value={formatMoney(projection.balance.projectedBalance)} /> : 'Mês encerrado'}
                             </dd>
                         </div>
                     </dl>
-                    <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                        O saldo atual é o dinheiro nas contas hoje. {describeWalletMonthHorizon(selectedMonth, today)}
-                        {projection.balance && projection.accountProjections.some(item => !item.accountId) ? ' Itens sem conta definida entram só no total.' : ''}
-                    </p>
-                </section>}
+                    </section>}
+                </div>}
+                <div className={splitStatementLayout ? 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]' : 'min-w-0 space-y-2.5'}>
                 <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
                     <AccountCardStack
                         accounts={data.accounts}
                         forecast={forecast}
                         showTotal={false}
+                        splitLayout={splitStatementLayout}
                         onOpen={account => openAccount(account.id)}
                     />
                     {!data.accounts.length && (
@@ -164,7 +165,7 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
                 </div>
 
                 {data.accounts.length > 0 && (
-                    <section aria-label="Extrato geral das contas" className="min-w-0 space-y-2.5 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+                    <section aria-label="Extrato geral das contas" className={`min-w-0 space-y-2.5 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4${splitStatementLayout ? ' lg:max-h-[34rem] lg:overflow-y-auto' : ''}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white">
                                 <History size={16} className="text-cyan-400" /> Extrato geral das contas
@@ -223,6 +224,7 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
                         )}
                     </section>
                 )}
+                </div>
             </div>
         </>)}
         {data && createModalType && (

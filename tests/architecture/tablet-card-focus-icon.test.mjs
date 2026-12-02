@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import ts from 'typescript';
 
 const dashboard = readFileSync('pages/DashboardPage.tsx', 'utf8');
+const indexCss = readFileSync('index.css', 'utf8');
 const focus = readFileSync('components/cards/hooks/useStableExpandedCardFocus.ts', 'utf8');
 const installment = readFileSync('components/cards/components/InstallmentCard.tsx', 'utf8');
 const actions = readFileSync('components/cards/components/installmentCard/InstallmentCardAction.tsx', 'utf8');
@@ -148,4 +149,10 @@ test('desktop sidebar indicators begin at the same grid row as contract cards', 
   assert.match(dashboard, /sm:grid-cols-2 lg:grid-cols-1 gap-3/);
   const parsed = ts.createSourceFile('DashboardPage.tsx', dashboard, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   assert.equal(parsed.parseDiagnostics.length, 0, 'Dashboard JSX must remain syntactically valid');
+});
+
+test('dashboard mobile switch stays hidden on tablet and desktop', () => {
+  assert.match(dashboard, /md:hidden cf-seg cf-dashboard-mobile-switch/);
+  assert.match(indexCss, /\.cf-dashboard-mobile-switch\s*\{\s*display:\s*flex;/);
+  assert.match(indexCss, /@media \(min-width: 48rem\)\s*\{\s*\.cf-dashboard-mobile-switch\s*\{\s*display:\s*none;/);
 });

@@ -1,15 +1,134 @@
 # Changelog
 
+## 01/12/2026 — Ícones do saldo ampliados
+
+**Correção visual.** Os ícones de banco e crédito foram ampliados no desktop para acompanhar melhor os valores, mantendo escala mais contida em telas menores.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Ícones e títulos do saldo alinhados
+
+**Melhoria.** O dock usa colunas simétricas, títulos com a mesma tipografia e ícones maiores com entrada animada ao trocar de tela.
+- Conta usa o ícone padrão `bank`; crédito usa o ícone padrão `wallet`.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Rótulo de crédito simplificado
+
+**Correção visual.** O dock agora exibe “Crédito disponível”, sem a observação técnica “banco/estimado”, com a mesma tipografia do saldo em contas e cor azul.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Rótulo de cartões mais legível
+
+**Correção visual.** O rótulo de cartões disponíveis ficou menor e ganhou contraste suficiente para leitura rápida sem competir com o saldo principal.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
 ## 01/12/2026 — Correções de execução, links públicos e auditoria do APK Android
 
-**Correção.** Endurecidos o comportamento do APK Android em produção, os links compartilhados/autenticação originados no aplicativo, o Web Push no WebView nativo e as dependências de produção auditadas pelo workflow de build.
+**Correção.** Endurecidos o comportamento do APK Android em produção, os links compartilhados/autenticação originados no aplicativo e as dependências de produção auditadas pelo workflow de build.
 - Atualizadas dependências de produção (`react-router`, `react-router-dom`, `ws`) via `npm audit fix`, zerando vulnerabilidades altas que bloqueavam o workflow `CapitalFlow Android APK`.
 - `utils/isDev.ts` e `features/auth/AuthScreen.tsx` deixam de tratar o WebView nativo Capacitor (`https://localhost`) como ambiente de desenvolvimento.
 - `components/wallet/WalletPixCharge.tsx` e `features/auth/useAuth.ts` (recuperação de senha no app nativo) usam `getPublicAppOrigin()` em vez de `window.location.origin`, evitando links externos apontando para `https://localhost`.
-- `services/pushSubscription.service.ts` desativa o registro de Web Push via Service Worker no APK nativo (evitando travamento em `navigator.serviceWorker.ready`) e protege `Notification` contra ausência no WebView.
-- Plugins nativos Android (`WalletQuickAccessPlugin.java`, `WalletFileInboxPlugin.java`, `CapitalFlowApkInstallerPlugin.java`) ganharam proteção contra `getActivity()`/`getIntent()` nulos.
+- `services/pushSubscription.service.ts` desativa o registro de Web Push via Service Worker no APK nativo (onde o Service Worker não é registrado e `navigator.serviceWorker.ready` ficaria pendente indefinidamente) e protege `Notification` contra ausência no WebView.
+- Plugins nativos Android (`WalletQuickAccessPlugin.java`, `WalletFileInboxPlugin.java`, `CapitalFlowApkInstallerPlugin.java`) ganharam proteção contra `getActivity()`/`getIntent()` nulos em transições de ciclo de vida.
 - Removido o arquivo vazio órfão `public/images/logo-icon.png` (0 bytes) que entrava no precache do APK.
 - Adicionado teste de arquitetura `tests/architecture/android-runtime-safety.test.mjs`, ligado ao script `test:android-workflow`.
+- Estado local, sem commit ou publicação de APK assinado nesta etapa.
+
+## 01/12/2026 — Tratamento visual pareado do saldo
+
+**Melhoria.** Contas e cartões disponíveis agora compartilham a mesma composição sucinta de ícone, rótulo, valor e acento animado, com cores distintas para cada natureza.
+- Contas usam ciano/verde; cartões usam violeta.
+- O peso visual das contas continua ligeiramente superior.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Dock de saldo simplificado
+
+**Correção visual.** Removidos o brilho excessivo do ícone e o chip pesado dos cartões; o saldo principal agora usa composição limpa e um acento animado discreto.
+- A disponibilidade de cartões continua secundária.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Pulso visual do saldo web
+
+**Melhoria.** O saldo principal ganhou um pulso luminoso discreto no ícone de banco, deixando o dock mais vivo sem competir com o valor.
+- A animação funciona em desktop largo, respeita redução de movimento e não altera o mobile.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Hierarquia visual do saldo
+
+**Melhoria.** O saldo das contas agora é o foco principal do dock; cartões disponíveis aparecem como informação secundária, com contraste e peso reduzidos.
+- Ícones padrão de banco e Carteira distinguem as duas informações.
+- Sem alteração nos valores ou consultas financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Cartão preferido visível na primeira posição
+
+**Correção.** A preferência do cartão agora altera a ordem visual da fileira: o cartão padrão aparece realmente primeiro e recebe o selo “Padrão”.
+- O cartão mais usado continua sendo o padrão quando não existe escolha salva.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Cartão padrão e controles mais claros
+
+**Melhoria.** A tela de Cartões permite escolher o cartão ativo e memoriza essa preferência por usuário; sem preferência, o cartão com maior uso atual é exibido primeiro.
+- O cartão aberto por link direto continua tendo prioridade.
+- Os controles web ficaram agrupados e “Pagar fatura” voltou ao destaque verde.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Simetria do resumo da Visão geral
+
+**Melhoria.** Os painéis de Contas e Cartões agora compartilham a mesma altura no desktop largo, com os links inferiores alinhados.
+- O mobile mantém a altura natural de cada painel.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Ícone padrão e destaque no saldo
+
+**Melhoria.** O resumo de saldo usa o ícone padrão da Carteira e um destaque visual sutil para facilitar sua identificação na navegação web.
+- Sem alteração nos valores, consultas ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Saldo também visível na Visão geral
+
+**Melhoria.** O resumo de saldo ocupa o espaço livre da navegação também na Visão geral em telas web largas; no mobile não é exibido nessa barra.
+- Sem alteração nos valores, consultas ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Saldo integrado à navegação da Carteira
+
+**Melhoria.** Em telas web largas, o saldo em contas e a disponibilidade de cartões ocupam o espaço livre à direita das abas da Carteira. Em telas menores, o resumo permanece abaixo da navegação.
+- A mudança é somente de composição visual; valores, consultas e regras financeiras permanecem iguais.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Resumo superior da Carteira mais compacto
+
+**Melhoria.** O seletor de mês e o resumo de saldo ficaram mais baixos e ganharam ícones e acentos visuais distintos para reduzir a aparência chapada da tela de Contas.
+- Os números e projeções não foram alterados.
+- Mobile mantém áreas de toque e empilhamento responsivo.
+- TypeScript e testes visuais/arquiteturais específicos passaram. Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Contas e extrato adaptáveis no desktop
+
+**Melhoria.** A tela de Contas mantém o estado vazio empilhado e, quando existem lançamentos, divide contas à esquerda e extrato à direita, sem alterar o mobile.
+- O topo organiza mês, saldo atual e previsão lado a lado em telas largas.
+- A grade de contas reduz para duas colunas quando compartilha espaço com o extrato.
+- TypeScript e testes de arquitetura da Carteira passaram. Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Resumo de contas mais limpo
+
+- Correção: removido o texto auxiliar abaixo de “Saldo atual” e “Previsto” na tela de Contas. Os valores e cálculos permanecem inalterados.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Abas do dashboard restritas ao celular
+
+- Correção: o seletor "Contratos / Balanço" fica visível apenas abaixo de 768px. Tablet e PC exibem simultaneamente a lista de contratos e o balanço lateral; o seletor compartilhado não consegue mais sobrescrever o breakpoint.
+- Teste de arquitetura cobre o componente e a regra CSS responsiva. Sem alteração de dados, regras financeiras ou versão do aplicativo.
+
+## 01/12/2026 — Marca atual na inicialização
+
+- Correção: abertura, login e estilos do cabeçalho usam o símbolo atual do ícone do aplicativo, sem fundo quadrado, preservando a animação.
+- Teste de arquitetura compara os traçados com o ícone oficial e verifica as referências compartilhadas. Validação da entrega registrada em `docs/CARTEIRA_CONTINUIDADE.md`. Sem mudança de versão ou publicação de APK.
+
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
 - Vistoria de ícones com dados reais (somente leitura): lista "Próximos compromissos" da visão geral passou a usar o ícone do serviço/credor (antes mostrava a inicial, ex.: I e M para I_mais e Microsoft); categorias "Movimentação interna de Capital", "Auditoria", "Outras receitas", "Despesas" e "Recebimento" ganharam ícone próprio; "UberRides" passa a ser reconhecido; ícones genéricos dos cabeçalhos de Nova despesa recorrente, Receita fixa, Novo compromisso, Nova conta a pagar, Novo cartão e Recebimento trocados pelos do app. Verificação: build, tsc, lint, test:quality/wallet/architecture/wallet-visual-next/financial/i18n/ui-copy e carga do app compilado em navegador de teste sem erros. Pendências conhecidas: diálogos nativos (confirm/alert) no formulário de contrato; restos do vínculo conta↔fonte (WalletCapitalLinks, aviso em QuickIncomeModal, selo em AccountDetailsPage); ícones genéricos em ModalGroups, convite de pagamento, LoanForm e checkout; descrições de compras de cartão sem ícone de serviço.

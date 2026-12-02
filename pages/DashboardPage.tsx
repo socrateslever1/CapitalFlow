@@ -176,7 +176,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="md:hidden cf-seg">
+      <div className="md:hidden cf-seg cf-dashboard-mobile-switch">
           <button onClick={() => setMobileDashboardTab('CONTRACTS')} type="button" data-active={mobileDashboardTab === 'CONTRACTS'} className="cf-seg-tab">
             <AppIcon name="contracts" size={20} muted={mobileDashboardTab !== 'CONTRACTS'} /> Contratos
           </button>

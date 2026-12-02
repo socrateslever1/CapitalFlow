@@ -704,6 +704,8 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="min-w-0 self-start rounded-xl border border-slate-800 bg-slate-900 p-2.5 sm:p-3.5 lg:col-span-12">
           <BankStack key={requestedCardId || 'all'} accounts={data.accounts} cards={displayedCards}
+            initialCardId={requestedCardId}
+            preferenceKey={activeUser?.id || null}
             bankAvailableReferences={data.cardInvoiceFacts}
             bankLimitStatusCardId={selected?.id || null}
             cardMovements={data || undefined}

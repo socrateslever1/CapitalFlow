@@ -13,7 +13,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-4">
-      <div className="md:hidden cf-seg">
+      <div className="md:hidden cf-seg cf-dashboard-mobile-switch">
           <button onClick={() => setMobileDashboardTab('CONTRACTS')} type="button" data-active={mobileDashboardTab === 'CONTRACTS'} className="cf-seg-tab">Contratos</button>
           <button onClick={() => setMobileDashboardTab('BALANCE')} type="button" data-active={mobileDashboardTab === 'BALANCE'} className="cf-seg-tab">Balanço</button>
       </div>

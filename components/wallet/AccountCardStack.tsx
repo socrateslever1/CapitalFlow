@@ -12,12 +12,14 @@ type Props = {
   compact?: boolean;
   showTotal?: boolean;
   headerActions?: React.ReactNode;
+  /** Reduz a grade para duas colunas quando a pilha divide espaço com o extrato. */
+  splitLayout?: boolean;
   /** Previsão por conta (somente leitura). Fica separada do saldo de hoje, com rótulo próprio. */
   forecast?: { label: string; byAccountId: Map<string, number> } | null;
 };
 
 /** Uma superfície consistente por instituição, sem simular cartões de crédito. */
-export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = false, showTotal = true, headerActions, forecast = null }) => {
+export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = false, showTotal = true, headerActions, forecast = null, splitLayout = false }) => {
   const privacyHidden = useFinancialPrivacy();
   const [showHint, setShowHint] = useState(false);
   const total = useMemo(() => accounts.reduce((sum, account) => sum + Number(account.balance || 0), 0), [accounts]);
@@ -52,7 +54,7 @@ export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = 
           Nenhuma conta cadastrada.
         </div>
       ) : (
-        <div className={compact ? 'divide-y divide-slate-800' : 'grid min-w-0 gap-2.5 sm:grid-cols-2 2xl:grid-cols-3'}>
+        <div className={compact ? 'divide-y divide-slate-800' : splitLayout ? 'grid min-w-0 gap-2.5 sm:grid-cols-2' : 'grid min-w-0 gap-2.5 sm:grid-cols-2 2xl:grid-cols-3'}>
           {sortedAccounts.map(account => {
             const isCash = account.account_type === 'CASH';
             const visual = getBankVisual(account.institution_key || account.bank_name || account.nickname);

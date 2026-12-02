@@ -3,12 +3,113 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
-## 01/12/2026 - Correções de runtime, links públicos, Web Push e auditoria do APK Android
+## 01/12/2026 - Ícones do saldo ampliados
 
-- Pedido: analisar o APK publicado (`versionCode 100757`, commit `6a9c32b0`), corrigir erros observados e o comportamento do APK com o restante do sistema, e commitar direto na `main`.
-- Correções: (1) `npm audit fix` em dependências de produção (`react-router`, `react-router-dom`, `ws`, 0 vulnerabilities); (2) `utils/isDev.ts` e `features/auth/AuthScreen.tsx` não tratam Capacitor nativo em `https://localhost` como dev; (3) `components/wallet/WalletPixCharge.tsx` e `features/auth/useAuth.ts` usam `getPublicAppOrigin()` para cobrança PIX e `reset-password` no nativo; (4) `services/pushSubscription.service.ts` desativa Web Push via SW no APK nativo e protege `Notification`; (5) null-safety em `WalletQuickAccessPlugin.java`, `WalletFileInboxPlugin.java` e `CapitalFlowApkInstallerPlugin.java`; (6) remoção de `public/images/logo-icon.png` (0 bytes); (7) teste `tests/architecture/android-runtime-safety.test.mjs` ligado ao `test:android-workflow`.
-- Evidências: `npm audit --omit=dev --audit-level=high` (0 vulnerabilities); `npx tsc --noEmit` (0 erros); `npm run test:android-workflow` (16/16); `npm run test:public-app-links` (3/3); `tests/wallet/card-vision-and-push.test.ts` (4/4); demais testes Android (46/46); `npm run test:wallet-visual-next` (76/76); `npm run build` aprovado. Revisão independente: parecer APROVADO.
-- Limitações: sem validação em celular Android físico (nenhum celular Android conectado via ADB). Rollback: `git revert` deste commit; sem impacto financeiro/banco/RPC.
+- Ícone `bank` passou para 25px e `wallet` para 23px, com escala adicional no desktop (`lg:scale-110`) e tamanho mais contido em telas menores. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Ícones e títulos do saldo alinhados
+
+- `WalletBalanceDock` usa grade de duas colunas, títulos iguais, ícone `bank` maior para contas e `wallet` maior para crédito. A entrada dos ícones é animada por rota e respeita `prefers-reduced-motion`. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Rótulo de crédito simplificado
+
+- `WalletBalanceDock` removeu “(banco/estimado)”, usa `Crédito disponível`, igualou a tipografia dos títulos e trocou o valor violeta por azul. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Rótulo de cartões mais legível
+
+- O rótulo `Cartões disponíveis` no `WalletBalanceDock` usa tamanho menor (`text-[8px]`) e contraste maior (`text-slate-400`); a observação banco/estimado permanece discreta. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Tratamento visual pareado do saldo
+
+- `WalletBalanceDock` usa a mesma estrutura para contas e cartões: ícone, rótulo, valor e linha animada. Contas usam verde/ciano; cartões usam violeta, com peso secundário. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Dock de saldo simplificado
+
+- `WalletBalanceDock` foi reduzido a uma composição horizontal limpa: saldo principal à esquerda, divisor e cartão auxiliar à direita. A animação ficou em um acento fino sob o saldo e permanece restrita ao desktop. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Correções de runtime, links públicos e auditoria do APK Android
+
+- Pedido: analisar o APK publicado (`versionCode 100757`, commit `6a9c32b0`) e corrigir erros observados e problemas de comportamento do APK com o restante do sistema.
+- Causas e correções:
+  1. `npm audit --omit=dev --audit-level=high` bloqueava o workflow `CapitalFlow Android APK` (3 vulnerabilidades High em `react-router`, `react-router-dom` e `ws`): corrigido via `npm audit fix` (`0 vulnerabilities`).
+  2. `utils/isDev.ts` e `features/auth/AuthScreen.tsx` tratavam `https://localhost` do WebView Capacitor como `isDev`: agora `isNativePlatform()` retorna `false` antes do fallback de hostname e `AuthScreen` reutiliza `utils/isDev`.
+  3. `components/wallet/WalletPixCharge.tsx` e `features/auth/useAuth.ts` (`handlePasswordRecovery`) usavam `window.location.origin` e vazavam `https://localhost` em links PIX/recuperação de senha no APK: corrigidos para usar `getPublicAppOrigin()`.
+  4. `services/pushSubscription.service.ts`: desativado Web Push via Service Worker no Capacitor nativo (`isSupported()` retorna `false` quando `isNativePlatform()` é verdadeiro) e protegida a leitura de `Notification.permission`, evitando travamento em `await navigator.serviceWorker.ready` no APK (ex.: `HeaderBar.handleTestPush`).
+  5. `native/android/WalletQuickAccessPlugin.java`, `WalletFileInboxPlugin.java` e `CapitalFlowApkInstallerPlugin.java` receberam proteção contra `getActivity()`/`getIntent()` nulos.
+  6. Removido asset vazio `public/images/logo-icon.png` (0 bytes, sem referências).
+  7. Criado `tests/architecture/android-runtime-safety.test.mjs` ligado ao `test:android-workflow` em `package.json`.
+- Evidências: `npm audit --omit=dev --audit-level=high` (0 vulnerabilities); `npx tsc --noEmit` (0 erros); `npm run test:android-workflow` (15/15); `npm run test:public-app-links` (3/3); demais testes Android (46/46); `npm run test:wallet-visual-next` (76/76); `npm run build` aprovado dentro de `test:quality`; `git diff --check` limpo nos arquivos editados. `npm run test:quality` falhou apenas em teste preexistente de `services/contracts.service.ts` (`create_contract_atomic_v2`), fora deste escopo.
+- Revisão independente: subagente revisor independente aprovou o código funcional/Java e apontou a falta de vínculo de `android-runtime-safety.test.mjs` ao `package.json`, corrigida e revalidada.
+- Limitações e estado: sem validação em celular Android físico (único dispositivo ADB conectado é um Galaxy Watch `SM_L315F`). Estado local, sem commit/push nem publicação de novo APK assinado. Rollback: reverter apenas os arquivos listados acima.
+
+## 01/12/2026 - Pulso visual do saldo web
+
+- `WalletBalanceDock` usa `cf-wallet-balance-pulse` somente a partir de `1024px`; a animação respeita `prefers-reduced-motion` e não muda o mobile. Sem alteração de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Hierarquia visual do saldo
+
+- `WalletBalanceDock` destaca o saldo efetivo das contas com maior peso e usa o cartão disponível como bloco secundário discreto. Ícones `bank` e `wallet` distinguem as naturezas. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Cartão preferido na primeira posição
+
+- `BankStack` agora reordena a fileira para colocar a preferência (ou o cartão mais usado, na ausência dela) na primeira posição e exibe o selo `Padrão`. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Cartão padrão e controles mais claros
+
+- `BankStack` salva a seleção por usuário em `localStorage`; na ausência de preferência, ordena o cartão inicial pelo maior `used_limit`/uso atual. Link direto (`?card=`) tem prioridade.
+- Controles de cópia/verso/detalhes ficam agrupados; o pagamento de fatura usa destaque verde. Nenhuma operação financeira foi alterada. Evidências: TypeScript e 36 testes de arquitetura/layout aprovados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Simetria do resumo da Visão geral
+
+- `WalletOverviewSummary` usa altura compartilhada e rodapé alinhado a partir de `xl`; fora do desktop largo, cada painel mantém sua altura natural. Sem mudança de dados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Ícone padrão e destaque no saldo
+
+- `WalletBalanceDock` passou a usar `AppIcon name="wallet"`, com halo discreto na superfície e no ícone. Sem mudança de dados ou regras. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Saldo também visível na Visão geral
+
+- O `WalletBalanceDock` agora aceita renderização inline na Visão geral, somente no desktop (`lg`). O mobile mantém a Visão geral sem esse resumo extra.
+- Nenhum valor, consulta ou regra financeira foi alterado. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Saldo integrado à navegação da Carteira
+
+- `WalletModule` posiciona o `WalletBalanceDock` dentro do espaço livre à direita das abas em telas largas (`lg`). Em telas menores, mantém o dock abaixo da navegação para preservar o mobile.
+- A alteração é visual e não muda consultas, valores, regras financeiras ou permissões. Evidências: TypeScript e testes arquiteturais da Carteira aprovados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Resumo superior da Carteira mais compacto
+
+- `WalletMonthSelector` ganhou calendário e redução de altura apenas em telas largas (`lg`); o alvo de toque permanece `h-10` no mobile.
+- O resumo de saldo em `WalletAccountsPage` ficou mais compacto e usa ícones/acentos distintos para saldo atual e previsão. Nenhum cálculo ou regra financeira foi alterado.
+- Evidências: TypeScript aprovado; teste do seletor mensal e arquitetura da Carteira aprovados (18/18). Estado local, sem commit/publicação.
+
+## 01/12/2026 - Contas e extrato adaptáveis no desktop
+
+- `WalletAccountsPage` agora mantém o estado vazio empilhado. Quando há lançamentos, o desktop usa duas colunas: contas à esquerda e extrato à direita, dentro da mesma largura da Carteira; o extrato tem rolagem limitada para não ultrapassar o painel.
+- O topo organiza seletor de mês e resumo de saldo lado a lado a partir de `lg`. A grade de contas usa duas colunas no modo dividido; mobile permanece empilhado.
+- Nenhum cálculo, RPC ou operação financeira foi alterado. Evidências: TypeScript e testes de arquitetura da Carteira aprovados. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Texto auxiliar removido do resumo de Contas
+
+- Removido o parágrafo explicativo abaixo de “Saldo atual” e “Previsto” em `features/wallet/pages/WalletAccountsPage.tsx`. Os cálculos, projeções e dados exibidos permanecem inalterados.
+- Validação estrutural: TypeScript deve ser executado após a alteração. Estado local, sem commit/publicação.
+
+## 01/12/2026 - Separação do dashboard por dispositivo
+
+- Pedido: a troca "Contratos / Balanço" é exclusiva do celular; tablet e PC devem mostrar as duas áreas no mesmo painel.
+- Causa: `.cf-seg` definia `display:flex` depois das utilities responsivas, sobrescrevendo `md:hidden` no seletor do dashboard.
+- Correção: `cf-dashboard-mobile-switch` mantém o seletor visível abaixo de 768px e o oculta a partir de 48rem. A mesma proteção foi aplicada ao componente compartilhado `DashboardLayout`.
+- Impacto esperado: celular mantém a navegação por contexto; tablet exibe lista e balanço empilhados no mesmo painel; PC os exibe lado a lado. Nenhuma regra financeira, API ou dado foi alterado.
+- Evidências: `tests/architecture/tablet-card-focus-icon.test.mjs` passou 11/11; `npm run test:wallet-visual-next` passou 74/74; `npm run build` passou com os avisos existentes de chunks grandes; `git diff --check` passou. Sem validação em aparelho físico; rollback removendo a classe/regra CSS.
+
+## 01/12/2026 - Logo atual na abertura
+
+- Pedido: atualizar a logo antiga da inicialização com a marca atual. Aceite: mesmos traçados do app-icon, sem fundo quadrado; preservar animação e URL do precache.
+- Mudança: asset compartilhado `public/brand/capitalflow-mark-dark.svg`, consumido pela abertura e pelos estilos de login/cabeçalho. Teste em `tests/architecture/brand-mark.test.mjs`, ligado ao comando de arquitetura. Ambos os changelogs atualizados.
+- Evidências: build aprovado (aviso de chunks grandes); arquitetura aprovada; wallet-visual-next 74/74; teste da marca 1/1; diff --check limpo. O gate `npm run test:quality` terminou vermelho por falhas preexistentes do inventário de datas (`utils/loanFilterResolver.ts`, `features/portal/mappers/portalDebtRules.ts`, `components/cards/components/InstallmentGrid.tsx`, `components/cards/hooks/useLoanCardComputed.ts`, `ai/tools/read/tools.ts` e funções Supabase), sem relação com a marca. A primeira execução também teve uma falha de precache causada por dois builds concorrentes; a execução sequencial confirmou o bloqueio real no teste de datas.
+- Revisão independente: McClintock encontrou acentos corrompidos e risco de cache com query; ambos corrigidos e reconferidos.
+- Estado: alteração local, sem commit/push/deploy/APK nesta entrega. Sem validação visual em navegador ou aparelho. Rollback: restaurar o SVG anterior; não há efeito financeiro.
+
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
 - 01/12: Vistoria de ícones com dados reais (somente leitura): lista "Próximos compromissos" da visão geral passou a usar o ícone do serviço/credor (antes mostrava a inicial, ex.: I e M para I_mais e Microsoft); categorias "Movimentação interna de Capital", "Auditoria", "Outras receitas", "Despesas" e "Recebimento" ganharam ícone próprio; "UberRides" passa a ser reconhecido; ícones genéricos dos cabeçalhos de Nova despesa recorrente, Receita fixa, Novo compromisso, Nova conta a pagar, Novo cartão e Recebimento trocados pelos do app. Verificação: build, tsc, lint, test:quality/wallet/architecture/wallet-visual-next/financial/i18n/ui-copy e carga do app compilado em navegador de teste sem erros. Pendências conhecidas: diálogos nativos (confirm/alert) no formulário de contrato; restos do vínculo conta↔fonte (WalletCapitalLinks, aviso em QuickIncomeModal, selo em AccountDetailsPage); ícones genéricos em ModalGroups, convite de pagamento, LoanForm e checkout; descrições de compras de cartão sem ícone de serviço.

@@ -161,8 +161,13 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
         );
       })}
       </LayoutGroup>
+      <div className="hidden min-w-0 flex-1 justify-end lg:flex">
+        <WalletBalanceDock inline />
+      </div>
     </nav>
-    <WalletBalanceDock />
+    {route !== 'visao-geral' && <div className="lg:hidden">
+      <WalletBalanceDock />
+    </div>}
     {offline && (
       <div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-950/25 px-3.5 py-2.5 text-xs text-amber-200">
         <WifiOff size={15} className="shrink-0 text-amber-300" />

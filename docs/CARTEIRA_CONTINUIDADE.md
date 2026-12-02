@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 02/12/2026 — Pipeline de publicação Android
+
+- Isolada a concorrência de Quality Gates por execução na main; APK mantém serialização de publicação e exige aprovação do SHA exato antes da compilação. Uma suíte completa obrigatória no job de regressão, auditoria e smoke independentes preservados. Espera limitada de 30 min, com retentativas de consultas ao GitHub; adicionados filtros de disparo de domínio/configuração/migrations/gates.
+- Commits `4dc11e81`, `fc6a56a4`, `675f9d67`, `426ae989`. Conferidas 14 condições estruturais dos arquivos remotos e as asserções de integração da emissão direta do contrato. O clone local falhou por DNS; npm test:quality, test:wallet-visual-next, revisão independente e logs de execução de push não verificados. Nenhum teste financeiro removido, nenhum dado alterado. O APK depende da conclusão do Actions; assinatura e identidade anteriores preservadas no código.
+
 ## 01/12/2026 - Lembretes concentrados no sino
 
 - Removido o painel duplicado de lembretes da `WalletOverviewPage`; a notificação permanece no sino. No balanço, Recursos usa azul, Compromissos rosa/vermelho e Sobra verde, em três colunas no desktop. Sem mudança de cálculo. Estado local, sem commit/publicação.

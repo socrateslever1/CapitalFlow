@@ -15,6 +15,8 @@ import { platformAdminService } from './services/platformAdmin.service';
 // Capacitor delivers retained notification actions on cold start as well as resume.
 const NativeReminderRouter: React.FC = () => {
   const navigate = useNavigate();
+  const navigateRef = React.useRef(navigate);
+  navigateRef.current = navigate;
   React.useEffect(() => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android' || !Capacitor.isPluginAvailable('LocalNotifications')) return;
     let active = true;
@@ -24,15 +26,15 @@ const NativeReminderRouter: React.FC = () => {
       const subscription = await LocalNotifications.addListener('localNotificationActionPerformed', event => {
         if (!active) return;
         const extra = event.notification.extra as { source?: string; url?: unknown } | undefined;
-        if (extra?.source !== 'capitalflow-vencimentos' || typeof extra.url !== 'string') return;
+        if (!extra || !['capitalflow-vencimentos', 'capitalflow-acao'].includes(extra.source || '') || typeof extra.url !== 'string') return;
         if (!/^\/(?:carteira\/(?:dividas|cartoes)|contrato\/[a-f0-9-]+)(?:\?[^#]*)?$/i.test(extra.url)) return;
-        navigate(extra.url);
+        navigateRef.current(extra.url);
       });
       if (active) handle = subscription;
       else void subscription.remove();
     }).catch(() => undefined);
     return () => { active = false; void handle?.remove(); };
-  }, [navigate]);
+  }, []);
   return null;
 };
 
@@ -125,9 +127,9 @@ if (isDevCacheResetting) {
     <React.StrictMode>
       <AppErrorBoundary>
         <BrowserRouter>
+          <NativeReminderRouter />
           <PlatformAdminMfaGate>
             <NativeWalletImportRouter />
-            <NativeReminderRouter />
             <App />
           </PlatformAdminMfaGate>
         </BrowserRouter>

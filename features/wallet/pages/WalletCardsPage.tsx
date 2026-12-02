@@ -346,9 +346,9 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
     creditPosition?.dueMonth || suggestedNewInvoiceMonth,
   );
   useEffect(() => {
-    setStatementMonth(null);
+    setStatementMonth(notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth) && selected?.id === requestedCardId ? notificationMonth + '-01' : null);
     setInvoiceHistoryOpen(false);
-  }, [selected?.id]);
+  }, [selected?.id, requestedCardId, notificationMonth]);
   const savedInvoiceFacts = invoiceFacts.find(item => item.card_id === selected?.id && item.due_month.slice(0, 7) === statementMonth?.slice(0, 7)) || null;
   // A conferência manual pode registrar o primeiro mês mesmo sem qualquer ciclo financeiro.
   const invoiceFactsSummaryForMonth = (targetMonth: string | null): CardInvoiceSummary => {

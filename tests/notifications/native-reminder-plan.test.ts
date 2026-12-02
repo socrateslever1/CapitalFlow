@@ -67,3 +67,21 @@ test('identificador estável, positivo e de 32 bits', () => {
     assert.ok(Number.isInteger(id) && id > 0 && id <= 2 ** 31 - 1);
   }
 });
+
+
+test('lembretes identificam a conta, o cartão e o contrato sem expor valores', () => {
+  const plan = buildNativeReminderPlan({
+    today: '2026-11-29', cards: [card('a')],
+    invoiceDues: [{ cardId: 'a', dueDate: '2026-12-10' }],
+    payables: [{ id: 'p1', title: 'Conta de teste', dueDate: '2026-12-05' }],
+    loans: [loan('1', '2026-12-07')],
+  });
+  assert.equal(plan.find(item => item.title === 'Conta vence hoje')?.url, '/carteira/dividas?divida=p1&mes=2026-12');
+  assert.equal(plan.find(item => item.title === 'Fatura vence hoje')?.url, '/carteira/cartoes?card=a&mes=2026-12');
+  assert.equal(plan.find(item => item.title === 'Contrato vence hoje')?.url, '/contrato/1');
+  const service = readFileSync('services/nativeReminders.service.ts', 'utf8');
+  const main = readFileSync('main.tsx', 'utf8');
+  assert.match(service, /extra: \{ source: SOURCE, url: item\.url \}/);
+  assert.match(main, /localNotificationActionPerformed/);
+  assert.match(main, /navigate\(extra\.url\)/);
+});

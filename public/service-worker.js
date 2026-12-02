@@ -1,5 +1,5 @@
-const CACHE_NAME = 'capitalflow-v15-full-app-precache';
-const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/brand/capitalflow-mark-dark.svg', '/brand/capitalflow-loader.svg'];
+const CACHE_NAME = 'capitalflow-v16-full-app-precache';
+const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/brand/capitalflow-mark-dark.svg', '/brand/capitalflow-app-icon.svg', '/brand/capitalflow-loader.svg'];
 
 const isCacheableAsset = (href) => {
   try {

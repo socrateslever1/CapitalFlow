@@ -1,5 +1,11 @@
 # Changelog
 
+## 02/12/2026 — Correção da integração e publicação Android
+
+- Quality Gates na main não cancela mais verificações de commits anteriores; a publicação continua exigindo aprovação do SHA exato. A suíte completa permanece obrigatória no job de regressão, sem execução duplicada no job de auditoria.
+- O workflow Android consulta os gates antes da compilação em produção, com espera limitada e retentativas de consulta; PRs mantêm a suíte própria. Amplia filtros de disparo para domínio, configurações, migrations e workflow de qualidade. Assinatura permanente, validação do pacote, versionCode e checksum preservados.
+- Commits: `4dc11e81`, `fc6a56a4`, `675f9d67`, `426ae989`. Verificações estruturais do código remoto aprovadas; execução integral da suíte, revisão independente, logs de push e APK assinado não confirmados. Sem alteração financeira. Rollback: reverter os commits desta correção.
+
 ## 01/12/2026 — Lembretes concentrados no sino
 
 **Melhoria.** O painel de lembretes foi removido da Visão geral para evitar duplicidade; a área de notificações continua sendo o ponto único desses avisos.

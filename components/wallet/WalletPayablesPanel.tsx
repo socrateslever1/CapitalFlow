@@ -16,7 +16,7 @@ import {SelectOptionList} from '../ui/SelectOptionList';
 import {walletOriginOptions} from './WalletAccountLogo';
 type Props={
  payables:PersonalWalletPayable[];accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];
- saving:boolean;onCreate?:()=>void;showCreateButton?:boolean;onPay:(input:{
+ highlightedPayableId?:string|null; saving:boolean;onCreate?:()=>void;showCreateButton?:boolean;onPay:(input:{
  payableId:string;accountId:string|null;cardId:string|null;amount:number;receipt:File|null;requestId:string;
  split?: {sources:Array<{kind:'ACCOUNT'|'CARD';id:string;amount:number;interestRate:number}>};
  })=>Promise<void>;
@@ -24,7 +24,7 @@ type Props={
 type PaymentSource={kind:'ACCOUNT'|'CARD';id:string;amount:string;interestRate:string};
 const labels={PENDING:'Pendente',PARTIAL:'Parcial',PAID:'Liquidado',OVERDUE:'Atrasado',CANCELED:'Cancelado'} as const;
 const badge={PENDING:'text-amber-300',PARTIAL:'text-blue-300',PAID:'text-emerald-300',OVERDUE:'text-rose-300',CANCELED:'text-slate-400'} as const;
-export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,saving,onCreate,showCreateButton=true,onPay})=>{
+export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,saving,onCreate,showCreateButton=true,onPay,highlightedPayableId})=>{
  const hideFinancialValues = useFinancialPrivacy();
  const summary=useMemo(()=>summarizePayables(payables),[payables]);
  const [listMode,setListMode]=useState<'open'|'history'>('open');
@@ -34,6 +34,19 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
  const [showUpcoming,setShowUpcoming]=useState(false);
  const radarSplit=useMemo(()=>splitPayablesByRadar(activePayables,radarToday()),[activePayables]);
  const visiblePayables=listMode==='open'?(showUpcoming?[...radarSplit.radar,...radarSplit.upcoming]:radarSplit.radar):historicalPayables;
+ const highlightedRef=useRef<HTMLElement|null>(null);
+ const targetPayable=payables.find(p=>p.id===highlightedPayableId);
+ const targetStatus=targetPayable?derivePayableStatus(targetPayable):null;
+ useEffect(()=>{
+  if(!targetStatus)return;
+  setListMode(['PAID','CANCELED'].includes(targetStatus)?'history':'open');
+  setShowUpcoming(true);
+ },[highlightedPayableId,targetStatus]);
+ useEffect(()=>{
+  if(!highlightedPayableId||!highlightedRef.current)return;
+  const frame=requestAnimationFrame(()=>highlightedRef.current?.scrollIntoView({block:'center',behavior:'auto'}));
+  return()=>cancelAnimationFrame(frame);
+ },[highlightedPayableId,listMode,showUpcoming,targetStatus]);
  const [selected,setSelected]=useState<PersonalWalletPayable|null>(null);
  const [value,setValue]=useState('');
  const [source,setSource]=useState('');
@@ -114,10 +127,11 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
       Histórico ({historicalPayables.length})
     </button>
   </div>
+  {highlightedPayableId&&!targetPayable&&<p role="status" className="text-xs text-slate-400">Compromisso não encontrado nesta carteira.</p>}
   {!visiblePayables.length?<p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-300">
     {listMode==='open'?(radarSplit.upcoming.length?`Nada vence nos próximos ${PAYABLE_RADAR_DAYS} dias.`:'Nenhuma conta a pagar em aberto.'):'Nenhum compromisso liquidado ou cancelado no histórico.'}
   </p>:<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
-   const status=derivePayableStatus(p);return <article key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+   const status=derivePayableStatus(p);return <article key={p.id} ref={p.id===highlightedPayableId?highlightedRef:undefined} className={'rounded-2xl border bg-slate-900 p-4 '+(p.id===highlightedPayableId?'border-blue-400 ring-2 ring-blue-500/40':'border-slate-800')}>
     <div className="flex items-start justify-between gap-2">
      <div className="flex min-w-0 items-center gap-2"><CreditorLogo name={p.creditor_name} description={p.description} type={p.creditor_type}/><div className="min-w-0"><strong className="block truncate text-sm text-white">{p.creditor_name}</strong><span className="block truncate text-xs text-slate-400">{p.description}</span></div></div>
      <span className={'text-[10px] font-bold '+badge[status]}>{labels[status]}</span>

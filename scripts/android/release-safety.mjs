@@ -67,12 +67,18 @@ async function main([command, ...args]) {
   } else if (command === 'quality') {
     const [repository, sha] = args;
     if (!/^[a-f\d]{40}$/i.test(sha || '')) throw new Error('Commit inválido para Quality Gates.');
-    for (let attempt = 0; attempt < 30; attempt++) {
+    // A fila do runner e os testes completos podem levar mais de cinco minutos.
+    // Nunca aceitar um SHA diferente, nem publicar após falha ou cancelamento.
+    const deadline = Date.now() + 30 * 60_000;
+    while (Date.now() < deadline) {
       const result = spawnSync('gh', ['run', 'list', '--repo', repository, '--workflow', 'quality-gates.yml', '--commit', sha,
-        '--branch', 'main', '--event', 'push', '--limit', '20', '--json', 'databaseId,headSha,status,conclusion'], { encoding: 'utf8' });
-      if (result.error || result.status !== 0) throw new Error('Não foi possível consultar Quality Gates; publicação bloqueada.');
-      if (qualityRunState(JSON.parse(result.stdout), sha) === 'success') return;
-      if (attempt < 29) await new Promise(resolve => setTimeout(resolve, 10_000));
+        '--branch', 'main', '--event', 'push', '--limit', '20', '--json', 'databaseId,headSha,status,conclusion'], { encoding: 'utf8', timeout: 30_000 });
+      if (result.error || result.status !== 0) {
+        console.warn('Consulta temporariamente indisponível; a publicação continua bloqueada.');
+      } else if (qualityRunState(JSON.parse(result.stdout), sha) === 'success') {
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 15_000));
     }
     throw new Error('Quality Gates do commit exato ainda não foi concluído; publicação bloqueada.');
   } else {

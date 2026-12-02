@@ -50,7 +50,7 @@ export const nativeRemindersService = {
         channelId: CHANNEL_ID,
         // Acorda o aparelho em repouso (Doze) para o aviso sair na hora.
         schedule: { at, allowWhileIdle: true },
-        extra: { source: SOURCE },
+        extra: { source: SOURCE, url: item.url },
       }));
     if (notifications.length) await LocalNotifications.schedule({ notifications });
     return notifications.length;

@@ -83,5 +83,13 @@ test('lembretes identificam a conta, o cartão e o contrato sem expor valores', 
   const main = readFileSync('main.tsx', 'utf8');
   assert.match(service, /extra: \{ source: SOURCE, url: item\.url \}/);
   assert.match(main, /localNotificationActionPerformed/);
-  assert.match(main, /navigate\(extra\.url\)/);
+  assert.match(main, /navigateRef\.current\(extra\.url\)/);
+});
+
+
+test('alerta de parcela carrega o contrato e não é cancelado pela agenda de vencimentos', () => {
+  const service = readFileSync('services/notification.service.ts', 'utf8');
+  const hook = readFileSync('hooks/useAppNotifications.ts', 'utf8');
+  assert.match(service, /source: 'capitalflow-acao', url/);
+  assert.match(hook, /tab=parcelas&highlight=/);
 });

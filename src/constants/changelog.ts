@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, commit: '426ae989', date: '02/12/2026',
+    title: 'Publicação de atualizações Android',
+    summary: 'Correção do processo de testes e compilação das atualizações do aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Novas alterações não cancelam os testes necessários à publicação do aplicativo.' },
+      { kind: 'MELHORIA', text: 'A compilação aguarda a aprovação dos testes e mantém a assinatura permanente do instalador.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '01/12/2026',
     title: 'Lembretes concentrados no sino',
     summary: 'A Visão geral ficou mais limpa e o balanço passou a destacar cada natureza com sua própria cor.',

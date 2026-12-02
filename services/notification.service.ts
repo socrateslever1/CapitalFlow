@@ -41,7 +41,8 @@ export const notificationService = {
   /**
    * Dispara um alerta visual nativo (APK Android via LocalNotifications ou Web/PWA via SW).
    */
-  async notify(title: string, body: string, onClick?: () => void) {
+  async notify(title: string, body: string, onClick?: () => void, actionUrl?: string) {
+    const url = actionUrl && /^\/(?!\/)[^\\\r\n]*$/.test(actionUrl) ? actionUrl : '/';
     playNotificationSound();
 
     if (hasNativeLocalNotifications()) {
@@ -62,6 +63,7 @@ export const notificationService = {
             title,
             body,
             channelId: NATIVE_CHANNEL_ID,
+            extra: { source: NATIVE_CHANNEL_ID, url },
             schedule: { at: new Date(Date.now() + 250) },
           }],
         });
@@ -87,7 +89,7 @@ export const notificationService = {
           silent: true,
           vibrate: [],
           data: {
-            url: window.location?.pathname || '/',
+            url,
           },
         };
 
@@ -97,7 +99,8 @@ export const notificationService = {
           n.onclick = (e) => {
             e.preventDefault();
             window.focus();
-            onClick?.();
+            if (actionUrl && url !== '/') window.location.assign(url);
+            else onClick?.();
             n.close();
           };
         } catch (err: any) {

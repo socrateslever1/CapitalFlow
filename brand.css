@@ -51,6 +51,14 @@
   background: url('/brand/capitalflow-mark-dark.svg') center / contain no-repeat;
 }
 
+/* Isolate the loading surface from app charts, dialogs and GPU blending. */
+.cf-launch-screen {
+  z-index: 2147483647;
+  isolation: isolate;
+  contain: paint;
+  background-color: #020617;
+}
+
 /*
  * Premium launch signature.
  * The full wordmark is pulled into the brand core while the official mark is
@@ -59,10 +67,10 @@
 .cf-launch-sequence {
   position: relative;
   display: grid;
-  width: min(92vw, 390px);
+  width: min(100%, 390px);
   height: 168px;
   place-items: center;
-  overflow: visible;
+  overflow: hidden;
   isolation: isolate;
 }
 
@@ -113,7 +121,7 @@
 .cf-launch-flow-line {
   position: absolute;
   z-index: 2;
-  width: min(84vw, 330px);
+  width: min(92%, 330px);
   height: 2px;
   border-radius: 999px;
   background: linear-gradient(
@@ -142,10 +150,8 @@
   display: grid;
   place-items: center;
   opacity: 0;
-  clip-path: circle(0% at 50% 50%);
   transform: scale(.84);
-  filter: blur(10px) saturate(.9) brightness(1.2);
-  will-change: opacity, transform, filter, clip-path;
+  will-change: opacity, transform;
   animation: cf-logo-reveal 760ms 500ms cubic-bezier(.16, .88, .22, 1) forwards;
 }
 
@@ -173,21 +179,6 @@
   animation: cf-logo-halo 820ms 720ms cubic-bezier(.16, .84, .24, 1) forwards;
 }
 
-.cf-launch-logo-shine {
-  position: absolute;
-  z-index: 3;
-  top: -20%;
-  bottom: -20%;
-  left: -34%;
-  width: 28%;
-  transform: translateX(-190%) rotate(12deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .72), transparent);
-  filter: blur(4px);
-  opacity: 0;
-  mix-blend-mode: screen;
-  animation: cf-logo-shine 680ms 930ms ease-out forwards;
-  pointer-events: none;
-}
 
 @keyframes cf-wordmark-fold {
   0% {
@@ -251,30 +242,10 @@
 }
 
 @keyframes cf-logo-reveal {
-  0% {
-    opacity: 0;
-    clip-path: circle(0% at 50% 50%);
-    transform: scale(.84);
-    filter: blur(10px) saturate(.9) brightness(1.2);
-  }
-  38% {
-    opacity: .72;
-    clip-path: circle(34% at 50% 50%);
-    transform: scale(.92);
-    filter: blur(4px) saturate(1.04) brightness(1.08);
-  }
-  72% {
-    opacity: 1;
-    clip-path: circle(68% at 50% 50%);
-    transform: scale(1.035);
-    filter: blur(0) saturate(1.05) brightness(1.02);
-  }
-  100% {
-    opacity: 1;
-    clip-path: circle(76% at 50% 50%);
-    transform: scale(1);
-    filter: blur(0) saturate(1) brightness(1);
-  }
+  0% { opacity: 0; transform: scale(.84); }
+  45% { opacity: .8; transform: scale(.96); }
+  80% { opacity: 1; transform: scale(1.025); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes cf-logo-halo {
@@ -292,19 +263,6 @@
   }
 }
 
-@keyframes cf-logo-shine {
-  0% {
-    opacity: 0;
-    transform: translateX(-190%) rotate(12deg);
-  }
-  22% {
-    opacity: .62;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(520%) rotate(12deg);
-  }
-}
 
 @keyframes cf-ambient-bloom {
   0% {
@@ -330,15 +288,13 @@
   .cf-launch-wordmark,
   .cf-launch-flow-line,
   .cf-launch-logo-halo,
-  .cf-launch-logo-shine,
   .cf-launch-ambient {
     animation: none !important;
   }
 
   .cf-launch-wordmark,
   .cf-launch-flow-line,
-  .cf-launch-logo-halo,
-  .cf-launch-logo-shine {
+  .cf-launch-logo-halo {
     opacity: 0 !important;
   }
 
@@ -350,7 +306,6 @@
   .cf-launch-logo-shell {
     animation: none !important;
     opacity: 1;
-    clip-path: circle(76% at 50% 50%);
     transform: scale(1);
     filter: none;
   }

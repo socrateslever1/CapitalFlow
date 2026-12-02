@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Estabilidade e integração do aplicativo Android',
+    summary: 'Corrigidos links gerados pelo aplicativo Android, Web Push nativo, segurança de dependências e proteções nos plugins.',
+    items: [
+      { kind: 'CORRECAO', text: 'Links de cobrança PIX e recuperação de senha enviados pelo aplicativo Android agora usam o endereço público oficial.' },
+      { kind: 'CORRECAO', text: 'O aplicativo Android em produção não ativa mais comportamento de desenvolvimento local, evita travamento de Web Push no WebView e ganhou proteção contra nulos nos plugins nativos.' },
+      { kind: 'CORRECAO', text: 'Atualizadas dependências de produção com correções de segurança para destravar a geração do APK.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
     title: 'Ícones certos nos próximos compromissos',
     summary: 'Internet, Microsoft e outras contas mostram o ícone do serviço, e mais categorias têm ícone próprio.',
     items: [

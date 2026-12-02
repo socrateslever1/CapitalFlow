@@ -117,8 +117,12 @@ public final class WalletQuickAccessPlugin extends Plugin {
         cancel();
         // Clear stale intents on logout/profile switch; keep cold-launch intent until login resolves.
         if (profileId != null && !profileId.equals(id)) {
-            getActivity().getIntent().removeExtra(ACTION);
-            getActivity().getIntent().removeExtra(OWNER);
+            android.app.Activity activity = getActivity();
+            Intent intent = activity != null ? activity.getIntent() : null;
+            if (intent != null) {
+                intent.removeExtra(ACTION);
+                intent.removeExtra(OWNER);
+            }
         }
         profileId = id;
         try { show(); call.resolve(); }
@@ -215,7 +219,12 @@ public final class WalletQuickAccessPlugin extends Plugin {
     }
     @PluginMethod
     public void consumeAction(PluginCall call) {
-        Intent intent = getActivity().getIntent();
+        android.app.Activity activity = getActivity();
+        Intent intent = activity != null ? activity.getIntent() : null;
+        if (intent == null) {
+            call.resolve(new JSObject().put("action", ""));
+            return;
+        }
         String action = intent.getStringExtra(ACTION);
         String owner = intent.getStringExtra(OWNER);
         intent.removeExtra(ACTION);

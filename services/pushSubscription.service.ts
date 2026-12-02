@@ -27,8 +27,15 @@ const sameApplicationServerKey = (subscription: PushSubscription, expected: Uint
 
 const registeredSessionKeys = new Set<string>();
 
+const isNativeCapacitorRuntime = () => {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+};
+
 export const pushSubscriptionService = {
   isSupported() {
+    if (isNativeCapacitorRuntime()) return false;
     return typeof window !== 'undefined' &&
       'serviceWorker' in navigator &&
       'PushManager' in window &&
@@ -36,7 +43,13 @@ export const pushSubscriptionService = {
   },
 
   async register(profileId: string, options?: { force?: boolean }) {
-    if (!profileId || profileId === 'DEMO' || !this.isSupported() || Notification.permission !== 'granted') return false;
+    if (
+      !profileId ||
+      profileId === 'DEMO' ||
+      !this.isSupported() ||
+      typeof Notification === 'undefined' ||
+      Notification.permission !== 'granted'
+    ) return false;
 
     const registration = await navigator.serviceWorker.ready;
     const applicationServerKey = urlBase64ToUint8Array(getPublicKey());

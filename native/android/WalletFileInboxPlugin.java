@@ -20,7 +20,8 @@ public final class WalletFileInboxPlugin extends Plugin {
     private static final int MAX_BYTES = 10 * 1024 * 1024;
 
     private Uri incomingUri() {
-        Intent intent = getActivity().getIntent();
+        android.app.Activity activity = getActivity();
+        Intent intent = activity != null ? activity.getIntent() : null;
         if (intent == null) return null;
         if (Intent.ACTION_VIEW.equals(intent.getAction())) return intent.getData();
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
@@ -92,7 +93,10 @@ public final class WalletFileInboxPlugin extends Plugin {
                 result.put("mimeType", mime == null ? "application/octet-stream" : mime);
                 result.put("base64", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP));
                 // Clear only after bytes are safely read, not before.
-                getActivity().runOnUiThread(() -> getActivity().setIntent(new Intent()));
+                android.app.Activity activity = getActivity();
+                if (activity != null) {
+                    activity.runOnUiThread(() -> activity.setIntent(new Intent()));
+                }
                 call.resolve(result);
             } catch (Exception error) {
                 call.reject(error.getMessage() == null ? "Não foi possível ler o documento." : error.getMessage());

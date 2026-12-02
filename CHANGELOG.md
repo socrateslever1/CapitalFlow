@@ -1,5 +1,15 @@
 # Changelog
 
+## 01/12/2026 — Correções de execução, links públicos e auditoria do APK Android
+
+**Correção.** Endurecidos o comportamento do APK Android em produção, os links compartilhados/autenticação originados no aplicativo, o Web Push no WebView nativo e as dependências de produção auditadas pelo workflow de build.
+- Atualizadas dependências de produção (`react-router`, `react-router-dom`, `ws`) via `npm audit fix`, zerando vulnerabilidades altas que bloqueavam o workflow `CapitalFlow Android APK`.
+- `utils/isDev.ts` e `features/auth/AuthScreen.tsx` deixam de tratar o WebView nativo Capacitor (`https://localhost`) como ambiente de desenvolvimento.
+- `components/wallet/WalletPixCharge.tsx` e `features/auth/useAuth.ts` (recuperação de senha no app nativo) usam `getPublicAppOrigin()` em vez de `window.location.origin`, evitando links externos apontando para `https://localhost`.
+- `services/pushSubscription.service.ts` desativa o registro de Web Push via Service Worker no APK nativo (evitando travamento em `navigator.serviceWorker.ready`) e protege `Notification` contra ausência no WebView.
+- Plugins nativos Android (`WalletQuickAccessPlugin.java`, `WalletFileInboxPlugin.java`, `CapitalFlowApkInstallerPlugin.java`) ganharam proteção contra `getActivity()`/`getIntent()` nulos.
+- Removido o arquivo vazio órfão `public/images/logo-icon.png` (0 bytes) que entrava no precache do APK.
+- Adicionado teste de arquitetura `tests/architecture/android-runtime-safety.test.mjs`, ligado ao script `test:android-workflow`.
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
 - Vistoria de ícones com dados reais (somente leitura): lista "Próximos compromissos" da visão geral passou a usar o ícone do serviço/credor (antes mostrava a inicial, ex.: I e M para I_mais e Microsoft); categorias "Movimentação interna de Capital", "Auditoria", "Outras receitas", "Despesas" e "Recebimento" ganharam ícone próprio; "UberRides" passa a ser reconhecido; ícones genéricos dos cabeçalhos de Nova despesa recorrente, Receita fixa, Novo compromisso, Nova conta a pagar, Novo cartão e Recebimento trocados pelos do app. Verificação: build, tsc, lint, test:quality/wallet/architecture/wallet-visual-next/financial/i18n/ui-copy e carga do app compilado em navegador de teste sem erros. Pendências conhecidas: diálogos nativos (confirm/alert) no formulário de contrato; restos do vínculo conta↔fonte (WalletCapitalLinks, aviso em QuickIncomeModal, selo em AccountDetailsPage); ícones genéricos em ModalGroups, convite de pagamento, LoanForm e checkout; descrições de compras de cartão sem ícone de serviço.

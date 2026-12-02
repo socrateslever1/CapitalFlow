@@ -30,8 +30,7 @@ import {
   CURRENT_TERMS_VERSION,
   recordTermsAcceptance,
 } from '../../services/terms.service';
-
-const isDev = window.location.hostname === 'localhost' || window.location.hostname.includes('run.app');
+import { isDev } from '../../utils/isDev';
 
 /**
  * 1. CAMADA DE DADOS (QUERIES)

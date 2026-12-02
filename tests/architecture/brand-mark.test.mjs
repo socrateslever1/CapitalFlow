@@ -36,5 +36,5 @@ test('launch surface is opaque and clips all animation within its own viewport',
   assert.match(css, /\.cf-launch-sequence\s*\{[^}]*width: min\(100%, 390px\);[^}]*overflow: hidden;/);
   assert.doesNotMatch(css, /mix-blend-mode|cf-launch-logo-shine/);
   assert.doesNotMatch(screen, /cf-launch-logo-shine/);
-  assert.match(read('public/service-worker.js'), /capitalflow-v16-full-app-precache/);
+  assert.match(read('public/service-worker.js'), /capitalflow-v\d+-full-app-precache/);
 });

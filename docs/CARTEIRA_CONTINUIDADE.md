@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 02/12/2026 — Destino de notificações Android e Web Push
+
+- Causa: agenda Android enviava somente source no extra, sem listener de clique; alertas imediatos descartavam callback no fallback nativo/SW. Edge Function de faturas usava rota genérica. Corrigidos payloads, listener, URL do SW, seleção de mês e destaque de compromisso. A função wallet-invoice-reminders v3 foi publicada e relida: ACTIVE, verify_jwt=true, destino inclui card. Sem alterar schema ou registros financeiros.
+- Commits de código até `de4ff6f2`; teste em `tests/notifications/native-reminder-plan.test.ts`. Build, gates, revisão independente, publicação web e APK não comprovados. Limitações: aviso antigo sem extra não redireciona; aviso agrupado não identifica contrato único; fechamento web direciona ao cartão sem inferir mês de vencimento. Rollback: reverter commits e republicar função v2 se necessário.
+
 ## 02/12/2026 — Pipeline de publicação Android
 
 - Isolada a concorrência de Quality Gates por execução na main; APK mantém serialização de publicação e exige aprovação do SHA exato antes da compilação. Uma suíte completa obrigatória no job de regressão, auditoria e smoke independentes preservados. Espera limitada de 30 min, com retentativas de consultas ao GitHub; adicionados filtros de disparo de domínio/configuração/migrations/gates.

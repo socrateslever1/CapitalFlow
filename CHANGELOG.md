@@ -1,5 +1,11 @@
 # Changelog
 
+## 02/12/2026 — Integração Android, atualização e recuperação
+
+- Agenda por perfil, leitura de eventos compartilhada entre sino e notificações nativas, marcos de cobrança baseados no acordo vigente. Revalidação ao voltar ao aplicativo. Limpeza local da Carteira no logout, sem alterar dados no servidor.
+- Consulta de atualização compartilhada, endpoint próprio com fallback GitHub e tempo limite; certificado e instalador preservados. Importação impede leitura concorrente e decodifica em blocos. Diagnóstico informa revisão Android e rede. Teste de instalação e abertura do APK assinado em emulador, separado da publicação.
+- Evidência: seis testes locais do endpoint aprovados, auditoria de catálogo Supabase realizada; suíte integral, revisão independente e smoke do novo APK pendentes. Migration de notificações não aplicada por falha do conector; nenhuma mudança em RLS ou dados financeiros. Ver docs/ANDROID_INTEGRATION_AUDIT.md.
+
 ## 02/12/2026 — Avisos lidos não voltam ao sino
 
 - Leitura por evento e perfil; remove duplicatas na fila, protege confirmação tardia, hidrata leituras antes de novos alertas e reconhece eventos lidos em outro dispositivo. Avisos de fatura recriados pelo servidor são ocultados e marcados como lidos sem suprimir outro ciclo ou marco de cobrança. Notificações web deixam de exigir interação permanente. Não altera vencimentos, parcelas, saldos ou regras de cobrança.

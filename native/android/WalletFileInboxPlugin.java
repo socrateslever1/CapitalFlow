@@ -13,11 +13,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Accept one user-shared statement without storing it or uploading it. */
 @CapacitorPlugin(name = "WalletFileInbox")
 public final class WalletFileInboxPlugin extends Plugin {
     private static final int MAX_BYTES = 10 * 1024 * 1024;
+    private final AtomicBoolean reading = new AtomicBoolean(false);
 
     private Uri incomingUri() {
         android.app.Activity activity = getActivity();
@@ -71,6 +73,12 @@ public final class WalletFileInboxPlugin extends Plugin {
             call.reject("Nenhum documento compartilhado está disponível.");
             return;
         }
+        if (!reading.compareAndSet(false, true)) {
+            call.reject("Já existe um documento sendo lido.");
+            return;
+        }
+        final android.app.Activity owner = getActivity();
+        final Intent originalIntent = owner != null ? owner.getIntent() : null;
         new Thread(() -> {
             try {
                 String mime = getContext().getContentResolver().getType(uri);
@@ -95,11 +103,15 @@ public final class WalletFileInboxPlugin extends Plugin {
                 // Clear only after bytes are safely read, not before.
                 android.app.Activity activity = getActivity();
                 if (activity != null) {
-                    activity.runOnUiThread(() -> activity.setIntent(new Intent()));
+                    activity.runOnUiThread(() -> {
+                        if (activity == owner && activity.getIntent() == originalIntent) activity.setIntent(new Intent());
+                    });
                 }
                 call.resolve(result);
             } catch (Exception error) {
-                call.reject(error.getMessage() == null ? "Não foi possível ler o documento." : error.getMessage());
+                call.reject(error instanceof IllegalArgumentException ? "Formato ou tamanho de documento não permitido." : "Não foi possível ler o documento.");
+            } finally {
+                reading.set(false);
             }
         }, "capitalflow-import-file").start();
     }

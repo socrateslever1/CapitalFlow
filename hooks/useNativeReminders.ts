@@ -10,9 +10,11 @@ import { businessDateInManaus } from '../utils/businessDate';
  */
 export function useNativeReminders(activeUser: UserProfile | null, loans: Loan[], isPublicView: boolean) {
   const timer = useRef<number | null>(null);
+  const profileId = !isPublicView && activeUser && activeUser.id !== 'DEMO' ? String(activeUser.id) : null;
+  useEffect(() => { void nativeRemindersService.setProfile(profileId); }, [profileId]);
 
   useEffect(() => {
-    if (!activeUser || isPublicView || !nativeRemindersService.isAvailable()) return;
+    if (!profileId || !nativeRemindersService.isAvailable()) return;
     let cancelled = false;
 
     const refresh = () => {
@@ -24,7 +26,9 @@ export function useNativeReminders(activeUser: UserProfile | null, loans: Loan[]
             import('../features/wallet/domain/walletMonthView'),
           ]);
           // Carteira inativa ou sem rede: agenda só os contratos.
-          const snapshot = await walletRepository.loadOverview().catch(() => null);
+          if (!navigator.onLine) return;
+          const snapshot = await walletRepository.loadOverview({ force: true });
+          if (cancelled || !navigator.onLine) return;
           const cards = snapshot?.cards || [];
           const invoiceDues = snapshot ? buildWalletInvoiceCommitments({
             cards, expenses: snapshot.expenses, installments: snapshot.installments,
@@ -35,7 +39,10 @@ export function useNativeReminders(activeUser: UserProfile | null, loans: Loan[]
             .map(payable => ({ id: payable.id, title: payable.description || payable.creditor_name, dueDate: String(payable.due_date) }));
           if (cancelled) return;
           const plan = buildNativeReminderPlan({ today: businessDateInManaus(), cards, invoiceDues, payables, loans });
-          await nativeRemindersService.sync(plan);
+          let receipts: Record<string, number> = {};
+          try { receipts = JSON.parse(localStorage.getItem('cm_notification_reads_v2:' + profileId) || '{}'); } catch { /* optional */ }
+          const now = Date.now();
+          await nativeRemindersService.sync(plan.filter(item => !item.eventKey || !Number.isFinite(receipts[item.eventKey]) || now - receipts[item.eventKey] >= 7 * 86400000), profileId);
         } catch (error) {
           console.warn('[AVISOS] Não foi possível agendar os avisos de vencimento.', error);
         }
@@ -44,10 +51,14 @@ export function useNativeReminders(activeUser: UserProfile | null, loans: Loan[]
 
     refresh();
     window.addEventListener('capitalflow:wallet-updated', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
     return () => {
       cancelled = true;
       window.removeEventListener('capitalflow:wallet-updated', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, [activeUser?.id, isPublicView, loans]);
+  }, [profileId, loans]);
 }

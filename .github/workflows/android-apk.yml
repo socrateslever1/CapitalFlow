@@ -354,6 +354,16 @@ jobs:
           )
           echo 'APK signed with the owner-managed keystore and verified by apksigner.'
 
+      - name: Preserve exact signed APK for device smoke tests
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: CapitalFlow-Android-signed
+          path: |
+            ${{ runner.temp }}/capitalflow-signed/CapitalFlow-Android.apk
+            ${{ runner.temp }}/capitalflow-signed/CapitalFlow-Android.apk.sha256
+          if-no-files-found: error
+
       - name: Publish update-compatible APK with immutable signing identity
         if: ${{ steps.signing.outputs.enabled == 'true' }}
         env:

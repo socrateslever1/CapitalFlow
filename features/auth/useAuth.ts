@@ -10,6 +10,7 @@ import { isDev } from '../../utils/isDev';
 import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { isUUID, safeUUID } from '../../utils/uuid';
 import { clearWalletVaultSession } from '../wallet/domain/walletVaultSession';
+import { nativeRemindersService } from '../../services/nativeReminders.service';
 import { translate, translateServerMessage } from '../../i18n';
 
 type SavedProfile = {
@@ -617,6 +618,9 @@ export const useAuth = () => {
 
   const handleLogout = useCallback(async () => {
     clearWalletVaultSession();
+    void nativeRemindersService.setProfile(null);
+    window.dispatchEvent(new Event('capitalflow:explicit-logout'));
+    void import('../wallet/services/walletOfflineStore').then(store => store.clearWalletOfflineSnapshots()).catch(() => undefined);
     if (isDev) console.log('[AUTH] Executando logout...');
     setActiveProfileId(null);
     setBootFinished(true);

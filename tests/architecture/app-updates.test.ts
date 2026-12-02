@@ -117,3 +117,31 @@ test('updates only appear inside notification bell and never cover the screen', 
     assert.doesNotMatch(source, /fixed bottom-/, 'do not render screen overlay');
   }
 });
+
+
+test('public Android version endpoint validates signed-release metadata and fails closed', async () => {
+  const { onRequestGet } = await import('../../functions/api/android/version');
+  const original = globalThis.fetch;
+  const url = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
+  const valid = { body: 'Origem: commit ' + 'a'.repeat(40) + '\nversionCode: 100800', draft: false, assets: [
+    { name: 'CapitalFlow-Android.apk', browser_download_url: url, state: 'uploaded', size: 123 },
+    { name: 'CapitalFlow-Android.apk.sha256', state: 'uploaded' }
+  ] };
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify(valid));
+    const result = await onRequestGet();
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+    assert.equal((await result.json()).body, 'versionCode: 100800');
+    for (const fixture of [
+      { ...valid, draft: true }, { ...valid, assets: [valid.assets[0]] },
+      { ...valid, assets: [{ ...valid.assets[0], browser_download_url: 'https://invalid.example/apk' }, valid.assets[1]] },
+      { ...valid, body: 'versionCode: 0' }
+    ]) {
+      globalThis.fetch = async () => new Response(JSON.stringify(fixture));
+      assert.equal((await onRequestGet()).status, 503);
+    }
+    globalThis.fetch = async () => new Response('', { status: 503 });
+    assert.equal((await onRequestGet()).status, 503);
+  } finally { globalThis.fetch = original; }
+});

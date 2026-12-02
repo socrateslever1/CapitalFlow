@@ -77,3 +77,12 @@ test('captura frame interno de desenvolvimento e tipo seguro de erro sem vazar q
   assert.equal(entry.frame, 'components/wallet/CardEditModal.tsx:34:12');
   assert.ok(!/Maria|123456|evil/.test(log.exportReport()));
 });
+
+ test('relatório inclui revisão nativa validada, sem aceitar campos livres', () => {
+  const log = createDiagnostics();
+  log.setSession('fixture');
+  log.setNativeVersion('3.7.6','100800');
+  assert.deepEqual(JSON.parse(log.exportReport()).nativeVersion,{version:'3.7.6',build:'100800'});
+  log.setNativeVersion('token=secret','1');
+  assert.ok(!log.exportReport().includes('secret'));
+});

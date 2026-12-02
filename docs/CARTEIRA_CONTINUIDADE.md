@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 02/12/2026 — Integração nativa Android
+
+- Agenda serializada por perfil, descarte por evento e marcos D-2/D0/D+1/D+15 a partir do acordo vigente. Reconexão, proteção contra resposta de outro perfil e limpeza local da Carteira no logout. Consulta compartilhada de versão, endpoint próprio com fallback, importação em blocos, diagnóstico do build e teste em emulador do APK assinado. Sem alteração de regra ou registro financeiro.
+- Seis testes locais do endpoint aprovados (blob 14e7fc74). Auditoria do catálogo e das RPCs de notificações realizada. A migration de notificação falhou no conector; reconsulta confirmou que não foi aplicada. Não revogar RPCs públicas sem revisar portal/assinaturas. FCM, criptografia de cache, validação E2E autenticada e revisão independente continuam pendentes. CI integral e APK novo não confirmados. Detalhes e rollback em docs/ANDROID_INTEGRATION_AUDIT.md.
+
 ## 02/12/2026 — Persistência indevida de notificações lidas
 
 - Diagnóstico: fila sem checagem de leitura, hidratação concorrente de lidas/não lidas e persistência do ID após o clique. RPC de fatura pode recriar evento sem linha não lida. Recibo por perfil e chave do evento, gravação síncrona local e atualização exata do read_at; carrega recibos antes da varredura. Fatura/marco datado: retenção de 7 dias; demais tipos mantêm 48h. Outros marcos/ciclos seguem independentes. Nada de marcar todos apenas ao abrir o sino.

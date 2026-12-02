@@ -4,6 +4,7 @@ import { Loan, CapitalSource } from '../types';
 import { loanEngine, isLegallyActionable } from '../domain/loanEngine';
 import { getDaysDiff } from '../utils/dateHelpers';
 import { notificationService } from '../services/notification.service';
+import { nativeRemindersService } from '../services/nativeReminders.service';
 import { notificationCenterService } from '../services/notificationCenter.service';
 import { resolveBillingNotificationInstallments, currentManausDateISO } from '../domain/finance/billingNotificationSchedule';
 import { playNotificationSound } from '../utils/notificationSound';
@@ -147,7 +148,9 @@ export const useAppNotifications = ({
   const persistRead = (profileId: string | null, item: Partial<InAppNotification>) => {
     if (!profileId || profileId === 'DEMO') return;
     const id = item.dbId || item.id;
-    if (notificationEventKey(item)) {
+    const eventKey = notificationEventKey(item);
+    if (eventKey) {
+      void nativeRemindersService.dismissEvent(profileId, eventKey);
       void notificationCenterService.markEventAsRead(profileId, item).catch(() => undefined);
     }
     if (id) void notificationCenterService.markAsRead(id).catch(() => undefined);
@@ -351,6 +354,27 @@ export const useAppNotifications = ({
     persistRead(profile, target);
   }, []);
 
+  useEffect(() => {
+    const onNativeRead = (event: Event) => {
+      const detail = (event as CustomEvent<{ profileId?: string; eventKey?: string }>).detail;
+      const profile = activeNotificationProfile.current;
+      if (!profile || detail?.profileId !== profile || !detail.eventKey) return;
+      const key = detail.eventKey;
+      // Persist first, then acknowledge the exact row when it is available.
+      const receipts = { ...getReceipts(profile), [key]: Date.now() };
+      readReceiptsRef.current.set(profile, pruneNotificationReads(receipts));
+      try { localStorage.setItem('cm_notification_reads_v2:' + profile, JSON.stringify(receipts)); } catch { /* optional */ }
+      const matches = [...notificationsRef.current, ...queueRef.current].filter(item => notificationEventKey(item) === key);
+      for (const target of matches) persistRead(profile, target);
+      queueRef.current = queueRef.current.filter(item => notificationEventKey(item) !== key);
+      notificationsRef.current = notificationsRef.current.filter(item => notificationEventKey(item) !== key);
+      setNotifications(prev => prev.filter(item => notificationEventKey(item) !== key));
+      void nativeRemindersService.dismissEvent(profile, key);
+    };
+    window.addEventListener('capitalflow:notification-read', onNativeRead);
+    return () => window.removeEventListener('capitalflow:notification-read', onNativeRead);
+  }, []);
+
   const resetNotifiedCaches = () => {
     notifiedDueLoans.current = new Set();
     notifiedUnsignedLegal.current = new Set();
@@ -426,7 +450,11 @@ export const useAppNotifications = ({
         const key = buildFingerprint(mapped);
         if (payload.new.read_at || !acceptUnread(mapped, notificationProfileId)) {
           const acknowledged = Boolean(payload.new.read_at && !payload.new.metadata?.auto_resolved);
-          if (acknowledged) rememberRead(notificationProfileId, [{ ...mapped, read_at: payload.new.read_at }]);
+          if (acknowledged) {
+            rememberRead(notificationProfileId, [{ ...mapped, read_at: payload.new.read_at }]);
+            const eventKey = notificationEventKey(mapped);
+            if (eventKey) void nativeRemindersService.dismissEvent(notificationProfileId, eventKey);
+          }
           const same = (item: Partial<InAppNotification>) => item.dbId === mapped.dbId || item.id === mapped.id || (acknowledged && notificationReadKey(item) === notificationReadKey(mapped));
           queueRef.current = queueRef.current.filter(item => !same(item));
           notificationsRef.current = notificationsRef.current.filter(item => !same(item));
@@ -651,7 +679,8 @@ export const useAppNotifications = ({
               milestone.title,
               message,
               onClick,
-              `/contrato/${encodeURIComponent(loan.id)}?tab=parcelas&highlight=${encodeURIComponent(inst.id)}`
+              `/contrato/${encodeURIComponent(loan.id)}?tab=parcelas&highlight=${encodeURIComponent(inst.id)}`,
+              { profileId: scanProfile, eventKey: eventKey || undefined }
             );
             addNotification({
                 title: milestone.title,

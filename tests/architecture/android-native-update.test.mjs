@@ -100,3 +100,19 @@ test('mobile notification panel stays within screen and lets long messages scrol
   assert(nativeNotice.includes('break-words'));
   assert(nativeNotice.includes('aria-live="polite"'));
 });
+
+ test('release discovery is bounded, shared and has a first-party endpoint', () => {
+  assert.match(source,/let releaseRequest: Promise<void> \| null/);
+  assert.match(source,/if \(releaseRequest\) return releaseRequest/);
+  assert.match(source,/AbortController/);
+  assert.match(source,/\/api\/android\/version/);
+  const endpoint = readFileSync('functions/api/android/version.ts','utf8');
+  assert.match(endpoint,/CapitalFlow-Android.apk.sha256/);
+  assert.match(endpoint,/Cache-Control.*no-store/);
+  const smoke = readFileSync('.github/workflows/android-device-smoke.yml','utf8');
+  assert.match(smoke,/CapitalFlow-Android-signed/);
+  assert.match(smoke,/workflow_run.head_sha/);
+  const script = readFileSync('scripts/android/device-smoke.sh','utf8');
+  assert.match(script,/adb install -r/);
+  assert.match(script,/adb shell am start/);
+});

@@ -41,9 +41,11 @@ export const notificationService = {
   /**
    * Dispara um alerta visual nativo (APK Android via LocalNotifications ou Web/PWA via SW).
    */
-  async notify(title: string, body: string, onClick?: () => void, actionUrl?: string) {
+  async notify(title: string, body: string, onClick?: () => void, actionUrl?: string, identity?: { profileId: string; eventKey?: string }) {
     const url = actionUrl && /^\/(?!\/)[^\\\r\n]*$/.test(actionUrl) ? actionUrl : '/';
     playNotificationSound();
+    let profileId = identity?.profileId;
+    if (!profileId) { try { profileId = JSON.parse(localStorage.getItem('cm_session') || 'null')?.profileId; } catch { /* no local session */ } }
 
     if (hasNativeLocalNotifications()) {
       try {
@@ -57,13 +59,19 @@ export const notificationService = {
           importance: 4,
           visibility: 0,
         });
+        if (!profileId || profileId === 'DEMO') return;
+        if (identity?.eventKey) {
+          const matches = (extra: unknown) => { const x = extra as { profileId?: string; eventKey?: string } | null; return x?.profileId === profileId && x?.eventKey === identity.eventKey; };
+          const [pending, delivered] = await Promise.all([LocalNotifications.getPending(), LocalNotifications.getDeliveredNotifications()]);
+          if (pending.notifications.some(n => matches(n.extra)) || delivered.notifications.some(n => matches(n.data?.extra ?? n.data ?? n.extra))) return;
+        }
         await LocalNotifications.schedule({
           notifications: [{
             id: Math.floor(Date.now() % 2_000_000_000),
             title,
             body,
             channelId: NATIVE_CHANNEL_ID,
-            extra: { source: 'capitalflow-acao', url },
+            extra: { source: 'capitalflow-acao', url, profileId, eventKey: identity?.eventKey },
             schedule: { at: new Date(Date.now() + 250) },
           }],
         });

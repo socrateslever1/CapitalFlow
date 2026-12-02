@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Integração e estabilidade no Android',
+    summary: 'Avisos, sincronização, atualização e importação mais consistentes no aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Os avisos respeitam o perfil ativo e os marcos de cobrança do acordo vigente.' },
+      { kind: 'MELHORIA', text: 'A consulta de novas versões tem tempo limite e evita requisições duplicadas.' },
+      { kind: 'MELHORIA', text: 'O diagnóstico inclui a revisão do aplicativo e a importação evita leituras simultâneas.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
     title: 'Menos notificações repetidas',
     summary: 'Avisos lidos deixam de reaparecer no sino durante o mesmo evento.',
     items: [

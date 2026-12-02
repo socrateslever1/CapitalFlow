@@ -1,5 +1,6 @@
 import React from 'react';
-import { installDiagnosticCapture } from './services/localDiagnostics';
+import { installDiagnosticCapture, localDiagnostics } from './services/localDiagnostics';
+import { App as CapacitorApp } from '@capacitor/app';
 import { installKeyboardAwareFocus } from './utils/keyboardAwareFocus';
 import { createRoot } from 'react-dom/client';
 import './index.css';
@@ -25,9 +26,21 @@ const NativeReminderRouter: React.FC = () => {
       if (!active) return;
       const subscription = await LocalNotifications.addListener('localNotificationActionPerformed', event => {
         if (!active) return;
-        const extra = event.notification.extra as { source?: string; url?: unknown } | undefined;
+        const extra = event.notification.extra as { source?: string; url?: unknown; profileId?: string; eventKey?: string } | undefined;
         if (!extra || !['capitalflow-vencimentos', 'capitalflow-acao'].includes(extra.source || '') || typeof extra.url !== 'string') return;
         if (!/^\/(?:carteira\/(?:dividas|cartoes)|contrato\/[a-f0-9-]+)(?:\?[^#]*)?$/i.test(extra.url)) return;
+        // Ignore a retained notification from another signed-in profile.
+        let current: string | undefined;
+        try { current = JSON.parse(localStorage.getItem('cm_session') || 'null')?.profileId; } catch { return; }
+        if (!current || extra.profileId !== current) return;
+        if (extra.eventKey && /^(wallet|billing):[a-zA-Z0-9_:-]{1,240}$/.test(extra.eventKey)) {
+          const key = 'cm_notification_reads_v2:' + current;
+          try {
+            const receipts = JSON.parse(localStorage.getItem(key) || '{}');
+            localStorage.setItem(key, JSON.stringify({ ...receipts, [extra.eventKey]: Date.now() }));
+          } catch { /* live receipt remains available */ }
+          window.dispatchEvent(new CustomEvent('capitalflow:notification-read', { detail: { profileId: current, eventKey: extra.eventKey } }));
+        }
         navigateRef.current(extra.url);
       });
       if (active) handle = subscription;
@@ -68,6 +81,9 @@ if (typeof document !== 'undefined' && Capacitor.isNativePlatform() && Capacitor
 }
 
 installDiagnosticCapture();
+if (Capacitor.isNativePlatform()) {
+  void CapacitorApp.getInfo().then(info => localDiagnostics.setNativeVersion(info.version, info.build)).catch(() => undefined);
+}
 // Previous builds stored unrestricted error messages/stacks in this legacy key.
 try { localStorage.removeItem('cm_last_boot_error'); } catch { /* Storage may be disabled. */ }
 console.log('CapitalFlow: Booting main.tsx...');

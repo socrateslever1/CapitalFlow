@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CapitalFlow">
-  <defs>
-    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#082f6b"/><stop offset="1" stop-color="#061e49"/></linearGradient>
-    <linearGradient id="flow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18edaf"/><stop offset="1" stop-color="#03d8bf"/></linearGradient>
-  </defs>
+  <defs><linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#082f6b"/><stop offset="1" stop-color="#061e49"/></linearGradient><linearGradient id="flow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18edaf"/><stop offset="1" stop-color="#03d8bf"/></linearGradient></defs>
   <rect width="512" height="512" rx="139" fill="url(#navy)"/>
-  <path fill="#fff" d="M197 127 175 133 155 142 136 155 118 173 103 196 94 220 91 236 91 265 98 293 108 314 123 334 145 353 165 364 186 371 206 374 238 374 238 327 199 326 181 320 168 312 150 293 141 275 137 256 139 232 152 205 162 194 175 184 187 178 205 173 259 172 300 135 283 129 258 125 214 125Z"/>
-  <path fill="#fff" d="M400 227 306 228 284 236 268 250 260 264 257 274 256 374 284 373 293 368 299 360 301 354 301 269 350 268 368 264 386 252 397 237Z"/>
-  <path fill="url(#flow)" d="M449 153 339 153 322 157 303 166 277 188 266 204 259 222 256 251 266 228 286 209 307 201 396 201 414 197 426 190 438 178 445 166Z"/>
+  <path fill="#fff" d="M214 125C146 125 91 181 91 250C91 319 146 374 214 374H238V327H211C170 327 137 293 137 250C137 207 170 172 213 172H259L300 135C285 128 269 125 252 125Z"/>
+  <path fill="#fff" d="M400 227H310C280 227 256 251 256 281V374H280C292 374 301 365 301 353V269H346C371 269 392 252 400 227Z"/>
+  <path fill="url(#flow)" d="M449 153H345C296 153 256 194 256 251C269 219 287 201 316 201H393C421 201 441 181 449 153Z"/>
 </svg>

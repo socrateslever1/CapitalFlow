@@ -13,7 +13,6 @@ import type {
 import { formatMoney } from '../../../utils/formatters';
 import { BankLogo } from '../../../components/wallet/BankLogo';
 import { CreditorLogo } from '../../../components/wallet/ServiceLogo';
-import { buildInvoiceReminders } from '../utils/invoiceReminders';
 import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel, type WalletMonthItem } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
@@ -23,7 +22,6 @@ import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
 import { WalletSpendingGuide } from '../components/WalletSpendingGuide';
 import { getWalletSpendingOverview } from '../domain/walletSpendingInsights';
 import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletTimeline';
-import { daysUntilDue, PAYABLE_RADAR_DAYS } from '../domain/payableRadar';
 import { QuickWalletActionsModal, type QuickActionMode } from '../components/QuickWalletActionsModal';
 import { CreateAccountModal } from '../components/CreateAccountModal';
 
@@ -310,28 +308,6 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       dueSoonCount={overview.dueSoonCount}
       pendingIncome={currentBalance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
 
-    {(() => {
-      // Lembrete no app: fatura que fecha ou vence em até 3 dias (regra de ciclo de cada cartão).
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
-      // Fechamento concluído e vencimento só avisam sobre ciclos com saldo em aberto.
-      const reminders = buildInvoiceReminders(cards, today)
-        .filter(item => item.kind === 'CLOSE' || overview.invoiceList.some(invoice => invoice.id.startsWith(item.cardId + ':') && invoice.dueDate === item.dueDate))
-        .map(item => ({ key: item.key, text: item.text }));
-      // Contas a pagar no radar: já vencidas ou vencendo em até 10 dias (os meses mais à frente ficam fora).
-      for (const payable of snapshot.payables.filter(isOpenPayable)) {
-        const days = daysUntilDue(payable.due_date, today);
-        if (days === null || days > PAYABLE_RADAR_DAYS || days < 0) continue;
-        const title = payable.description || payable.creditor_name;
-        reminders.push({ key: 'payable:' + payable.id,
-          text: `${title} vence ${days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`} (${String(payable.due_date).slice(8, 10)}/${String(payable.due_date).slice(5, 7)}).` });
-      }
-      if (!reminders.length) return null;
-      return <aside aria-label="Lembretes de fatura" className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3">
-        <p className="text-xs font-bold text-amber-200">Lembretes de fatura e contas</p>
-        <ul className="mt-1 space-y-0.5 text-xs text-amber-100/90">{reminders.map(item => <li key={item.key}>{item.text}</li>)}</ul>
-      </aside>;
-    })()}
-
     <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
 
     {/* 1. SEÇÃO BALANÇO DO MÊS */}
@@ -381,7 +357,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       {balance && <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
         <div className="min-w-0 border-r border-slate-800 p-3 sm:p-4">
           <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Recursos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Recursos do mês'}</dt>
-          <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg"><PrivateMoney value={money(balance.totalResources)} /></dd>
+          <dd className="mt-1 break-words text-base font-bold tabular-nums text-sky-300 sm:text-lg"><PrivateMoney value={money(balance.totalResources)} /></dd>
         </div>
         <div className="min-w-0 p-3 sm:border-r sm:border-slate-800 sm:p-4">
           <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Compromissos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Compromissos (próx. 30 dias)'}</dt>

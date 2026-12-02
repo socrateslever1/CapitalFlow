@@ -1,5 +1,11 @@
 # Changelog
 
+## 01/12/2026 — Lembretes concentrados no sino
+
+**Melhoria.** O painel de lembretes foi removido da Visão geral para evitar duplicidade; a área de notificações continua sendo o ponto único desses avisos.
+- O balanço mantém Recursos, Compromissos e Sobra na mesma linha no desktop, com cores semânticas distintas.
+- Sem commit ou publicação nesta etapa.
+
 ## 01/12/2026 — Ícones do saldo ampliados
 
 **Correção visual.** Os ícones de banco e crédito foram ampliados no desktop para acompanhar melhor os valores, mantendo escala mais contida em telas menores.

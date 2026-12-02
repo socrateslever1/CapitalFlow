@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Lembretes concentrados no sino',
+    summary: 'A Visão geral ficou mais limpa e o balanço passou a destacar cada natureza com sua própria cor.',
+    items: [
+      { kind: 'MELHORIA', text: 'Lembretes de faturas e contas não são duplicados na tela; Recursos, Compromissos e Sobra permanecem alinhados.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
     title: 'Ícones do saldo ampliados',
     summary: 'Os ícones de banco e crédito acompanham melhor os valores no desktop.',
     items: [

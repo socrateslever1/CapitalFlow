@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, commit: 'de4ff6f2', date: '02/12/2026',
+    title: 'Notificações que abrem o compromisso certo',
+    summary: 'Os novos avisos apontam para a conta, fatura ou contrato que motivou o alerta.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao tocar no aviso de uma conta a pagar, o app destaca o compromisso correspondente.' },
+      { kind: 'CORRECAO', text: 'Os alertas de cartão e de parcela passam a apontar para o cartão ou contrato específico.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, commit: '426ae989', date: '02/12/2026',
     title: 'Publicação de atualizações Android',
     summary: 'Correção do processo de testes e compilação das atualizações do aplicativo.',

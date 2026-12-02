@@ -36,7 +36,7 @@ export const LoadingScreen: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#020617] px-6 py-10 text-white">
+    <div className="cf-launch-screen fixed inset-0 flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#020617] px-6 py-10 text-white">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(11,59,111,0.28),transparent_42%)]" />
 
       <main className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
@@ -60,7 +60,7 @@ export const LoadingScreen: React.FC = () => {
                 className="cf-launch-logo"
                 draggable={false}
               />
-              <span className="cf-launch-logo-shine" />
+              
             </div>
           </div>
         </div>

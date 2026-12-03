@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Pagamento de conta a pagar volta a funcionar',
+    summary: 'Pagar uma dívida com o saldo de uma conta deixou de dar erro de permissão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Pagar uma conta a pagar usando o saldo de uma conta voltou a funcionar (dava erro de permissão).' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
     title: 'Resumos inteligentes da Carteira',
     summary: 'Cinco resumos para contas, cartões e Visão geral, com histórico e categorias interativas.',
     items: [

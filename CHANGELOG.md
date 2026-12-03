@@ -2,6 +2,8 @@
 
 ## 03/12/2026 — Resumos financeiros da Carteira
 
+- Correção em produção: pagar conta a pagar com saldo de uma conta falhava com "permission denied for table personal_wallet_account_operations" porque `personal_wallet_pay_payable` rodava com os direitos de quem chama (sem INSERT nessa tabela). Migration `20261203000200` (aplicada e registrada) a torna security definer, como `pay_payable_from_card` e `pay_payable_split`, mantendo o filtro pelo dono e passando a respeitar a Carteira desativada. Regressão: `tests/db/integration/test_pay_payable_definer.py` (como papel `authenticated` real) e `tests/wallet/pay-payable-definer.test.ts`. Pagamento com cartão não era afetado.
+
 - Cinco escopos de consulta: Visão geral, contas, conta, cartões, cartão. Painel compartilhado carregado sob demanda, ícones de instituições e categorias, histórico interativo, seleção de mês e 1/3/6/12 meses, distribuição, detalhamento e recorrências cadastradas. Usa ciclo, posição bancária e projeção existentes. Saldo atual separado de gastos e compromissos; pagamentos de fatura e transferências não entram no consumo. Registros legados sem conciliação não são presumidos.
 - Oito verificações direcionadas do motor executadas em V8 sobre o conteúdo final antes de gravar o blob 8e8406a4; testes de regressão incluídos em tests/wallet/wallet-insights.test.mjs. Clone local indisponível por DNS, gates completos, revisão independente e validação visual em dispositivo ainda pendentes. Sem migrations ou mutações financeiras. Flux remoto e inferência automática de assinaturas não fazem parte desta entrega; leitura determinística e recorrências cadastradas são exibidas. Rollback: reverter commit e publicar APK com versionCode superior.
 

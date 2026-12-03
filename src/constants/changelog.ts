@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Entrada, cartões e contratos mais certos',
+    summary: 'O site volta a abrir na tela de entrada e o deslize de cartões passa por todos.',
+    items: [
+      { kind: 'CORRECAO', text: 'O site deixou de abrir direto na conta de demonstração: a demonstração vale só para a aba em que foi aberta.' },
+      { kind: 'CORRECAO', text: 'Ao deslizar os cartões, agora passa por todos, e não só pelos dois primeiros.' },
+      { kind: 'CORRECAO', text: 'No cartão do contrato, o botão de expandir não cobre mais o ícone.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
     title: 'Correções de permissões e trilha jurídica',
     summary: 'Despesas de cartão sem identificador voltam a funcionar e a trilha jurídica volta a ser registrada.',
     items: [

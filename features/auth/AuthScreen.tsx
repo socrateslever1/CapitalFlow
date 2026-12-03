@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { startDemoSession } from './demoSession';
 import {
   HelpCircle,
   TrendingUp,
@@ -645,7 +646,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   );
 
   const handleDemoMode = () => {
-    localStorage.setItem('cm_session', JSON.stringify({ profileId: 'DEMO', ts: Date.now() }));
+    startDemoSession();
     window.location.reload();
   };
 

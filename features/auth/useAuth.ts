@@ -1,5 +1,6 @@
 // feature/auth/useAuth.ts
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { dropStaleDemoSession, endDemoTab } from './demoSession';
 import { Capacitor } from '@capacitor/core';
 import { supabase, getSynchronizedSession, isSupabaseAuthLockError } from '../../lib/supabase';
 import { requestBrowserNotificationPermission } from '../../utils/notifications';
@@ -99,6 +100,7 @@ const mapLoginError = (err: any) => {
 };
 
 const readLocalProfileId = () => {
+  dropStaleDemoSession();
   try {
     const parsed = JSON.parse(localStorage.getItem('cm_session') || 'null');
     const profileId = parsed?.profileId;
@@ -626,6 +628,7 @@ export const useAuth = () => {
     setBootFinished(true);
 
     localStorage.removeItem('cm_session');
+    endDemoTab();
     localStorage.removeItem('cm_supabase_auth');
 
     Object.keys(localStorage).forEach((key) => {

@@ -70,3 +70,22 @@ test('seleção vertical de cartões: fica acima do cabeçalho, rola até o topo
   assert.doesNotMatch(stack, /justify-center px-6 py-10/);
   assert.doesNotMatch(stack, /startY\.current - event\.clientY > 90/);                   // rolar a lista não fecha mais a seleção
 });
+
+test('deslizar passa por todos os cartões: a ordem não gira a cada troca', () => {
+  const stack = fs.readFileSync('components/wallet/BankStack.tsx', 'utf8');
+  // A escolha do usuário não pode virar a âncora da ordem (isso fazia o deslize alternar só entre os dois primeiros).
+  const selectCard = stack.slice(stack.indexOf('const selectCard'), stack.indexOf('const cycle'));
+  assert.doesNotMatch(selectCard, /setAnchorCardId|setSavedCardId/);
+  assert.match(stack, /const preferredCardId = initialCardId \|\| anchorCardId \|\| mostUsedCard\?\.id \|\| null;/);
+  // Simulação da regra: ordem fixa pela âncora + avanço circular visita todos antes de repetir.
+  const cards = ['A', 'B', 'C', 'D', 'E'];
+  const order = (anchor: string) => [anchor, ...cards.filter(id => id !== anchor)];
+  let selected = 'A';
+  const visited: string[] = [];
+  for (let step = 0; step < cards.length; step += 1) {
+    const list = order('A');                       // âncora estável
+    selected = list[(list.indexOf(selected) + 1) % list.length];
+    visited.push(selected);
+  }
+  assert.deepEqual(visited, ['B', 'C', 'D', 'E', 'A']);
+});

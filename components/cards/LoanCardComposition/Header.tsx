@@ -302,15 +302,6 @@ export const Header: React.FC<HeaderProps> = ({
                 isFullyFinalized ? <AppIcon name="contractDone" size={26} /> : isCapitalOnlyRecovery ? <AppIcon name="contractCapital" size={26} /> : (isOverdueByDays || isLate) ? <AppIcon name="contractLate" size={26} /> : <AppIcon name="calendar" size={26} />
               )}
             </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleExpand?.();
-              }}
-              className="absolute -bottom-1 -right-1 bg-slate-900 rounded-lg p-1 border border-slate-700 hover:bg-slate-800 transition-colors z-10 shadow-lg"
-            >
-              {isExpanded ? <ChevronDown size={12} className="text-white rotate-180 transition-transform"/> : <ChevronDown size={12} className="text-white transition-transform"/>}
-            </button>
           </div>
 
           <div className="min-w-0 flex flex-col flex-1 justify-center">
@@ -332,7 +323,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
         </div>
-        <div className="shrink-0 flex items-start justify-end max-w-[7.5rem] sm:max-w-none">
+        <div className="shrink-0 flex items-start justify-end max-w-[9.5rem] sm:max-w-none">
           {isOverdueByDays && !isFullyFinalized && (
              <div className="animate-in fade-in zoom-in duration-300 flex items-center justify-end gap-1.5 flex-wrap">
                 {(loan.billing_count || 0) > 0 && (
@@ -369,13 +360,25 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
              </div>
           )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleExpand?.();
+            }}
+            aria-expanded={Boolean(isExpanded)}
+            aria-label={isExpanded ? 'Recolher detalhes do contrato' : 'Ver detalhes do contrato'}
+            className="ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-900/80 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+          >
+            <ChevronDown size={14} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+          </button>
         </div>
       </div>
 
       <div className="border-t border-slate-800/30 pt-2 space-y-2">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
           <div className="min-w-0">
-            <div className="flex min-w-0 flex-col items-start gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <div className="flex shrink-0 items-center gap-0.5 rounded-sm border border-slate-800/50 bg-slate-950/30 px-1.5 py-0.5 text-[8px] font-bold uppercase text-slate-400">
                 <Hash size={8} />
                 <span>{loan.id.substring(0, 6)}</span>

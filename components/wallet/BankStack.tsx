@@ -163,7 +163,9 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   const isDesktop = useDesktopPointer();
   const availableCards = useMemo(() => cards.filter(card => card.status !== 'CANCELED'), [cards]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [savedCardId, setSavedCardId] = useState<string | null>(null);
+  // Âncora da ordem: o cartão preferido ao abrir. Não muda ao trocar de cartão; antes a escolha virava a nova âncora,
+  // a lista girava a cada troca e o deslize alternava só entre os dois primeiros cartões.
+  const [anchorCardId, setAnchorCardId] = useState<string | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const drag = useRef<{ x: number; y: number; delta: number; deltaY: number; axis: 'x' | 'y' | null } | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
@@ -175,8 +177,8 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
 
   useEffect(() => {
     setSelectedId(null);
-    try { setSavedCardId(window.localStorage.getItem(preferenceStorageKey)); }
-    catch { setSavedCardId(null); }
+    try { setAnchorCardId(window.localStorage.getItem(preferenceStorageKey)); }
+    catch { setAnchorCardId(null); }
   }, [preferenceStorageKey]);
 
   // Apenas campos efetivamente disponíveis; nunca copiar um resumo ou fingir número/CVC completos.
@@ -199,7 +201,7 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   const mostUsedCard = useMemo(() => [...availableCards].sort((first, second) =>
     Number(second.used_limit || second.current_bill || 0) - Number(first.used_limit || first.current_bill || 0)
     || first.nickname.localeCompare(second.nickname, 'pt-BR'))[0] || null, [availableCards]);
-  const preferredCardId = initialCardId || savedCardId || mostUsedCard?.id || null;
+  const preferredCardId = initialCardId || anchorCardId || mostUsedCard?.id || null;
   const displayCards = useMemo(() => {
     const first = availableCards.find(card => card.id === preferredCardId);
     return first ? [first, ...availableCards.filter(card => card.id !== first.id)] : availableCards;
@@ -215,7 +217,6 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
 
   const selectCard = (cardId: string) => {
     setSelectedId(cardId);
-    setSavedCardId(cardId);
     try { window.localStorage.setItem(preferenceStorageKey, cardId); } catch { /* preferência visual é opcional */ }
   };
   const cycle = (step: number) => {

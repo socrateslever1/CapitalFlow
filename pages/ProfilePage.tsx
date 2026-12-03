@@ -43,6 +43,7 @@ import { WhatsAppConfig } from '../features/profile/components/WhatsAppConfig';
 import { ProfileExportReports } from '../features/profile/components/ProfileExportReports';
 import { LanguageSelector } from '../components/settings/LanguageSelector';
 import { AndroidQuickAccessSettings } from '../components/settings/AndroidQuickAccessSettings';
+import { ChatIntegrationEntry } from '../components/settings/ChatIntegrationEntry';
 import { useI18n } from '../i18n/useI18n';
 
 interface ProfilePageProps {
@@ -816,6 +817,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <div className="space-y-6">
               <LanguageSelector />
               <AndroidQuickAccessSettings />
+              <ChatIntegrationEntry />
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">
                   <GripVertical size={16} />

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { UserProfile } from '../../types';
+import { CHAT_INTEGRATION_ENABLED } from '../../src/constants/featureFlags';
 // Each section is downloaded only when opened: large card editors and PDF
 // importers no longer slow the first view of the wallet.
 const WalletOverviewPage = React.lazy(() => import('./pages/WalletOverviewPage').then(m => ({ default: m.WalletOverviewPage })));
@@ -9,9 +10,10 @@ const WalletPayablesPage = React.lazy(() => import('./pages/WalletPayablesPage')
 const WalletIncomePage = React.lazy(() => import('./pages/WalletIncomePage').then(m => ({ default: m.WalletIncomePage })));
 const WalletChargePage = React.lazy(() => import('./pages/WalletChargePage').then(m => ({ default: m.WalletChargePage })));
 const WalletReportPage = React.lazy(() => import('./pages/WalletReportPage').then(m => ({ default: m.WalletReportPage })));
+const WalletIntegrationsPage = React.lazy(() => import('./pages/WalletIntegrationsPage').then(m => ({ default: m.WalletIntegrationsPage })));
 const WalletBankNotificationsPage = React.lazy(() => import('./pages/WalletBankNotificationsPage').then(m => ({ default: m.WalletBankNotificationsPage })));
 
-export type WalletRouteKey = 'visao-geral' | 'cartoes' | 'contas' | 'dividas' | 'receitas' | 'cobranca' | 'relatorio' | 'notificacoes';
+export type WalletRouteKey = 'visao-geral' | 'cartoes' | 'contas' | 'dividas' | 'receitas' | 'cobranca' | 'relatorio' | 'notificacoes' | 'integracoes';
 export const WALLET_ROUTES: ReadonlyArray<{ key: WalletRouteKey; label: string }> = [
   { key: 'visao-geral', label: 'Visão geral' },
   { key: 'cartoes', label: 'Cartões' },
@@ -26,6 +28,7 @@ export const getWalletRoute = (pathname: string): WalletRouteKey => {
   // Compatibilidade com links antigos: recebimentos fixos agora vivem dentro da conta.
   if (segment === 'receitas') return 'contas';
   if (segment === 'relatorio' || segment === 'notificacoes') return segment;
+  if (segment === 'integracoes' && CHAT_INTEGRATION_ENABLED) return segment;
   return segment && WALLET_ROUTES.some(route => route.key === segment) ? segment : 'visao-geral';
 };
 
@@ -36,6 +39,7 @@ export const WalletRouteView: React.FC<{ route: WalletRouteKey; activeUser?: Use
     : route === 'receitas' ? <WalletIncomePage activeUser={activeUser} onNavigate={onNavigate}/>
     : route === 'cobranca' ? <WalletChargePage activeUser={activeUser}/>
     : route === 'relatorio' ? <WalletReportPage onNavigate={onNavigate}/>
+    : route === 'integracoes' ? <WalletIntegrationsPage onNavigate={onNavigate}/>
     : route === 'notificacoes' ? <WalletBankNotificationsPage userId={activeUser?.id || ''} onNavigate={onNavigate}/>
     : <WalletOverviewPage activeUser={activeUser} onNavigate={onNavigate}/>;
   return <React.Suspense fallback={<div role="status" aria-label="Carregando seção da Carteira"

@@ -1,0 +1,169 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, Copy, Trash2 } from 'lucide-react';
+import { AppIcon } from '../../../components/icons/AppIcons';
+import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { WalletPageFrame } from '../components/WalletPageFrame';
+import {
+  chatIntegrationService, connectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
+  type IntegrationAuditEntry, type IntegrationPending, type IntegrationScope, type IntegrationToken,
+} from '../../../services/chatIntegration.service';
+
+const shortDate = (value: string | null) => value
+  ? new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
+const field = 'mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white';
+const PENDING_STATUS: Record<IntegrationPending['status'], string> = {
+  PENDING: 'Aguardando você', APPROVED: 'Aprovada', REJECTED: 'Recusada', EXPIRED: 'Vencida', FAILED: 'Não concluída',
+};
+
+export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void }> = () => {
+  const [tokens, setTokens] = useState<IntegrationToken[]>([]);
+  const [pending, setPending] = useState<IntegrationPending[]>([]);
+  const [audit, setAudit] = useState<IntegrationAuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money']);
+  const [created, setCreated] = useState<{ secret: string } | null>(null);
+  const [copied, setCopied] = useState('');
+  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [t, p, a] = await Promise.all([chatIntegrationService.listTokens(), chatIntegrationService.listPending(), chatIntegrationService.listAudit()]);
+      setTokens(t); setPending(p); setAudit(a); setError('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível carregar.'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  // Aprovações chegam de fora do app: atualiza sozinho enquanto a tela está visível.
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const run = async (action: () => Promise<void>, success: string) => {
+    if (busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try { await action(); setNotice(success); await load(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível concluir.'); }
+    finally { setBusy(false); }
+  };
+
+  const copy = async (key: string, text: string) => {
+    try { await navigator.clipboard.writeText(text); setCopied(key); window.setTimeout(() => setCopied(''), 2500); }
+    catch { setError('Não consegui copiar automaticamente. Selecione o texto e copie.'); }
+  };
+
+  const toggleScope = (scope: IntegrationScope) => setScopes(current => {
+    if (scope === 'read') return current;                       // consultar é sempre necessário
+    const next = current.includes(scope) ? current.filter(item => item !== scope) : [...current, scope];
+    return (scope === 'money' && !current.includes('write') && next.includes('money')) ? [...next, 'write'] : next;
+  });
+
+  const waiting = pending.filter(item => item.status === 'PENDING' && new Date(item.expires_at).getTime() > Date.now());
+  const activeTokens = tokens.filter(token => !token.revoked_at && new Date(token.expires_at).getTime() > Date.now());
+
+  return <WalletPageFrame title="Conectar ao Claude e ao ChatGPT" loading={loading} error={error} notice={notice} noticeTone="info"
+    description="Lance e consulte suas finanças conversando. Cada link é pessoal, pode ser revogado e tudo que mexe em dinheiro espera a sua aprovação aqui.">
+    {waiting.length > 0 && <section aria-label="Aprovações pendentes" className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
+      <h3 className="text-sm font-bold text-amber-200">Aguardando a sua aprovação</h3>
+      {waiting.map(item => <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+        <p className="text-xs font-semibold text-slate-400">{toolLabel(item.tool)} · vale até {shortDate(item.expires_at)}</p>
+        <p className="mt-1 text-sm text-white">{item.summary}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" disabled={busy} onClick={() => run(async () => { const r = await chatIntegrationService.decide(item.id, true); if (!r.ok) throw new Error(r.erro || 'Não foi possível concluir.'); }, 'Aprovada e registrada.')}
+            className="min-h-11 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white disabled:opacity-50">Aprovar</button>
+          <button type="button" disabled={busy} onClick={() => run(async () => { await chatIntegrationService.decide(item.id, false); }, 'Pedido recusado.')}
+            className="min-h-11 rounded-xl border border-slate-600 px-3 text-sm font-semibold text-slate-200 disabled:opacity-50">Recusar</button>
+        </div>
+      </div>)}
+    </section>}
+
+    <section aria-label="Links pessoais" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-white"><AppIcon name="ai" size={20} />Seus links</h3>
+        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName(''); setScopes(['read', 'write', 'money']); setCreating(true); }}
+          className="min-h-11 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50">Novo link</button>
+      </div>
+      {tokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Você ainda não criou nenhum link.</p>
+        : <ul className="space-y-2">{tokens.map(token => {
+          const expired = new Date(token.expires_at).getTime() <= Date.now();
+          const inactive = Boolean(token.revoked_at) || expired;
+          return <li key={token.id} className={`rounded-xl border p-3 ${inactive ? 'border-slate-800 opacity-60' : 'border-slate-700'} bg-slate-950/60`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <strong className="block truncate text-sm text-white">{token.name}</strong>
+                <span className="text-[11px] text-slate-400">{token.token_prefix}… · usado {shortDate(token.last_used_at)} · {token.revoked_at ? 'revogado' : expired ? 'expirado' : `vale até ${new Date(token.expires_at).toLocaleDateString('pt-BR')}`}</span>
+              </div>
+              {!inactive && (confirmRevoke === token.id
+                ? <div className="flex gap-1.5"><button type="button" disabled={busy} onClick={() => { setConfirmRevoke(null); void run(() => chatIntegrationService.revokeToken(token.id), 'Link revogado.'); }}
+                    className="min-h-11 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">Revogar</button>
+                  <button type="button" onClick={() => setConfirmRevoke(null)} className="min-h-11 rounded-lg border border-slate-600 px-3 text-xs text-slate-200">Voltar</button></div>
+                : <button type="button" aria-label={`Revogar ${token.name}`} onClick={() => setConfirmRevoke(token.id)}
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-700 text-slate-300"><Trash2 size={16} /></button>)}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">{token.scopes.map(scope => <span key={scope} className="rounded-md border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">{SCOPE_LABEL[scope]}</span>)}</div>
+          </li>;
+        })}</ul>}
+    </section>
+
+    <section aria-label="Como conectar" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300">
+      <h3 className="text-sm font-bold text-white">Como conectar</h3>
+      <div><strong className="text-slate-100">Claude</strong>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-4"><li>Crie um link acima e copie o endereço completo.</li>
+          <li>No Claude, abra Configurações, Conectores, e adicione um conector personalizado.</li>
+          <li>Cole o endereço, dê um nome (CapitalFlow) e conecte.</li></ol></div>
+      <div><strong className="text-slate-100">ChatGPT com conector</strong>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-4"><li>Em Configurações, ative os recursos de desenvolvedor e crie um novo conector personalizado.</li>
+          <li>Cole o mesmo endereço e escolha a opção sem autenticação: o link já é a sua chave.</li></ol></div>
+      <div><strong className="text-slate-100">ChatGPT com GPT personalizado</strong>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-4"><li>Crie um GPT, vá em Ações e importe o esquema pelo endereço abaixo.</li>
+          <li>Em autenticação, escolha chave de API do tipo Bearer e cole o link pessoal (somente o código que começa com cfk_).</li></ol>
+        <div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 truncate rounded-lg bg-slate-950 px-2 py-2 text-[11px] text-slate-200">{openApiUrl()}</code>
+          <button type="button" onClick={() => void copy('openapi', openApiUrl())} className="flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-100">
+            {copied === 'openapi' ? <Check size={14} /> : <Copy size={14} />}{copied === 'openapi' ? 'Copiado' : 'Copiar'}</button></div></div>
+      <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">Trate o link como uma senha: quem o tiver consegue consultar e lançar na sua Carteira. Pagamentos e transferências nunca acontecem sem a sua aprovação nesta tela.</p>
+    </section>
+
+    {audit.length > 0 && <section aria-label="Atividade recente" className="space-y-1.5 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+      <h3 className="text-sm font-bold text-white">Atividade recente</h3>
+      <ul className="space-y-1">{audit.map(entry => <li key={entry.id} className="flex items-center justify-between gap-2 text-xs">
+        <span className={entry.ok ? 'text-slate-200' : 'text-rose-300'}>{toolLabel(entry.tool)}{entry.ok ? '' : ' (recusada)'}</span>
+        <span className="shrink-0 text-slate-400">{shortDate(entry.created_at)}</span></li>)}</ul>
+    </section>}
+
+    {creating && !created && <Modal compact onClose={() => setCreating(false)} title="Novo link" subtitle="Um por assistente ou aparelho" busy={busy}
+      footer={<button type="submit" form="integration-token-form" disabled={busy || !name.trim()} className={modalPrimaryActionClass}><Check size={16} />{busy ? 'Criando...' : 'Criar link'}</button>}>
+      <form id="integration-token-form" className="space-y-3" onSubmit={event => {
+        event.preventDefault();
+        void run(async () => { const result = await chatIntegrationService.createToken(name.trim(), scopes); setCreated({ secret: result.secret }); setCreating(false); }, 'Link criado.');
+      }}>
+        <label className="block text-xs font-semibold text-slate-300">Nome
+          <input required maxLength={80} className={field} value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Claude no celular" /></label>
+        <fieldset className="space-y-1.5"><legend className="text-xs font-semibold text-slate-300">O que o chat pode fazer</legend>
+          {(['read', 'write', 'money'] as IntegrationScope[]).map(scope => <label key={scope} className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm ${scopes.includes(scope) ? 'border-blue-500/60 bg-blue-500/10 text-white' : 'border-slate-700 text-slate-300'}`}>
+            <input type="checkbox" className="accent-blue-500" checked={scopes.includes(scope)} disabled={scope === 'read'} onChange={() => toggleScope(scope)} />{SCOPE_LABEL[scope]}</label>)}
+        </fieldset>
+      </form>
+    </Modal>}
+
+    {created && <Modal compact onClose={() => setCreated(null)} title="Link criado" subtitle="Ele aparece só desta vez" footerMode="custom"
+      footer={<button type="button" onClick={() => setCreated(null)} className={modalPrimaryActionClass}>Já copiei, fechar</button>}>
+      <div className="space-y-3 text-xs text-slate-300">
+        <p>Copie agora e cole no Claude ou no ChatGPT. Depois que fechar esta janela, não será possível ver o link de novo; se perder, revogue e crie outro.</p>
+        <div><span className="font-semibold text-slate-100">Endereço do conector</span>
+          <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-emerald-200">{connectorUrl(created.secret)}</code>
+          <button type="button" onClick={() => void copy('url', connectorUrl(created.secret))} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl bg-blue-600 text-sm font-bold text-white">
+            {copied === 'url' ? <Check size={15} /> : <Copy size={15} />}{copied === 'url' ? 'Copiado' : 'Copiar endereço'}</button></div>
+        <div><span className="font-semibold text-slate-100">Só o código (para GPT personalizado)</span>
+          <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-slate-200">{created.secret}</code>
+          <button type="button" onClick={() => void copy('secret', created.secret)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">
+            {copied === 'secret' ? <Check size={15} /> : <Copy size={15} />}{copied === 'secret' ? 'Copiado' : 'Copiar código'}</button></div>
+      </div>
+    </Modal>}
+  </WalletPageFrame>;
+};

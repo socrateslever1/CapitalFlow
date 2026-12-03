@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Resumos inteligentes da Carteira',
+    summary: 'Cinco resumos para contas, cartões e Visão geral, com histórico e categorias interativas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Compare períodos, confira gastos por categoria e consulte os lançamentos do resumo.' },
+      { kind: 'MELHORIA', text: 'Veja entradas, saídas, compromissos, limites e recorrências cadastradas sem duplicar gastos.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '02/12/2026',
     title: 'Voltar fecha o cartão aberto',
     summary: 'O retorno respeita os cartões expandidos antes de sair da tela ou do aplicativo.',

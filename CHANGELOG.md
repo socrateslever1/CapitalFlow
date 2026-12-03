@@ -1,5 +1,10 @@
 # Changelog
 
+## 03/12/2026 — Resumos financeiros da Carteira
+
+- Cinco escopos de consulta: Visão geral, contas, conta, cartões, cartão. Painel compartilhado carregado sob demanda, ícones de instituições e categorias, histórico interativo, seleção de mês e 1/3/6/12 meses, distribuição, detalhamento e recorrências cadastradas. Usa ciclo, posição bancária e projeção existentes. Saldo atual separado de gastos e compromissos; pagamentos de fatura e transferências não entram no consumo. Registros legados sem conciliação não são presumidos.
+- Oito verificações direcionadas do motor executadas em V8 sobre o conteúdo final antes de gravar o blob 8e8406a4; testes de regressão incluídos em tests/wallet/wallet-insights.test.mjs. Clone local indisponível por DNS, gates completos, revisão independente e validação visual em dispositivo ainda pendentes. Sem migrations ou mutações financeiras. Flux remoto e inferência automática de assinaturas não fazem parte desta entrega; leitura determinística e recorrências cadastradas são exibidas. Rollback: reverter commit e publicar APK com versionCode superior.
+
 ## 02/12/2026 — Voltar recolhe os cartões do painel
 
 - O retorno nativo e do PWA reconhece a expansão de contratos e grupos visíveis antes de navegar ou abrir a confirmação de saída. Reutiliza a ação de recolher e preserva o foco/posição existentes. Painéis de ação e contratos internos fecham uma camada por vez; cartões em abas ocultas não interceptam o retorno. Modais, menu, rotas e histórico continuam com suas respectivas prioridades.

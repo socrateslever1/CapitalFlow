@@ -42,6 +42,7 @@ import { walletOriginOptions } from '../../../components/wallet/WalletAccountLog
 import { getCardAvailablePresentation, formatCardAvailableOrigin, getInvoiceAdditionsSinceReferenceCents } from '../domain/cardAvailablePresentation';
 import { resolveCardInvoiceFactsView } from '../domain/cardInvoiceFactsView';
 import { CategoryBreakdownPanel } from '../../../components/wallet/CategoryBreakdownPanel';
+import { WalletInsightsButton } from '../components/WalletInsightsButton';
 import { getCardInvoiceCategoryBreakdown } from '../domain/walletCategoryBreakdown';
 
 /** Fatura identificada pelo mês de vencimento, como o banco a chama (ex.: "dez/2026"). */
@@ -707,6 +708,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       <ArrowLeft size={18} className="mr-2" /> Voltar
     </button>}
     {data && <>
+      {!requestedCardId && <div className="mb-3"><WalletInsightsButton scope={{ kind: 'cards' }} month={businessDateInManaus().slice(0,7)}/></div>}
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="min-w-0 self-start rounded-xl border border-slate-800 bg-slate-900 p-2.5 sm:p-3.5 lg:col-span-12">
           <BankStack key={requestedCardId || 'all'} accounts={data.accounts} cards={displayedCards}
@@ -1111,6 +1113,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 />
               </Modal>
             )}
+            {selected && <div className="mb-3"><WalletInsightsButton key={selected.id} scope={{kind:'card',cardId:selected.id}} month={statementMonth}/></div>}
             {selected && data && statementMonth && (() => {
               // Fatia de cada categoria nas compras da fatura selecionada (anel = participação, não orçamento).
               const breakdown = getCardInvoiceCategoryBreakdown(selected.id, statementMonth, data.expenses, data.installments);

@@ -14,6 +14,7 @@ import { createFinancialSearchMatcher } from '../utils/financialSearch';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import { buildWalletInvoiceCommitments, buildWalletMonthProjection, walletMonthLabel } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
+import { WalletInsightsButton } from '../components/WalletInsightsButton';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 
 export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onNavigate: (path: string) => void }> = ({ activeUser }) => {
@@ -115,6 +116,7 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
   const splitStatementLayout = data ? data.accounts.length > 0 && generalStatement.length > 0 : false;
 
     return <WalletPageFrame error={error} loading={loading}>
+        {data && (!selectedId || selected) && <div className="mb-3"><WalletInsightsButton key={selected?.id || 'accounts'} scope={selected ? {kind:'account',accountId:selected.id} : {kind:'accounts'}} month={selectedMonth}/></div>}
         {data && (selected ? <AccountDetailsPage account={selected} accounts={data.accounts} cards={data.cards} capitalSources={data.capitalSources}
             expenses={data.expenses} installments={data.installments} invoicePayments={data.invoicePayments} accountOperations={data.accountOperations}
             statementRows={data.statementRows} cardFundedLoanIds={data.cardFundedLoanIds} recurringIncomes={data.recurringIncomes} recurringReceipts={data.recurringReceipts}

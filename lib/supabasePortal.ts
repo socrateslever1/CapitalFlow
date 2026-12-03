@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { fetchWithRetry } from '../utils/fetchWithRetry';
+import { resolveServerConfig } from './serverConfig';
 
 /**
  * Cliente Supabase “portal/público”.
@@ -49,8 +50,11 @@ function requireEnv(key: string): string {
   return val;
 }
 
-const SUPABASE_URL = requireEnv('VITE_SUPABASE_URL');
-const SUPABASE_ANON_KEY = requireEnv('VITE_SUPABASE_ANON_KEY');
+const serverConfig = import.meta.env?.MODE === 'homedroid'
+  ? resolveServerConfig(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
+  : null;
+const SUPABASE_URL = serverConfig?.url ?? requireEnv('VITE_SUPABASE_URL');
+const SUPABASE_ANON_KEY = serverConfig?.key ?? requireEnv('VITE_SUPABASE_ANON_KEY');
 
 // @ts-ignore
 if (typeof window !== 'undefined' && (window as any).localStorage?.getItem('debug_supabase')) {
@@ -66,7 +70,7 @@ const createPortalClient = () => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     persistSession: false,
     autoRefreshToken: false,
     detectSessionInUrl: false,
-    storageKey: 'cm_portal_anonymous',
+    storageKey: serverConfig ? serverConfig.storageKey + '_portal' : 'cm_portal_anonymous',
   },
   global: {
     fetch: fetchWithRetry as any

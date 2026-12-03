@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { fetchWithRetry } from '../utils/fetchWithRetry';
 import { isDev } from '../utils/isDev';
+import { resolveServerConfig } from './serverConfig';
 
 const isPortalAccessUrl = (() => {
   try {
@@ -45,8 +46,11 @@ const getSafeEnv = (key: string, fallback: string): string => {
 const REAL_URL = 'https://hzchchbxkhryextaymkn.supabase.co';
 const REAL_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6Y2hjaGJ4a2hyeWV4dGF5bWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3NTk2ODcsImV4cCI6MjA4MzMzNTY4N30.kX6FlTuPkl7XfycwVuZN2mI6e3ed8NaDUoyAHy9L3nc';
 
-const SUPABASE_URL = getSafeEnv('VITE_SUPABASE_URL', REAL_URL).trim();
-const SUPABASE_ANON_KEY = getSafeEnv('VITE_SUPABASE_ANON_KEY', REAL_KEY).trim();
+const serverConfig = import.meta.env?.MODE === 'homedroid'
+  ? resolveServerConfig(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
+  : null;
+const SUPABASE_URL = serverConfig?.url ?? getSafeEnv('VITE_SUPABASE_URL', REAL_URL).trim();
+const SUPABASE_ANON_KEY = serverConfig?.key ?? getSafeEnv('VITE_SUPABASE_ANON_KEY', REAL_KEY).trim();
 
 if (isDev) {
   console.log('[BOOT] Supabase Initialized with:', {
@@ -64,7 +68,7 @@ const createCapitalFlowClient = () => createClient(SUPABASE_URL, SUPABASE_ANON_K
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: !isPortalAccessUrl,
-    storageKey: 'cm_supabase_auth',
+    storageKey: serverConfig?.storageKey ?? 'cm_supabase_auth',
     lockAcquireTimeout: 15_000,
   },
   global: {

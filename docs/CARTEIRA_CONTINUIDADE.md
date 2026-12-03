@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 03/12/2026 — Resumos financeiros em cinco escopos
+
+- Um painel lazy, acionado nas três páginas da Carteira; escopos individual/consolidado, data final e 1/3/6/12 meses. Histórico mensal selecionável, fluxo de contas, categorias com anel e drilldown, logos e recorrências ativas cadastradas. Saldos/limites atuais reutilizam fonte canônica; faturas a pagar do mês final usam ciclo efetivo; previsão de 30 dias usa buildWalletMonthProjection. Consumo de cartão por parcela do ciclo e conta por EXPENSE; não conta pagamento de fatura, transferência, créditos, overrides e estornos como consumo. Categorias financeiras segregadas; dados sem vínculo ou conciliação podem ficar de fora. Sem gravações/migrations. Modo privacidade oculta gráficos e detalhes. Modal compartilhado preserva voltar.
+- Oito verificações do motor em V8 (conteúdo final blob 8e8406a4) aprovadas; testes em tests/wallet/wallet-insights.test.mjs. Clone bloqueado por DNS; npm test:quality/test:wallet-visual-next, revisão independente e render no APK não executados localmente. CI e publicação precisam ser confirmados. Análise determinística, não integração nova com Flux; recorrências cadastradas, não inferência. Rollback: reverter commit, APK monotônico.
+
 ## 02/12/2026 — Retorno dos cartões expandidos
 
 - Causa: o guard de saída considerava modais, menu, rota e aba, mas não a expansão local dos contratos. O painel permanece montado quando oculto. Registro local com prioridade de painel de ação > contrato interno > grupo; rejeita elementos desconectados e sem retângulos visíveis. O guard consulta o registro depois de modal/menu e antes de rota/aba/saída. Reutiliza a ação de recolher com âncora de scroll. Sem mudanças no banco, dados ou regras financeiras.

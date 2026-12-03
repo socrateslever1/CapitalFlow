@@ -1,3 +1,4 @@
+import { resolveServerConfig } from './lib/serverConfig';
 import path from 'path';
 import fs from 'fs';
 import { randomUUID } from 'node:crypto';
@@ -116,6 +117,9 @@ function spaFallbackPlugin() {
 }
 
 export default defineConfig(({ mode }) => {
+  if (mode === 'homedroid') {
+    resolveServerConfig(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY);
+  }
   const commit = (process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || 'local')
     .replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'local';
   const buildId = `${commit}-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;

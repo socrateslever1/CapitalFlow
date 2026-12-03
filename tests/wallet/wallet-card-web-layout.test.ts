@@ -50,14 +50,16 @@ test('cartão mostra limite (do banco ou estimado) e o medidor "Gasto" no celula
 
 test('arrastar o cartão para baixo abre a seleção vertical de cartões, sem texto explicativo', () => {
   const stack = fs.readFileSync('components/wallet/BankStack.tsx', 'utf8');
-  assert.match(stack, /axis === 'y' && gesture\.deltaY > 60 && availableCards\.length > 1\) setPickerOpen\(true\)/);
+  assert.match(stack, /axis === 'y' && gesture\.deltaY > 60 && displayCards\.length > 1\) setPickerOpen\(true\)/);
   assert.match(stack, /createPortal\(/);
   assert.match(stack, /role="listbox" aria-label="Cartões"/);
   // Cartões reais empilhados na vertical (cada um mostra só a faixa de cima), não uma lista de linhas.
   assert.match(stack, /const CardPickerStack/);
   assert.match(stack, /background: cardIdentity\.visual\.background/);
   assert.match(stack, /top: position \* STRIP/);
-  assert.match(stack, /setSelectedId\(card\.id\); setPickerOpen\(false\)/);
+  assert.match(stack, /selectCard\(card\.id\); setPickerOpen\(false\)/);
+  assert.match(stack, /mostUsedCard/);
+  assert.match(stack, /preferred-card/);
   assert.doesNotMatch(stack, /Arraste para baixo|Deslize para baixo/);
 });
 

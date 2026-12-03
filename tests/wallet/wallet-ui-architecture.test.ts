@@ -6,6 +6,7 @@ const page = readFileSync('pages/PersonalWalletPage.tsx', 'utf8');
 const stack = readFileSync('components/wallet/BankStack.tsx', 'utf8');
 const accountStack = readFileSync('components/wallet/AccountCardStack.tsx', 'utf8');
 const overview = readFileSync('features/wallet/pages/WalletOverviewPage.tsx', 'utf8');
+const accountsPage = readFileSync('features/wallet/pages/WalletAccountsPage.tsx', 'utf8');
 const virtualCard = readFileSync('components/wallet/VirtualCreditCard.tsx', 'utf8');
 const accountActivity = readFileSync('components/wallet/AccountActivityPanel.tsx', 'utf8');
 const selectOption = readFileSync('components/ui/SelectOptionList.tsx', 'utf8');
@@ -68,6 +69,20 @@ test('a visão geral preserva a mesma largura interna das demais páginas da car
   assert.doesNotMatch(overview, /max-w-\[1500px\].*px-/);
   const frame=readFileSync('features/wallet/components/WalletPageFrame.tsx','utf8');
   assert.match(frame,/w-full min-w-0 space-y-4 pb-24/);
+});
+
+test('resumo de contas e cartões mantém simetria vertical no desktop', () => {
+  const summary = readFileSync('features/wallet/components/WalletOverviewSummary.tsx', 'utf8');
+  assert.match(summary, /xl:items-stretch xl:grid-cols-12/);
+  assert.match(summary, /flex min-w-0 flex-col rounded-xl/);
+  assert.match(summary, /focus-visible:ring-2 focus-visible:ring-blue-400 xl:mt-auto/);
+});
+
+test('contas e extrato se dividem somente quando existem lançamentos', () => {
+  assert.match(accountsPage, /generalStatement\.length > 0/);
+  assert.match(accountsPage, /lg:grid-cols-\[minmax\(0,1\.15fr\)_minmax\(22rem,0\.85fr\)\]/);
+  assert.match(accountsPage, /splitLayout=\{splitStatementLayout\}/);
+  assert.match(accountsPage, /lg:max-h-\[34rem\] lg:overflow-y-auto/);
 });
 
 test('a página da carteira possui somente pilha, balanço e base operacional por quatro abas', () => {

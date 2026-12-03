@@ -39,6 +39,11 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
   const [form, setForm, clearFormDraft] = useWalletDraft('payables:new', emptyPayableForm, activeUser?.id);
 
   const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
+  const highlightedPayableId = searchParams.get('divida');
+  const notificationMonth = searchParams.get('mes');
+  useEffect(() => {
+    if (notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth)) setSelectedMonth(notificationMonth);
+  }, [notificationMonth, setSelectedMonth]);
   const privacyHidden = useFinancialPrivacy();
   const today = businessDateInManaus();
   // Saídas que vencem no mês escolhido (faturas, contas e saídas pendentes), com a situação de hoje.
@@ -134,7 +139,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       </div>
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
-          <WalletPayablesPanel payables={data.payables} accounts={data.accounts} cards={data.cards}
+          <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
             saving={saving} showCreateButton={false}
             onPay={async input => {
               setSaving(true); setNotice('');

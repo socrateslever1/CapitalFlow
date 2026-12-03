@@ -8,6 +8,7 @@ import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { pixKeyTypeLabel } from './walletPresentation';
 import { generateUUID } from '../../utils/generators';
+import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { BankLogo } from './BankLogo';
 import { buildPersistedPixCharge, PersistedWalletChargePreview } from './walletChargeDomain';
 
@@ -73,7 +74,7 @@ export const WalletPixCharge: React.FC<Props> = ({
       });
       setPreview(buildPersistedPixCharge({
         chargeId, account, recipient, city, amount: value,
-        description: description.trim(), origin: window.location.origin,
+        description: description.trim(), origin: getPublicAppOrigin(),
       }));
       setConfirmingSettlement(false); setSettled(false);
     } catch (cause) {

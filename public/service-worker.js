@@ -1,5 +1,5 @@
-const CACHE_NAME = 'capitalflow-v15-full-app-precache';
-const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/brand/capitalflow-mark-dark.svg', '/brand/capitalflow-loader.svg'];
+const CACHE_NAME = 'capitalflow-v18-full-app-precache';
+const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/brand/capitalflow-mark-dark.svg', '/brand/capitalflow-app-icon.svg', '/brand/capitalflow-loader.svg', '/brand/capitalflow-splash.svg'];
 
 const isCacheableAsset = (href) => {
   try {
@@ -224,30 +224,35 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = new URL(event.notification.data?.url || '/', self.location.origin);
+  let targetUrl = new URL('/', self.location.origin);
+  try {
+    const candidate = new URL(event.notification.data?.url || '/', self.location.origin);
+    if (candidate.origin === self.location.origin) targetUrl = candidate;
+  } catch { /* Invalid links cannot navigate outside the application. */ }
 
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        const currentUrl = new URL(client.url);
-        if (currentUrl.origin !== targetUrl.origin) continue;
-
-        if ('focus' in client) {
-          if (currentUrl.pathname === targetUrl.pathname && currentUrl.search === targetUrl.search) {
-            return client.focus();
-          }
-
-          client.postMessage({
-            type: 'PUSH_NAVIGATE',
-            url: `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
-          });
-          return client.focus();
-        }
-      }
-
-      return clients.openWindow(targetUrl.href);
-    })
-  );
+  event.waitUntil((async () => {
+    const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const sameOrigin = clientList.filter(client => new URL(client.url).origin === targetUrl.origin);
+    const exact = sameOrigin.find(client => client.url === targetUrl.href);
+    if (exact) return exact.focus();
+    const target = sameOrigin.find(client => client.focused) || sameOrigin[0];
+    if (target) {
+      // Navigating the WindowClient preserves the destination even if the SPA
+      // has not registered its service-worker message listener yet.
+      try {
+        const navigated = await target.navigate(targetUrl.href);
+        if (navigated) return navigated.focus();
+      } catch { /* Fall back to a new window at the exact URL. */ }
+    }
+    try {
+      const opened = await clients.openWindow(targetUrl.href);
+      if (opened) return opened;
+    } catch { /* If the platform forbids opening a window, reuse the existing client. */ }
+    if (target) {
+      target.postMessage({ type: 'PUSH_NAVIGATE', url: targetUrl.pathname + targetUrl.search + targetUrl.hash });
+      return target.focus();
+    }
+  })());
 });
 
 self.addEventListener('message', (event) => {

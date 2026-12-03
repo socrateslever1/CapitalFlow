@@ -80,7 +80,13 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
             try {
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getContext().getPackageName()));
-                getActivity().startActivity(settings);
+                android.app.Activity activity = getActivity();
+                if (activity != null) {
+                    activity.startActivity(settings);
+                } else {
+                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(settings);
+                }
                 call.reject("PERMISSION");
             } catch (ActivityNotFoundException e) {
                 android.util.Log.w("CapitalFlowApk", "Installation permission activity unavailable", e);

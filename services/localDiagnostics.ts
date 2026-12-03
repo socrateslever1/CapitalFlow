@@ -122,6 +122,7 @@ export function createDiagnostics(storage?: StorageLike, clock = Date.now) {
   let profile: string | null = null;
   let entries: DiagnosticEntry[] = [];
   let screen = 'OTHER';
+  let nativeVersion: { version: string; build: string } | null = null;
   const listeners = new Set<() => void>();
   const key = () => `capitalflow:diagnostics:v1:${profile}`;
   const prune = () => {
@@ -144,6 +145,9 @@ export function createDiagnostics(storage?: StorageLike, clock = Date.now) {
       return () => {
         listeners.delete(listener);
       };
+    },
+    setNativeVersion(version: string, code: string) {
+      if (/^[a-zA-Z0-9._-]{1,40}$/.test(version) && /^\d{1,12}$/.test(code)) nativeVersion = { version, build: code };
     },
     setScreen(value: string) {
       screen = screens.includes(value) ? value : 'OTHER';
@@ -254,6 +258,8 @@ export function createDiagnostics(storage?: StorageLike, clock = Date.now) {
             typeof document !== 'undefined' && document.body?.dataset.capacitorAndroid === 'true'
               ? 'Android APK'
               : 'Web',
+          nativeVersion,
+          network: typeof navigator === 'undefined' ? 'unknown' : navigator.onLine ? 'online' : 'offline',
           scope: 'Diagnóstico local sem mensagens livres; classificação indicativa',
           generatedAt: new Date(clock()).toISOString(),
           entries: profile ? entries : [],

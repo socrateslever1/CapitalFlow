@@ -107,7 +107,13 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
   const [clearInvoiceConfirm, setClearInvoiceConfirm] = useState<{ cardId: string; month: string; nickname: string } | null>(null);
   const [clearInvoiceError, setClearInvoiceError] = useState('');
   const clearInvoiceRequest = useRef({ signature: '', id: generateUUID() });
+  const notificationMonth = searchParams.get('mes');
   const [requestedStatementMonth, setStatementMonth] = useState<string | null>(null);
+  useEffect(() => {
+    if (notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth)) {
+      setStatementMonth(notificationMonth + '-01');
+    }
+  }, [notificationMonth, requestedCardId]);
   const [saving, setSaving] = useState(false);
   const [fetchedInvoiceFacts, setFetchedInvoiceFacts] = useState<{
     cardId: string;
@@ -340,9 +346,9 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
     creditPosition?.dueMonth || suggestedNewInvoiceMonth,
   );
   useEffect(() => {
-    setStatementMonth(null);
+    setStatementMonth(notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth) && selected?.id === requestedCardId ? notificationMonth + '-01' : null);
     setInvoiceHistoryOpen(false);
-  }, [selected?.id]);
+  }, [selected?.id, requestedCardId, notificationMonth]);
   const savedInvoiceFacts = invoiceFacts.find(item => item.card_id === selected?.id && item.due_month.slice(0, 7) === statementMonth?.slice(0, 7)) || null;
   // A conferência manual pode registrar o primeiro mês mesmo sem qualquer ciclo financeiro.
   const invoiceFactsSummaryForMonth = (targetMonth: string | null): CardInvoiceSummary => {
@@ -704,6 +710,8 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="min-w-0 self-start rounded-xl border border-slate-800 bg-slate-900 p-2.5 sm:p-3.5 lg:col-span-12">
           <BankStack key={requestedCardId || 'all'} accounts={data.accounts} cards={displayedCards}
+            initialCardId={requestedCardId}
+            preferenceKey={activeUser?.id || null}
             bankAvailableReferences={data.cardInvoiceFacts}
             bankLimitStatusCardId={selected?.id || null}
             cardMovements={data || undefined}

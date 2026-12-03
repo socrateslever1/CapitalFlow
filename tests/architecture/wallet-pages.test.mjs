@@ -70,7 +70,8 @@ test('card clipboard copies each field separately without exposing a synthetic f
 test('wallet mobile navigation renders four tabs and compact balance without horizontal scrolling', () => {
  const module=read('features/wallet/WalletModule.tsx');
  assert.match(module,/grid-cols-4/);
- assert.match(module,/<WalletBalanceDock \/>/);
+ assert.match(module,/<WalletBalanceDock inline \/>/);
+ assert.match(module,/route !== 'visao-geral' && <div className="lg:hidden">\s*<WalletBalanceDock \/>/);
  assert.match(module,/sm:hidden/);
  assert.doesNotMatch(module,/overflow-x-auto/);
  assert.match(module,/PageHeader/);

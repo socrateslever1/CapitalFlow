@@ -1,13 +1,16 @@
 // feature/auth/useAuth.ts
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { supabase, getSynchronizedSession, isSupabaseAuthLockError } from '../../lib/supabase';
 import { requestBrowserNotificationPermission } from '../../utils/notifications';
 import { asString } from '../../utils/safe';
 import { playNotificationSound } from '../../utils/notificationSound';
 import { onlyDigits } from '../../utils/formatters';
 import { isDev } from '../../utils/isDev';
+import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { isUUID, safeUUID } from '../../utils/uuid';
 import { clearWalletVaultSession } from '../wallet/domain/walletVaultSession';
+import { nativeRemindersService } from '../../services/nativeReminders.service';
 import { translate, translateServerMessage } from '../../i18n';
 
 type SavedProfile = {
@@ -601,8 +604,9 @@ export const useAuth = () => {
   };
 
   const handlePasswordRecovery = async (email: string) => {
+    const redirectOrigin = Capacitor.isNativePlatform() ? getPublicAppOrigin() : window.location.origin;
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${redirectOrigin}/reset-password`,
     });
     if (error) throw error;
   };
@@ -614,6 +618,9 @@ export const useAuth = () => {
 
   const handleLogout = useCallback(async () => {
     clearWalletVaultSession();
+    void nativeRemindersService.setProfile(null);
+    window.dispatchEvent(new Event('capitalflow:explicit-logout'));
+    void import('../wallet/services/walletOfflineStore').then(store => store.clearWalletOfflineSnapshots()).catch(() => undefined);
     if (isDev) console.log('[AUTH] Executando logout...');
     setActiveProfileId(null);
     setBootFinished(true);

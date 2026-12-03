@@ -22,6 +22,233 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Voltar fecha o cartão aberto',
+    summary: 'O retorno respeita os cartões expandidos antes de sair da tela ou do aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao voltar, o cartão de contrato é recolhido sem perder a posição da lista.' },
+      { kind: 'CORRECAO', text: 'Grupos de contratos e seus painéis fecham uma camada por vez.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Integração e estabilidade no Android',
+    summary: 'Avisos, sincronização, atualização e importação mais consistentes no aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Os avisos respeitam o perfil ativo e os marcos de cobrança do acordo vigente.' },
+      { kind: 'MELHORIA', text: 'A consulta de novas versões tem tempo limite e evita requisições duplicadas.' },
+      { kind: 'MELHORIA', text: 'O diagnóstico inclui a revisão do aplicativo e a importação evita leituras simultâneas.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Menos notificações repetidas',
+    summary: 'Avisos lidos deixam de reaparecer no sino durante o mesmo evento.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao abrir ou dispensar um aviso, a leitura é registrada e duplicatas são descartadas.' },
+      { kind: 'MELHORIA', text: 'Novos vencimentos e marcos de atraso continuam gerando alertas próprios.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Nova apresentação da marca CapitalFlow',
+    summary: 'Marca redesenhada, ícones e tela de abertura consistentes no navegador e no Android.',
+    items: [
+      { kind: 'CORRECAO', text: 'A abertura nativa utiliza uma versão própria do símbolo, centralizada na área segura.' },
+      { kind: 'MELHORIA', text: 'Os ícones do aplicativo e a abertura utilizam a mesma identidade e mostram o build instalado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, commit: 'de4ff6f2', date: '02/12/2026',
+    title: 'Notificações que abrem o compromisso certo',
+    summary: 'Os novos avisos apontam para a conta, fatura ou contrato que motivou o alerta.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao tocar no aviso de uma conta a pagar, o app destaca o compromisso correspondente.' },
+      { kind: 'CORRECAO', text: 'Os alertas de cartão e de parcela passam a apontar para o cartão ou contrato específico.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, commit: '426ae989', date: '02/12/2026',
+    title: 'Publicação de atualizações Android',
+    summary: 'Correção do processo de testes e compilação das atualizações do aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Novas alterações não cancelam os testes necessários à publicação do aplicativo.' },
+      { kind: 'MELHORIA', text: 'A compilação aguarda a aprovação dos testes e mantém a assinatura permanente do instalador.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Lembretes concentrados no sino',
+    summary: 'A Visão geral ficou mais limpa e o balanço passou a destacar cada natureza com sua própria cor.',
+    items: [
+      { kind: 'MELHORIA', text: 'Lembretes de faturas e contas não são duplicados na tela; Recursos, Compromissos e Sobra permanecem alinhados.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones do saldo ampliados',
+    summary: 'Os ícones de banco e crédito acompanham melhor os valores no desktop.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ícones ampliados com escala responsiva para não aumentar excessivamente o mobile.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones e títulos do saldo alinhados',
+    summary: 'Contas e crédito usam colunas simétricas, tipografia igual e ícones maiores.',
+    items: [
+      { kind: 'MELHORIA', text: 'Os ícones entram suavemente ao trocar de tela; o movimento é desativado com redução de movimento.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Rótulo de crédito simplificado',
+    summary: 'Cartões disponíveis agora aparecem como Crédito disponível, sem terminologia técnica.',
+    items: [
+      { kind: 'CORRECAO', text: 'Conta e crédito usam a mesma tipografia; o crédito recebeu destaque azul, sem rosa.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Rótulo de cartões mais legível',
+    summary: 'O texto de cartões disponíveis ficou menor e mais contrastado.',
+    items: [
+      { kind: 'CORRECAO', text: 'O rótulo auxiliar ganhou contraste para facilitar a leitura sem aumentar o peso visual.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Estabilidade e integração do aplicativo Android',
+    summary: 'Corrigidos links gerados pelo aplicativo Android, segurança de dependências e proteções nativas.',
+    items: [
+      { kind: 'CORRECAO', text: 'Links de cobrança PIX e recuperação de senha enviados pelo aplicativo Android agora usam o endereço público oficial.' },
+      { kind: 'CORRECAO', text: 'O aplicativo Android em produção não ativa mais comportamento de desenvolvimento local e ganhou proteção extra em plugins nativos.' },
+      { kind: 'CORRECAO', text: 'Atualizadas dependências de produção com correções de segurança para destravar a geração do APK.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Tratamento visual pareado do saldo',
+    summary: 'Contas e cartões usam a mesma linguagem visual, com cores e animações próprias.',
+    items: [
+      { kind: 'MELHORIA', text: 'Saldo em contas usa ciano/verde; cartões disponíveis usam violeta e permanecem com peso secundário.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Dock de saldo simplificado',
+    summary: 'O resumo ficou mais limpo, com saldo principal destacado e cartão em segundo plano.',
+    items: [
+      { kind: 'CORRECAO', text: 'Removidos efeitos e contêineres pesados; a animação ficou restrita a um acento fino no saldo.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Pulso visual do saldo web',
+    summary: 'O ícone do saldo principal ganhou uma animação luminosa discreta no desktop.',
+    items: [
+      { kind: 'MELHORIA', text: 'O pulso reforça a presença do saldo sem animar a disponibilidade de cartões ou interferir no mobile.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Hierarquia visual do saldo',
+    summary: 'O saldo das contas ganhou destaque e os cartões disponíveis ficaram em segundo plano.',
+    items: [
+      { kind: 'MELHORIA', text: 'Ícones de banco e Carteira e pesos visuais diferentes separam saldo efetivo de disponibilidade de crédito.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Cartão preferido na primeira posição',
+    summary: 'O cartão escolhido aparece primeiro na fileira e recebe o selo Padrão.',
+    items: [
+      { kind: 'CORRECAO', text: 'A preferência deixou de ser apenas interna: a ordem visual agora acompanha o cartão escolhido.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Cartão padrão e controles mais claros',
+    summary: 'O cartão mais usado aparece primeiro e a escolha do usuário fica salva por perfil.',
+    items: [
+      { kind: 'MELHORIA', text: 'Clique, setas e seleção vertical atualizam o cartão preferido; links diretos continuam respeitados.' },
+      { kind: 'MELHORIA', text: 'Ações do cartão ficaram agrupadas e o pagamento de fatura usa destaque verde.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Simetria do resumo da Visão geral',
+    summary: 'Contas e Cartões ficam alinhados pela mesma altura em telas web largas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Os links inferiores dos dois painéis terminam na mesma linha no desktop; o mobile mantém altura natural.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícone padrão e destaque no saldo',
+    summary: 'O saldo da Carteira ganhou o ícone padrão e um destaque visual discreto.',
+    items: [
+      { kind: 'MELHORIA', text: 'O destaque facilita localizar o resumo sem alterar o comportamento em telas menores.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Saldo também visível na Visão geral',
+    summary: 'O resumo de saldo aparece na navegação da Carteira em telas web largas.',
+    items: [
+      { kind: 'MELHORIA', text: 'A Visão geral usa o espaço livre à direita das abas; o mobile permanece sem esse resumo extra.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Saldo integrado à navegação da Carteira',
+    summary: 'Em telas largas, o saldo ocupa o espaço livre à direita das abas sem apertar o layout mobile.',
+    items: [
+      { kind: 'MELHORIA', text: 'O resumo de saldo fica dentro da barra de navegação no desktop e permanece abaixo dela em telas menores.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Resumo da Carteira mais compacto',
+    summary: 'Mês, saldo atual e previsão ocupam menos altura e têm identificação visual própria.',
+    items: [
+      { kind: 'MELHORIA', text: 'Ícones de calendário, carteira e tendência ajudam a distinguir cada informação sem alterar os valores.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Contas e extrato adaptáveis',
+    summary: 'No desktop, contas e extrato aproveitam a largura disponível quando há movimentações; o estado vazio continua simples.',
+    items: [
+      { kind: 'MELHORIA', text: 'Contas ficam à esquerda e o extrato à direita somente quando existem lançamentos.' },
+      { kind: 'MELHORIA', text: 'O mobile mantém o layout empilhado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Resumo de contas mais limpo',
+    summary: 'A tela de Contas ficou mais direta, sem texto auxiliar abaixo dos valores.',
+    items: [
+      { kind: 'CORRECAO', text: 'Removida a explicação adicional do saldo e da previsão, sem alterar os cálculos.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Dashboard separado por dispositivo',
+    summary: 'Contratos e Balanço ficam juntos em tablet e lado a lado no PC; a troca de abas permanece no celular.',
+    items: [
+      { kind: 'CORRECAO', text: 'A opção Contratos / Balanço foi restrita ao celular e não aparece mais sobre o dashboard de tablet ou computador.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Logo atual na abertura',
+    summary: 'A inicialização agora mostra a marca atual do CapitalFlow.',
+    items: [
+      { kind: 'CORRECAO', text: 'Logo de abertura, login e cabeçalho padronizada com a marca atual, preservando a animação de inicialização.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '01/12/2026',
     title: 'Ícones certos nos próximos compromissos',
     summary: 'Internet, Microsoft e outras contas mostram o ícone do serviço, e mais categorias têm ícone próprio.',

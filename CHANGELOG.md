@@ -1,5 +1,174 @@
 # Changelog
 
+## 02/12/2026 — Voltar recolhe os cartões do painel
+
+- O retorno nativo e do PWA reconhece a expansão de contratos e grupos visíveis antes de navegar ou abrir a confirmação de saída. Reutiliza a ação de recolher e preserva o foco/posição existentes. Painéis de ação e contratos internos fecham uma camada por vez; cartões em abas ocultas não interceptam o retorno. Modais, menu, rotas e histórico continuam com suas respectivas prioridades.
+- Quatro testes locais do registro de cartões aprovados, TypeScript estrito e hash do blob 478a8398 confirmado. Regressões adicionais integradas em native-back-and-insets.test.ts. Clone local indisponível (DNS); suíte completa, revisão independente e teste autenticado em aparelho ainda pendentes. Sem alteração de dados ou regras financeiras. Rollback: reverter este commit e publicar APK com versionCode superior.
+
+## 02/12/2026 — Integração Android, atualização e recuperação
+
+- Agenda por perfil, leitura de eventos compartilhada entre sino e notificações nativas, marcos de cobrança baseados no acordo vigente. Revalidação ao voltar ao aplicativo. Limpeza local da Carteira no logout, sem alterar dados no servidor.
+- Consulta de atualização compartilhada, endpoint próprio com fallback GitHub e tempo limite; certificado e instalador preservados. Importação impede leitura concorrente e decodifica em blocos. Diagnóstico informa revisão Android e rede. Teste de instalação e abertura do APK assinado em emulador, separado da publicação.
+- Evidência: seis testes locais do endpoint aprovados, auditoria de catálogo Supabase realizada; suíte integral, revisão independente e smoke do novo APK pendentes. Migration de notificações não aplicada por falha do conector; nenhuma mudança em RLS ou dados financeiros. Ver docs/ANDROID_INTEGRATION_AUDIT.md.
+
+## 02/12/2026 — Avisos lidos não voltam ao sino
+
+- Leitura por evento e perfil; remove duplicatas na fila, protege confirmação tardia, hidrata leituras antes de novos alertas e reconhece eventos lidos em outro dispositivo. Avisos de fatura recriados pelo servidor são ocultados e marcados como lidos sem suprimir outro ciclo ou marco de cobrança. Notificações web deixam de exigir interação permanente. Não altera vencimentos, parcelas, saldos ou regras de cobrança.
+- Testes unitários de identidade, validade e confirmação tardia adicionados. Não foi executada a suíte completa local nem revisão independente. Rollback: reverter o commit. A função de sincronização no banco continua podendo criar linhas duplicadas; esta correção age no cliente e no registro de leitura, sem migration.
+
+## 02/12/2026 — Reconstrução da marca e abertura Android
+
+- Símbolo CF desenhado em grade vetorial própria; variantes claras, monocromáticas, ícone, loader e splash com área segura. PNGs PWA opacos substituídos. O gerador Android instala recursos de abertura e launcher a cada densidade, mantendo o mesmo pacote e certificado.
+- A abertura mostra o identificador real do commit de build, em vez da data fixa de 19/11. Ajustado teste de rótulo do saldo rápido à mudança anteriormente aprovada para Crédito disponível; os demais asserts e gates continuam obrigatórios.
+- Evidência anterior: Quality Gates 46865772353 falhou em wallet-payable-split.test.ts (505/506 nessa suíte); Android 46865772350 bloqueado pelo gate; release 100759 do commit 50bb71ed. A nova release depende de CI e assinatura. Sem mudanças financeiras. Revisão independente e suíte integral local não disponíveis; rollback por reversão deste commit.
+
+## 02/12/2026 — Abrir o compromisso a partir da notificação
+
+- Avisos Android agendados incluem o destino específico da conta a pagar, cartão/ciclo ou contrato individual; alertas imediatos de parcelas, pagamentos, arquivos e mensagens incluem a rota do contrato. O manipulador nativo registra a ação independentemente da navegação e do MFA, sem contornar o controle de acesso.
+- Contas a pagar destacam o compromisso, inclusive fora do radar ou no histórico. Cartões selecionam o mês informado. Web Push navega para o destino mesmo quando o aplicativo ainda está inicializando; função `wallet-invoice-reminders` versão 3 aplicada no Supabase com JWT preservado.
+- Testes regressivos adicionados. Build, Quality Gates, APK e toque em aparelho físico ainda não verificados. Alertas antigos não recebem retroativamente o novo destino; lembretes agrupados sem item individual continuam genéricos. Nenhuma operação financeira alterada.
+
+## 02/12/2026 — Correção da integração e publicação Android
+
+- Quality Gates na main não cancela mais verificações de commits anteriores; a publicação continua exigindo aprovação do SHA exato. A suíte completa permanece obrigatória no job de regressão, sem execução duplicada no job de auditoria.
+- O workflow Android consulta os gates antes da compilação em produção, com espera limitada e retentativas de consulta; PRs mantêm a suíte própria. Amplia filtros de disparo para domínio, configurações, migrations e workflow de qualidade. Assinatura permanente, validação do pacote, versionCode e checksum preservados.
+- Commits: `4dc11e81`, `fc6a56a4`, `675f9d67`, `426ae989`. Verificações estruturais do código remoto aprovadas; execução integral da suíte, revisão independente, logs de push e APK assinado não confirmados. Sem alteração financeira. Rollback: reverter os commits desta correção.
+
+## 01/12/2026 — Lembretes concentrados no sino
+
+**Melhoria.** O painel de lembretes foi removido da Visão geral para evitar duplicidade; a área de notificações continua sendo o ponto único desses avisos.
+- O balanço mantém Recursos, Compromissos e Sobra na mesma linha no desktop, com cores semânticas distintas.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Ícones do saldo ampliados
+
+**Correção visual.** Os ícones de banco e crédito foram ampliados no desktop para acompanhar melhor os valores, mantendo escala mais contida em telas menores.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Ícones e títulos do saldo alinhados
+
+**Melhoria.** O dock usa colunas simétricas, títulos com a mesma tipografia e ícones maiores com entrada animada ao trocar de tela.
+- Conta usa o ícone padrão `bank`; crédito usa o ícone padrão `wallet`.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Rótulo de crédito simplificado
+
+**Correção visual.** O dock agora exibe “Crédito disponível”, sem a observação técnica “banco/estimado”, com a mesma tipografia do saldo em contas e cor azul.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Rótulo de cartões mais legível
+
+**Correção visual.** O rótulo de cartões disponíveis ficou menor e ganhou contraste suficiente para leitura rápida sem competir com o saldo principal.
+- Sem alteração nos valores ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Correções de execução, links públicos e auditoria do APK Android
+
+**Correção.** Endurecidos o comportamento do APK Android em produção, os links compartilhados/autenticação originados no aplicativo e as dependências de produção auditadas pelo workflow de build.
+- Atualizadas dependências de produção (`react-router`, `react-router-dom`, `ws`) via `npm audit fix`, zerando vulnerabilidades altas que bloqueavam o workflow `CapitalFlow Android APK`.
+- `utils/isDev.ts` e `features/auth/AuthScreen.tsx` deixam de tratar o WebView nativo Capacitor (`https://localhost`) como ambiente de desenvolvimento.
+- `components/wallet/WalletPixCharge.tsx` e `features/auth/useAuth.ts` (recuperação de senha no app nativo) usam `getPublicAppOrigin()` em vez de `window.location.origin`, evitando links externos apontando para `https://localhost`.
+- `services/pushSubscription.service.ts` desativa o registro de Web Push via Service Worker no APK nativo (onde o Service Worker não é registrado e `navigator.serviceWorker.ready` ficaria pendente indefinidamente) e protege `Notification` contra ausência no WebView.
+- Plugins nativos Android (`WalletQuickAccessPlugin.java`, `WalletFileInboxPlugin.java`, `CapitalFlowApkInstallerPlugin.java`) ganharam proteção contra `getActivity()`/`getIntent()` nulos em transições de ciclo de vida.
+- Removido o arquivo vazio órfão `public/images/logo-icon.png` (0 bytes) que entrava no precache do APK.
+- Adicionado teste de arquitetura `tests/architecture/android-runtime-safety.test.mjs`, ligado ao script `test:android-workflow`.
+- Estado local, sem commit ou publicação de APK assinado nesta etapa.
+
+## 01/12/2026 — Tratamento visual pareado do saldo
+
+**Melhoria.** Contas e cartões disponíveis agora compartilham a mesma composição sucinta de ícone, rótulo, valor e acento animado, com cores distintas para cada natureza.
+- Contas usam ciano/verde; cartões usam violeta.
+- O peso visual das contas continua ligeiramente superior.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Dock de saldo simplificado
+
+**Correção visual.** Removidos o brilho excessivo do ícone e o chip pesado dos cartões; o saldo principal agora usa composição limpa e um acento animado discreto.
+- A disponibilidade de cartões continua secundária.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Pulso visual do saldo web
+
+**Melhoria.** O saldo principal ganhou um pulso luminoso discreto no ícone de banco, deixando o dock mais vivo sem competir com o valor.
+- A animação funciona em desktop largo, respeita redução de movimento e não altera o mobile.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Hierarquia visual do saldo
+
+**Melhoria.** O saldo das contas agora é o foco principal do dock; cartões disponíveis aparecem como informação secundária, com contraste e peso reduzidos.
+- Ícones padrão de banco e Carteira distinguem as duas informações.
+- Sem alteração nos valores ou consultas financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Cartão preferido visível na primeira posição
+
+**Correção.** A preferência do cartão agora altera a ordem visual da fileira: o cartão padrão aparece realmente primeiro e recebe o selo “Padrão”.
+- O cartão mais usado continua sendo o padrão quando não existe escolha salva.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Cartão padrão e controles mais claros
+
+**Melhoria.** A tela de Cartões permite escolher o cartão ativo e memoriza essa preferência por usuário; sem preferência, o cartão com maior uso atual é exibido primeiro.
+- O cartão aberto por link direto continua tendo prioridade.
+- Os controles web ficaram agrupados e “Pagar fatura” voltou ao destaque verde.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Simetria do resumo da Visão geral
+
+**Melhoria.** Os painéis de Contas e Cartões agora compartilham a mesma altura no desktop largo, com os links inferiores alinhados.
+- O mobile mantém a altura natural de cada painel.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Ícone padrão e destaque no saldo
+
+**Melhoria.** O resumo de saldo usa o ícone padrão da Carteira e um destaque visual sutil para facilitar sua identificação na navegação web.
+- Sem alteração nos valores, consultas ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Saldo também visível na Visão geral
+
+**Melhoria.** O resumo de saldo ocupa o espaço livre da navegação também na Visão geral em telas web largas; no mobile não é exibido nessa barra.
+- Sem alteração nos valores, consultas ou regras financeiras.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Saldo integrado à navegação da Carteira
+
+**Melhoria.** Em telas web largas, o saldo em contas e a disponibilidade de cartões ocupam o espaço livre à direita das abas da Carteira. Em telas menores, o resumo permanece abaixo da navegação.
+- A mudança é somente de composição visual; valores, consultas e regras financeiras permanecem iguais.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Resumo superior da Carteira mais compacto
+
+**Melhoria.** O seletor de mês e o resumo de saldo ficaram mais baixos e ganharam ícones e acentos visuais distintos para reduzir a aparência chapada da tela de Contas.
+- Os números e projeções não foram alterados.
+- Mobile mantém áreas de toque e empilhamento responsivo.
+- TypeScript e testes visuais/arquiteturais específicos passaram. Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Contas e extrato adaptáveis no desktop
+
+**Melhoria.** A tela de Contas mantém o estado vazio empilhado e, quando existem lançamentos, divide contas à esquerda e extrato à direita, sem alterar o mobile.
+- O topo organiza mês, saldo atual e previsão lado a lado em telas largas.
+- A grade de contas reduz para duas colunas quando compartilha espaço com o extrato.
+- TypeScript e testes de arquitetura da Carteira passaram. Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Resumo de contas mais limpo
+
+- Correção: removido o texto auxiliar abaixo de “Saldo atual” e “Previsto” na tela de Contas. Os valores e cálculos permanecem inalterados.
+- Sem commit ou publicação nesta etapa.
+
+## 01/12/2026 — Abas do dashboard restritas ao celular
+
+- Correção: o seletor "Contratos / Balanço" fica visível apenas abaixo de 768px. Tablet e PC exibem simultaneamente a lista de contratos e o balanço lateral; o seletor compartilhado não consegue mais sobrescrever o breakpoint.
+- Teste de arquitetura cobre o componente e a regra CSS responsiva. Sem alteração de dados, regras financeiras ou versão do aplicativo.
+
+## 01/12/2026 — Marca atual na inicialização
+
+- Correção: abertura, login e estilos do cabeçalho usam o símbolo atual do ícone do aplicativo, sem fundo quadrado, preservando a animação.
+- Teste de arquitetura compara os traçados com o ícone oficial e verifica as referências compartilhadas. Validação da entrega registrada em `docs/CARTEIRA_CONTINUIDADE.md`. Sem mudança de versão ou publicação de APK.
+
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 
 - Integração com Claude e ChatGPT (código pronto, DESLIGADO por `CHAT_INTEGRATION_ENABLED = false`): migration `20261203000100` (links pessoais com hash, auditoria, aprovações, ferramentas da Carteira; limites de 60/min e 200 lançamentos/dia), função de borda `capitalflow-mcp` (MCP e OpenAPI) e tela Carteira → Integrações (entrada em Perfil → Interface). Dinheiro (pagar fatura, transferir, pagar conta) só após aprovação no app. Testes: 9 de protocolo/contrato e 17 cenários em PostgreSQL local. NÃO aplicada em produção nem publicada a função: a escrita no Supabase foi negada pelo sistema de permissões; ver `docs/INTEGRACAO_CHAT.md`.

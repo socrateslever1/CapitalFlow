@@ -185,6 +185,8 @@ const DEMO_USER: UserProfile = {
 export const useAppState = (activeProfileId: string | null, onProfileNotFound?: () => void) => {
   const fetchInFlightRef = useRef<Map<string, Promise<void>>>(new Map());
   const lastCompleteProfileRef = useRef<string | null>(null);
+  const requestedProfileRef = useRef(activeProfileId);
+  requestedProfileRef.current = activeProfileId;
   const [activeUser, setActiveUser] = useState<UserProfile | null>(null);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -205,6 +207,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
   const [profileEditForm, setProfileEditForm] = useState<UserProfile | null>(null);
 
   const hydrateCache = useCallback((profileId: string, cached?: AppCacheSnapshot | null) => {
+    if (requestedProfileRef.current !== profileId) return false;
     const snapshot = cached || readCache(profileId);
     if (!snapshot?.activeUser) return false;
 
@@ -230,6 +233,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
   const fetchFullDataInternal = useCallback(async (profileId: string) => {
     if (!profileId || profileId === 'null' || profileId === 'undefined') return;
 
+    if (requestedProfileRef.current !== profileId) return;
     const searchId = profileId === 'DEMO' ? 'DEMO' : profileId;
     if (searchId === 'DEMO') {
       setActiveUser(DEMO_USER);
@@ -260,9 +264,11 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
         }
 
         const user = mapProfileFromDB(profileData);
+        if (requestedProfileRef.current !== profileId) return;
         const ownerId = (profileData as any).owner_profile_id || profileData.supervisor_id || profileData.id;
         const { syncService } = await import('../services/sync.service');
         const local = await syncService.getLocalData(ownerId);
+        if (requestedProfileRef.current !== profileId) return;
 
         const stored = readStoredNavigation(searchId);
         const nav = sanitizeTabs(stored?.nav ?? user.ui_nav_order, DEFAULT_NAV);
@@ -306,6 +312,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
         throw new Error('Perfil não encontrado.');
       }
 
+      if (requestedProfileRef.current !== profileId) return;
       const user = mapProfileFromDB(profileData);
       const ownerId = profileData.owner_profile_id || profileData.supervisor_id || profileData.id;
       const prefs=resolveNavigationPreferences(searchId,user,DEFAULT_NAV,DEFAULT_HUB);
@@ -323,6 +330,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       await db.perfis.put(profileData as any);
       await syncService.syncFullData(searchId, ownerId);
       const updated = await syncService.getLocalData(ownerId);
+      if (requestedProfileRef.current !== profileId) return;
 
       setLoans(updated.loans);
       setClients(updated.clients);
@@ -332,6 +340,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       lastCompleteProfileRef.current = searchId;
       try { localStorage.removeItem(CACHE_KEY(searchId)); } catch { /* Cache opcional. */ }
     } catch (error: any) {
+      if (requestedProfileRef.current !== profileId) return;
       console.warn('[useAppState] Sincronização remota falhou:', error);
       if (isTransientConnectionFailure(error) && lastCompleteProfileRef.current === searchId) {
         // Preserve the already loaded profile and its current data, not an older cache.
@@ -349,8 +358,10 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
           : (error?.message || 'Erro de conexão.')
       );
     } finally {
-      setIsLoadingData(false);
-      setIsDataReady(true);
+      if (requestedProfileRef.current === profileId) {
+        setIsLoadingData(false);
+        setIsDataReady(true);
+      }
     }
   }, [hydrateCache, onProfileNotFound]);
 
@@ -371,6 +382,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
     if (!activeProfileId || activeProfileId === 'undefined' || activeProfileId === 'null') {
       lastCompleteProfileRef.current = null;
       setActiveUser(null);
+      setLoans([]); setClients([]); setSources([]); setStaffMembers([]); setProfileEditForm(null);
       setNavOrder(DEFAULT_NAV);
       setHubOrder(DEFAULT_HUB);
       setMobileNavOrder([...DEFAULT_MOBILE_NAV]);
@@ -379,6 +391,9 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       return;
     }
 
+    if (lastCompleteProfileRef.current && lastCompleteProfileRef.current !== activeProfileId) {
+      setActiveUser(null); setLoans([]); setClients([]); setSources([]); setStaffMembers([]); setProfileEditForm(null); setIsDataReady(false);
+    }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       hydrateCache(activeProfileId, readCache(activeProfileId));
     }
@@ -387,13 +402,19 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
 
   useEffect(() => {
     if (!activeProfileId) return;
+    let lastRefresh = 0;
     const refreshFromNetwork = () => {
-      if (navigator.onLine) void fetchFullData(activeProfileId);
+      if (navigator.onLine) { lastRefresh = Date.now(); void fetchFullData(activeProfileId); }
     };
+    const onFocus = () => { if (!document.hidden && Date.now() - lastRefresh >= 60_000) refreshFromNetwork(); };
     window.addEventListener('online', refreshFromNetwork);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
     window.addEventListener('capitalflow:sync-requested', refreshFromNetwork);
     return () => {
       window.removeEventListener('online', refreshFromNetwork);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
       window.removeEventListener('capitalflow:sync-requested', refreshFromNetwork);
     };
   }, [activeProfileId, fetchFullData]);

@@ -13,14 +13,17 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Accept one user-shared statement without storing it or uploading it. */
 @CapacitorPlugin(name = "WalletFileInbox")
 public final class WalletFileInboxPlugin extends Plugin {
     private static final int MAX_BYTES = 10 * 1024 * 1024;
+    private final AtomicBoolean reading = new AtomicBoolean(false);
 
     private Uri incomingUri() {
-        Intent intent = getActivity().getIntent();
+        android.app.Activity activity = getActivity();
+        Intent intent = activity != null ? activity.getIntent() : null;
         if (intent == null) return null;
         if (Intent.ACTION_VIEW.equals(intent.getAction())) return intent.getData();
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
@@ -70,6 +73,12 @@ public final class WalletFileInboxPlugin extends Plugin {
             call.reject("Nenhum documento compartilhado está disponível.");
             return;
         }
+        if (!reading.compareAndSet(false, true)) {
+            call.reject("Já existe um documento sendo lido.");
+            return;
+        }
+        final android.app.Activity owner = getActivity();
+        final Intent originalIntent = owner != null ? owner.getIntent() : null;
         new Thread(() -> {
             try {
                 String mime = getContext().getContentResolver().getType(uri);
@@ -92,10 +101,17 @@ public final class WalletFileInboxPlugin extends Plugin {
                 result.put("mimeType", mime == null ? "application/octet-stream" : mime);
                 result.put("base64", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP));
                 // Clear only after bytes are safely read, not before.
-                getActivity().runOnUiThread(() -> getActivity().setIntent(new Intent()));
+                android.app.Activity activity = getActivity();
+                if (activity != null) {
+                    activity.runOnUiThread(() -> {
+                        if (activity == owner && activity.getIntent() == originalIntent) activity.setIntent(new Intent());
+                    });
+                }
                 call.resolve(result);
             } catch (Exception error) {
-                call.reject(error.getMessage() == null ? "Não foi possível ler o documento." : error.getMessage());
+                call.reject(error instanceof IllegalArgumentException ? "Formato ou tamanho de documento não permitido." : "Não foi possível ler o documento.");
+            } finally {
+                reading.set(false);
             }
         }, "capitalflow-import-file").start();
     }

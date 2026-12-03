@@ -4,6 +4,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Download, RefreshCw } from 'lucide-react';
 import { dismissReleaseNotice, isReleaseNoticeDismissed } from '../../utils/releaseNotice';
 import { friendlyAndroidUpdateError } from '../../utils/androidUpdateMessages';
+import { getPublicAppOrigin } from '../../utils/publicAppUrl';
+import { localDiagnostics } from '../../services/localDiagnostics';
 
 const RELEASE_API = 'https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta';
 const RELEASE_ASSET_PATH = '/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
@@ -40,57 +42,56 @@ export function parseSignedAndroidRelease(payload: unknown, installedCode: numbe
   }
 }
 
+// One network request for both the bell badge and its panel.
+let releaseRequest: Promise<void> | null = null;
+let lastCheck = 0;
+async function fetchRelease(url: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal });
+    if (!response.ok || !(response.headers.get('content-type') || '').includes('json')) throw new Error('Falha na consulta de atualização');
+    return await response.json();
+  } finally { window.clearTimeout(timer); }
+}
+function checkRelease(force = false): Promise<void> {
+  if (releaseRequest) return releaseRequest;
+  if (!navigator.onLine || (!force && Date.now() - lastCheck < 60_000)) return Promise.resolve();
+  lastCheck = Date.now();
+  const request = (async () => {
+    try {
+      const info = await App.getInfo();
+      const installedCode = Number(info.build);
+      if (!Number.isSafeInteger(installedCode) || installedCode < 1) return;
+      const payload = await fetchRelease(getPublicAppOrigin() + '/api/android/version').catch(() => fetchRelease(RELEASE_API));
+      publishSharedUpdate(parseSignedAndroidRelease(payload, installedCode));
+    } catch (error) {
+      localDiagnostics.record('interface', error);
+    }
+  })().finally(() => { if (releaseRequest === request) releaseRequest = null; });
+  releaseRequest = request;
+  return request;
+}
 export function useAndroidNativeUpdateAvailable(): boolean {
   const [available, setAvailable] = useState<boolean>(() =>
     Boolean(sharedUpdate && !isReleaseNoticeDismissed('android-update', String(sharedUpdate.versionCode)))
   );
-
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
     let active = true;
-    let inFlight = false;
-    let lastCheck = 0;
     let resumeListener: { remove: () => Promise<void> } | null = null;
-
     const syncFromShared = (next: Update | null) => {
-      if (!active) return;
-      setAvailable(Boolean(next && !isReleaseNoticeDismissed('android-update', String(next.versionCode))));
+      if (active) setAvailable(Boolean(next && !isReleaseNoticeDismissed('android-update', String(next.versionCode))));
     };
     updateSubscribers.add(syncFromShared);
-
-    const checkRelease = async (force = false) => {
-      if (!navigator.onLine || inFlight || (!force && Date.now() - lastCheck < 60_000)) return;
-      inFlight = true;
-      lastCheck = Date.now();
-      try {
-        const info = await App.getInfo();
-        const installedCode = Number(info.build);
-        if (!Number.isSafeInteger(installedCode) || installedCode < 1) return;
-        const response = await fetch(RELEASE_API, {
-          headers: { Accept: 'application/vnd.github+json' },
-          cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const next = parseSignedAndroidRelease(await response.json(), installedCode);
-        publishSharedUpdate(next);
-      } catch {
-        // Sem internet não se mostra uma versão não confirmada.
-      } finally {
-        inFlight = false;
-      }
-    };
-
     void checkRelease(true);
     const interval = window.setInterval(() => { void checkRelease(false); }, 60_000);
-    void App.addListener('resume', () => {
-      void checkRelease(true);
-    }).then(handle => {
+    void App.addListener('resume', () => { void checkRelease(true); }).then(handle => {
       if (!active) { void handle.remove(); return; }
       resumeListener = handle;
-    }).catch(() => {});
+    }).catch(() => undefined);
     const onOnline = () => { void checkRelease(true); };
     window.addEventListener('online', onOnline);
-
     return () => {
       active = false;
       updateSubscribers.delete(syncFromShared);
@@ -99,7 +100,6 @@ export function useAndroidNativeUpdateAvailable(): boolean {
       if (resumeListener) void resumeListener.remove();
     };
   }, []);
-
   return available;
 }
 
@@ -116,8 +116,7 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
     let active = true;
     let listener: { remove: () => Promise<void> } | null = null;
-    let inFlight = false;
-    let lastCheck = 0;
+    let statusTimer: number | undefined;
 
     const onSharedUpdate = (next: Update | null) => {
       if (!active) return;
@@ -145,36 +144,15 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
       }
     };
 
-    const check = async () => {
-      if (!navigator.onLine || inFlight || Date.now() - lastCheck < 60_000) return;
-      inFlight = true;
-      lastCheck = Date.now();
-      try {
-        const info = await App.getInfo();
-        const installedCode = Number(info.build);
-        if (!Number.isSafeInteger(installedCode) || installedCode < 1) return;
-        const response = await fetch(RELEASE_API, {
-          headers: { Accept: 'application/vnd.github+json' },
-          cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const next = parseSignedAndroidRelease(await response.json(), installedCode);
-        if (active) {
-          publishSharedUpdate(next);
-        }
-      } catch {
-        // Sem internet não se mostra uma versão não confirmada.
-      } finally {
-        inFlight = false;
-      }
-    };
+    const check = () => checkRelease(false);
     void check();
     void readInstallStatus();
     void App.addListener('resume', () => {
       void check();
       void readInstallStatus();
       // Installer results can be delivered after the activity resumes.
-      window.setTimeout(() => { if (active) void readInstallStatus(); }, 1500);
+      if (statusTimer !== undefined) window.clearTimeout(statusTimer);
+      statusTimer = window.setTimeout(() => { if (active) void readInstallStatus(); }, 1500);
     }).then(handle => {
       if (!active) { void handle.remove(); return; }
       listener = handle;
@@ -184,6 +162,7 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
     return () => {
       active = false;
       updateSubscribers.delete(onSharedUpdate);
+      if (statusTimer !== undefined) window.clearTimeout(statusTimer);
       window.removeEventListener('online', onOnline);
       if (listener) void listener.remove();
     };

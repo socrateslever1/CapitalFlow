@@ -27,6 +27,7 @@ let overviewReadSequence = 0;
 let overviewReadsInFlight = 0;
 let prefetchTimer: ReturnType<typeof setTimeout> | undefined;
 let lastResolvedUserId: string | null = null;
+let sessionGeneration = 0;
 let lastVerifiedAccess: { userId: string; active: boolean; settings: Record<string, unknown> } | null = null;
 
 function isBrowserOffline(): boolean {
@@ -65,8 +66,28 @@ function ensureWalletInitialized(userId: string): Promise<void> {
   return initialization;
 }
 
+function resetSessionCache() {
+  ++sessionGeneration;
+  ++walletRevision;
+  snapshotCache.invalidate();
+  overviewCache.invalidate();
+  accessCache.clear();
+  initializedUser = null;
+  initialization = null;
+  lastResolvedUserId = null;
+  lastVerifiedAccess = null;
+  prefetchInFlight = null;
+  if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined; }
+}
+
 // Every write/realtime event invalidates the cache before mounted pages refresh.
 if (typeof window !== 'undefined') {
+  window.addEventListener('capitalflow:explicit-logout', () => {
+    resetSessionCache();
+  });
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') resetSessionCache();
+  });
   window.addEventListener('capitalflow:wallet-updated', () => {
     walletRevision += 1;
     snapshotCache.invalidate();
@@ -76,7 +97,9 @@ if (typeof window !== 'undefined') {
 }
 
 async function resolveSessionUserId(): Promise<string> {
+  const epoch = sessionGeneration;
   const { data, error } = await supabase.auth.getSession();
+  if (epoch !== sessionGeneration) throw new Error('Sessão alterada.');
   const userId = data.session?.user?.id;
   if (error || !userId) {
     walletRevision += 1;
@@ -316,6 +339,7 @@ export const walletRepository = {
     }
   },
   async getAccess(userId: string) {
+    const epoch = sessionGeneration;
     const cachedMemory = accessCache.get(userId);
     if (cachedMemory && Date.now() < cachedMemory.expiresAt) {
       return { active: cachedMemory.active, settings: cachedMemory.settings };
@@ -333,10 +357,11 @@ export const walletRepository = {
         .maybeSingle();
       if (error) throw new Error(error.message);
       const result = data ? { active: Boolean(data.ativo), settings: data.configuracoes ?? {} } : { active: true, settings: {} };
+      if (epoch !== sessionGeneration) throw new Error('Sessão alterada.');
       accessCache.set(userId, { ...result, expiresAt: Date.now() + 300_000 });
       if (result.active) {
         lastVerifiedAccess = { userId, ...result };
-        await saveWalletOfflineAccess(userId, result);
+        await saveWalletOfflineAccess(userId, result, () => epoch === sessionGeneration);
       }
       return result;
     } catch (error) {

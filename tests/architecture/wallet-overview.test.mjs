@@ -17,6 +17,7 @@ test('overview uses independent summary and the canonical wallet snapshot',()=>{
   assert.ok(overview.includes("go('dividas')"));
   assert.doesNotMatch(overview,/<BankStack/);
   assert.doesNotMatch(overview,/<PersonalWalletPage/);
+  assert.doesNotMatch(overview,/Lembretes de fatura e contas/);
   assert.match(overview,/addEventListener\('capitalflow:wallet-updated'/);
   assert.match(overview,/removeEventListener\('capitalflow:wallet-updated'/);
 });

@@ -46,8 +46,8 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
   const hasEstimates = displayedLimits.some(entry => entry.origin === 'ESTIMATED');
 
   return (
-    <div className="grid min-w-0 items-start gap-3 xl:grid-cols-12">
-      <article className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-3 sm:px-4 sm:py-3.5 xl:col-span-6">
+    <div className="grid min-w-0 gap-3 xl:items-stretch xl:grid-cols-12">
+      <article className="flex min-w-0 flex-col rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-3 sm:px-4 sm:py-3.5 xl:col-span-6">
         <header className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
             <AppIcon name="bank" size={20} />Contas
@@ -76,13 +76,13 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
         </div>
         {accounts.length > 4 && (
           <button type="button" onClick={() => onNavigate('contas')}
-            className="mt-2 flex min-h-9 w-full items-center justify-between border-t border-slate-800 pt-2 text-xs font-semibold text-blue-300 hover:text-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+            className="mt-2 flex min-h-9 w-full items-center justify-between border-t border-slate-800 pt-2 text-xs font-semibold text-blue-300 hover:text-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 xl:mt-auto">
             Ver todas as contas <ArrowRight size={15} aria-hidden="true"/>
           </button>
         )}
       </article>
 
-      <article className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-3 sm:px-4 sm:py-3.5 xl:col-span-6">
+      <article className="flex min-w-0 flex-col rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-3 sm:px-4 sm:py-3.5 xl:col-span-6">
         <header className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
             <AppIcon name="wallet" size={20} />Cartões
@@ -173,7 +173,7 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
           </p>
         )}
         <button type="button" onClick={() => onNavigate('cartoes')}
-          className="mt-2 flex min-h-9 w-full items-center justify-between gap-2 border-t border-slate-800 pt-2 text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+          className="mt-2 flex min-h-9 w-full items-center justify-between gap-2 border-t border-slate-800 pt-2 text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 xl:mt-auto">
           <span>Ver cartões e faturas</span><ArrowRight size={15} aria-hidden="true"/>
         </button>
       </article>

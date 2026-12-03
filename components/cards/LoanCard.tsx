@@ -12,6 +12,7 @@ import { Footer } from './LoanCardComposition/Footer';
 import { Ledger } from './LoanCardComposition/Ledger';
 import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
+import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
 // Re-exporta a interface para manter compatibilidade
 export type { LoanCardProps };
@@ -104,6 +105,9 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
       setIsExpandedInternal(!isExpandedInternal);
     }
   };
+
+  // Use the existing collapse action, including its scroll anchor and group fallback.
+  useExpandedCardBack(isExpanded, cardRef, handleToggleExpand, 1);
 
   const handleNavigate = (e?: React.MouseEvent | React.KeyboardEvent | string) => {
     if (typeof e === 'object' && e?.stopPropagation) {

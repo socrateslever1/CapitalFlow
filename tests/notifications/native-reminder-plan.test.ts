@@ -17,7 +17,7 @@ test('agenda fechamento e vencimento na véspera e no dia, às 8h, dentro de 30 
   });
   const titles = plan.map(item => item.at + ' ' + item.title);
   assert.ok(titles.includes('2026-12-02T08:00 Fatura vai fechar'));
-  assert.ok(titles.includes('2026-12-03T08:00 Fatura fecha hoje'));
+  assert.ok(titles.includes('2026-12-03T08:00 Fatura fechada'));
   assert.ok(titles.includes('2026-12-09T08:00 Fatura vai vencer'));
   assert.ok(titles.includes('2026-12-10T08:00 Fatura vence hoje'));
   assert.ok(plan.every(item => item.at >= '2026-11-29' && item.at <= '2026-12-29T08:00'));
@@ -32,17 +32,16 @@ test('respeita o aviso desligado no cartão e ignora cartão cancelado', () => {
   assert.deepEqual(plan, []);
 });
 
-test('contratos: só a quantidade por dia, sem nome; quitados e arquivados ficam de fora; atrasados viram um aviso na manhã seguinte', () => {
+test('contratos usam a mesma régua D-2, D0, D+1 e D+15; sem avisos diários repetidos', () => {
   const plan = buildNativeReminderPlan({
     today: '2026-11-29', cards: [], invoiceDues: [],
-    loans: [loan('1', '2026-12-05'), loan('2', '2026-12-05'), loan('3', '2026-12-07'),
-      loan('4', '2026-12-05', 'PAID'), loan('5', '2026-12-05', 'ARCHIVED'), loan('6', '2026-11-20')],
+    loans: [loan('1','2026-12-05'), loan('4','2026-12-05','PAID'), loan('5','2026-12-05','ARCHIVED'), loan('6','2026-11-20')],
   });
-  assert.deepEqual(plan.map(item => [item.at, item.title, item.body]), [
-    ['2026-11-30T08:00', 'Contrato em atraso', '1 contrato está em atraso. Abra o CapitalFlow para cobrar.'],
-    ['2026-12-05T08:00', 'Contratos vencem hoje', '2 contratos vencem hoje. Abra o CapitalFlow para cobrar.'],
-    ['2026-12-07T08:00', 'Contrato vence hoje', '1 contrato vence hoje. Abra o CapitalFlow para cobrar.'],
+  assert.deepEqual(plan.filter(n => n.url.startsWith('/contrato/1?')).map(n => n.at), [
+    '2026-12-03T08:00','2026-12-05T08:00','2026-12-06T08:00','2026-12-20T08:00',
   ]);
+  assert.equal(plan.filter(n => n.url.startsWith('/contrato/6?')).length, 1);
+  assert.ok(plan.every(n => n.eventKey?.startsWith('billing:') && !n.url.includes('/contrato/4?') && !n.url.includes('/contrato/5?')));
 });
 
 test('fatura paga ou zerada não agenda aviso de fechamento nem de vencimento no APK e no servidor', () => {
@@ -66,4 +65,38 @@ test('identificador estável, positivo e de 32 bits', () => {
     const id = reminderId(key);
     assert.ok(Number.isInteger(id) && id > 0 && id <= 2 ** 31 - 1);
   }
+});
+
+
+test('lembretes identificam a conta, o cartão e o contrato sem expor valores', () => {
+  const plan = buildNativeReminderPlan({
+    today: '2026-11-29', cards: [card('a')],
+    invoiceDues: [{ cardId: 'a', dueDate: '2026-12-10' }],
+    payables: [{ id: 'p1', title: 'Conta de teste', dueDate: '2026-12-05' }],
+    loans: [loan('1', '2026-12-07')],
+  });
+  assert.equal(plan.find(item => item.title === 'Conta vence hoje')?.url, '/carteira/dividas?divida=p1&mes=2026-12');
+  assert.equal(plan.find(item => item.title === 'Fatura vence hoje')?.url, '/carteira/cartoes?card=a&mes=2026-12');
+  assert.equal(plan.find(item => item.title === 'Parcela vence hoje')?.url, '/contrato/1?tab=parcelas&highlight=1-1');
+  const service = readFileSync('services/nativeReminders.service.ts', 'utf8');
+  const main = readFileSync('main.tsx', 'utf8');
+  assert.match(service, /extra: \{ source: SOURCE, url: item\.url, profileId, eventKey: item\.eventKey \}/);
+  assert.match(main, /localNotificationActionPerformed/);
+  assert.match(main, /navigateRef\.current\(extra\.url\)/);
+});
+
+
+test('alerta de parcela carrega o contrato e não é cancelado pela agenda de vencimentos', () => {
+  const service = readFileSync('services/notification.service.ts', 'utf8');
+  const hook = readFileSync('hooks/useAppNotifications.ts', 'utf8');
+  assert.match(service, /source: 'capitalflow-acao', url/);
+  assert.match(hook, /tab=parcelas&highlight=/);
+});
+
+ test('agenda nativa possui escopo de perfil e serialização', () => {
+  const service = readFileSync('services/nativeReminders.service.ts','utf8');
+  assert.match(service,/expected !== generation/);
+  assert.match(service,/removeDeliveredNotifications/);
+  assert.match(service,/activeProfile/);
+  assert.match(service,/const result = tail.then/);
 });

@@ -26,6 +26,8 @@ type Props = {
   bankLimitStatus?: 'LOADING' | 'READY' | 'ERROR';
   /** Compras/pagamentos registrados, para atualizar o disponível de todos os cartões da fileira (web). */
   cardMovements?: CardAvailableMovements;
+  initialCardId?: string | null;
+  preferenceKey?: string | null;
 };
 
 /** Computador com mouse e tela larga: fileira de cartões em vez da pilha do celular. */
@@ -157,10 +159,11 @@ export const CardPickerStack: React.FC<{
 };
 
 export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard, onCreateCard, onImportStatement, onSelectionChange, onNewExpense, onPayInvoice,
-  bankLimitReference, bankAvailableReferences = [], bankLimitStatusCardId, bankLimitStatus = 'READY', cardMovements }) => {
+  bankLimitReference, bankAvailableReferences = [], bankLimitStatusCardId, bankLimitStatus = 'READY', cardMovements, initialCardId, preferenceKey }) => {
   const isDesktop = useDesktopPointer();
   const availableCards = useMemo(() => cards.filter(card => card.status !== 'CANCELED'), [cards]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [savedCardId, setSavedCardId] = useState<string | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const drag = useRef<{ x: number; y: number; delta: number; deltaY: number; axis: 'x' | 'y' | null } | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
@@ -168,6 +171,13 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   const [pickerOpen, setPickerOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
+  const preferenceStorageKey = `capitalflow.wallet.preferred-card:${preferenceKey || 'current'}`;
+
+  useEffect(() => {
+    setSelectedId(null);
+    try { setSavedCardId(window.localStorage.getItem(preferenceStorageKey)); }
+    catch { setSavedCardId(null); }
+  }, [preferenceStorageKey]);
 
   // Apenas campos efetivamente disponíveis; nunca copiar um resumo ou fingir número/CVC completos.
   const handleCopyField = async (field: 'number' | 'holder' | 'expiry', event: React.MouseEvent) => {
@@ -186,15 +196,30 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   };
 
   const preventOpen = useRef(false);
-  const selected = availableCards.find(card => card.id === selectedId) || availableCards[0] || null;
-  const index = selected ? availableCards.findIndex(card => card.id === selected.id) : 0;
-  const rear = availableCards.filter(card => card.id !== selected?.id).slice(0, 3);
+  const mostUsedCard = useMemo(() => [...availableCards].sort((first, second) =>
+    Number(second.used_limit || second.current_bill || 0) - Number(first.used_limit || first.current_bill || 0)
+    || first.nickname.localeCompare(second.nickname, 'pt-BR'))[0] || null, [availableCards]);
+  const preferredCardId = initialCardId || savedCardId || mostUsedCard?.id || null;
+  const displayCards = useMemo(() => {
+    const first = availableCards.find(card => card.id === preferredCardId);
+    return first ? [first, ...availableCards.filter(card => card.id !== first.id)] : availableCards;
+  }, [availableCards, preferredCardId]);
+  const selected = displayCards.find(card => card.id === selectedId)
+    || displayCards[0]
+    || null;
+  const index = selected ? displayCards.findIndex(card => card.id === selected.id) : 0;
+  const rear = displayCards.filter(card => card.id !== selected?.id).slice(0, 3);
 
   useEffect(() => { onSelectionChange?.(selected); }, [selected, onSelectionChange]);
   useEffect(() => { setIsFlipped(false); setCopyFeedback(null); }, [selected?.id]);
 
+  const selectCard = (cardId: string) => {
+    setSelectedId(cardId);
+    setSavedCardId(cardId);
+    try { window.localStorage.setItem(preferenceStorageKey, cardId); } catch { /* preferência visual é opcional */ }
+  };
   const cycle = (step: number) => {
-    if (availableCards.length > 1) setSelectedId(availableCards[(index + step + availableCards.length) % availableCards.length].id);
+    if (displayCards.length > 1) selectCard(displayCards[(index + step + displayCards.length) % displayCards.length].id);
   };
   const identity = (card: PersonalWalletCard) => {
     const account = accounts.find(item => item.id === card.account_id);
@@ -274,10 +299,10 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
       {/* Web: todos os cartões lado a lado; clique seleciona, setas trocam, o cartão inclina com o mouse. */}
       <div role="radiogroup" aria-label="Escolher cartão" className="flex gap-4 overflow-x-auto px-1 pb-3 pt-2 [scrollbar-width:thin]"
         onKeyDown={event => {
-          if (event.key === 'ArrowDown' && availableCards.length > 1) { event.preventDefault(); setPickerOpen(true); }
+          if (event.key === 'ArrowDown' && displayCards.length > 1) { event.preventDefault(); setPickerOpen(true); }
                 if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); cycle(event.key === 'ArrowRight' ? 1 : -1); }
         }}>
-        {availableCards.map(card => {
+        {displayCards.map(card => {
           const cardIdentity = identity(card);
           const isSelected = card.id === selected.id;
           const availability = availabilityFor(card);
@@ -286,10 +311,11 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
           return <div key={card.id} className="shrink-0" style={{ perspective: '900px' }}>
             <button type="button" role="radio" aria-checked={isSelected} tabIndex={isSelected ? 0 : -1}
               aria-label={`${card.nickname}: disponível ${availability.ready ? formatMoney(availability.amount) : 'indisponível'}${usage !== null ? `, ${usage}% do limite usado` : ''}`}
-              onClick={() => setSelectedId(card.id)} onPointerMove={tilt} onPointerLeave={resetTilt}
+              onClick={() => selectCard(card.id)} onPointerMove={tilt} onPointerLeave={resetTilt}
               className={`relative block aspect-[1.586/1] w-[270px] rounded-2xl text-left text-white outline-none transition-[transform,opacity,box-shadow] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-blue-300 motion-reduce:transition-none motion-reduce:[transform:none] ${
                 isSelected ? 'opacity-100 shadow-2xl ring-2 ring-white/60' : 'opacity-60 shadow-lg hover:opacity-90'}`}
               style={{ transformStyle: 'preserve-3d', transform: `rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(${isSelected ? 1.03 : 1})` }}>
+              {isSelected && card.id === preferredCardId && <span className="absolute right-2 top-2 z-10 rounded-full bg-slate-950/75 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-200 ring-1 ring-emerald-300/40">Padrão</span>}
               {/* Camada interna gira para mostrar o verso (o botão só inclina com o mouse). */}
               <span className="absolute inset-0 block transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transformStyle: 'preserve-3d', transform: `rotateY(${showBack ? 180 : 0}deg)` }}>
               <span className="absolute inset-0 overflow-hidden rounded-2xl border border-white/25" style={{ backfaceVisibility: 'hidden', background: cardIdentity.visual.background }}>
@@ -319,7 +345,7 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
           </div>;
         })}
       </div>
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11px]">
+      <div aria-label="Ações de informação do cartão" className="mx-auto mt-1 flex w-full max-w-2xl flex-wrap items-center justify-center gap-1.5 text-[11px]">
         <button type="button" disabled={!selected.last_four} onClick={event => { void handleCopyField('number', event); }} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-40"><Copy size={12}/>Final do cartão</button>
         <button type="button" disabled={!selected.cardholder_name} onClick={event => { void handleCopyField('holder', event); }} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-40"><Copy size={12}/>Titular</button>
         <button type="button" disabled={expiryLabel === '—'} onClick={event => { void handleCopyField('expiry', event); }} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-40"><Copy size={12}/>Validade</button>
@@ -328,12 +354,12 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
       </div>
     </> : <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-0.5 sm:gap-2">
-        <button type="button" disabled={availableCards.length < 2} onClick={() => cycle(-1)} aria-label="Cartão anterior" className="flex min-h-9 min-w-9 items-center justify-center rounded-full p-1 text-slate-200 transition-colors hover:bg-slate-800/70 disabled:opacity-30"><ArrowLeft size={17}/></button>
+        <button type="button" disabled={displayCards.length < 2} onClick={() => cycle(-1)} aria-label="Cartão anterior" className="flex min-h-9 min-w-9 items-center justify-center rounded-full p-1 text-slate-200 transition-colors hover:bg-slate-800/70 disabled:opacity-30"><ArrowLeft size={17}/></button>
         <div className="mx-auto w-full min-w-0 max-w-[265px] sm:max-w-[340px]">
           <div className="relative w-full" style={{ paddingTop: rear.length * 14 }}>
             {rear.map((card, rearIndex) => {
               const cardIdentity = identity(card);
-              return <button type="button" key={card.id} onClick={() => setSelectedId(card.id)} aria-label={`Selecionar ${card.nickname}`} className="absolute inset-x-0 top-0 mx-auto h-14 rounded-t-2xl border border-white/20 shadow-xl transition-all duration-300 ease-out" style={{ zIndex: rearIndex + 1, width: `${92 + rearIndex * 3}%`, transform: `translateY(${rearIndex * 14}px)`, background: cardIdentity.visual.background }} />;
+              return <button type="button" key={card.id} onClick={() => selectCard(card.id)} aria-label={`Selecionar ${card.nickname}`} className="absolute inset-x-0 top-0 mx-auto h-14 rounded-t-2xl border border-white/20 shadow-xl transition-all duration-300 ease-out" style={{ zIndex: rearIndex + 1, width: `${92 + rearIndex * 3}%`, transform: `translateY(${rearIndex * 14}px)`, background: cardIdentity.visual.background }} />;
             })}
             <div
               className="relative z-30 aspect-[1.586/1] w-full touch-none select-none transition-transform duration-200 motion-reduce:transition-none"
@@ -360,7 +386,7 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
               onPointerUp={() => {
                 const gesture = drag.current;
                 if (gesture?.axis === 'x' && Math.abs(gesture.delta) > 45) cycle(gesture.delta < 0 ? 1 : -1);
-                if (gesture?.axis === 'y' && gesture.deltaY > 60 && availableCards.length > 1) setPickerOpen(true);
+                if (gesture?.axis === 'y' && gesture.deltaY > 60 && displayCards.length > 1) setPickerOpen(true);
                 drag.current = null;
                 setDragOffset(0);
                 setDragOffsetY(0);
@@ -431,25 +457,25 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
             </div>
           </div>
         </div>
-        <button type="button" disabled={availableCards.length < 2} onClick={() => cycle(1)} aria-label="Próximo cartão" className="flex min-h-9 min-w-9 items-center justify-center rounded-full p-1 text-slate-200 transition-colors hover:bg-slate-800/70 disabled:opacity-30"><ArrowRight size={17}/></button>
+        <button type="button" disabled={displayCards.length < 2} onClick={() => cycle(1)} aria-label="Próximo cartão" className="flex min-h-9 min-w-9 items-center justify-center rounded-full p-1 text-slate-200 transition-colors hover:bg-slate-800/70 disabled:opacity-30"><ArrowRight size={17}/></button>
       </div>
     </>}
     {/* Ações, confirmação de cópia e dica valem para celular e web. */}
     {selected && <>
       <div className={`mt-2 grid grid-cols-3 gap-1.5 ${isDesktop ? 'mx-auto max-w-xl' : ''}`}>
         <button type="button" onClick={() => onNewExpense?.(selected)} className="flex min-h-8 min-w-0 items-center justify-center gap-1 rounded-lg bg-blue-600 px-1.5 py-1.5 text-[10px] font-bold text-white sm:text-xs"><Plus size={13} className="shrink-0"/><span className="truncate">Despesa</span></button>
-        <button type="button" onClick={() => onPayInvoice?.(selected)} className="flex min-h-8 min-w-0 items-center justify-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-1.5 py-1.5 text-[10px] font-bold text-amber-200 sm:text-xs"><CreditCard size={13} className="shrink-0"/><span className="truncate">Pagar fatura</span></button>
+        <button type="button" onClick={() => onPayInvoice?.(selected)} className="flex min-h-8 min-w-0 items-center justify-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-1.5 text-[10px] font-bold text-emerald-200 sm:text-xs"><CreditCard size={13} className="shrink-0"/><span className="truncate">Pagar fatura</span></button>
         <button type="button" onClick={() => onEditCard(selected)} className="flex min-h-8 min-w-0 items-center justify-center gap-1 rounded-lg border border-slate-700 px-1.5 py-1.5 text-[10px] font-bold text-slate-200 sm:text-xs"><Pencil size={13} className="shrink-0"/><span className="truncate">Editar cartão</span></button>
       </div>
       {copyFeedback && <p role="status" className="mt-1.5 flex items-center justify-center gap-1 text-center text-[10px] text-emerald-300"><Check size={12}/>{copyFeedback}</p>}
-      <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[10px] text-slate-400"><RotateCcw size={11}/>{isDesktop ? `${index + 1} de ${availableCards.length} · Clique para selecionar · ← → para trocar` : `${index + 1} de ${availableCards.length} · Toque para virar · Deslize para trocar`}</p>
+      <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[10px] text-slate-400"><RotateCcw size={11}/>{isDesktop ? `${index + 1} de ${displayCards.length} · Clique para selecionar · ← → para trocar` : `${index + 1} de ${displayCards.length} · Toque para virar · Deslize para trocar`}</p>
       {pickerOpen && createPortal(
         <CardPickerStack
-          cards={availableCards}
+          cards={displayCards}
           selectedId={selected.id}
           identity={identity}
           availabilityFor={availabilityFor}
-          onPick={card => { setSelectedId(card.id); setPickerOpen(false); }}
+          onPick={card => { selectCard(card.id); setPickerOpen(false); }}
           onClose={() => setPickerOpen(false)}
         />, document.body)}
     </>}

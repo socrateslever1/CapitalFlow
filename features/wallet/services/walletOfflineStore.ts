@@ -190,10 +190,12 @@ export async function loadWalletOfflineOverview(userId: string): Promise<WalletO
 export async function saveWalletOfflineAccess(
   userId: string,
   access: { active: boolean; settings: Record<string, unknown> },
+  canCommit: () => boolean = () => true,
 ): Promise<void> {
-  if (!hasIndexedDb() || !userId) return;
+  if (!hasIndexedDb() || !userId || !canCommit()) return;
   try {
     const db = await openDb();
+    if (!canCommit()) return;
     const tx = db.transaction(ACCESS_STORE, 'readwrite');
     tx.objectStore(ACCESS_STORE).put({
       userId,
@@ -225,3 +227,14 @@ export async function loadWalletOfflineAccess(
   }
 }
 
+
+/** Explicit logout removes only local wallet snapshots, never server records. */
+export async function clearWalletOfflineSnapshots(): Promise<void> {
+  if (!hasIndexedDb()) return;
+  const db = await openDb();
+  const tx = db.transaction([SNAPSHOT_STORE, ACCESS_STORE], 'readwrite');
+  const done = txComplete(tx);
+  tx.objectStore(SNAPSHOT_STORE).clear();
+  tx.objectStore(ACCESS_STORE).clear();
+  await done;
+}

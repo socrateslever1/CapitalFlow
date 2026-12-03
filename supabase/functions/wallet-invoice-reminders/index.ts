@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     const payload = JSON.stringify({
       title: reminder.r_kind === 'CLOSED' ? 'Fatura fechada' : reminder.r_kind === 'CLOSE' ? 'Fatura vai fechar' : 'Fatura vai vencer',
       body: reminder.r_kind === 'CLOSED' ? `${reminder.r_card_name}: sua fatura está fechada pelo ciclo cadastrado (${shortDate(reminder.r_event_date)}).` : `${reminder.r_card_name}: fatura ${reminder.r_kind === 'CLOSE' ? 'fecha' : 'vence'} ${when(reminder.r_days)} (${shortDate(reminder.r_event_date)}).`,
-      url: '/carteira/cartoes',
+      url: `/carteira/cartoes?card=${encodeURIComponent(reminder.r_card)}${reminder.r_kind === 'DUE' ? `&mes=${reminder.r_event_date.slice(0, 7)}` : ''}`,
       tag: `wallet-invoice-${reminder.r_card}-${reminder.r_kind === 'CLOSED' ? 'CLOSE' : reminder.r_kind}-${reminder.r_event_date}`,
     });
     await Promise.allSettled(((subscriptions || []) as Array<{ id: string; endpoint: string; p256dh: string; auth: string }>).map(async (subscription) => {

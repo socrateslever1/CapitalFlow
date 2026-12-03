@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 02/12/2026 — Retorno dos cartões expandidos
+
+- Causa: o guard de saída considerava modais, menu, rota e aba, mas não a expansão local dos contratos. O painel permanece montado quando oculto. Registro local com prioridade de painel de ação > contrato interno > grupo; rejeita elementos desconectados e sem retângulos visíveis. O guard consulta o registro depois de modal/menu e antes de rota/aba/saída. Reutiliza a ação de recolher com âncora de scroll. Sem mudanças no banco, dados ou regras financeiras.
+- 4/4 testes locais Node do registro (blob 478a8398, compilado com tsc --strict), regressões em native-back-and-insets.test.ts. Clone falhou por DNS, logo gates locais completos e revisão independente não executados; confirmar CI, assinatura e APK. Teste autenticado de card em aparelho físico pendente. Rollback: reverter commit; APK com versionCode monotônico.
+
 ## 02/12/2026 — Integração nativa Android
 
 - Agenda serializada por perfil, descarte por evento e marcos D-2/D0/D+1/D+15 a partir do acordo vigente. Reconexão, proteção contra resposta de outro perfil e limpeza local da Carteira no logout. Consulta compartilhada de versão, endpoint próprio com fallback, importação em blocos, diagnóstico do build e teste em emulador do APK assinado. Sem alteração de regra ou registro financeiro.

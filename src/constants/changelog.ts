@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Voltar fecha o cartão aberto',
+    summary: 'O retorno respeita os cartões expandidos antes de sair da tela ou do aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao voltar, o cartão de contrato é recolhido sem perder a posição da lista.' },
+      { kind: 'CORRECAO', text: 'Grupos de contratos e seus painéis fecham uma camada por vez.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
     title: 'Integração e estabilidade no Android',
     summary: 'Avisos, sincronização, atualização e importação mais consistentes no aplicativo.',
     items: [

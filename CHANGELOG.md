@@ -1,5 +1,10 @@
 # Changelog
 
+## 02/12/2026 — Voltar recolhe os cartões do painel
+
+- O retorno nativo e do PWA reconhece a expansão de contratos e grupos visíveis antes de navegar ou abrir a confirmação de saída. Reutiliza a ação de recolher e preserva o foco/posição existentes. Painéis de ação e contratos internos fecham uma camada por vez; cartões em abas ocultas não interceptam o retorno. Modais, menu, rotas e histórico continuam com suas respectivas prioridades.
+- Quatro testes locais do registro de cartões aprovados, TypeScript estrito e hash do blob 478a8398 confirmado. Regressões adicionais integradas em native-back-and-insets.test.ts. Clone local indisponível (DNS); suíte completa, revisão independente e teste autenticado em aparelho ainda pendentes. Sem alteração de dados ou regras financeiras. Rollback: reverter este commit e publicar APK com versionCode superior.
+
 ## 02/12/2026 — Integração Android, atualização e recuperação
 
 - Agenda por perfil, leitura de eventos compartilhada entre sino e notificações nativas, marcos de cobrança baseados no acordo vigente. Revalidação ao voltar ao aplicativo. Limpeza local da Carteira no logout, sem alterar dados no servidor.

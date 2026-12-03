@@ -20,6 +20,7 @@ import { formatMoney, formatShortName } from '../../utils/formatters';
 import { parseDateOnlyUTC, todayDateOnlyUTC } from '../../utils/dateHelpers';
 import { LoanCard } from './LoanCard';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
+import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
 interface ClientGroupCardProps {
     group: ClientGroup;
@@ -163,6 +164,16 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
         setShowUnifyChoices(false);
         setShowPortalChoices(false);
     };
+
+    const hasGroupCard = !(group.isStandalone && group.loans.length === 1);
+    const canCloseGroup = Boolean(hasGroupCard && isExpanded && setSelectedLoanId);
+    const hasActionPanel = Boolean(billFilter || showArchiveChoices || showUnifyChoices || showPortalChoices);
+    useExpandedCardBack(canCloseGroup && hasActionPanel, cardRef, closeActionPanels, 2);
+    useExpandedCardBack(canCloseGroup, cardRef, () => {
+        prepareForCollapse();
+        closeActionPanels();
+        setSelectedLoanId(null);
+    });
 
     const keepGroupOpen = () => {
         if (!isExpanded && setSelectedLoanId) {

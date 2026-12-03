@@ -138,25 +138,8 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
         else fileWindow?.close();
     };
 
-    const handleReverseNormalUnification = async (transaction: LedgerEntry, targetLoan: Loan) => {
-        const confirmed = window.confirm('Desfazer esta unificacao normal e restaurar os contratos/parcelas anteriores?');
-        if (!confirmed) return;
-        const profileId = safeUUID((activeUser as any)?.supervisor_id) || safeUUID(activeUser?.id);
-        if (!profileId) {
-            showToast('Perfil invalido para desfazer a unificacao.', 'error');
-            return;
-        }
-        const { error } = await supabase.rpc('reverse_normal_unification', {
-            p_operation_id: transaction.id,
-            p_profile_id: profileId
-        });
-        if (error) {
-            showToast(`Nao foi possivel desfazer: ${error.message}`, 'error');
-            return;
-        }
-        showToast(`Unificacao de ${targetLoan.debtorName} desfeita.`, 'success');
-        onRefresh?.();
-    };
+    // Desfazer unificação normal não existe no banco: a unificação não guarda o estado anterior dos contratos e das parcelas,
+    // então nenhuma reversão fiel é possível. O botão fica oculto até a unificação passar a registrar um retrato do estado anterior.
 
     return (
         <div className="flex flex-col gap-3 animate-in fade-in duration-500 pb-24 md:pb-6">
@@ -236,7 +219,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                         showToast={showToast}
                     />
 
-                    <LedgerTimeline loan={loan} groupedLedger={groupedLedger} isStealthMode={isStealthMode} onOpenReceipt={onOpenReceipt} onReverseTransaction={onReverseTransaction} onReverseNormalUnification={handleReverseNormalUnification} />
+                    <LedgerTimeline loan={loan} groupedLedger={groupedLedger} isStealthMode={isStealthMode} onOpenReceipt={onOpenReceipt} onReverseTransaction={onReverseTransaction} />
                 </div>
 
                 <div className="space-y-6">

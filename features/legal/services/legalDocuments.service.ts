@@ -180,16 +180,14 @@ export const legalDocumentsService = {
     action: LegalLog['action'],
     details?: string
   ): Promise<void> {
-    const { error } = await supabase
-      .from('logs_assinatura')
-      .insert({
-        id: generateUUID(),
-        document_id: documentId,
-        profile_id: profileId,
-        action: action,
-        timestamp: new Date().toISOString(),
-        details: details
-      });
+    // Gravação pela função segura do banco: o perfil vem da sessão e a tabela não aceita escrita direta do app.
+    const { error } = await supabase.rpc('registrar_log_juridico', {
+      p_documento_id: documentId,
+      p_action: details ? `${action} - ${details}` : String(action),
+      p_actor_role: action === 'SIGN' ? 'CLIENT' : 'CREDOR',
+      p_ip: 'N/A',
+      p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : 'N/A',
+    });
 
     if (error) {
       console.error("Falha silenciosa ao registrar log jurídico:", error);

@@ -504,13 +504,14 @@ export const legalService = {
 
     const [signaturesRes, logsRes] = await Promise.all([
       supabase.from('assinaturas_documento').select('*').eq('document_id', doc.id).order('signed_at', { ascending: true }),
-      supabase.from('logs_assinatura').select('*').eq('document_id', doc.id).order('timestamp', { ascending: true })
+      supabase.from('logs_assinatura').select('*').eq('documento_id', doc.id).order('timestamp_assinatura', { ascending: true })
     ]);
 
     return { 
       doc, 
       signatures: (signaturesRes.data || []).map((sig: any) => ({ ...sig, role: sig.papel || sig.role })), 
-      logs: logsRes.data || [] 
+      // A tabela usa documento_id/timestamp_assinatura; a tela espera timestamp e details.
+      logs: (logsRes.data || []).map((log: any) => ({ ...log, timestamp: log.timestamp_assinatura, details: log.actor_role ? `Agente: ${log.actor_role}` : '', ip_origem: log.ip_origem || log.ip_address })),
     };
   },
 

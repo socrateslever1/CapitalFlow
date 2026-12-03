@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Correções de permissões e trilha jurídica',
+    summary: 'Despesas de cartão sem identificador voltam a funcionar e a trilha jurídica volta a ser registrada.',
+    items: [
+      { kind: 'CORRECAO', text: 'Lançar despesa de cartão pelo ajuste de fatura e pelo lançamento rápido deixou de dar erro de permissão.' },
+      { kind: 'CORRECAO', text: 'O registro de auditoria dos documentos jurídicos voltou a ser gravado e aparece no relatório.' },
+      { kind: 'CORRECAO', text: 'O botão de desfazer unificação de contratos foi ocultado, pois a função não existe no banco.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
     title: 'Pagamento de conta a pagar volta a funcionar',
     summary: 'Pagar uma dívida com o saldo de uma conta deixou de dar erro de permissão.',
     items: [

@@ -103,3 +103,31 @@ test('liberação: a entrada e a rota só aparecem com a chave ligada, depois do
   assert.match(entry, /if \(!CHAT_INTEGRATION_ENABLED\) return null;/);
   assert.match(routes, /segment === 'integracoes' && CHAT_INTEGRATION_ENABLED/);
 });
+
+test('regra de segurança: o chat age só sobre o dono do link, nunca sobre outro usuário', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql', 'utf8');
+  const call = sql.slice(sql.indexOf('create or replace function public.integration_call'), sql.indexOf('-- Aprovar ou recusar'));
+  // Nenhuma ferramenta recebe usuário, perfil ou dono como argumento: a identidade vem só do link.
+  for (const tool of TOOLS) {
+    const props = Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
+    assert.deepEqual(props.filter(name => /user|usuario|owner|dono|perfil|profile/i.test(name)), [], tool.name);
+  }
+  // As funções públicas (as únicas alcançáveis de fora) também não aceitam usuário como argumento;
+  // só as internas do esquema private recebem o dono, já resolvido pelo link ou pela sessão.
+  const publicSignatures = [...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)];
+  assert.equal(publicSignatures.length, 4);
+  for (const [, name, args] of publicSignatures) assert.doesNotMatch(args, /user|owner|profile/i, name);
+  // Toda leitura dentro de integration_call filtra pelo dono do link.
+  const reads = [...call.matchAll(/from public\.personal_wallet_\w+/g)];
+  assert.ok(reads.length >= 8);
+  for (const read of reads) {
+    // Cada leitura é seguida, na mesma consulta, do filtro pelo dono do link.
+    assert.match(call.slice(read.index, read.index + 260), /owner_user_id = v_tok\.owner_user_id/, call.slice(read.index, read.index + 80));
+  }
+  // A identidade das escritas é a do dono do link, fixada antes de executar.
+  assert.match(sql, /set_config\('request\.jwt\.claim\.sub', v_tok\.owner_user_id::text, true\)/);
+  assert.match(sql, /set_config\('request\.jwt\.claim\.sub', p_owner::text, true\)/);
+  // A aprovação só vale para o dono da solicitação, com a sessão dele.
+  assert.match(sql, /where id = p_pending and owner_user_id = v_user for update/);
+  assert.match(sql, /revoke all on function public\.integration_call\(text, text, jsonb\) from public, anon, authenticated/);
+});

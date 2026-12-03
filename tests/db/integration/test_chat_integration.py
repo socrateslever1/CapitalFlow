@@ -194,6 +194,43 @@ def t_daily_write_cap(cur):
     assert r["ok"] is False and "Limite diario" in r["erro"], r
     assert call(cur, t["secret"], "listar_contas")["ok"] is True      # leitura continua liberada
 
+def t_never_touches_other_users(cur):
+    """Regra de segurança: o chat só age sobre o usuário dono do link, mesmo conhecendo ids alheios."""
+    uid, acc = setup(cur, 500); victim, vacc = setup(cur, 700)
+    vacc2 = cf.seed_account(cur, victim, "Conta 2 da vitima", 100); vcard = cf.seed_card(cur, victim, "Cartao da vitima", 3000, 0)
+    vpid = cf.one(cur, "insert into public.personal_wallet_payables(owner_user_id,creditor_name,description,amount,total_amount,outstanding_balance,due_date,status) values (%s,'Alheio','Conta alheia',80,80,80,current_date+2,'PENDING') returning id", victim)
+    t = new_token(cur, uid)
+    def snap():
+        return (bal(cur, vacc), bal(cur, vacc2), float(cf.one(cur, "select current_bill from public.personal_wallet_cards where id=%s", vcard)),
+                cf.one(cur, "select count(*) from public.personal_wallet_account_operations where owner_user_id=%s", victim),
+                cf.one(cur, "select count(*) from public.personal_wallet_expenses where owner_user_id=%s", victim),
+                float(cf.one(cur, "select outstanding_balance from public.personal_wallet_payables where id=%s", vpid)))
+    before = snap()
+    attacks = [("registrar_despesa", {"descricao": "x", "valor": 10, "conta_id": str(vacc)}),
+               ("registrar_despesa", {"descricao": "x", "valor": 10, "cartao_id": str(vcard)}),
+               ("registrar_receita", {"descricao": "x", "valor": 10, "conta_id": str(vacc)}),
+               ("transferir", {"origem_id": str(vacc), "destino_id": str(acc), "valor": 10}),
+               ("transferir", {"origem_id": str(acc), "destino_id": str(vacc), "valor": 10}),
+               ("pagar_conta", {"conta_a_pagar_id": str(vpid), "valor": 10, "conta_id": str(acc)}),
+               ("pagar_conta", {"conta_a_pagar_id": str(vpid), "valor": 10, "conta_id": str(vacc)}),
+               ("pagar_fatura", {"cartao_id": str(vcard), "mes": "2027-01", "conta_id": str(acc), "valor": 10}),
+               ("desfazer_lancamento", {"id": str(vpid)})]
+    for tool, args in attacks:
+        r = call(cur, t["secret"], tool, args)
+        assert r["ok"] is False, (tool, args, r)                 # nem chega a virar pedido de aprovação
+    assert cf.one(cur, "select count(*) from public.integration_pending_actions where owner_user_id in (%s,%s)", uid, victim) == 0
+    assert snap() == before, "dados de outro usuário foram alterados"
+    # O link de outra pessoa não enxerga nem aprova nada de quem não é dono.
+    vt = new_token(cur, victim)
+    assert str(acc) not in json.dumps(call(cur, vt["secret"], "listar_contas")) and str(vacc) in json.dumps(call(cur, vt["secret"], "listar_contas"))
+    # Um usuário nunca revoga nem lê links de outro.
+    cf.act_as(cur, uid)
+    cur.execute("savepoint s")
+    try: cf.sql(cur, "select public.revoke_integration_token(%s)", vt["id"])
+    except psycopg2.Error as e: assert "inexistente" in str(e); cur.execute("rollback to savepoint s")
+    else: raise AssertionError("revogou link alheio")
+    assert call(cur, vt["secret"], "listar_contas")["ok"] is True
+
 def t_privileges(cur):
     assert cf.one(cur, "select has_function_privilege('anon','public.integration_call(text,text,jsonb)','execute')") is False
     assert cf.one(cur, "select has_function_privilege('authenticated','public.integration_call(text,text,jsonb)','execute')") is False
@@ -214,6 +251,6 @@ if __name__ == "__main__":
                      ("escopos de permissão", t_scopes), ("dinheiro só move após aprovação", t_money_needs_approval),
                      ("recusa e outro usuário", t_reject_and_other_user), ("aprovação vencida e link revogado", t_expiry_and_revoke),
                      ("pagar conta e fatura com aprovação", t_pay_payable_and_invoice), ("limite por minuto e auditoria", t_rate_limit_and_audit),
-                     ("teto diário de lançamentos", t_daily_write_cap), ("privilégios (service_role, colunas, tabelas)", t_privileges)]:
+                     ("teto diário de lançamentos", t_daily_write_cap), ("nunca mexe em outro usuário (regra de segurança)", t_never_touches_other_users), ("privilégios (service_role, colunas, tabelas)", t_privileges)]:
         run(name, fn)
     print("TODOS OK")

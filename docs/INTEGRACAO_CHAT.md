@@ -1,7 +1,7 @@
 # Integração do CapitalFlow com Claude e ChatGPT
 
-Permite lançar e consultar a Carteira conversando. Status: **código pronto e testado; desligado** (`CHAT_INTEGRATION_ENABLED = false`)
-até aplicar a migration e publicar a função (banco antes do app).
+Permite lançar e consultar a Carteira conversando. Status (03/12/2026): migration **aplicada e registrada em produção** (privilégios e RLS conferidos);
+função **ainda não publicada**; app com a chave `CHAT_INTEGRATION_ENABLED = false` até a função subir.
 
 ## Arquitetura
 - **Banco** (`supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql`): tabelas `integration_tokens` (só o hash SHA-256 do link),
@@ -23,10 +23,15 @@ Link com 244 bits, mostrado uma vez, revogável, expira em 1 ano, até 10 ativos
 Texto malicioso lido pelo assistente pode induzir lançamentos pequenos e desfazíveis, mas não pagamentos sem aprovação.
 
 ## Para ligar (precisa de autorização do dono)
-1. Aplicar a migration em produção e registrar em `schema_migrations`.
+1. (feito) Migration `20261203000100` aplicada em produção e registrada em `schema_migrations`.
 2. Publicar a função: `supabase functions deploy capitalflow-mcp --no-verify-jwt` (ou pelo painel).
 3. Trocar `CHAT_INTEGRATION_ENABLED` para `true` e publicar o app.
 4. Conferir com um link de teste: `tools/list`, uma despesa pequena e `desfazer_lancamento`.
 
+## Regra de segurança
+O chat age **somente sobre o usuário dono do link**. Nenhuma ferramenta aceita usuário/perfil como argumento; toda leitura filtra por `v_tok.owner_user_id`;
+as escritas rodam com a identidade do dono; a aprovação só vale para o dono do pedido; ids de outros usuários são recusados
+(teste `nunca mexe em outro usuário`, que ataca com ids alheios em todas as ferramentas, e contrato em `tests/integrations/chat-connector.test.ts`).
+
 ## Testes
-`npm run test:chat-integration` (protocolo e contratos) e `python3 tests/db/integration/test_chat_integration.py` (17 cenários em PostgreSQL local).
+`npm run test:chat-integration` (protocolo e contratos) e `python3 tests/db/integration/test_chat_integration.py` (18 cenários em PostgreSQL local).

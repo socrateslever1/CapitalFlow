@@ -23,6 +23,7 @@ import { getDisplayedLoanBalance } from '../../../domain/finance/displayedBalanc
 import { isPaymentOfferActive } from '../../../services/paymentOffers.service';
 import { formatBRDate } from '../../../utils/dateHelpers';
 import { getInstallmentScheduleTotal } from '../../../utils/loanStatus';
+import { getContractTotal } from '../../../domain/finance/contractTotal';
 
 interface HeaderProps {
   loan: Loan;
@@ -123,10 +124,6 @@ export const Header: React.FC<HeaderProps> = ({
     () => getInstallmentScheduleTotal(loan.installments),
     [loan.installments]
   );
-  const originalContractTotal = loan.billingCycle === 'INSTALLMENT_FIXED' && scheduleTotal > ZERO_BALANCE_THRESHOLD
-    ? scheduleTotal
-    : Math.max(0, Number(loan.totalToReceive ?? loan.principal ?? 0));
-
   const clientAvatarUrl = String(loan.clientAvatarUrl || '').trim();
   const amountBreakdown = React.useMemo(() => {
     const balance = getDisplayedLoanBalance(loan);
@@ -135,6 +132,10 @@ export const Header: React.FC<HeaderProps> = ({
     const total = Math.max(0, Number(balance.totalRemaining) || capital + juros);
     return { capital, juros, total, shouldShow: total > ZERO_BALANCE_THRESHOLD };
   }, [loan]);
+  const originalContractTotal = React.useMemo(
+    () => getContractTotal(loan, amountBreakdown.total, scheduleTotal),
+    [loan, amountBreakdown.total, scheduleTotal],
+  );
   const activePaymentOffer = (loan.installments || []).find((installment) =>
     isPaymentOfferActive(installment)
   );
@@ -434,7 +435,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             {originalContractTotal > ZERO_BALANCE_THRESHOLD && (
               <div className="min-w-0 text-right">
-                <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500">Valor original</span>
+                <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500">Total do contrato</span>
                 <strong className="mt-0.5 block whitespace-nowrap text-[11px] font-bold tabular-nums text-slate-300 sm:text-xs">
                   {formatMoney(originalContractTotal, isStealthMode)}
                 </strong>

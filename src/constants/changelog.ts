@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Total do contrato calculado certo',
+    summary: 'O cartão do contrato agora mostra o total que já foi recebido mais o que falta.',
+    items: [
+      { kind: 'CORRECAO', text: 'O rótulo "Valor original" virou "Total do contrato" e o valor passou a somar o que já foi pago com o saldo em aberto.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
     title: 'Entrada, cartões e contratos mais certos',
     summary: 'O site volta a abrir na tela de entrada e o deslize de cartões passa por todos.',
     items: [

@@ -1,4 +1,5 @@
 import { AppIcon } from '../components/icons/AppIcons';
+import { PersonGlyph } from '../components/ui/PersonGlyph';
 import React from 'react';
 import { Search, Edit, Trash2, CheckSquare, Square, XCircle, MapPin, Phone, Users, ShieldAlert, ShieldCheck, Link2, Copy, Check, X, FileSearch, FileSignature, Send, ExternalLink, Loader2, Clock, AlertCircle, MessageCircle } from 'lucide-react';
 import { Client, Loan, UserProfile } from '../types';
@@ -505,7 +506,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
                                 <img src={client.fotoUrl} className="w-9 h-9 rounded-full object-cover border border-slate-700 shrink-0" alt={client.name}/>
                             ) : (
                                 <div className="w-9 h-9 bg-slate-800 rounded-full flex items-center justify-center text-slate-400 font-black text-xs group-hover:text-blue-400 transition-colors border border-slate-700 shrink-0">
-                                    {client.name.charAt(0)}
+                                    <PersonGlyph size={18} />
                                 </div>
                             )}
                             <div className="min-w-0 flex-1 pr-1">
@@ -783,7 +784,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
           <div className="fixed inset-0 z-[170] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="client-record-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedClient(null); }}>
             <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-2xl">
               <header className="flex items-center gap-3 border-b border-slate-800 p-4">
-                {selectedClient.fotoUrl ? <img src={selectedClient.fotoUrl} className="h-14 w-14 shrink-0 rounded-full border border-slate-700 object-cover" alt={selectedClient.name}/> : <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-slate-700 bg-slate-800 text-lg font-black text-blue-400">{selectedClient.name.charAt(0)}</div>}
+                {selectedClient.fotoUrl ? <img src={selectedClient.fotoUrl} className="h-14 w-14 shrink-0 rounded-full border border-slate-700 object-cover" alt={selectedClient.name}/> : <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border border-slate-700 bg-slate-800 text-lg font-black text-blue-400"><PersonGlyph size={30} /></div>}
                 <div className="min-w-0 flex-1">
                   <p className="text-[9px] font-black uppercase tracking-widest text-blue-400">Ficha do cliente</p>
                   <h2 id="client-record-title" className="truncate text-lg font-black uppercase text-white">{selectedClient.name}</h2>

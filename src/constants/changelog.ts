@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.7', codeOnly: true, date: '04/12/2026',
+    title: 'Ícone para cliente sem foto',
+    summary: 'Quando o cliente não tem foto, aparece um ícone de pessoa no lugar das iniciais.',
+    items: [
+      { kind: 'MELHORIA', text: 'Notificações, lista e detalhe de clientes e chat de suporte usam o ícone de pessoa quando não há foto.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '04/12/2026',
     title: 'Detalhe da conta alinhado à Carteira',
     summary: 'A tela de uma conta agora usa a mesma largura das outras páginas da Carteira.',

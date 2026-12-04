@@ -1,5 +1,7 @@
 # Changelog
 
+- Cliente sem foto agora mostra um ícone de pessoa (`components/ui/PersonGlyph.tsx`) em vez das iniciais, nas notificações, na lista e no detalhe de clientes e no chat de suporte. Teste: `tests/architecture/person-glyph.test.ts`. Sem mudança financeira ou no banco.
+
 ## 03/12/2026 — Resumos financeiros da Carteira
 
 - Conexão com Claude/ChatGPT mais simples: guia reduzido a uma linha com passo a passo recolhido, nome do link já preenchido, aviso de que o link só enxerga a Carteira pessoal, e entrada visível no fim da visão geral da Carteira (além de Perfil → Preferências & Menus). Teste novo trava o escopo: só tabelas e funções `personal_wallet_*` (nunca contratos, clientes, fontes ou perfis); o link é `cfk_…`, não uma chave do Supabase.

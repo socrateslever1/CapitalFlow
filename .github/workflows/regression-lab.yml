@@ -3,6 +3,9 @@ name: Regression Lab
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [qa/regression-lab-20261203]
   workflow_dispatch:
 
 permissions:
@@ -72,6 +75,27 @@ jobs:
           python tests/db/integration/test_pay_payable_definer.py
           python tests/db/integration/test_create_expense_definer.py
           python tests/db/integration/test_legal_log.py
+      - name: Verify authenticated HTTP operations, replays and cross-profile isolation
+        env:
+          CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          docker inspect supabase_db_CapitalFlow1 --format '{{.State.Running}}' | grep -Fx true
+          docker port supabase_db_CapitalFlow1 5432/tcp | grep -Eq ':54322
+        env:
+          CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          docker inspect supabase_db_CapitalFlow1 --format '{{.State.Running}}' | grep -Fx true
+          docker port supabase_db_CapitalFlow1 5432/tcp | grep -Eq ':54322$'
+          timeout 180s python tests/db/direct-origin/test_direct_origin.py
+      - name: Stop disposable environment
+        if: always()
+        run: supabase stop --no-backup
+
+          supabase status -o env | python tests/db/integration/test_wallet_http_lifecycle.py
       - name: Exercise current V4 and direct-origin concurrency and rollback
         env:
           CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'

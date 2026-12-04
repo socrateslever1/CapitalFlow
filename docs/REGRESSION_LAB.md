@@ -22,3 +22,7 @@ O job de banco tenta reconstruir o Supabase local a partir das migrations atuais
 ## Evidências e reversão
 
 Base: ff52c8a6. Testes de CI, execução local completa e revisão independente: ainda não executados nesta preparação. Não declarar PASS sem evidência do SHA. O PR permanece sem merge enquanto houver falha ou validação pendente. Para reverter, descartar a branch/PR ou reverter exclusivamente este commit de infraestrutura; não requer rollback de banco ou dados.
+
+## Fase 1.1 — cenário integrado pela API
+
+Novo teste `tests/db/integration/test_wallet_http_lifecycle.py`: usa PostgREST local com JWT de dois usuários fictícios, argumentos nomeados iguais aos serviços, verifica conta 1000 → 800 → 500, cartão com limite 3000 → 2700 → 3000, pagamento, compra, fatura, repetição idempotente dos três eventos e ausência de acesso cruzado. Confere registros persistidos no PostgreSQL. Não usa contas reais, não testa o clique na interface nem a projeção de todas as telas. Executa apenas no runner GitHub descartável e recusa URLs e DSNs diferentes dos esperados; bloqueia proxies/redirecionamentos HTTP. O CI também aceita push na branch QA e evento ready_for_review para facilitar a execução inicial. As evidências permanecem pendentes até o job executar.

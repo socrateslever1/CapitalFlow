@@ -1,4 +1,5 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
+import { CHAT_INTEGRATION_ENABLED } from '../../../src/constants/featureFlags';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -493,6 +494,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
         }}
       />
     )}
+    {CHAT_INTEGRATION_ENABLED && <button type="button" onClick={() => onNavigate('integracoes')}
+      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 text-left text-sm text-slate-200 hover:bg-slate-800/70">
+      <span className="flex items-center gap-2"><AppIcon name="ai" size={20} className="shrink-0" />Lance gastos conversando com o Claude ou o ChatGPT</span>
+      <span className="shrink-0 text-xs font-semibold text-blue-300">Conectar</span>
+    </button>}
   </section>;
 };
 

@@ -131,3 +131,17 @@ test('regra de segurança: o chat age só sobre o dono do link, nunca sobre outr
   assert.match(sql, /where id = p_pending and owner_user_id = v_user for update/);
   assert.match(sql, /revoke all on function public\.integration_call\(text, text, jsonb\) from public, anon, authenticated/);
 });
+
+test('escopo: o chat só alcança a Carteira pessoal, nunca contratos, clientes, fontes de capital ou perfis', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql', 'utf8');
+  const runtime = sql.slice(sql.indexOf('create or replace function private.integration_execute'), sql.indexOf('-- Aprovar ou recusar'));
+  const tables = new Set([...runtime.matchAll(/(?:from|into|update) public\.(\w+)/g)].map(m => m[1]));
+  const allowedTables = new Set(['integration_audit', 'integration_pending_actions', 'integration_tokens']);
+  for (const table of tables) assert.ok(allowedTables.has(table) || table.startsWith('personal_wallet_'), `tabela fora da Carteira: ${table}`);
+  const functions = new Set([...runtime.matchAll(/public\.(\w+)\(/g)].map(m => m[1]));
+  for (const fn of functions) assert.ok(fn === 'can_access_personal_wallet' || fn.startsWith('personal_wallet_') || fn.startsWith('integration_'), `função fora da Carteira: ${fn}`);
+  assert.doesNotMatch(runtime, /\b(?:from|into|update|join)\s+(?:public\.)?(?:contratos|parcelas|clientes|fontes|transacoes|perfis|acordos\w*)\b/);
+  // O link não é chave do Supabase: tem formato próprio e só o hash fica no banco.
+  assert.match(sql, /'cfk_' \|\| replace\(gen_random_uuid\(\)::text/);
+  assert.match(sql, /token_hash text not null unique/);
+});

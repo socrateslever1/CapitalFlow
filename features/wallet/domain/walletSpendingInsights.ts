@@ -1,10 +1,14 @@
+import type { CategoryEntry } from './walletCategoryBreakdown';
+import { sortEntries } from './walletCategoryBreakdown';
 import type { PersonalWalletExpense, WalletAccountOperation } from '../../../services/personalWallet.service';
 
 /** Despesa paga direto da conta (débito, PIX, boleto), sem passar pelo cartão. */
 export type SpendingAccountOperation = Pick<WalletAccountOperation,
-  'id' | 'operation_type' | 'from_account_id' | 'amount' | 'category' | 'operation_date' | 'voided_at' | 'voids_operation_id'>;
+  'id' | 'operation_type' | 'from_account_id' | 'amount' | 'category' | 'description' | 'operation_date' | 'voided_at' | 'voids_operation_id'>;
 
-export type SpendingCategory = { name: string; amount: number; percentage: number; count: number };
+export type SpendingCategory = { name: string; amount: number; percentage: number; count: number; entries: CategoryEntry[] };
+/** Nomes para mostrar por onde o dinheiro saiu (opcional). */
+export type SpendingSourceNames = { cards?: Record<string, string>; accounts?: Record<string, string> };
 export type SpendingMethodSummary = {
   cardAmount: number;
   cardPercentage: number;
@@ -32,8 +36,9 @@ export function getWalletSpendingOverview(
   month: string,
   maxCategories = 4,
   accountOperations: readonly SpendingAccountOperation[] = [],
+  names: SpendingSourceNames = {},
 ): SpendingOverview {
-  const current = new Map<string, { amountCents: number; count: number }>();
+  const current = new Map<string, { amountCents: number; count: number; entries: CategoryEntry[] }>();
   let totalCents = 0;
   let previousCents = 0;
   let cardCents = 0;
@@ -76,10 +81,17 @@ export function getWalletSpendingOverview(
       const name = expense.category?.trim() || 'Sem categoria';
       const key = name.toLocaleLowerCase('pt-BR');
       const stored = current.get(key);
+      const installments = Number(expense.installment_count || 1);
+      const entry: CategoryEntry = {
+        id: expense.id, description: expense.description || 'Compra', date, amount: cents / 100,
+        via: (expense.card_id ? names.cards?.[expense.card_id] : expense.account_id ? names.accounts?.[expense.account_id] : '') || (expense.card_id ? 'Cartão' : 'Conta'),
+        detail: installments > 1 ? `Parcelada em ${installments}x · valor original` : undefined,
+      };
       if (stored) {
         stored.amountCents += cents;
         stored.count += 1;
-      } else current.set(key, { amountCents: cents, count: 1 });
+        stored.entries.push(entry);
+      } else current.set(key, { amountCents: cents, count: 1, entries: [entry] });
       totalCents += cents;
       if (expense.card_id) cardCents += cents;
       else accountCents += cents;
@@ -108,8 +120,12 @@ export function getWalletSpendingOverview(
       const name = op.category?.trim() || 'Sem categoria';
       const key = name.toLocaleLowerCase('pt-BR');
       const stored = current.get(key);
-      if (stored) { stored.amountCents += cents; stored.count += 1; }
-      else current.set(key, { amountCents: cents, count: 1 });
+      const entry: CategoryEntry = {
+        id: op.id, description: op.description || 'Despesa na conta', date, amount: cents / 100,
+        via: (op.from_account_id && names.accounts?.[op.from_account_id]) || 'Conta',
+      };
+      if (stored) { stored.amountCents += cents; stored.count += 1; stored.entries.push(entry); }
+      else current.set(key, { amountCents: cents, count: 1, entries: [entry] });
       totalCents += cents;
       accountCents += cents;
       singleCents += cents;
@@ -120,6 +136,7 @@ export function getWalletSpendingOverview(
     name: name === 'sem categoria' ? 'Sem categoria' : name.charAt(0).toLocaleUpperCase('pt-BR') + name.slice(1),
     amountCents: entry.amountCents,
     count: entry.count,
+    entries: entry.entries,
   })).sort((a, b) => b.amountCents - a.amountCents || a.name.localeCompare(b.name, 'pt-BR'));
   const take = Math.max(1, Math.floor(maxCategories));
   const leading = all.slice(0, take);
@@ -129,6 +146,7 @@ export function getWalletSpendingOverview(
       name: 'Demais categorias',
       amountCents: hidden.reduce((n, item) => n + item.amountCents, 0),
       count: hidden.reduce((n, item) => n + item.count, 0),
+      entries: hidden.flatMap(item => item.entries),
     });
   }
   return {
@@ -139,6 +157,7 @@ export function getWalletSpendingOverview(
       name: item.name,
       amount: item.amountCents / 100,
       count: item.count,
+      entries: sortEntries(item.entries),
       percentage: totalCents ? Math.round(item.amountCents / totalCents * 100) : 0,
     })),
     byMethod: {

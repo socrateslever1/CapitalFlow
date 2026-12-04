@@ -82,7 +82,10 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selecte
     getBankVisual(account.institution_key || account.bank_name || account.nickname).key,
   ));
   const credit = getCreditSummary(cards);
-  const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || []);
+  const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || [], {
+    cards: Object.fromEntries(cards.map(card => [card.id, card.nickname])),
+    accounts: Object.fromEntries(accounts.map(account => [account.id, account.nickname])),
+  });
   const invoiceCommitments = buildWalletInvoiceCommitments({
     cards, expenses: snapshot.expenses, installments: snapshot.installments,
     exactDueDates: snapshot.cardInvoiceDates || [],

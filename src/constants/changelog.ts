@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.8', codeOnly: true, date: '04/12/2026',
+    title: 'Trilha das compras por categoria',
+    summary: 'Toque em uma categoria de gasto para ver cada compra que compõe o valor.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Categorias da visão geral, do relatório, da fatura e da conta abrem a lista de compras com data, origem, parcela e valor.' },
+    ],
+  },
+  {
     version: '3.7.7', codeOnly: true, date: '04/12/2026',
     title: 'Ícone para cliente sem foto',
     summary: 'Quando o cliente não tem foto, aparece um ícone de pessoa no lugar das iniciais.',

@@ -484,7 +484,7 @@ const personalWalletServiceImpl = {
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_invoice_facts').select('card_id,due_month,due_date,closing_date,available_limit,updated_at')
           .order('due_month', { ascending: false }).order('card_id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations')
-          .select('id,operation_type,from_account_id,amount,category,operation_date,voided_at,voids_operation_id')
+          .select('id,operation_type,from_account_id,amount,category,description,operation_date,voided_at,voids_operation_id')
           .eq('operation_type', 'EXPENSE').gte('operation_date', spendingSince)
           .order('operation_date', { ascending: false }).order('id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_cycle_settings')

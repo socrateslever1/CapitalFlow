@@ -5,6 +5,7 @@
 
 ## 03/12/2026 — Resumos financeiros em cinco escopos
 
+- 04/12: Categorias de gasto clicáveis com trilha de compras (`CategoryEntriesTrail`, `entries` em `SpendingCategory`/`CategorySlice`); `spendingOperations` passou a trazer `description`. Só leitura.
 - 04/12: Cliente sem foto mostra o ícone `components/ui/PersonGlyph.tsx` (não mais iniciais) em notificações, clientes e chat de suporte; travado em `tests/architecture/person-glyph.test.ts`.
 - 04/12: Conexão com Claude/ChatGPT mais simples: guia reduzido a uma linha com passo a passo recolhido, nome do link já preenchido, aviso de que o link só enxerga a Carteira pessoal, e entrada visível no fim da visão geral da Carteira (além de Perfil → Preferências & Menus). Teste novo trava o escopo: só tabelas e funções `personal_wallet_*` (nunca contratos, clientes, fontes ou perfis); o link é `cfk_…`, não uma chave do Supabase.
 - 04/12: Correção visual da Carteira: `components/wallet/AccountDetailsPage.tsx` deixou de usar `mx-auto max-w-4xl` e passou a ocupar `w-full min-w-0`, alinhando o detalhe da conta ao `WalletPageFrame` usado pelas outras páginas. Teste: novo caso em `tests/wallet/wallet-ui-architecture.test.ts`. Sem alteração financeira, de banco ou de navegação. Rollback: reverter o commit.

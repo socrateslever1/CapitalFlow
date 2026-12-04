@@ -1,5 +1,7 @@
 # Changelog
 
+- Categorias de gasto agora são clicáveis: ao tocar em uma categoria (visão geral, relatório, gastos da fatura do cartão e despesas da conta) abre a trilha com cada compra — data, descrição, cartão/conta de origem, parcela e valor. Componente `components/wallet/CategoryEntriesTrail.tsx`; respeita o olho de privacidade. Leitura apenas, sem mudança no banco. Testes em `tests/wallet/wallet-category-visuals.test.ts`.
+
 - Cliente sem foto agora mostra um ícone de pessoa (`components/ui/PersonGlyph.tsx`) em vez das iniciais, nas notificações, na lista e no detalhe de clientes e no chat de suporte. Teste: `tests/architecture/person-glyph.test.ts`. Sem mudança financeira ou no banco.
 
 ## 03/12/2026 — Resumos financeiros da Carteira

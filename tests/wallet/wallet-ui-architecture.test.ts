@@ -9,6 +9,7 @@ const overview = readFileSync('features/wallet/pages/WalletOverviewPage.tsx', 'u
 const accountsPage = readFileSync('features/wallet/pages/WalletAccountsPage.tsx', 'utf8');
 const virtualCard = readFileSync('components/wallet/VirtualCreditCard.tsx', 'utf8');
 const accountActivity = readFileSync('components/wallet/AccountActivityPanel.tsx', 'utf8');
+const accountDetails = readFileSync('components/wallet/AccountDetailsPage.tsx', 'utf8');
 const selectOption = readFileSync('components/ui/SelectOptionList.tsx', 'utf8');
 
 test('a página não mantém aba ou lista redundante de cartões', () => {
@@ -69,6 +70,11 @@ test('a visão geral preserva a mesma largura interna das demais páginas da car
   assert.doesNotMatch(overview, /max-w-\[1500px\].*px-/);
   const frame=readFileSync('features/wallet/components/WalletPageFrame.tsx','utf8');
   assert.match(frame,/w-full min-w-0 space-y-4 pb-24/);
+});
+
+test('o detalhe da conta usa a mesma largura do frame da Carteira', () => {
+  assert.match(accountDetails, /<section className="w-full min-w-0 space-y-4 pb-32/);
+  assert.doesNotMatch(accountDetails, /<section className="mx-auto max-w-4xl/);
 });
 
 test('resumo de contas e cartões mantém simetria vertical no desktop', () => {

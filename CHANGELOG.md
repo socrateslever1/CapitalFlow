@@ -3,6 +3,7 @@
 ## 03/12/2026 — Resumos financeiros da Carteira
 
 - Conexão com Claude/ChatGPT mais simples: guia reduzido a uma linha com passo a passo recolhido, nome do link já preenchido, aviso de que o link só enxerga a Carteira pessoal, e entrada visível no fim da visão geral da Carteira (além de Perfil → Preferências & Menus). Teste novo trava o escopo: só tabelas e funções `personal_wallet_*` (nunca contratos, clientes, fontes ou perfis); o link é `cfk_…`, não uma chave do Supabase.
+- Correção visual: o detalhe de uma conta bancária agora ocupa a mesma largura do contêiner compartilhado das páginas da Carteira, sem ficar estreito e centralizado. Teste de arquitetura incluído em `tests/wallet/wallet-ui-architecture.test.ts`. Sem alteração financeira.
 
 - Integração com Claude e ChatGPT LIGADA: função `capitalflow-mcp` publicada pelo dono e conferida (OpenAPI 200; sem link 401; link falso recusado pelo banco em MCP e REST; 11 ferramentas listadas) e `CHAT_INTEGRATION_ENABLED = true`. Pendente: primeiro teste real com um link no Claude/ChatGPT.
 

@@ -6,6 +6,7 @@ import { copyCardFieldToClipboard, copyCardLastFourToClipboard } from '../../uti
 import type { PersonalWalletAccount, PersonalWalletCard } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { getCardAvailablePresentation, formatCardAvailableOrigin, type CardAvailableMovements, type CardBankAvailableReference } from '../../features/wallet/domain/cardAvailablePresentation';
+import { getCardCarouselOrder, getNextCarouselCardId } from '../../features/wallet/cardSummaryNavigation';
 import { BankLogo } from './BankLogo';
 import { getWalletCardVisual } from './walletPresentation';
 
@@ -201,16 +202,16 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   const mostUsedCard = useMemo(() => [...availableCards].sort((first, second) =>
     Number(second.used_limit || second.current_bill || 0) - Number(first.used_limit || first.current_bill || 0)
     || first.nickname.localeCompare(second.nickname, 'pt-BR'))[0] || null, [availableCards]);
+  useEffect(() => {
+    if (!initialCardId && !anchorCardId && mostUsedCard) setAnchorCardId(mostUsedCard.id);
+  }, [initialCardId, anchorCardId, mostUsedCard]);
   const preferredCardId = initialCardId || anchorCardId || mostUsedCard?.id || null;
-  const displayCards = useMemo(() => {
-    const first = availableCards.find(card => card.id === preferredCardId);
-    return first ? [first, ...availableCards.filter(card => card.id !== first.id)] : availableCards;
-  }, [availableCards, preferredCardId]);
+  const displayCards = useMemo(() => getCardCarouselOrder(availableCards, preferredCardId), [availableCards, preferredCardId]);
   const selected = displayCards.find(card => card.id === selectedId)
     || displayCards[0]
     || null;
   const index = selected ? displayCards.findIndex(card => card.id === selected.id) : 0;
-  const rear = displayCards.filter(card => card.id !== selected?.id).slice(0, 3);
+  const rear = [...displayCards.slice(index + 1), ...displayCards.slice(0, index)].slice(0, 3).reverse();
 
   useEffect(() => { onSelectionChange?.(selected); }, [selected, onSelectionChange]);
   useEffect(() => { setIsFlipped(false); setCopyFeedback(null); }, [selected?.id]);
@@ -220,7 +221,8 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
     try { window.localStorage.setItem(preferenceStorageKey, cardId); } catch { /* preferência visual é opcional */ }
   };
   const cycle = (step: number) => {
-    if (displayCards.length > 1) selectCard(displayCards[(index + step + displayCards.length) % displayCards.length].id);
+    const next = getNextCarouselCardId(displayCards, selected?.id || null, step);
+    if (next && displayCards.length > 1) selectCard(next);
   };
   const identity = (card: PersonalWalletCard) => {
     const account = accounts.find(item => item.id === card.account_id);

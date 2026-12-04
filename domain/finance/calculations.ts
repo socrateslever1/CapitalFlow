@@ -59,7 +59,7 @@ const isPaidInstallmentStatus = (status: unknown): boolean =>
   );
 
 export const getLoanPrincipalReconciliationDelta = (loan: Partial<Loan> | null | undefined): number => {
-  if (!loan) return 0;
+  if (!loan || loan.isArchived || isLoanSettledByStatus(loan)) return 0;
 
   const contractPrincipal = round(Number(loan.principal || 0));
   if (contractPrincipal <= ZERO_BALANCE_THRESHOLD) return 0;
@@ -307,7 +307,7 @@ export const isInstallmentPaid = (inst: any, parentLoanStatus?: string): boolean
   if (pStatus && LOAN_PAID_STATUSES.has(pStatus)) return true;
 
   const status = String(inst.status || "").toUpperCase().trim();
-  if (AGREEMENT_PAID_STATUSES.has(status)) return true;
+  if (AGREEMENT_PAID_STATUSES.has(status) || status === "RENEGOCIADO" || status === "CANCELADO") return true;
 
   const isAgreement = !!(inst.agreementId || inst.acordo_id || inst.agreement_id);
 
@@ -357,7 +357,7 @@ export const computeLoanRemainingBalance = (loan: Loan): RemainingBalance => {
     };
   }
 
-  if (isAgreementSettledByStatus(loan)) {
+  if (loan.isArchived || isLoanSettledByStatus(loan) || isAgreementSettledByStatus(loan)) {
     return {
       totalRemaining: 0,
       principalRemaining: 0,

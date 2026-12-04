@@ -77,3 +77,12 @@ test('graceful empty contract avoids false notifications', () => {
   assert.deepEqual(resolveBillingNotificationInstallments(undefined), []);
   assert.deepEqual(resolveBillingNotificationInstallments({ ...baseLoan, activeAgreement: { ...baseLoan.activeAgreement!, installments: [] } }), []);
 });
+
+test('closed legacy installments with residual balances cannot emit billing reminders', () => {
+  const loan = { ...baseLoan, status: 'ATIVO', activeAgreement: undefined, installments: [
+    {...baseLoan.installments[0], status: 'CANCELADO'},
+    {...baseLoan.installments[1], status: 'RENEGOCIADO'},
+  ] } as unknown as Loan;
+  assert.deepEqual(resolveBillingNotificationInstallments(loan), []);
+  assert.deepEqual(resolveBillingNotificationInstallments({...loan, status: 'QUITADO'} as Loan), []);
+});

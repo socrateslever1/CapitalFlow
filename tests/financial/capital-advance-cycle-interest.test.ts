@@ -34,3 +34,12 @@ test('aportes repetidos preservam juros já recebidos e somam só o acréscimo',
  for (const status of ['RENEGOCIADO','CANCELADO','QUITADO','FINALIZADO','ARQUIVADO','ENCERRADO']) assert.equal(canReceiveCapitalAdvance(status,390),false);
  assert.equal(canReceiveCapitalAdvance('PENDING',Infinity),false);
 });
+
+test('capital edit delegates positive increments before the reduction-only recalculation', () => {
+ const sql=readFileSync('supabase/migrations/20261204055015_canonical_incremental_capital_edit.sql','utf8');
+ const route=sql.indexOf('public.process_wallet_capital_advance_v1(');
+ assert.ok(route>0 && route<sql.indexOf('v_recurring:='));
+ assert.doesNotMatch(sql,/public\.process_lend_more_atomic\(/);
+ assert.match(sql,/c\.principal is distinct from p_expected_principal/);
+ assert.match(sql,/edit_contract/);
+});

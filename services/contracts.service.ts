@@ -10,7 +10,6 @@ import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/
 import type { CapitalAdvanceOrigin, CapitalAdvanceOriginKind } from '../domain/finance/capitalAdvanceOrigins';
 import { toCreateContractV2Args } from '../domain/finance/contractFundingOrigin';
 import { notifyFinancialDataChanged } from '../utils/appSyncEvents';
-import { businessDateInManaus } from '../utils/businessDate';
 
 /* =========================
    Helpers de Sanitização
@@ -142,6 +141,7 @@ export const contractsService = {
         if (error) throw error;
         if (!data?.success) throw new Error('Não foi possível confirmar o ajuste de capital. Atualize o contrato antes de tentar novamente.');
         clearStableFinancialRequestKey(stableRequest.storageKey);
+        notifyFinancialDataChanged({ wallet: true, capital: true });
         return true;
       }
     }

@@ -114,6 +114,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                         manualFirstDueDate={manualFirstDueDate}
                         setManualFirstDueDate={setManualFirstDueDate}
                         isEditing={!!props.initialData}
+                        initialLoan={props.initialData}
                         capitalAdvance={props.initialData ? {
                           profileId: props.userProfile?.supervisor_id || props.userProfile?.id || '',
                           currentPrincipal: Number(props.initialData.principal || 0),

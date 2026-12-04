@@ -66,7 +66,7 @@
     "test:android-release-resilience": "node --test tests/architecture/android-release-resilience.test.mjs",
     "test:public-app-links": "tsx --test tests/portal/public-app-url.test.ts",
     "test:monthly-balance": "tsx --test tests/financial/monthly-balance.test.ts",
-    "test:partial-payment-display": "tsx --test tests/financial/partial-payment-display.test.ts",
+    "test:partial-payment-display": "tsx --test tests/financial/partial-payment-display.test.ts tests/financial/contract-total.test.ts tests/financial/contract-presentation-regression.test.tsx",
     "test:android-update-messages": "tsx --test tests/architecture/android-update-messages.test.ts",
     "test:payment-offers": "tsx --test services/paymentOffers.service.test.ts",
     "test:notification-bell": "node --test tests/architecture/notification-bell-portal.test.mjs",

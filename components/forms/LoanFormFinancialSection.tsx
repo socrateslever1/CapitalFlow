@@ -4,7 +4,7 @@ import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { AppIcon } from '../icons/AppIcons';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { BankLogo } from '../wallet/BankLogo';
-import { CapitalSource, LoanBillingModality } from '../../types';
+import { CapitalSource, LoanBillingModality, type Loan } from '../../types';
 import { formatMoney, cleanNumberStr } from '../../utils/formatters';
 import { LoanTotalPreview } from './LoanFormFinancialSection.preview';
 import { LoanFundingCostFields } from './LoanFundingCostFields';
@@ -75,6 +75,7 @@ interface LoanFormFinancialSectionProps {
   manualFirstDueDate: string;
   setManualFirstDueDate: (v: string) => void;
   isEditing?: boolean;
+  initialLoan?: Loan | null;
   /** Só na edição: origem e custo do aporte quando o capital aumenta. */
   capitalAdvance?: {
     profileId: string;
@@ -87,7 +88,7 @@ interface LoanFormFinancialSectionProps {
 }
 
 export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> = ({
-  sources, profileId, formData, setFormData, isDailyModality, fixedDuration, setFixedDuration, manualFirstDueDate, setManualFirstDueDate, isEditing, capitalAdvance
+  sources, profileId, formData, setFormData, isDailyModality, fixedDuration, setFixedDuration, manualFirstDueDate, setManualFirstDueDate, isEditing, initialLoan, capitalAdvance
 }) => {
   const [editingCustomerInstallment, setEditingCustomerInstallment] = useState(false);
   const [customerInstallmentDraft, setCustomerInstallmentDraft] = useState('');
@@ -476,7 +477,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
         <div className={`grid ${isInstallmentFixed ? 'grid-cols-1' : 'grid-cols-1 min-[360px]:grid-cols-2'} gap-3 sm:gap-4`}>
           <div className="min-w-0 space-y-1">
-            <label className="ml-1 text-xs font-medium text-slate-300">{isEditing ? 'Capital atual' : 'Principal'}</label>
+            <label className="ml-1 text-xs font-medium text-slate-300">{isEditing ? 'Capital cadastrado' : 'Principal'}</label>
             <FinancialCalculatorInput required type="text" min="0.01" step="0.01" value={formData.principal || ''} onChange={e => {
               const principal = cleanNumberStr(e.target.value);
               setFormData((current: any) => {
@@ -522,7 +523,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           })()}
         </div>
 
-        {!isInstallmentFixed && <LoanTotalPreview formData={formData} setFormData={setFormData} />}
+        {!isInstallmentFixed && <LoanTotalPreview formData={formData} setFormData={setFormData} initialLoan={initialLoan} />}
 
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3"><label className="text-xs text-slate-300 font-medium ml-2">Origem dos recursos</label>{MULTI_SOURCE_CREATION_ENABLED && !isEditing && <button type="button" onClick={() => setFormData((current: any) => ({ ...current, fundingAllocations: [...(current.fundingAllocations || []), { sourceId: sources.find((source) => source.id !== current.sourceId)?.id || sources[0]?.id || '', amount: '' }] }))} className="flex items-center gap-1 rounded-md border border-purple-500/30 px-2 py-1.5 text-xs font-medium text-purple-300"><Plus size={12} /> Adicionar fonte</button>}</div>

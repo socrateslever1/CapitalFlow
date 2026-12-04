@@ -15,7 +15,7 @@ import { BankLogo } from '../../../components/wallet/BankLogo';
 import { CreditorLogo } from '../../../components/wallet/ServiceLogo';
 import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel, type WalletMonthItem } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
-import { WalletInsightsButton } from '../components/WalletInsightsButton';
+import { WalletInsightsSection } from '../components/WalletInsightsButton';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 import { getBankVisual, getCreditSummary } from '../../../components/wallet/walletPresentation';
 import { walletRepository, type WalletOverviewSnapshot } from '../services/walletRepository';
@@ -302,7 +302,6 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       cardMovements={overview.cardMovements}
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
-    <WalletInsightsButton scope={{ kind: 'overview' }} month={selectedMonth}/>
 
     <WalletSpendingGuide projectedBalance={currentBalance.projectedBalance} creditPercent={credit.percentage}
       cardCount={cards.length} pendingCount={upcoming.length}
@@ -464,6 +463,8 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
         </p>}
       </div>}
     </article>
+
+    <WalletInsightsSection scope={{ kind: 'overview' }} month={selectedMonth}/>
 
     {quickModal?.mode === 'CASH_WALLET' && (
       <CreateAccountModal

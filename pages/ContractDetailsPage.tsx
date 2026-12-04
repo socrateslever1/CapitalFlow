@@ -75,6 +75,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
 }) => {
     const {
         loan,
+        summaryBalance,
         avAmount,
         setAvAmount,
         lateFeeForgiven,
@@ -155,7 +156,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     <div>
                         <div className="flex items-center gap-2 mb-0.5">
                             <h1 className="text-base font-semibold text-white uppercase tracking-tight">{loan.debtorName}</h1>
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black text-white uppercase tracking-widest ${statusColor}`}>{status === 'OVERDUE' ? 'Atrasado' : status === 'PAID' ? 'Quitado' : 'Ativo'}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black text-white uppercase tracking-widest ${statusColor}`}>{String(loan.status).toUpperCase() === 'RENEGOCIADO' && status === 'PAID' ? 'Renegociado' : status === 'OVERDUE' ? 'Atrasado' : status === 'PAID' ? 'Quitado' : 'Ativo'}</span>
                             {loan.last_billed_at && new Date(loan.last_billed_at).toDateString() === new Date().toDateString() && (
                                 <span className="px-2 py-0.5 bg-emerald-500 rounded-full text-[9px] font-black text-white uppercase tracking-widest animate-in fade-in zoom-in duration-300">Cobrado Hoje</span>
                             )}
@@ -183,10 +184,10 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                         <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-6">
                             <h3 className="text-xs font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><TrendingUp size={16} className="text-blue-500"/> Resumo Financeiro</h3>
                             <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Principal Restante</p><p className="text-xl font-black text-white">{formatMoney(debtBreakdown.principal, isStealthMode)}</p></div>
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Juros Acumulados</p><p className="text-xl font-black text-blue-400">{formatMoney(debtBreakdown.interest, isStealthMode)}</p></div>
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Multa/Mora</p><p className="text-xl font-black text-rose-400">{formatMoney(debtBreakdown.fine + debtBreakdown.dailyMora, isStealthMode)}</p></div>
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg ring-2 ring-emerald-500/20"><p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-1">Total Atual</p><p className="text-xl font-black text-emerald-400">{formatMoney(debtBreakdown.total, isStealthMode)}</p></div>
+                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Principal Restante</p><p className="text-xl font-black text-white">{formatMoney(summaryBalance.principalRemaining, isStealthMode)}</p></div>
+                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Juros Acumulados</p><p className="text-xl font-black text-blue-400">{formatMoney(summaryBalance.interestRemaining, isStealthMode)}</p></div>
+                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Multa/Mora</p><p className="text-xl font-black text-rose-400">{formatMoney(summaryBalance.lateFeeRemaining, isStealthMode)}</p></div>
+                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg ring-2 ring-emerald-500/20"><p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-1">Total Atual</p><p className="text-xl font-black text-emerald-400">{formatMoney(summaryBalance.totalRemaining, isStealthMode)}</p></div>
                             </div>
                             {delayDetails && (
                                 <div className="mt-6 pt-6 border-t border-slate-800 animate-in fade-in slide-in-from-top-2 duration-500">
@@ -200,8 +201,8 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-4">
                         <h3 className="text-xs font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><ShieldCheck size={16} className="text-purple-500"/> Ações Rápidas</h3>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <button onClick={() => onOpenMessage(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-emerald-400"><MessageSquare size={14} className="mx-auto mb-1"/> Cobrar</button>
-                            <button onClick={() => setIsPixModalOpen(true)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-colors"><QrCode size={14} className="mx-auto mb-1 text-cyan-400"/> Pix</button>
+                            <button disabled={!data} onClick={() => onOpenMessage(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-emerald-400"><MessageSquare size={14} className="mx-auto mb-1"/> Cobrar</button>
+                            <button disabled={!data} onClick={() => setIsPixModalOpen(true)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-colors"><QrCode size={14} className="mx-auto mb-1 text-cyan-400"/> Pix</button>
                             <button onClick={() => onEdit(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-blue-400"><FileEdit size={14} className="mx-auto mb-1"/> Editar</button>
                             <button onClick={() => onExportExtrato(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-white"><Download size={14} className="mx-auto mb-1"/> Extrato</button>
                         </div>
@@ -223,7 +224,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                 </div>
 
                 <div className="space-y-6">
-                    <PaymentRegistrationForm
+                    {data ? <PaymentRegistrationForm
                         loan={loan}
                         installment={data?.inst || loan.installments[0]}
                         lateFeeForgiven={lateFeeForgiven}
@@ -251,13 +252,13 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                         safeParse={safeParse}
                         handleConfirm={handleConfirm}
                         onOpenPix={() => setIsPixModalOpen(true)}
-                    />
+                    /> : <p className="rounded-lg border border-slate-800 p-4 text-sm text-slate-400">Nenhuma parcela disponível para recebimento. Confira o histórico do contrato.</p>}
 
-                    <div className="md:hidden grid grid-cols-1 gap-4"><button onClick={() => onOpenMessage(loan)} className="flex items-center justify-center gap-2 p-4 bg-slate-900 border border-slate-800 rounded-lg text-[10px] font-black uppercase text-slate-400"><MessageSquare size={16}/> Cobrar</button></div>
+                    <div className="md:hidden grid grid-cols-1 gap-4"><button disabled={!data} onClick={() => onOpenMessage(loan)} className="flex items-center justify-center gap-2 p-4 bg-slate-900 border border-slate-800 rounded-lg text-[10px] font-black uppercase text-slate-400"><MessageSquare size={16}/> Cobrar</button></div>
                 </div>
             </div>
 
-            {isPixModalOpen && (
+            {isPixModalOpen && data && (
                 <InstallmentPixModal
                     isOpen={isPixModalOpen}
                     onClose={() => setIsPixModalOpen(false)}

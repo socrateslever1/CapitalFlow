@@ -18,12 +18,10 @@ import { RiskProfile } from '../../../domain/finance/riskAnalysis';
 import { formatMoney, formatShortName } from '../../../utils/formatters';
 import { getDueBadgeLabel, getDueBadgeStyle } from './helpers';
 import { translateBillingCycle } from '../../../utils/translationHelpers';
-import { ZERO_BALANCE_THRESHOLD } from '../../../domain/finance/calculations';
+import { rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../../../domain/finance/calculations';
 import { getDisplayedLoanBalance } from '../../../domain/finance/displayedBalance';
 import { isPaymentOfferActive } from '../../../services/paymentOffers.service';
 import { formatBRDate } from '../../../utils/dateHelpers';
-import { getInstallmentScheduleTotal } from '../../../utils/loanStatus';
-import { getContractTotal } from '../../../domain/finance/contractTotal';
 
 interface HeaderProps {
   loan: Loan;
@@ -36,7 +34,6 @@ interface HeaderProps {
   iconStyle: string;
   isStealthMode?: boolean;
   isExpanded?: boolean;
-  currentDebt?: number; // Valor total real (Principal + Juros + Multa)
   onToggleExpand?: () => void;
   onNavigate?: (id: string) => void;
   onMarkAsBilled?: (loan: Loan) => void | Promise<void>;
@@ -55,7 +52,6 @@ export const Header: React.FC<HeaderProps> = ({
   iconStyle,
   isStealthMode,
   isExpanded,
-  currentDebt,
   onToggleExpand,
   onNavigate,
   onMarkAsBilled,
@@ -120,22 +116,15 @@ export const Header: React.FC<HeaderProps> = ({
     return () => clearInterval(timer);
   }, [effectiveLastBilledAt, checkIsLocked]);
 
-  const scheduleTotal = React.useMemo(
-    () => getInstallmentScheduleTotal(loan.installments),
-    [loan.installments]
-  );
   const clientAvatarUrl = String(loan.clientAvatarUrl || '').trim();
+  // Saldo em aberto e sua composição usam o mesmo estado reconciliado.
   const amountBreakdown = React.useMemo(() => {
-    const balance = getDisplayedLoanBalance(loan);
+    const balance = getDisplayedLoanBalance(rebuildLoanStateFromLedger(loan));
     const capital = Math.max(0, Number(balance.principalRemaining) || 0);
     const juros = Math.max(0, (Number(balance.interestRemaining) || 0) + (Number(balance.lateFeeRemaining) || 0));
-    const total = Math.max(0, Number(balance.totalRemaining) || capital + juros);
+    const total = Math.max(0, Number(balance.totalRemaining) || 0);
     return { capital, juros, total, shouldShow: total > ZERO_BALANCE_THRESHOLD };
   }, [loan]);
-  const originalContractTotal = React.useMemo(
-    () => getContractTotal(loan, amountBreakdown.total, scheduleTotal),
-    [loan, amountBreakdown.total, scheduleTotal],
-  );
   const activePaymentOffer = (loan.installments || []).find((installment) =>
     isPaymentOfferActive(installment)
   );
@@ -143,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({
   // sem alterar a decomposição contábil de capital e juros.
   const displayAmount = activePaymentOffer && loan.installments.length === 1
     ? Math.max(0, Number(activePaymentOffer.paymentOfferAmount || 0))
-    : Math.max(0, Number(currentDebt ?? loan.totalToReceive ?? loan.principal ?? 0));
+    : amountBreakdown.total;
 
   const shortDueDate = nextDueDate ? formatBRDate(nextDueDate).slice(0, 5) : null;
   const dueHeadline = React.useMemo(() => {
@@ -416,31 +405,32 @@ export const Header: React.FC<HeaderProps> = ({
             }`}>
               {formatMoney(displayAmount, isStealthMode)}
             </span>
+            {!isFullyFinalized && isExpanded && (
+              <span className="mt-1 text-[9px] font-semibold text-slate-400">{activePaymentOffer && loan.installments.length === 1 ? 'Valor negociado' : 'Saldo em aberto'}</span>
+            )}
           </div>
         </div>
 
         {isExpanded && amountBreakdown.shouldShow && (
-          <div className={`grid gap-2 rounded-lg border border-slate-800/70 bg-slate-950/60 px-2.5 py-2 ${originalContractTotal > ZERO_BALANCE_THRESHOLD ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-800/70 bg-slate-950/60 px-2.5 py-2">
             <div className="min-w-0">
-              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500">Capital</span>
-              <strong className="mt-0.5 block whitespace-nowrap text-[11px] font-bold tabular-nums text-slate-200 sm:text-xs">
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Capital em aberto</span>
+              <strong className="mt-0.5 block break-words text-[11px] font-bold tabular-nums text-slate-200 sm:text-xs">
                 {formatMoney(amountBreakdown.capital, isStealthMode)}
               </strong>
             </div>
             <div className="min-w-0 text-center">
-              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500">Encargos</span>
-              <strong className={`mt-0.5 block whitespace-nowrap text-[11px] font-bold tabular-nums sm:text-xs ${amountBreakdown.juros > ZERO_BALANCE_THRESHOLD ? 'text-rose-400' : 'text-slate-300'}`}>
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Juros e encargos</span>
+              <strong className={`mt-0.5 block break-words text-[11px] font-bold tabular-nums sm:text-xs ${amountBreakdown.juros > ZERO_BALANCE_THRESHOLD ? 'text-rose-400' : 'text-slate-300'}`}>
                 {formatMoney(amountBreakdown.juros, isStealthMode)}
               </strong>
             </div>
-            {originalContractTotal > ZERO_BALANCE_THRESHOLD && (
-              <div className="min-w-0 text-right">
-                <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500">Total do contrato</span>
-                <strong className="mt-0.5 block whitespace-nowrap text-[11px] font-bold tabular-nums text-slate-300 sm:text-xs">
-                  {formatMoney(originalContractTotal, isStealthMode)}
-                </strong>
-              </div>
-            )}
+            <div className="min-w-0 text-right">
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Saldo em aberto</span>
+              <strong className="mt-0.5 block break-words text-[11px] font-bold tabular-nums text-slate-200 sm:text-xs">
+                {formatMoney(amountBreakdown.total, isStealthMode)}
+              </strong>
+            </div>
           </div>
         )}
       </div>

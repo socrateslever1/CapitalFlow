@@ -10,5 +10,12 @@ export const isPrincipalReduction = (requestedPrincipal: number, currentPrincipa
   money(requestedPrincipal) < money(currentPrincipal) - 0.005;
 
 export const canReceiveCapitalAdvance = (status: string, openBalance: number): boolean =>
-  !['PAID', 'PAGO', 'QUITADO', 'QUITADA', 'CANCELADO', 'RENEGOCIADO'].includes(String(status || '').toUpperCase())
-  && Number(openBalance) > 0.005;
+  !['PAID', 'PAGO', 'QUITADO', 'QUITADA', 'FINALIZADO', 'CANCELADO', 'CANCELED', 'RENEGOCIADO', 'ARCHIVED', 'ARQUIVADO', 'ENCERRADO'].includes(String(status || '').toUpperCase().trim())
+  && Number.isFinite(Number(openBalance)) && Number(openBalance) > 0.005;
+
+/** Preview only. The atomic RPC calculates the definitive accrual from the locked loan. */
+export const calculateAdvanceCycleInterest = (amount: number, rate: number, cycle: string, capitalOnly = false, interestFree = false): number => {
+  if (capitalOnly || interestFree || !['MONTHLY', 'WEEKLY', 'BIWEEKLY'].includes(cycle.toUpperCase())) return 0;
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(rate) || rate < 0) return 0;
+  return money(amount * rate / 100);
+};

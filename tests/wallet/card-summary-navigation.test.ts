@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
   getCardSummaryDestination,
   getCardsForDisplay,
+  getCardCarouselOrder,
+  getNextCarouselCardId,
 } from '../../features/wallet/cardSummaryNavigation';
 
 test('summary card destination identifies the clicked card', () => {
@@ -67,4 +69,20 @@ test('failed bank lookup remains distinct from no bank record', () => {
   assert.equal(missing.status,'ERROR');
   assert.equal(missing.facts.length,0);
   assert.equal(resolveCardInvoiceFactsView(null,bankFacts,null).status,'READY');
+});
+
+test('carousel visits every card in both directions despite snapshot reordering', () => {
+  const cards = ['d','c','a','b'].map(id => ({id}));
+  const expected = ['c','a','b','d','c'];
+  let selected: string | null = 'c';
+  for (const next of expected.slice(1)) {
+    cards.reverse();
+    selected = getNextCarouselCardId(getCardCarouselOrder(cards, 'c'), selected, 1);
+    assert.equal(selected, next);
+  }
+  for (const next of ['d','b','a','c']) {
+    cards.reverse();
+    selected = getNextCarouselCardId(getCardCarouselOrder(cards, 'c'), selected, -1);
+    assert.equal(selected, next);
+  }
 });

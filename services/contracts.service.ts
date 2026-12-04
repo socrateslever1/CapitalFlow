@@ -10,7 +10,6 @@ import { checkLinkedCardFunding, usesSingleCardSource } from '../features/loans/
 import type { CapitalAdvanceOrigin, CapitalAdvanceOriginKind } from '../domain/finance/capitalAdvanceOrigins';
 import { toCreateContractV2Args } from '../domain/finance/contractFundingOrigin';
 import { notifyFinancialDataChanged } from '../utils/appSyncEvents';
-import { businessDateInManaus } from '../utils/businessDate';
 
 /* =========================
    Helpers de Sanitização
@@ -142,6 +141,7 @@ export const contractsService = {
         if (error) throw error;
         if (!data?.success) throw new Error('Não foi possível confirmar o ajuste de capital. Atualize o contrato antes de tentar novamente.');
         clearStableFinancialRequestKey(stableRequest.storageKey);
+        notifyFinancialDataChanged({ wallet: true, capital: true });
         return true;
       }
     }
@@ -569,15 +569,13 @@ export const contractsService = {
     const normalizedInstallments = originKind === 'CARD' ? Math.trunc(cardInstallments) : 1;
     const normalizedPassFee = originKind === 'CARD' && passCardFeeToClient === true;
     const normalizedDate = operationDate && /^\d{4}-\d{2}-\d{2}$/.test(operationDate) ? operationDate : null;
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(total) || total < amount) throw new Error('Valor inválido.');
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(total) || total < amount || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001 || Math.abs(total * 100 - Math.round(total * 100)) > 0.000001) throw new Error('Valor inválido: informe até duas casas decimais.');
     if (originKind === 'CARD' && (!Number.isInteger(normalizedInstallments) || normalizedInstallments < 1 || normalizedInstallments > 48)) {
       throw new Error('Informe entre 1 e 48 parcelas na fatura do cartão.');
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Conecte-se à internet para registrar este aporte com segurança.');
     const extraKey = [normalizedDate || 'today', normalizedInstallments, normalizedPassFee ? 'pass' : 'absorb'].join(':');
     const stableRequest = getStableFinancialRequestKey(`capital-advance:wallet-v1:${contractId}:${installmentId || 'auto'}:${originKind}:${targetId}:${amount.toFixed(2)}:${total.toFixed(2)}:${extraKey}`);
-    const isRetroactiveDate = normalizedDate !== null && normalizedDate !== businessDateInManaus();
-    const usesExtendedOptions = isRetroactiveDate || normalizedInstallments !== 1 || normalizedPassFee;
     const baseParams = {
       p_idempotency_key: stableRequest.idempotencyKey,
       p_loan_id: contractId,
@@ -595,13 +593,10 @@ export const contractsService = {
       p_card_installments: normalizedInstallments,
       p_pass_card_fee_to_client: normalizedPassFee,
     };
-    // Compatibilidade explícita com a assinatura remota de nove parâmetros:
-    // aportes sem opções estendidas vão direto em 1 única chamada (funciona no schema atual e no novo com defaults).
-    const { data, error } = usesExtendedOptions
-      ? await supabase.rpc('process_wallet_capital_advance_v1', routedParams)
-      : await supabase.rpc('process_wallet_capital_advance_v1', baseParams);
-    if (error && isAdvanceSignatureUnavailable(error) && usesExtendedOptions) {
-      throw new Error('A versão do servidor ainda não suporta data retroativa, parcelamento ou repasse de taxa neste aporte. Atualize o banco de dados antes de usar essas opções.');
+    // Exigir a assinatura atual, inclusive em aportes simples: jamais recorrer à RPC legada sem juros do ciclo.
+    const { data, error } = await supabase.rpc('process_wallet_capital_advance_v1', routedParams);
+    if (error && isAdvanceSignatureUnavailable(error)) {
+      throw new Error('Atualize o banco de dados para registrar aportes com juros e auditoria integrados.');
     }
     if (error) throw new Error(`Erro ao aplicar aporte: ${error.message}`);
     if (data?.success !== true) throw new Error('Não foi possível confirmar o aporte. Confira o contrato antes de tentar novamente.');

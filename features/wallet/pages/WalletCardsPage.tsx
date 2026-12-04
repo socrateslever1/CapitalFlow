@@ -42,7 +42,7 @@ import { walletOriginOptions } from '../../../components/wallet/WalletAccountLog
 import { getCardAvailablePresentation, formatCardAvailableOrigin, getInvoiceAdditionsSinceReferenceCents } from '../domain/cardAvailablePresentation';
 import { resolveCardInvoiceFactsView } from '../domain/cardInvoiceFactsView';
 import { CategoryBreakdownPanel } from '../../../components/wallet/CategoryBreakdownPanel';
-import { WalletInsightsButton } from '../components/WalletInsightsButton';
+import { WalletInsightsSection } from '../components/WalletInsightsButton';
 import { getCardInvoiceCategoryBreakdown } from '../domain/walletCategoryBreakdown';
 
 /** Fatura identificada pelo mês de vencimento, como o banco a chama (ex.: "dez/2026"). */
@@ -708,7 +708,6 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       <ArrowLeft size={18} className="mr-2" /> Voltar
     </button>}
     {data && <>
-      {!requestedCardId && <div className="mb-3"><WalletInsightsButton scope={{ kind: 'cards' }} month={businessDateInManaus().slice(0,7)}/></div>}
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="min-w-0 self-start rounded-xl border border-slate-800 bg-slate-900 p-2.5 sm:p-3.5 lg:col-span-12">
           <BankStack key={requestedCardId || 'all'} accounts={data.accounts} cards={displayedCards}
@@ -1113,7 +1112,6 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 />
               </Modal>
             )}
-            {selected && <div className="mb-3"><WalletInsightsButton key={selected.id} scope={{kind:'card',cardId:selected.id}} month={statementMonth}/></div>}
             {selected && data && statementMonth && (() => {
               // Fatia de cada categoria nas compras da fatura selecionada (anel = participação, não orçamento).
               const breakdown = getCardInvoiceCategoryBreakdown(selected.id, statementMonth, data.expenses, data.installments);
@@ -1158,6 +1156,8 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
           <div className="mt-2 max-h-64 divide-y divide-slate-800 overflow-y-auto">{unlinkedStatementRows.map(row => <article key={row.id} className="flex items-center justify-between gap-3 py-2.5"><div className="flex min-w-0 items-start gap-2"><input type="checkbox" aria-label={`Selecionar ${row.description}`} className="mt-0.5 h-4 w-4 accent-blue-600" checked={selectedStatementRows.has(row.id)} onChange={() => setSelectedStatementRows(current => { const next = new Set(current); if (next.has(row.id)) next.delete(row.id); else next.add(row.id); return next; })} /><div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-200">{row.description}</p><p className="mt-1 text-[10px] text-slate-400">{row.entry_date.split('-').reverse().join('/')} · {row.category} · somente conferência</p></div></div><div className="flex shrink-0 items-center gap-2"><strong className="text-xs text-slate-200"><PrivateMoney value={formatMoney(row.amount)} /></strong><button type="button" onClick={() => setPendingStatementDeletion({ ids: [row.id], count: 1 })} className="min-h-8 rounded border border-rose-500/30 px-2.5 py-1.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/10">Excluir</button></div></article>)}</div>
         </>}
       </section>}
+      {selected && <WalletInsightsSection key={selected.id} scope={{kind:'card',cardId:selected.id}} month={statementMonth}/>}
+      {!requestedCardId && <WalletInsightsSection scope={{ kind: 'cards' }} month={businessDateInManaus().slice(0,7)}/>}
       {pendingStatementDeletion && <Modal compact title="Excluir item de conferência?" subtitle="Remove somente a linha não vinculada do registro do PDF; a fatura não muda." icon={<AlertTriangle size={17} />} onClose={() => { if (!deletingStatement) setPendingStatementDeletion(null); }}>
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-slate-300">Excluir {pendingStatementDeletion.count} item(ns) selecionado(s) do extrato?</p>

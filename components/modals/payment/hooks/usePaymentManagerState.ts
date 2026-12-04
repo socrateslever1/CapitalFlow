@@ -54,12 +54,6 @@ export const usePaymentManagerState = ({ data, paymentType, setPaymentType, avAm
         } else if (forgivenessMode === 'FINE_ONLY') finalFine = 0;
         else if (forgivenessMode === 'MORA_ONLY' || forgivenessMode === 'INTEREST_ONLY') finalMora = 0;
         else if (forgivenessMode === 'FINE_AND_MORA' || forgivenessMode === 'BOTH') { finalFine = 0; finalMora = 0; }
-        if (freshCalc.total <= 0 && (Number(data.loan.principal) || 0) > 0) {
-            const headPrincipal = Number(data.loan.principal);
-            const rate = (Number(data.loan.interestRate) || 0) / 100;
-            freshCalc.interest = Math.round(headPrincipal * rate * 100) / 100;
-            freshCalc.principal = 0;
-        }
         return {
             principal: freshCalc.principal,
             interest: freshCalc.interest,

@@ -14,8 +14,10 @@ import {
     hasActiveAgreement,
     isAgreementInstallmentPaid,
     calculateAgreementInstallmentLateFee,
-    isInstallmentPaid
+    isInstallmentPaid,
+    isLoanSettledByStatus
 } from '../../domain/finance/calculations';
+import { getDisplayedLoanBalance } from '../../domain/finance/displayedBalance';
 import { usePaymentManagerState, ForgivenessMode, InterestHandling } from '../../components/modals/payment/hooks/usePaymentManagerState';
 import { formatBRDate, parseDateOnlyUTC, todayDateOnlyUTC } from '../../utils/dateHelpers';
 import { isInstallmentOpen, isPaidStatus } from '../../utils/loanStatus';
@@ -46,11 +48,12 @@ export const useContractDetailsState = ({ loanId, loans, onPayment, onAgreementP
 
     const hasActiveAgr = loan ? hasActiveAgreement(loan) : false;
     const activeAgreementInst = (hasActiveAgr && Array.isArray(loan?.activeAgreement?.installments))
-        ? (loan.activeAgreement.installments.find(i => !isAgreementInstallmentPaid(i, loan?.status)) || loan.activeAgreement.installments[0])
+        ? (loan.activeAgreement.installments.find(i => !isAgreementInstallmentPaid(i, loan?.status)) || null)
         : null;
 
     const data = useMemo(() => {
-        if (!loan) return null;
+        if (!loan || loan.isArchived || isLoanSettledByStatus(loan)) return null;
+        if (hasActiveAgr && !activeAgreementInst) return null;
         const bal = loanEngine.computeRemainingBalance(loan);
 
         if (hasActiveAgr && activeAgreementInst) {
@@ -89,7 +92,8 @@ export const useContractDetailsState = ({ loanId, loans, onPayment, onAgreementP
 
         const principalDelta = getLoanPrincipalReconciliationDelta(loan);
         const interestDelta = getLoanInterestReconciliationDelta(loan);
-        const baseInst = loan.installments.find(isInstallmentOpen) || loan.installments[0] || {} as Installment;
+        const baseInst = loan.installments.find(inst => isInstallmentOpen(inst) && !isInstallmentPaid(inst, loan.status));
+        if (!baseInst) return null;
         const adjustedInst = principalDelta > 0.5 || interestDelta > 0.5
             ? {
                 ...baseInst,
@@ -196,7 +200,7 @@ export const useContractDetailsState = ({ loanId, loans, onPayment, onAgreementP
 
     const handleConfirm = () => {
         const val = safeParse(avAmount);
-        if (val <= 0) return;
+        if (val <= 0 || !data) return;
         if (hasActiveAgr && loan?.activeAgreement && activeAgreementInst && onAgreementPayment) {
             const forgiveLateFee = lateFeeForgiven > 0 || forgivenessMode === 'FINE_ONLY' || forgivenessMode === 'MORA_ONLY' || forgivenessMode === 'FINE_AND_MORA' || forgivenessMode === 'TOTAL_CHARGES' || forgivenessMode === 'BOTH';
             onAgreementPayment(loan, loan.activeAgreement, activeAgreementInst, val, forgiveLateFee);
@@ -208,6 +212,7 @@ export const useContractDetailsState = ({ loanId, loans, onPayment, onAgreementP
     };
 
     const status = loan ? loanEngine.computeLoanStatus(loan) : 'ACTIVE';
+    const summaryBalance = useMemo(() => loan ? getDisplayedLoanBalance(loan) : { principalRemaining: 0, interestRemaining: 0, lateFeeRemaining: 0, totalRemaining: 0 }, [loan]);
     const statusColor = status === 'PAID' ? 'bg-emerald-500' : status === 'OVERDUE' ? 'bg-rose-500' : 'bg-blue-500';
 
     const nextDueDateDisplay = useMemo(() => {
@@ -216,13 +221,15 @@ export const useContractDetailsState = ({ loanId, loans, onPayment, onAgreementP
             const nextAgreementInst = loan.activeAgreement.installments.find(i => !isPaidStatus(i.status));
             if (nextAgreementInst) return formatBRDate(nextAgreementInst.dueDate);
         }
-        const nextLoanInst = loan.installments.find(isInstallmentOpen);
+        if (loan.isArchived || isLoanSettledByStatus(loan)) return 'N/A';
+        const nextLoanInst = loan.installments.find(inst => isInstallmentOpen(inst) && !isInstallmentPaid(inst, loan.status));
         if (nextLoanInst) return formatBRDate(nextLoanInst.dueDate);
         return 'N/A';
     }, [loan]);
 
     return {
         loan,
+        summaryBalance,
         avAmount,
         setAvAmount,
         lateFeeForgiven,

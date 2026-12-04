@@ -158,7 +158,7 @@ export const NewAporteModal: React.FC<Props> = ({
       return;
     }
     const target = installmentId || defaultTargetInstallmentId;
-    if (!target) { setErr('Não encontrei parcela pendente para aplicar o aporte.'); return; }
+    if (!target || !pendingInstallments.some(i => i.id === target)) { setErr('Não encontrei parcela pendente para aplicar o aporte. Atualize o contrato.'); return; }
     submitting.current = true;
     setLoading(true);
     try {

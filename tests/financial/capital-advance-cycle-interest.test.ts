@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calculateAdvanceCycleInterest } from '../../domain/finance/capitalAdvance';
+import { calculateAdvanceCycleInterest, canReceiveCapitalAdvance } from '../../domain/finance/capitalAdvance';
 
 test('aportes recorrentes incidem juros imediatamente sem recompor juros recebidos', () => {
   assert.equal(calculateAdvanceCycleInterest(500,30,'MONTHLY'),150);
@@ -24,4 +24,13 @@ test('RPC records accrual separately from cash, preserves prior idempotency and 
  assert.match(sql,/if v_interest_increment > 0 then/);
  assert.match(sql,/v_before_meta := v_before_meta \|\| jsonb_build_object/);
  assert.match(sql,/v_after_meta := v_after_meta \|\| jsonb_build_object/);
+});
+
+test('aportes repetidos preservam juros já recebidos e somam só o acréscimo', () => {
+ let principal=1000, interest=300;
+ for (const amount of [500,200]) { principal+=amount; interest+=calculateAdvanceCycleInterest(amount,30,'MONTHLY'); }
+ assert.equal(principal,1700); assert.equal(interest,510); assert.equal(principal+interest,2210);
+ assert.equal(90 + calculateAdvanceCycleInterest(100,30,'MONTHLY'),120);
+ for (const status of ['RENEGOCIADO','CANCELADO','QUITADO','FINALIZADO','ARQUIVADO','ENCERRADO']) assert.equal(canReceiveCapitalAdvance(status,390),false);
+ assert.equal(canReceiveCapitalAdvance('PENDING',Infinity),false);
 });

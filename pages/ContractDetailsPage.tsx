@@ -156,7 +156,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     <div>
                         <div className="flex items-center gap-2 mb-0.5">
                             <h1 className="text-base font-semibold text-white uppercase tracking-tight">{loan.debtorName}</h1>
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black text-white uppercase tracking-widest ${statusColor}`}>{status === 'OVERDUE' ? 'Atrasado' : status === 'PAID' ? 'Quitado' : 'Ativo'}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black text-white uppercase tracking-widest ${statusColor}`}>{String(loan.status).toUpperCase() === 'RENEGOCIADO' && status === 'PAID' ? 'Renegociado' : status === 'OVERDUE' ? 'Atrasado' : status === 'PAID' ? 'Quitado' : 'Ativo'}</span>
                             {loan.last_billed_at && new Date(loan.last_billed_at).toDateString() === new Date().toDateString() && (
                                 <span className="px-2 py-0.5 bg-emerald-500 rounded-full text-[9px] font-black text-white uppercase tracking-widest animate-in fade-in zoom-in duration-300">Cobrado Hoje</span>
                             )}

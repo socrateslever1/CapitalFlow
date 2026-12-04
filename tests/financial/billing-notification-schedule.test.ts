@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Loan } from '../../types';
+import { computeLoanRemainingBalance, getLoanPrincipalReconciliationDelta, rebuildLoanStateFromLedger } from '../../domain/finance/calculations';
+import { getDisplayedLoanBalance } from '../../domain/finance/displayedBalance';
 import { currentManausDateISO, resolveBillingNotificationInstallments } from '../../domain/finance/billingNotificationSchedule';
 
 const baseLoan = {
@@ -85,4 +87,17 @@ test('closed legacy installments with residual balances cannot emit billing remi
   ] } as unknown as Loan;
   assert.deepEqual(resolveBillingNotificationInstallments(loan), []);
   assert.deepEqual(resolveBillingNotificationInstallments({...loan, status: 'QUITADO'} as Loan), []);
+});
+
+// Production regression: historical consolidated loan still carries its nominal buckets.
+test('superseded contract cannot recreate R$300 principal and R$90 interest', () => {
+  const historical = { ...baseLoan, status: 'RENEGOCIADO', activeAgreement: undefined, billingCycle: 'MONTHLY', principal: 300, interestRate: 30, ledger: [], installments: [{ id: 'historic', status: 'RENEGOCIADO', dueDate: '2026-12-04', amount: 390, scheduledPrincipal: 300, scheduledInterest: 90, principalRemaining: 300, interestRemaining: 90, lateFeeAccrued: 0, paidPrincipal: 0, paidTotal: 0 }] } as unknown as Loan;
+  assert.equal(getLoanPrincipalReconciliationDelta(historical), 0);
+  assert.equal(computeLoanRemainingBalance(historical).totalRemaining, 0);
+  assert.equal(getDisplayedLoanBalance(rebuildLoanStateFromLedger(historical)).totalRemaining, 0);
+  assert.deepEqual(resolveBillingNotificationInstallments(historical), []);
+});
+test('renegotiated parent with an active agreement preserves the current schedule', () => {
+  const loan = { ...baseLoan, status: 'RENEGOCIADO' } as Loan;
+  assert.equal(resolveBillingNotificationInstallments(loan).length, 2);
 });

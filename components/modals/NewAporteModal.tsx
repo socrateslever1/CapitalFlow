@@ -13,7 +13,7 @@ import { useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
 import { Loan, UserProfile, CapitalSource, Installment } from '../../types';
 import { contractsService } from '../../services/contracts.service';
 import { formatMoney, cleanNumberStr, parseCurrency } from '../../utils/formatters';
-import { canReceiveCapitalAdvance } from '../../domain/finance/capitalAdvance';
+import { canReceiveCapitalAdvance, calculateAdvanceCycleInterest } from '../../domain/finance/capitalAdvance';
 import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../utils/businessDate';
 
@@ -130,6 +130,8 @@ export const NewAporteModal: React.FC<Props> = ({
     ? Math.trunc(Number(cardInstallmentsCount) || 0)
     : 1;
   const effectivePassFee = selectedOrigin?.kind === 'CARD' && cardFeeAmount > 0 && passCardFeeToClient;
+  const cycleInterest = calculateAdvanceCycleInterest(parsedAmount, Number(loan.interestRate), loan.billingCycle, loan.capitalOnlyRecovery === true, loan.interestFreeInstallment === true);
+  const debtIncrease = Math.round((parsedAmount + cycleInterest + (effectivePassFee ? cardFeeAmount : 0)) * 100) / 100;
   const projectedBalance = selectedOrigin?.available == null ? null : Math.round((selectedOrigin.available - cardTotal) * 100) / 100;
   const validationError = validateAdvanceOrigin(selectedOrigin, parsedAmount, cardTotal, {
     operationDate,
@@ -241,6 +243,8 @@ export const NewAporteModal: React.FC<Props> = ({
               Novo capital adicionado: <span className="text-slate-200 font-semibold tabular-nums">{formatMoney(parsedAmount, privacyHidden)}</span>
               {effectivePassFee && cardFeeAmount > 0 ? <> + <span className="text-amber-300 font-semibold tabular-nums">{formatMoney(cardFeeAmount, privacyHidden)}</span> (taxa repassada)</> : null}
             </p>
+            {cycleInterest > 0 && <p className="text-xs text-slate-300">Juros do aporte no ciclo vigente: <strong>{formatMoney(cycleInterest, privacyHidden)}</strong></p>}
+            {parsedAmount > 0 && <p className="text-xs text-emerald-300">Aumento do saldo do contrato: <strong>{formatMoney(debtIncrease, privacyHidden)}</strong></p>}
           </div>
 
           {/* Origem do aporte: saldo bancário, crédito e capital independente não se misturam. */}

@@ -4,6 +4,7 @@ export const translateTransactionType = (type: string): string => {
     INITIAL: 'Inicial',
     LEND_MORE: 'Novo Aporte',
     NOVO_APORTE: 'Novo Aporte',
+    CAPITAL_ADVANCE_INTEREST_ADJUSTMENT: 'Ajuste de juros de aportes',
     PAYMENT_FULL: 'Quitação',
     PAYMENT_PARTIAL: 'Recebimento Parcial',
     PAYMENT_RECEIVED: 'Recebimento registrado',

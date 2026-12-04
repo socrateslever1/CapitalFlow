@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.6', codeOnly: true, date: '04/12/2026',
+    title: 'Detalhe da conta alinhado à Carteira',
+    summary: 'A tela de uma conta agora usa a mesma largura das outras páginas da Carteira.',
+    items: [
+      { kind: 'CORRECAO', text: 'O detalhe da conta deixou de ficar estreito e centralizado; agora acompanha o contêiner padrão da Carteira.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '04/12/2026',
     title: 'Conecte o CapitalFlow ao Claude e ao ChatGPT',
     summary: 'Lance gastos e consulte a Carteira conversando, com links que você controla.',
     items: [

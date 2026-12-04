@@ -2,6 +2,8 @@
 
 ## 03/12/2026 — Resumos financeiros da Carteira
 
+- Correção visual: o detalhe de uma conta bancária agora ocupa a mesma largura do contêiner compartilhado das páginas da Carteira, sem ficar estreito e centralizado. Teste de arquitetura incluído em `tests/wallet/wallet-ui-architecture.test.ts`. Sem alteração financeira.
+
 - Integração com Claude e ChatGPT LIGADA: função `capitalflow-mcp` publicada pelo dono e conferida (OpenAPI 200; sem link 401; link falso recusado pelo banco em MCP e REST; 11 ferramentas listadas) e `CHAT_INTEGRATION_ENABLED = true`. Pendente: primeiro teste real com um link no Claude/ChatGPT.
 
 - Cartão do contrato: rótulo "Valor original" trocado por "Total do contrato" e cálculo corrigido: em contratos mensais/semanais/diários o valor vinha do campo `total_to_receive`, uma projeção que muda com renovações e multa e não fecha com o extrato (ex.: principal 1000, campo 1400, pago 520, saldo 1232 mostrava 1400); agora é recebido + saldo em aberto (`domain/finance/contractTotal.ts`); parcelado fixo segue a soma do cronograma. Teste: `tests/financial/contract-total.test.ts`. Sem mudança no banco.

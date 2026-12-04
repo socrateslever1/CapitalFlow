@@ -328,7 +328,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
   };
 
   return (
-    <section className="mx-auto max-w-4xl space-y-4 pb-32 sm:pb-16 animate-in fade-in">
+    <section className="w-full min-w-0 space-y-4 pb-32 sm:pb-16 animate-in fade-in">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => setExpenseOpen(true)}

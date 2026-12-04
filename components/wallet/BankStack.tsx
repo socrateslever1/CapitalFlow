@@ -6,6 +6,7 @@ import { copyCardFieldToClipboard, copyCardLastFourToClipboard } from '../../uti
 import type { PersonalWalletAccount, PersonalWalletCard } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { getCardAvailablePresentation, formatCardAvailableOrigin, type CardAvailableMovements, type CardBankAvailableReference } from '../../features/wallet/domain/cardAvailablePresentation';
+import { classifyCardSwipe, CARD_GESTURE_SLOP } from '../../features/wallet/domain/cardSwipe';
 import { getCardCarouselOrder, getNextCarouselCardId } from '../../features/wallet/cardSummaryNavigation';
 import { BankLogo } from './BankLogo';
 import { getWalletCardVisual } from './walletPresentation';
@@ -168,7 +169,8 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   // a lista girava a cada troca e o deslize alternava só entre os dois primeiros cartões.
   const [anchorCardId, setAnchorCardId] = useState<string | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
-  const drag = useRef<{ x: number; y: number; delta: number; deltaY: number; axis: 'x' | 'y' | null } | null>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -359,49 +361,77 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-0.5 sm:gap-2">
         <button type="button" disabled={displayCards.length < 2} onClick={() => cycle(-1)} aria-label="Cartão anterior" className="flex min-h-9 min-w-9 items-center justify-center rounded-full p-1 text-slate-200 transition-colors hover:bg-slate-800/70 disabled:opacity-30"><ArrowLeft size={17}/></button>
         <div className="mx-auto w-full min-w-0 max-w-[265px] sm:max-w-[340px]">
-          <div className="relative w-full" style={{ paddingTop: rear.length * 14 }}>
+          <div className="relative w-full touch-none select-none" style={{ paddingTop: rear.length * 14 }}
+            onPointerDownCapture={event => {
+              if (!event.isPrimary || event.button !== 0 || drag.current) return;
+              preventOpen.current = false;
+              drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+            }}
+            onPointerMoveCapture={event => {
+              const gesture = drag.current;
+              if (!gesture || gesture.pointerId !== event.pointerId) return;
+              const dx = event.clientX - gesture.x;
+              const dy = event.clientY - gesture.y;
+              if (!gesture.moved && Math.hypot(dx, dy) >= CARD_GESTURE_SLOP) {
+                gesture.moved = true;
+                preventOpen.current = true;
+                setDragging(true);
+                try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer ended */ }
+              }
+              if (!gesture.moved) return;
+              const horizontal = Math.abs(dx) >= Math.abs(dy);
+              setDragOffset(horizontal ? Math.max(-65, Math.min(65, dx)) : 0);
+              setDragOffsetY(horizontal ? 0 : Math.max(0, Math.min(70, dy * 0.6)));
+            }}
+            onPointerUpCapture={event => {
+              const gesture = drag.current;
+              if (!gesture || gesture.pointerId !== event.pointerId) return;
+              // Use release coordinates even if WebView coalesced pointermove.
+              const result = classifyCardSwipe(event.clientX - gesture.x, event.clientY - gesture.y);
+              preventOpen.current = gesture.moved || result !== 'tap';
+              drag.current = null;
+              setDragging(false);
+              setDragOffset(0);
+              setDragOffsetY(0);
+              if (result === 'next') cycle(1);
+              else if (result === 'previous') cycle(-1);
+              else if (result === 'picker' && displayCards.length > 1) setPickerOpen(true);
+            }}
+            onPointerCancelCapture={event => {
+              if (drag.current?.pointerId !== event.pointerId) return;
+              drag.current = null;
+              preventOpen.current = true;
+              setDragging(false);
+              setDragOffset(0);
+              setDragOffsetY(0);
+            }}
+            onLostPointerCapture={event => {
+              if (event.target !== event.currentTarget || drag.current?.pointerId !== event.pointerId) return;
+              drag.current = null;
+              preventOpen.current = true;
+              setDragging(false);
+              setDragOffset(0);
+              setDragOffsetY(0);
+            }}
+            onPointerLeave={event => {
+              if (event.pointerType !== 'mouse' || drag.current?.pointerId !== event.pointerId || drag.current.moved) return;
+              drag.current = null;
+            }}
+            onClickCapture={event => {
+              if (!preventOpen.current || event.detail === 0) return;
+              preventOpen.current = false;
+              event.preventDefault();
+              event.stopPropagation();
+            }}>
             {rear.map((card, rearIndex) => {
               const cardIdentity = identity(card);
               return <button type="button" key={card.id} onClick={() => selectCard(card.id)} aria-label={`Selecionar ${card.nickname}`} className="absolute inset-x-0 top-0 mx-auto h-14 rounded-t-2xl border border-white/20 shadow-xl transition-all duration-300 ease-out" style={{ zIndex: rearIndex + 1, width: `${92 + rearIndex * 3}%`, transform: `translateY(${rearIndex * 14}px)`, background: cardIdentity.visual.background }} />;
             })}
             <div
-              className="relative z-30 aspect-[1.586/1] w-full touch-none select-none transition-transform duration-200 motion-reduce:transition-none"
+              className={`relative z-30 aspect-[1.586/1] w-full touch-none select-none motion-reduce:transition-none ${dragging ? "transition-none" : "transition-transform duration-200"}`}
               style={{ perspective: '1000px', transform: `translate(${dragOffset}px, ${dragOffsetY}px)` }}
-              onPointerDown={event => {
-                if (!event.isPrimary || event.button !== 0) return;
-                drag.current = { x: event.clientX, y: event.clientY, delta: 0, deltaY: 0, axis: null };
-                preventOpen.current = false;
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }}
-              onPointerMove={event => {
-                const gesture = drag.current;
-                if (!gesture) return;
-                gesture.delta = event.clientX - gesture.x;
-                gesture.deltaY = event.clientY - gesture.y;
-                if (!gesture.axis && Math.max(Math.abs(gesture.delta), Math.abs(gesture.deltaY)) > 8) {
-                  gesture.axis = Math.abs(gesture.deltaY) > Math.abs(gesture.delta) ? 'y' : 'x';
-                  preventOpen.current = true;
-                }
-                if (gesture.axis === 'x') setDragOffset(Math.max(-65, Math.min(65, gesture.delta)));
-                // Para baixo o cartão acompanha o dedo; para cima não há ação.
-                if (gesture.axis === 'y') setDragOffsetY(Math.max(0, Math.min(70, gesture.deltaY * 0.6)));
-              }}
-              onPointerUp={() => {
-                const gesture = drag.current;
-                if (gesture?.axis === 'x' && Math.abs(gesture.delta) > 45) cycle(gesture.delta < 0 ? 1 : -1);
-                if (gesture?.axis === 'y' && gesture.deltaY > 60 && displayCards.length > 1) setPickerOpen(true);
-                drag.current = null;
-                setDragOffset(0);
-                setDragOffsetY(0);
-              }}
-              onPointerCancel={() => {
-                drag.current = null;
-                setDragOffset(0);
-                setDragOffsetY(0);
-                preventOpen.current = true;
-              }}
-              onClick={() => { if (preventOpen.current) { preventOpen.current = false; return; } setIsFlipped(value => !value); }}
-              role="button"
+              onClick={() => setIsFlipped(value => !value)}
+               role="button"
               tabIndex={0}
               aria-label={isFlipped ? 'Mostrar frente do cartão' : 'Mostrar verso do cartão'}
               aria-pressed={isFlipped}
@@ -422,7 +452,7 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
                     <div className="flex items-center justify-between gap-3">
                       <CardLimitValues limit={Number(selected.credit_limit)} remaining={limitState === 'READY' ? available : null} origin={availableLabel} />
                     </div>
-                    <button type="button" data-card-section="number" onPointerDown={event => event.stopPropagation()} onClick={event => { void handleCopyField('number', event); }} disabled={!selected.last_four} aria-label="Copiar apenas os quatro últimos dígitos do cartão" title="Copiar final do cartão" className="flex min-h-8 min-w-0 items-center justify-between gap-2 rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5 text-left transition hover:bg-black/30">
+                    <button type="button" data-card-section="number" onClick={event => { void handleCopyField('number', event); }} disabled={!selected.last_four} aria-label="Copiar apenas os quatro últimos dígitos do cartão" title="Copiar final do cartão" className="flex min-h-8 min-w-0 items-center justify-between gap-2 rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5 text-left transition hover:bg-black/30 disabled:pointer-events-none">
                       <span className="min-w-0 whitespace-nowrap font-mono text-[clamp(0.68rem,3.1vw,0.95rem)] font-bold tracking-[0.11em] text-white">{maskedNumber}</span>
                       <Copy size={12} className="shrink-0 text-white/80" aria-hidden/>
                     </button>
@@ -449,9 +479,9 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
                         <span className="block truncate font-mono text-[10px] text-white/80">{maskedNumber}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <button type="button" data-card-section="holder" aria-label="Copiar titular do cartão" title="Copiar titular" disabled={!selected.cardholder_name} onPointerDown={event => event.stopPropagation()} onClick={event => { void handleCopyField('holder', event); }} className="flex min-h-7 items-center gap-1 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50"><Copy size={11}/>Titular</button>
-                        <button type="button" data-card-section="expiry" aria-label="Copiar validade do cartão" title="Copiar validade" disabled={expiryLabel === '—'} onPointerDown={event => event.stopPropagation()} onClick={event => { void handleCopyField('expiry', event); }} className="flex min-h-7 items-center gap-1 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50"><Copy size={11}/>Validade</button>
-                        <button type="button" onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onCard(selected); }} className="min-h-7 rounded-md border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white">Detalhes</button>
+                        <button type="button" data-card-section="holder" aria-label="Copiar titular do cartão" title="Copiar titular" disabled={!selected.cardholder_name} onClick={event => { void handleCopyField('holder', event); }} className="flex min-h-7 items-center gap-1 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50 disabled:pointer-events-none"><Copy size={11}/>Titular</button>
+                        <button type="button" data-card-section="expiry" aria-label="Copiar validade do cartão" title="Copiar validade" disabled={expiryLabel === '—'} onClick={event => { void handleCopyField('expiry', event); }} className="flex min-h-7 items-center gap-1 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50 disabled:pointer-events-none"><Copy size={11}/>Validade</button>
+                        <button type="button" onClick={event => { event.stopPropagation(); onCard(selected); }} className="min-h-7 rounded-md border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white">Detalhes</button>
                       </div>
                     </div>
                   </div>

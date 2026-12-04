@@ -12,12 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: regression-lab-${{ github.ref }}
+  group: regression-lab-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   browser-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       VITE_SUPABASE_URL: http://127.0.0.1:54321
@@ -48,10 +48,11 @@ jobs:
           if-no-files-found: ignore
 
   database-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       PYTHONDONTWRITEBYTECODE: '1'
+      CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,47 +65,34 @@ jobs:
           python-version: '3.12'
       - name: Install database test driver
         run: python -m pip install psycopg2-binary==2.9.10
+      - name: Prepare local configuration compatible with pinned CLI
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python tests/db/prepare-ci-config.py
       - name: Start fresh local Supabase and replay migrations
-        run: supabase start
+        run: supabase start -x edge-runtime
+      - name: Verify disposable database and API endpoints
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          docker inspect supabase_db_CapitalFlow1 --format '{{.State.Running}}' | grep -Fx true
+          docker port supabase_db_CapitalFlow1 5432/tcp | grep -Eq ':54322$'
       - name: Verify local database contracts and pgTAP
         run: supabase test db --local supabase/tests
       - name: Exercise actual wallet and legal RPCs as authenticated users
-        env:
-          CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
         run: |
           python tests/db/integration/test_pay_payable_definer.py
           python tests/db/integration/test_create_expense_definer.py
           python tests/db/integration/test_legal_log.py
       - name: Verify authenticated HTTP operations, replays and cross-profile isolation
-        env:
-          CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
         run: |
-          test "$GITHUB_ACTIONS" = true
-          test "$RUNNER_ENVIRONMENT" = github-hosted
-          docker inspect supabase_db_CapitalFlow1 --format '{{.State.Running}}' | grep -Fx true
-          docker port supabase_db_CapitalFlow1 5432/tcp | grep -Eq ':54322
-        env:
-          CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
-        run: |
-          test "$GITHUB_ACTIONS" = true
-          test "$RUNNER_ENVIRONMENT" = github-hosted
-          docker inspect supabase_db_CapitalFlow1 --format '{{.State.Running}}' | grep -Fx true
-          docker port supabase_db_CapitalFlow1 5432/tcp | grep -Eq ':54322$'
-          timeout 180s python tests/db/direct-origin/test_direct_origin.py
-      - name: Stop disposable environment
-        if: always()
-        run: supabase stop --no-backup
-
           supabase status -o env | python tests/db/integration/test_wallet_http_lifecycle.py
       - name: Exercise current V4 and direct-origin concurrency and rollback
-        env:
-          CF_TEST_DSN: 'host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres connect_timeout=5 options=-cstatement_timeout=30000'
-        run: |
-          test "$GITHUB_ACTIONS" = true
-          test "$RUNNER_ENVIRONMENT" = github-hosted
-          docker inspect supabase_db_CapitalFlow1 --format '{{.State.Running}}' | grep -Fx true
-          docker port supabase_db_CapitalFlow1 5432/tcp | grep -Eq ':54322$'
-          timeout 180s python tests/db/direct-origin/test_direct_origin.py
+        run: timeout 180s python tests/db/direct-origin/test_direct_origin.py
       - name: Stop disposable environment
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          if docker ps -a --format '{{.Names}}' | grep -Fxq supabase_db_CapitalFlow1; then
+            supabase stop --no-backup
+          fi

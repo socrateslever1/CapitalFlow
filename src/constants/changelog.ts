@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.6', codeOnly: true, date: '04/12/2026',
+    title: 'Conecte o CapitalFlow ao Claude e ao ChatGPT',
+    summary: 'Lance gastos e consulte a Carteira conversando, com links que você controla.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Em Perfil, Interface, Claude e ChatGPT: crie um link pessoal e conecte o assistente para consultar e lançar despesas e receitas.' },
+      { kind: 'NOVIDADE', text: 'Pagar fatura, transferir e pagar conta só acontecem depois da sua aprovação no app.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '03/12/2026',
     title: 'Total do contrato calculado certo',
     summary: 'O cartão do contrato agora mostra o total que já foi recebido mais o que falta.',

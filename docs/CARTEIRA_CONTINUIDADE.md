@@ -5,6 +5,8 @@
 
 ## 03/12/2026 — Resumos financeiros em cinco escopos
 
+- 04/12: Integração com Claude e ChatGPT LIGADA: função `capitalflow-mcp` publicada pelo dono e conferida (OpenAPI 200; sem link 401; link falso recusado pelo banco em MCP e REST; 11 ferramentas listadas) e `CHAT_INTEGRATION_ENABLED = true`. Pendente: primeiro teste real com um link no Claude/ChatGPT.
+
 - 03/12: Cartão do contrato: rótulo "Valor original" trocado por "Total do contrato" e cálculo corrigido: em contratos mensais/semanais/diários o valor vinha do campo `total_to_receive`, uma projeção que muda com renovações e multa e não fecha com o extrato (ex.: principal 1000, campo 1400, pago 520, saldo 1232 mostrava 1400); agora é recebido + saldo em aberto (`domain/finance/contractTotal.ts`); parcelado fixo segue a soma do cronograma. Teste: `tests/financial/contract-total.test.ts`. Sem mudança no banco.
 
 - 03/12: Três correções reportadas: (1) modo demonstração passa a valer só na aba em que foi aberto (`features/auth/demoSession.ts`): antes a marca `cm_session = DEMO` ficava para sempre no navegador e a visita seguinte caía direto na demonstração, sem a tela de login; agora uma demonstração antiga é descartada ao abrir e a saída da conta limpa a marca; (2) pilha de cartões: o deslize alternava só entre os dois primeiros porque a escolha virava a âncora da ordem (a lista girava a cada troca); a âncora agora só vem do cartão preferido ao abrir; (3) cabeçalho do contrato: o botão de expandir deixou de ficar sobre o ícone (virou botão próprio à direita) e o código do contrato fica na mesma linha do resumo. Testes: `tests/architecture/demo-session.test.ts`, `tests/wallet/wallet-card-web-layout.test.ts`.

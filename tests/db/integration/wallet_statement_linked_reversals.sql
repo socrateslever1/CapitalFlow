@@ -49,7 +49,7 @@ BEGIN
  jsonb_build_object('kind','CARD','id',card,'amount',20,'interestRate',5)),gen_random_uuid(),null);
  EXECUTE 'RESET ROLE';
  split_payment:=(result->>'payment_id')::uuid;
- SELECT account_operation_id INTO split_op FROM public.personal_wallet_payable_payment_sources WHERE payment_id=split_payment AND source_kind='ACCOUNT';
+ SELECT account_operation_id INTO split_op FROM public.personal_wallet_payable_payment_sources s WHERE s.payment_id=split_payment AND s.source_kind='ACCOUNT';
  IF split_op IS NULL THEN RAISE EXCEPTION 'Vínculo de origem não persistido'; END IF;
  IF (SELECT balance FROM public.personal_wallet_accounts WHERE id=a)<>76.79 OR
     (SELECT used_limit FROM public.personal_wallet_cards WHERE id=card)<>21 THEN RAISE EXCEPTION 'Pagamento dividido incorreto'; END IF;

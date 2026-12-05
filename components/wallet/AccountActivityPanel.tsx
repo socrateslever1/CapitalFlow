@@ -33,6 +33,7 @@ type Props = {
   invoicePayments: PersonalWalletInvoicePayment[];
   payablePayments?: PersonalWalletPayablePayment[];
   payablePaymentSources?: PersonalWalletPayablePaymentSource[];
+  recurringReceipts?: readonly { operation_id?: string }[];
   onSaved: () => Promise<void>;
 };
 type Action = Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC'>;
@@ -63,7 +64,7 @@ const AccountOptionIcon: React.FC<{ account: PersonalWalletAccount }> = ({ accou
       </span>
     : <BankLogo name={account.bank_name || account.institution_key} alternateName={account.nickname} customImage={account.image_url} size="sm" />;
 
-export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,payablePaymentSources,cardFundedLoanIds,onSaved}) => {
+export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,payablePaymentSources,recurringReceipts,cardFundedLoanIds,onSaved}) => {
   const navigate = useNavigate();
   const [detailId,setDetailId] = useState<string|null>(null);
   const [reverseConfirm,setReverseConfirm] = useState(false);
@@ -304,6 +305,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
   const canVoid = (entryId: string) => {
     const operation = operations.find(item => item.id === entryId);
     if (!operation || operation.voided_at || operation.voids_operation_id) return null;
+    if (recurringReceipts?.some(receipt => receipt.operation_id === operation.id)) return null;
     if (!['EXPENSE','INCOME','RECEIPT'].includes(operation.operation_type)) return null;
     if (operation.contract_id || operation.installment_id || operation.charge_id) return null;
     if (['Saldo inicial','Ajuste de Saldo','Estorno de lançamento'].includes(operation.category)) return null;

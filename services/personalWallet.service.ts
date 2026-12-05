@@ -176,6 +176,7 @@ export type PersonalWalletPayable = {
 
 export type PersonalWalletPayablePayment = {
   id: string;
+  request_id?: string;
   payable_id: string;
   account_id: string | null;
   card_id?: string | null;
@@ -547,7 +548,7 @@ const personalWalletServiceImpl = {
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations').select('*').order('operation_date', { ascending: false }).order('id', { ascending: false }).range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_statement_rows').select('*').order('entry_date', { ascending: false }).order('id', { ascending: false }).range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_payables').select('*').order('due_date', { ascending: true, nullsFirst: false }).order('id').range(from, to)),
-      loadAllWalletRows((from, to) => supabase.from('personal_wallet_payable_payments').select('id,payable_id,account_id,card_id,amount,proof_path,paid_at').order('paid_at', { ascending: false }).order('id').range(from, to)),
+      loadAllWalletRows((from, to) => supabase.from('personal_wallet_payable_payments').select('id,payable_id,account_id,card_id,amount,proof_path,paid_at,request_id').order('paid_at', { ascending: false }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_payable_payment_sources')
         .select('id,payment_id,source_kind,account_id,card_id,expense_id,principal_amount,interest_rate,interest_amount')
         .order('id').range(from, to)),

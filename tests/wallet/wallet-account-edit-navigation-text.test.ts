@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildAccountStatementEntries, normalizeWalletStatementDescription } from '../../components/wallet/accountStatementDomain';
+import { buildAccountStatementEntries, normalizeWalletStatementDescription, resolveStatementOrigin } from '../../components/wallet/accountStatementDomain';
 
 const repoFile = (path: string) => readFileSync(path,'utf8');
 
@@ -62,4 +62,26 @@ test('extrato diferencia resultado das movimentações de saldo da conta', () =>
   const ui=repoFile('components/wallet/AccountActivityPanel.tsx');
   assert.match(ui,/Resultado das movimentações/);
   assert.doesNotMatch(ui,/Total do extrato/);
+});
+
+test('extrato resolve dívida e fatura apenas por identificadores e mesma conta', () => {
+  const payment = {id:'p',request_id:'req',payable_id:'debt',account_id:'acc'};
+  const invoice = {id:'i',request_id:'invoice-req',card_id:'card',due_month:'2026-12-01',account_id:'acc',amount:60,source:'ACCOUNT',created_at:'2026-12-01'};
+  const operation = {request_id:'req',operation_type:'PAYMENT',from_account_id:'acc'};
+  assert.equal(resolveStatementOrigin('op',operation,[payment],[invoice],'acc')?.path,'/carteira/dividas?divida=debt');
+  assert.equal(resolveStatementOrigin('op',{...operation,request_id:'invoice-req'},[payment],[invoice],'acc')?.path,'/carteira/cartoes?card=card&mes=2026-12');
+  assert.equal(resolveStatementOrigin('card-payment-i',undefined,[],[invoice],'acc')?.kind,'INVOICE');
+  assert.equal(resolveStatementOrigin('op',operation,[payment],[invoice],'other'),null);
+  assert.equal(resolveStatementOrigin('op',operation,[payment,{...payment,id:'p2',payable_id:'other'}],[],'acc'),null);
+  assert.equal(resolveStatementOrigin('op',{...operation,request_id:'unknown'},[payment],[invoice],'acc'),null);
+  assert.equal(resolveStatementOrigin('op',{...operation,contract_id:'loan'},[],[],'acc')?.path,'/contrato/loan');
+});
+
+test('pagamento de compromisso não é exibido como fatura de cartão', () => {
+  const entries=buildAccountStatementEntries({accountId:'acc',accounts:[],expenses:[],invoicePayments:[],statementRows:[],operations:[{
+    id:'op',operation_type:'PAYMENT',from_account_id:'acc',to_account_id:null,amount:600,
+    description:'Pagamento: Credor',category:'Contas a pagar',operation_date:'2026-12-03',created_at:'2026-12-03'
+  }]});
+  assert.equal(entries[0].tag,'Pagamento de dívida');
+  assert.equal(entries[0].amount,-600);
 });

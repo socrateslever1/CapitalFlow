@@ -58,8 +58,7 @@ v_expense:=public.personal_wallet_create_expense('Pagamento com cartão: '||v_pa
 INSERT INTO public.personal_wallet_payable_payment_sources(owner_user_id,payment_id,source_kind,card_id,expense_id,principal_amount,interest_rate,interest_amount) VALUES(v_user,v_payment_id,'CARD',v_id,v_expense,v_amount,v_rate,v_interest); END IF; END LOOP;
 v_balance:=round(v_payable.outstanding_balance-v_total,2);
 UPDATE public.personal_wallet_payables SET outstanding_balance=v_balance,status=CASE WHEN v_balance=0 THEN 'PAID' ELSE 'PARTIAL' END,paid_at=CASE WHEN v_balance=0 THEN now() ELSE NULL END,proof_path=coalesce(p_proof_path,proof_path),updated_at=now() WHERE id=p_payable_id AND owner_user_id=v_user;
-RETURN jsonb_build_object('outstanding_balance',v_balance,'idempotent',false,'payment_id',v_payment_id); END;$function$
-
+RETURN jsonb_build_object('outstanding_balance',v_balance,'idempotent',false,'payment_id',v_payment_id); END;$function$;
 
 -- Helper privado: compensa uma linha original uma única vez, preservando ambas na auditoria.
 CREATE OR REPLACE FUNCTION private.wallet_reverse_statement_account_leg(p_owner uuid,p_operation_id uuid,p_type text)

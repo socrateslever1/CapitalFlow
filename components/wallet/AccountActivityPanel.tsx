@@ -10,7 +10,7 @@ import { businessDateInManaus } from '../../utils/businessDate';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { WalletStatementImport } from './WalletStatementImport';
-import { buildAccountStatementEntries } from './accountStatementDomain';
+import { buildAccountStatementEntries, resolveStatementOrigin } from './accountStatementDomain';
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon } from '../icons/AppIcons';
@@ -47,7 +47,7 @@ const tagClass = (tag: string, amount = 0) => {
   if (tag === 'Empréstimo concedido') return 'border-rose-700/50 bg-rose-950/30 text-rose-200';
   if (tag === 'Parcela recebida') return 'border-emerald-700/50 bg-emerald-950/30 text-emerald-200';
   if (tag === 'PIX/TED enviado') return 'border-amber-700/50 bg-amber-950/30 text-amber-200';
-  if (tag === 'Pagamento de fatura') return 'border-violet-700/50 bg-violet-950/30 text-violet-200';
+  if (tag === 'Pagamento de fatura' || tag === 'Pagamento de dívida') return 'border-violet-700/50 bg-violet-950/30 text-violet-200';
   if (tag === 'Transferência interna') return 'border-cyan-700/50 bg-cyan-950/30 text-cyan-200';
   if (tag === 'Importado de PDF') return 'border-slate-700 bg-slate-800/80 text-slate-300';
   if (tag === 'Movimentação') return 'border-slate-700/80 bg-slate-800/60 text-slate-300';
@@ -311,10 +311,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
   const detail = entries.find(entry => entry.id === detailId);
   const detailOperation = operations.find(operation => operation.id === detailId);
   const detailEditable = detailId ? canVoid(detailId) : null;
-  // Match only the persisted request identifier, never the creditor name or amount.
-  const linkedPayable = detailOperation?.request_id && detailOperation.operation_type === 'PAYMENT'
-    ? payablePayments?.find(payment => payment.request_id === detailOperation.request_id && payment.account_id === detailOperation.from_account_id)
-    : undefined;
+  const detailOrigin = detailId ? resolveStatementOrigin(detailId, detailOperation, payablePayments || [], invoicePayments, account.id) : null;
   const openDetail = (id: string) => {
     setDetailId(id); setReverseConfirm(false); setReverseError('');
   };
@@ -533,8 +530,8 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
             {detailOperation?.from_account_id && <div className="flex justify-between gap-3"><dt>Origem</dt><dd className="text-right">{accounts.find(item=>item.id===detailOperation.from_account_id)?.nickname || 'Conta indisponível'}</dd></div>}
             {detailOperation?.to_account_id && <div className="flex justify-between gap-3"><dt>Destino</dt><dd className="text-right">{accounts.find(item=>item.id===detailOperation.to_account_id)?.nickname || 'Conta indisponível'}</dd></div>}
           </dl>
-          {linkedPayable && <button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-cyan-300"
-            onClick={()=>{setDetailId(null);navigate('/carteira/dividas?divida='+encodeURIComponent(linkedPayable.payable_id));}}>Ver dívida individual <ChevronRight size={16}/></button>}
+          {detailOrigin && <button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-cyan-300"
+            onClick={()=>{setDetailId(null);navigate(detailOrigin.path);}}>{detailOrigin.label} <ChevronRight size={16}/></button>}
           {detailEditable && !reverseConfirm && <div className="flex flex-wrap gap-2">
             <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm text-slate-200"
               onClick={()=>{setDetailId(null);startEditing(detailEditable);}}><Pencil size={16}/> Editar</button>
@@ -548,7 +545,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
               <button type="button" disabled={reverseBusy} className="min-h-11 flex-1 rounded-lg bg-rose-700 px-3 font-semibold text-white disabled:opacity-50" onClick={()=>void reverseManual()}>{reverseBusy?'Estornando...':'Confirmar estorno'}</button>
             </div>
           </div>}
-          {!detailEditable && <p className="text-xs text-slate-400">Movimentação vinculada ou importada. Alterações financeiras devem ser realizadas no registro de origem.</p>}
+          {!detailEditable && <p className="text-xs text-slate-400">{detailOrigin ? 'Altere ou estorne pelo registro de origem, conforme as opções disponíveis.' : 'Não há estorno seguro disponível para este registro. Nenhum saldo será alterado por aqui.'}</p>}
           {reverseError && <p role="alert" className="text-sm text-rose-300">{reverseError}</p>}
         </div>
       </Modal>

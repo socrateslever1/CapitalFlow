@@ -9,7 +9,7 @@ DECLARE
 BEGIN
  INSERT INTO auth.users(id,email) VALUES(u,'qa-wallet-reversal-'||u::text||'@example.test'),(other_user,'qa-wallet-reversal-'||other_user::text||'@example.test');
  INSERT INTO public.perfis(id,user_id,usuario_email,email)
- SELECT gen_random_uuid(),id,email,email FROM auth.users WHERE id IN(u,other_user);
+ SELECT gen_random_uuid(),id,email,email FROM auth.users WHERE id IN(u,other_user) ON CONFLICT DO NOTHING;
  INSERT INTO public.user_modulos(user_id,modulo_chave,ativo) VALUES(u,'carteira',true),(other_user,'carteira',true)
  ON CONFLICT DO NOTHING;
  INSERT INTO public.personal_wallet_accounts(id,owner_user_id,nickname,account_type,balance)

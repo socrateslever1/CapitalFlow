@@ -61,7 +61,7 @@ type Props = {
   statementRows: WalletStatementRow[];
   cardFundedLoanIds?: readonly string[];
   recurringIncomes: WalletRecurringIncome[];
-  recurringReceipts: { income_id: string; reference_month: string }[];
+  recurringReceipts: { income_id: string; reference_month: string; operation_id?: string }[];
   recurringObligations: WalletRecurringObligation[];
   pendingOperations?: WalletPendingOperation[];
   onBack: () => void;
@@ -712,7 +712,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
 
       <AccountActivityPanel account={account} accounts={accounts}
         operations={accountOperations} statementRows={statementRows}
-        expenses={expenses} invoicePayments={invoicePayments} payablePayments={payablePayments} payablePaymentSources={payablePaymentSources} cardFundedLoanIds={cardFundedLoanIds} onSaved={onSaved} />
+        expenses={expenses} invoicePayments={invoicePayments} payablePayments={payablePayments} payablePaymentSources={payablePaymentSources} recurringReceipts={recurringReceipts} cardFundedLoanIds={cardFundedLoanIds} onSaved={onSaved} />
 
       <section className="grid gap-4 lg:grid-cols-2" aria-label="Lançamentos fixos desta conta">
         <RecurringIncomePanel

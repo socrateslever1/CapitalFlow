@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildAccountStatementEntries, normalizeWalletStatementDescription } from '../../components/wallet/accountStatementDomain';
+import { buildAccountStatementEntries, normalizeWalletStatementDescription, resolveStatementOrigin } from '../../components/wallet/accountStatementDomain';
 
 const repoFile = (path: string) => readFileSync(path,'utf8');
 
@@ -62,4 +62,61 @@ test('extrato diferencia resultado das movimentações de saldo da conta', () =>
   const ui=repoFile('components/wallet/AccountActivityPanel.tsx');
   assert.match(ui,/Resultado das movimentações/);
   assert.doesNotMatch(ui,/Total do extrato/);
+});
+
+test('extrato resolve dívida e fatura apenas por identificadores e mesma conta', () => {
+  const payment = {id:'p',request_id:'req',payable_id:'debt',account_id:'acc'};
+  const invoice = {id:'i',request_id:'invoice-req',card_id:'card',due_month:'2026-12-01',account_id:'acc',amount:12.34,source:'ACCOUNT',created_at:'2026-12-01'};
+  const operation = {request_id:'req',operation_type:'PAYMENT',from_account_id:'acc'};
+  assert.equal(resolveStatementOrigin('op',operation,[payment],[invoice],'acc')?.path,'/carteira/dividas?divida=debt');
+  assert.equal(resolveStatementOrigin('op',{...operation,request_id:'invoice-req'},[payment],[invoice],'acc')?.path,'/carteira/cartoes?card=card&mes=2026-12');
+  assert.equal(resolveStatementOrigin('card-payment-i',undefined,[],[invoice],'acc')?.kind,'INVOICE');
+  assert.equal(resolveStatementOrigin('op',operation,[payment],[invoice],'other'),null);
+  assert.equal(resolveStatementOrigin('op',operation,[payment,{...payment,id:'p2',payable_id:'other'}],[],'acc'),null);
+  assert.equal(resolveStatementOrigin('op',{...operation,request_id:'unknown'},[payment],[invoice],'acc'),null);
+  assert.equal(resolveStatementOrigin('op',{...operation,contract_id:'loan'},[],[],'acc')?.path,'/contrato/loan');
+});
+
+test('pagamento de compromisso não é exibido como fatura de cartão', () => {
+  const entries=buildAccountStatementEntries({accountId:'acc',accounts:[],expenses:[],invoicePayments:[],statementRows:[],operations:[{
+    id:'op',operation_type:'PAYMENT',from_account_id:'acc',to_account_id:null,amount:17.35,
+    description:'Pagamento: Credor',category:'Contas a pagar',operation_date:'2026-12-03',created_at:'2026-12-03'
+  }]});
+  assert.equal(entries[0].tag,'Pagamento de dívida');
+  assert.equal(entries[0].amount,-17.35);
+});
+
+test('origem dividida exige vínculo persistido com a movimentação e pagamento ativo', () => {
+  const payment={id:'pay',payable_id:'debt',account_id:null,request_id:'group'};
+  const op={request_id:'leg',operation_type:'PAYMENT',from_account_id:'acc'};
+  const source={payment_id:'pay',account_operation_id:'op',source_kind:'ACCOUNT',account_id:'acc'};
+  assert.equal(resolveStatementOrigin('op',op,[payment],[],'acc',[source])?.kind,'PAYABLE');
+  assert.equal(resolveStatementOrigin('different',op,[payment],[],'acc',[source]),null);
+  assert.equal(resolveStatementOrigin('op',op,[{...payment,reversed_at:'2026-12-05'}],[],'acc',[source]),null);
+  assert.equal(resolveStatementOrigin('op',op,[payment],[],'acc',[{...source,account_id:'another'}]),null);
+});
+test('ações de estorno ligadas usam RPC transacional e confirmação do pagamento inteiro', () => {
+  const ui=repoFile('components/wallet/AccountActivityPanel.tsx');
+  const history=repoFile('components/wallet/WalletPayablesPanel.tsx');
+  const service=repoFile('services/personalWallet.service.ts');
+  const sql=repoFile('supabase/migrations/20261205205237_wallet_statement_linked_reversals.sql');
+  assert.match(ui,/personalWalletService\.reverseStatementOperation/);
+  assert.match(ui,/Estornar o pagamento inteiro/);
+  assert.match(history,/Ver pagamentos/);
+  assert.match(history,/payment\.reversed_at/);
+  assert.match(service,/personal_wallet_reverse_statement_operation/);
+  assert.match(service,/personal_wallet_reverse_payable_payment/);
+  assert.match(sql,/pg_advisory_xact_lock/);
+  assert.match(sql,/owner_user_id=v_owner/);
+  assert.match(sql,/account_operation_id/);
+  assert.match(sql,/voids_operation_id/);
+  assert.match(sql,/reversed_at=now\(\)/);
+  assert.doesNotMatch(sql,/DELETE FROM public\.personal_wallet_account_operations/i);
+});
+
+test('receita recorrente confirmada não permite estorno manual pelo extrato', () => {
+  const ui=repoFile('components/wallet/AccountActivityPanel.tsx');
+  const details=repoFile('components/wallet/AccountDetailsPage.tsx');
+  assert.match(ui,/recurringReceipts\?\.some\(receipt => receipt\.operation_id === operation\.id\)/);
+  assert.match(details,/recurringReceipts=\{recurringReceipts\}/);
 });

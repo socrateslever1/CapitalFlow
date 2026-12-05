@@ -117,7 +117,7 @@ export const WalletAccountsPage: React.FC<{ activeUser?: UserProfile | null; onN
 
     return <WalletPageFrame error={error} loading={loading}>
         {data && (selected ? <AccountDetailsPage account={selected} accounts={data.accounts} cards={data.cards} capitalSources={data.capitalSources}
-            expenses={data.expenses} installments={data.installments} invoicePayments={data.invoicePayments} payablePayments={data.payablePayments} accountOperations={data.accountOperations}
+            expenses={data.expenses} installments={data.installments} invoicePayments={data.invoicePayments} payablePayments={data.payablePayments} payablePaymentSources={data.payablePaymentSources} accountOperations={data.accountOperations}
             statementRows={data.statementRows} cardFundedLoanIds={data.cardFundedLoanIds} recurringIncomes={data.recurringIncomes} recurringReceipts={data.recurringReceipts}
             recurringObligations={data.recurringObligations} pendingOperations={data.pendingOperations} onBack={closeAccount} onSaved={async () => { await refresh(); }}
             ownerName={activeUser?.fullName || activeUser?.name} ownerCity={activeUser?.city}

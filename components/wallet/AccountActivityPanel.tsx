@@ -1,6 +1,7 @@
 import React, { useMemo, useReducer, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CreditCard, FileDown, FileUp, History, Plus, Search, Trash2, Pencil, Wallet, X } from 'lucide-react';
-import { PersonalWalletAccount, PersonalWalletExpense, PersonalWalletInvoicePayment, WalletAccountOperation, WalletStatementRow, personalWalletService } from '../../services/personalWallet.service';
+import { useNavigate } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CreditCard, FileDown, FileUp, History, Plus, Search, Trash2, Pencil, Wallet, X, ChevronRight, Undo2 } from 'lucide-react';
+import { PersonalWalletAccount, PersonalWalletExpense, PersonalWalletInvoicePayment, PersonalWalletPayablePayment, WalletAccountOperation, WalletStatementRow, personalWalletService } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
 import { getAccountMovementPreview, getAccountTransferPreview } from '../../features/wallet/domain/accountTransferPreview';
@@ -30,6 +31,7 @@ type Props = {
   cardFundedLoanIds?: readonly string[];
   expenses: PersonalWalletExpense[];
   invoicePayments: PersonalWalletInvoicePayment[];
+  payablePayments?: PersonalWalletPayablePayment[];
   onSaved: () => Promise<void>;
 };
 type Action = Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC'>;
@@ -60,7 +62,13 @@ const AccountOptionIcon: React.FC<{ account: PersonalWalletAccount }> = ({ accou
       </span>
     : <BankLogo name={account.bank_name || account.institution_key} alternateName={account.nickname} customImage={account.image_url} size="sm" />;
 
-export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,cardFundedLoanIds,onSaved}) => {
+export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,cardFundedLoanIds,onSaved}) => {
+  const navigate = useNavigate();
+  const [detailId,setDetailId] = useState<string|null>(null);
+  const [reverseConfirm,setReverseConfirm] = useState(false);
+  const [reverseBusy,setReverseBusy] = useState(false);
+  const [reverseError,setReverseError] = useState('');
+  const reverseLock = useRef(false);
   const [action,setAction]=useState<Action|null>(null);
   const [monthlyIncome, setMonthlyIncome] = useState(false);
   const [receiptDay, setReceiptDay] = useState('5');
@@ -300,6 +308,33 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
     if (['Saldo inicial','Ajuste de Saldo','Estorno de lançamento'].includes(operation.category)) return null;
     return operation;
   };
+  const detail = entries.find(entry => entry.id === detailId);
+  const detailOperation = operations.find(operation => operation.id === detailId);
+  const detailEditable = detailId ? canVoid(detailId) : null;
+  // Match only the persisted request identifier, never the creditor name or amount.
+  const linkedPayable = detailOperation?.request_id && detailOperation.operation_type === 'PAYMENT'
+    ? payablePayments?.find(payment => payment.request_id === detailOperation.request_id && payment.account_id === detailOperation.from_account_id)
+    : undefined;
+  const openDetail = (id: string) => {
+    setDetailId(id); setReverseConfirm(false); setReverseError('');
+  };
+  const reverseManual = async () => {
+    if (!detailEditable || !reverseConfirm || reverseLock.current) return;
+    reverseLock.current = true;
+    setReverseBusy(true); setReverseError(''); setSuccess('');
+    try {
+      await personalWalletService.voidManualAccountOperation(detailEditable.id);
+      setDetailId(null); setReverseConfirm(false);
+      setSuccess('Movimentação estornada. O registro original foi preservado para auditoria.');
+      notifyFinancialDataChanged({wallet:true,capital:Boolean(account.capital_source_id)});
+      try { await onSaved(); }
+      catch { setError('Estorno confirmado. Atualize o extrato para consultar o saldo atualizado.'); }
+    } catch (cause) {
+      setReverseError(cause instanceof Error ? cause.message : 'Não foi possível confirmar o estorno. Confira o extrato antes de tentar novamente.');
+    } finally {
+      reverseLock.current = false; setReverseBusy(false);
+    }
+  };
   const exportCsv=()=>{
     const records=[['Data','Movimentação','Categoria','Valor BRL'],...filtered.map(x=>[fmtDate(x.date),x.label,x.category,x.amount.toFixed(2)])];
     const csv='\uFEFF'+records.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');
@@ -430,7 +465,11 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
                     <CategoryGaugeIcon category={m.category || (positive ? 'Recebimento' : 'Outros')} size={30} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold leading-snug text-slate-100">{m.label}</p>
+                    <button type="button" onClick={()=>openDetail(m.id)}
+                      aria-label={'Ver detalhes de ' + m.label}
+                      className="flex w-full min-w-0 items-center gap-1 text-left text-sm font-semibold leading-snug text-slate-100 hover:text-cyan-300 focus-visible:outline-2 focus-visible:outline-cyan-400">
+                      <span className="min-w-0 truncate">{m.label}</span><ChevronRight size={14} className="shrink-0 text-slate-400"/>
+                    </button>
                     <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-400">
                       <span className="tabular-nums text-slate-300/90">{fmtDate(m.date)}</span>
                       <span aria-hidden="true" className="text-slate-600">·</span>
@@ -477,6 +516,43 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
         </div>
       )}
     </div>
+    {detail && (
+      <Modal variant="wallet" title="Detalhes da movimentação" subtitle={account.nickname}
+        busy={reverseBusy} onClose={()=>{if(!reverseLock.current){setDetailId(null);setReverseConfirm(false);}}}>
+        <div className="space-y-3">
+          <div className="rounded-xl bg-slate-950 p-3">
+            <p className="break-words text-sm font-semibold text-white">{detail.label}</p>
+            <p className={`mt-2 text-xl font-bold tabular-nums ${detail.amount>=0?'text-emerald-300':'text-rose-300'}`}>
+              <PrivateMoney value={`${detail.amount>=0?'+ ':'− '}${formatMoney(Math.abs(detail.amount))}`}/>
+            </p>
+          </div>
+          <dl className="space-y-2 text-sm text-slate-300">
+            <div className="flex justify-between gap-3"><dt>Data</dt><dd>{fmtDate(detail.date)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Categoria</dt><dd className="text-right break-words">{detail.category}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Tipo</dt><dd className="text-right">{detail.tag}</dd></div>
+            {detailOperation?.from_account_id && <div className="flex justify-between gap-3"><dt>Origem</dt><dd className="text-right">{accounts.find(item=>item.id===detailOperation.from_account_id)?.nickname || 'Conta indisponível'}</dd></div>}
+            {detailOperation?.to_account_id && <div className="flex justify-between gap-3"><dt>Destino</dt><dd className="text-right">{accounts.find(item=>item.id===detailOperation.to_account_id)?.nickname || 'Conta indisponível'}</dd></div>}
+          </dl>
+          {linkedPayable && <button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-cyan-300"
+            onClick={()=>{setDetailId(null);navigate('/carteira/dividas?divida='+encodeURIComponent(linkedPayable.payable_id));}}>Ver dívida individual <ChevronRight size={16}/></button>}
+          {detailEditable && !reverseConfirm && <div className="flex flex-wrap gap-2">
+            <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm text-slate-200"
+              onClick={()=>{setDetailId(null);startEditing(detailEditable);}}><Pencil size={16}/> Editar</button>
+            <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-rose-700/60 px-3 text-sm text-rose-300"
+              onClick={()=>setReverseConfirm(true)}><Undo2 size={16}/> Estornar</button>
+          </div>}
+          {detailEditable && reverseConfirm && <div className="space-y-3 rounded-lg border border-rose-700/50 p-3 text-sm text-slate-300">
+            <p>Estornar esta movimentação? O saldo será corrigido e o registro original ficará preservado para auditoria. Isso não solicita devolução ao banco.</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={reverseBusy} className="min-h-11 flex-1 rounded-lg border border-slate-700 px-3" onClick={()=>setReverseConfirm(false)}>Cancelar</button>
+              <button type="button" disabled={reverseBusy} className="min-h-11 flex-1 rounded-lg bg-rose-700 px-3 font-semibold text-white disabled:opacity-50" onClick={()=>void reverseManual()}>{reverseBusy?'Estornando...':'Confirmar estorno'}</button>
+            </div>
+          </div>}
+          {!detailEditable && <p className="text-xs text-slate-400">Movimentação vinculada ou importada. Alterações financeiras devem ser realizadas no registro de origem.</p>}
+          {reverseError && <p role="alert" className="text-sm text-rose-300">{reverseError}</p>}
+        </div>
+      </Modal>
+    )}
     {action && (
       <Modal
         variant="wallet"

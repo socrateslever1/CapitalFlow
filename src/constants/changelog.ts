@@ -22,6 +22,17 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.8', codeOnly: true, date: '05/12/2026',
+    title: 'Gerencie as movimentações pelo extrato',
+    summary: 'Consulte a origem, edite lançamentos manuais e estorne transferências ou pagamentos de dívidas com segurança.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Toque no lançamento para consultar seus detalhes ou acessar a dívida, fatura ou contrato correspondente.' },
+      { kind: 'NOVIDADE', text: 'Estorne transferências e pagamentos de dívidas, inclusive quando pagos por mais de uma conta ou cartão. O histórico é preservado.' },
+      { kind: 'MELHORIA', text: 'Em cada dívida, consulte os pagamentos e as origens, inclusive os pagamentos estornados.' },
+      { kind: 'CORRECAO', text: 'Pagamentos de dívidas não são mais identificados como pagamentos de fatura.' },
+    ],
+  },
+  {
     version: '3.7.8', codeOnly: true, date: '04/12/2026',
     title: 'Trilha das compras por categoria',
     summary: 'Toque em uma categoria de gasto para ver cada compra que compõe o valor.',

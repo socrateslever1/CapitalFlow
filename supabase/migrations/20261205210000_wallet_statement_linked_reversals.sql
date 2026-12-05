@@ -83,7 +83,7 @@ BEGIN
  END IF;
  SELECT count(*) INTO v_locked FROM (SELECT a.id FROM public.personal_wallet_accounts a
   WHERE a.owner_user_id=p_owner AND a.id IN(v_op.from_account_id,v_op.to_account_id) ORDER BY a.id FOR UPDATE) locked;
- IF v_locked<>CASE WHEN p_type='TRANSFER' THEN 2 ELSE 1 END THEN RAISE EXCEPTION 'Conta original indisponível.'; END IF;
+ IF v_locked<>(CASE WHEN p_type='TRANSFER' THEN 2 ELSE 1 END) THEN RAISE EXCEPTION 'Conta original indisponível.'; END IF;
  -- Estorno contábil: restaura o débito original mesmo se a conta receptora já gastou o crédito.
  UPDATE public.personal_wallet_accounts SET balance=balance+v_op.amount,updated_at=now()
  WHERE id=v_op.from_account_id AND owner_user_id=p_owner;
@@ -98,7 +98,7 @@ BEGIN
  (now() AT TIME ZONE 'America/Manaus')::date,now(),v_op.id) RETURNING id INTO v_reverse;
  UPDATE public.personal_wallet_account_operations SET voided_at=now() WHERE id=v_op.id AND owner_user_id=p_owner;
  RETURN v_reverse;
-END $$;
+END; $;
 REVOKE ALL ON FUNCTION private.wallet_reverse_statement_account_leg(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION public.personal_wallet_reverse_payable_payment(p_payment_id uuid)
@@ -186,7 +186,7 @@ BEGIN
    ORDER BY p.paid_at DESC,p.id DESC LIMIT 1),updated_at=now()
  WHERE id=v_debt.id AND owner_user_id=v_owner;
  RETURN v_payment.id;
-END $$;
+END; $;
 REVOKE ALL ON FUNCTION public.personal_wallet_reverse_payable_payment(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.personal_wallet_reverse_payable_payment(uuid) TO authenticated;
 
@@ -217,6 +217,6 @@ BEGIN
   RETURN public.personal_wallet_reverse_payable_payment(v_payment);
  END IF;
  RAISE EXCEPTION 'Use o procedimento de estorno do registro de origem.';
-END $$;
+END; $;
 REVOKE ALL ON FUNCTION public.personal_wallet_reverse_statement_operation(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.personal_wallet_reverse_statement_operation(uuid) TO authenticated;

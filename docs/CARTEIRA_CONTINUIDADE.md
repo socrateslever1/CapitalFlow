@@ -3,6 +3,13 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 05/12/2026 — Extrato e estornos vinculados
+
+- Migration `20261205205237_wallet_statement_linked_reversals` registrada e aplicada no banco. RPCs `personal_wallet_reverse_statement_operation` e `personal_wallet_reverse_payable_payment` usam auth.uid, autorização da Carteira, trava por titular, compensação idempotente e rollback integral. Sem exclusão física dos pagamentos ou das operações originais. Não estornar compras com parcelas liquidadas nem registros cuja origem não possa ser comprovada. A edição de contrato e a reabertura de fatura continuam usando os fluxos canônicos.
+- Vínculo de fonte dividida persistido por `account_operation_id`; um vínculo legado foi recuperado por xid e timestamp transacional iguais, proprietário, conta, valor e correspondência recíproca. Não houve mudança em saldo histórico.
+- Verificação em produção: `tests/db/integration/wallet_statement_linked_reversals.sql` PASS com dados fictícios, papel authenticated, estorno de transferência após consumo do saldo, dívida simples, dívida dividida conta+cartão, idempotência, negação de outro perfil e ROLLBACK. Conferido zero usuários QA residuais; anon não executa RPC, authenticated não executa helper privado. Testes de UI e CI do último commit ainda exigem confirmação.
+- Rollback do frontend via revert; não remover a migration/colunas após estornos reais, pois contêm a auditoria. Se necessário, desabilitar somente o acesso às novas RPCs em migration corretiva após avaliar efeitos. Nenhum estorno real foi solicitado ou executado nesta entrega.
+
 ## 03/12/2026 — Resumos financeiros em cinco escopos
 
 - 04/12: Categorias de gasto clicáveis com trilha de compras (`CategoryEntriesTrail`, `entries` em `SpendingCategory`/`CategorySlice`); `spendingOperations` passou a trazer `description`. Só leitura.

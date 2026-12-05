@@ -113,3 +113,10 @@ test('ações de estorno ligadas usam RPC transacional e confirmação do pagame
   assert.match(sql,/reversed_at=now\(\)/);
   assert.doesNotMatch(sql,/DELETE FROM public\.personal_wallet_account_operations/i);
 });
+
+test('receita recorrente confirmada não permite estorno manual pelo extrato', () => {
+  const ui=repoFile('components/wallet/AccountActivityPanel.tsx');
+  const details=repoFile('components/wallet/AccountDetailsPage.tsx');
+  assert.match(ui,/recurringReceipts\?\.some\(receipt => receipt\.operation_id === operation\.id\)/);
+  assert.match(details,/recurringReceipts=\{recurringReceipts\}/);
+});

@@ -1,5 +1,12 @@
 # Changelog
 
+## 05/12/2026 — Extrato e estornos da Carteira
+
+- Novidade: detalhes de cada movimentação, edição manual e estorno com confirmação, acesso ao contrato, fatura ou dívida original pelo identificador persistido. Pagamentos de dívidas não aparecem como pagamentos de faturas.
+- Novidade: estorno de transferência e pagamento de compromisso (incluindo divisão entre conta e cartão) em uma única transação, com histórico preservado. O saldo devedor é reaberto, o saldo bancário compensado e a compra de cartão cancelada quando ainda não liquidada. Registros sem vínculo seguro ou com parcelas já pagas são bloqueados sem alteração parcial.
+- Em Contas a pagar, cada compromisso possui consulta ao histórico de pagamentos e ação de estorno. Pagamentos estornados ficam identificados no histórico e não entram novamente nos totais.
+- Migration `20261205205237_wallet_statement_linked_reversals` aplicada no Supabase; teste de integração `tests/db/integration/wallet_statement_linked_reversals.sql` aprovado sob papel authenticated com dados sintéticos e ROLLBACK, incluindo idempotência e isolamento. A migration vinculou apenas uma referência de pagamento dividido comprovada pelo mesmo transaction ID e timestamp, sem alterar valores históricos. Publicação web/Android depende da validação dos workflows para o commit final.
+
 - Categorias de gasto agora são clicáveis: ao tocar em uma categoria (visão geral, relatório, gastos da fatura do cartão e despesas da conta) abre a trilha com cada compra — data, descrição, cartão/conta de origem, parcela e valor. Componente `components/wallet/CategoryEntriesTrail.tsx`; respeita o olho de privacidade. Leitura apenas, sem mudança no banco. Testes em `tests/wallet/wallet-category-visuals.test.ts`.
 
 - Cliente sem foto agora mostra um ícone de pessoa (`components/ui/PersonGlyph.tsx`) em vez das iniciais, nas notificações, na lista e no detalhe de clientes e no chat de suporte. Teste: `tests/architecture/person-glyph.test.ts`. Sem mudança financeira ou no banco.

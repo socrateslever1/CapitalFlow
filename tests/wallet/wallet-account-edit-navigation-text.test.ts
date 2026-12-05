@@ -85,3 +85,31 @@ test('pagamento de compromisso não é exibido como fatura de cartão', () => {
   assert.equal(entries[0].tag,'Pagamento de dívida');
   assert.equal(entries[0].amount,-17.35);
 });
+
+test('origem dividida exige vínculo persistido com a movimentação e pagamento ativo', () => {
+  const payment={id:'pay',payable_id:'debt',account_id:null,request_id:'group'};
+  const op={request_id:'leg',operation_type:'PAYMENT',from_account_id:'acc'};
+  const source={payment_id:'pay',account_operation_id:'op',source_kind:'ACCOUNT',account_id:'acc'};
+  assert.equal(resolveStatementOrigin('op',op,[payment],[],'acc',[source])?.kind,'PAYABLE');
+  assert.equal(resolveStatementOrigin('different',op,[payment],[],'acc',[source]),null);
+  assert.equal(resolveStatementOrigin('op',op,[{...payment,reversed_at:'2026-12-05'}],[],'acc',[source]),null);
+  assert.equal(resolveStatementOrigin('op',op,[payment],[],'acc',[{...source,account_id:'another'}]),null);
+});
+test('ações de estorno ligadas usam RPC transacional e confirmação do pagamento inteiro', () => {
+  const ui=repoFile('components/wallet/AccountActivityPanel.tsx');
+  const history=repoFile('components/wallet/WalletPayablesPanel.tsx');
+  const service=repoFile('services/personalWallet.service.ts');
+  const sql=repoFile('supabase/migrations/20261205205237_wallet_statement_linked_reversals.sql');
+  assert.match(ui,/personalWalletService\.reverseStatementOperation/);
+  assert.match(ui,/Estornar o pagamento inteiro/);
+  assert.match(history,/Ver pagamentos/);
+  assert.match(history,/payment\.reversed_at/);
+  assert.match(service,/personal_wallet_reverse_statement_operation/);
+  assert.match(service,/personal_wallet_reverse_payable_payment/);
+  assert.match(sql,/pg_advisory_xact_lock/);
+  assert.match(sql,/owner_user_id=v_owner/);
+  assert.match(sql,/account_operation_id/);
+  assert.match(sql,/voids_operation_id/);
+  assert.match(sql,/reversed_at=now\(\)/);
+  assert.doesNotMatch(sql,/DELETE FROM public\.personal_wallet_account_operations/i);
+});

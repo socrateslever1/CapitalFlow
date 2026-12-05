@@ -1,7 +1,7 @@
 import React, { useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CreditCard, FileDown, FileUp, History, Plus, Search, Trash2, Pencil, Wallet, X, ChevronRight, Undo2 } from 'lucide-react';
-import { PersonalWalletAccount, PersonalWalletExpense, PersonalWalletInvoicePayment, PersonalWalletPayablePayment, WalletAccountOperation, WalletStatementRow, personalWalletService } from '../../services/personalWallet.service';
+import { PersonalWalletAccount, PersonalWalletExpense, PersonalWalletInvoicePayment, PersonalWalletPayablePayment, PersonalWalletPayablePaymentSource, WalletAccountOperation, WalletStatementRow, personalWalletService } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
 import { getAccountMovementPreview, getAccountTransferPreview } from '../../features/wallet/domain/accountTransferPreview';
@@ -32,6 +32,7 @@ type Props = {
   expenses: PersonalWalletExpense[];
   invoicePayments: PersonalWalletInvoicePayment[];
   payablePayments?: PersonalWalletPayablePayment[];
+  payablePaymentSources?: PersonalWalletPayablePaymentSource[];
   onSaved: () => Promise<void>;
 };
 type Action = Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC'>;
@@ -62,7 +63,7 @@ const AccountOptionIcon: React.FC<{ account: PersonalWalletAccount }> = ({ accou
       </span>
     : <BankLogo name={account.bank_name || account.institution_key} alternateName={account.nickname} customImage={account.image_url} size="sm" />;
 
-export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,cardFundedLoanIds,onSaved}) => {
+export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,payablePaymentSources,cardFundedLoanIds,onSaved}) => {
   const navigate = useNavigate();
   const [detailId,setDetailId] = useState<string|null>(null);
   const [reverseConfirm,setReverseConfirm] = useState(false);
@@ -311,19 +312,23 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
   const detail = entries.find(entry => entry.id === detailId);
   const detailOperation = operations.find(operation => operation.id === detailId);
   const detailEditable = detailId ? canVoid(detailId) : null;
-  const detailOrigin = detailId ? resolveStatementOrigin(detailId, detailOperation, payablePayments || [], invoicePayments, account.id) : null;
+  const detailOrigin = detailId ? resolveStatementOrigin(detailId, detailOperation, payablePayments || [], invoicePayments, account.id, payablePaymentSources || []) : null;
+  const linkedReverse = detailOperation && !detailOperation.voided_at && !detailOperation.voids_operation_id &&
+    (detailOperation.operation_type === 'TRANSFER' || detailOrigin?.kind === 'PAYABLE') ? detailOperation : null;
+  const reverseEligible = detailEditable || linkedReverse;
   const openDetail = (id: string) => {
     setDetailId(id); setReverseConfirm(false); setReverseError('');
   };
-  const reverseManual = async () => {
-    if (!detailEditable || !reverseConfirm || reverseLock.current) return;
+  const reverseMovement = async () => {
+    if (!reverseEligible || !reverseConfirm || reverseLock.current) return;
     reverseLock.current = true;
     setReverseBusy(true); setReverseError(''); setSuccess('');
     try {
-      await personalWalletService.voidManualAccountOperation(detailEditable.id);
+      if (linkedReverse) await personalWalletService.reverseStatementOperation(linkedReverse.id);
+      else await personalWalletService.voidManualAccountOperation(reverseEligible.id);
       setDetailId(null); setReverseConfirm(false);
       setSuccess('Movimentação estornada. O registro original foi preservado para auditoria.');
-      notifyFinancialDataChanged({wallet:true,capital:Boolean(account.capital_source_id)});
+      notifyFinancialDataChanged({wallet:true,capital:true});
       try { await onSaved(); }
       catch { setError('Estorno confirmado. Atualize o extrato para consultar o saldo atualizado.'); }
     } catch (cause) {
@@ -532,20 +537,20 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
           </dl>
           {detailOrigin && <button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-cyan-300"
             onClick={()=>{setDetailId(null);navigate(detailOrigin.path);}}>{detailOrigin.label} <ChevronRight size={16}/></button>}
-          {detailEditable && !reverseConfirm && <div className="flex flex-wrap gap-2">
-            <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm text-slate-200"
-              onClick={()=>{setDetailId(null);startEditing(detailEditable);}}><Pencil size={16}/> Editar</button>
+          {reverseEligible && !reverseConfirm && <div className="flex flex-wrap gap-2">
+            {detailEditable && <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm text-slate-200"
+              onClick={()=>{setDetailId(null);startEditing(detailEditable);}}><Pencil size={16}/> Editar</button>}
             <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-rose-700/60 px-3 text-sm text-rose-300"
               onClick={()=>setReverseConfirm(true)}><Undo2 size={16}/> Estornar</button>
           </div>}
-          {detailEditable && reverseConfirm && <div className="space-y-3 rounded-lg border border-rose-700/50 p-3 text-sm text-slate-300">
-            <p>Estornar esta movimentação? O saldo será corrigido e o registro original ficará preservado para auditoria. Isso não solicita devolução ao banco.</p>
+          {reverseEligible && reverseConfirm && <div className="space-y-3 rounded-lg border border-rose-700/50 p-3 text-sm text-slate-300">
+            <p>{detailOrigin?.kind === 'PAYABLE' ? 'Estornar o pagamento inteiro, inclusive outras contas e cartões utilizados? A dívida será reaberta, os valores devolvidos às origens e o histórico preservado.' : linkedReverse?.operation_type === 'TRANSFER' ? 'Reverter a transferência nas duas contas? A conta que recebeu o dinheiro poderá ficar negativa. O histórico será preservado.' : 'Estornar esta movimentação? O saldo será corrigido e o registro original ficará preservado para auditoria.'} Isso não solicita devolução ao banco.</p>
             <div className="flex gap-2">
               <button type="button" disabled={reverseBusy} className="min-h-11 flex-1 rounded-lg border border-slate-700 px-3" onClick={()=>setReverseConfirm(false)}>Cancelar</button>
-              <button type="button" disabled={reverseBusy} className="min-h-11 flex-1 rounded-lg bg-rose-700 px-3 font-semibold text-white disabled:opacity-50" onClick={()=>void reverseManual()}>{reverseBusy?'Estornando...':'Confirmar estorno'}</button>
+              <button type="button" disabled={reverseBusy} className="min-h-11 flex-1 rounded-lg bg-rose-700 px-3 font-semibold text-white disabled:opacity-50" onClick={()=>void reverseMovement()}>{reverseBusy?'Estornando...':'Confirmar estorno'}</button>
             </div>
           </div>}
-          {!detailEditable && <p className="text-xs text-slate-400">{detailOrigin ? 'Altere ou estorne pelo registro de origem, conforme as opções disponíveis.' : 'Não há estorno seguro disponível para este registro. Nenhum saldo será alterado por aqui.'}</p>}
+          {!reverseEligible && <p className="text-xs text-slate-400">{detailOrigin ? 'Altere ou estorne pelo registro de origem, conforme as opções disponíveis.' : 'Não há estorno seguro disponível para este registro. Nenhum saldo será alterado por aqui.'}</p>}
           {reverseError && <p role="alert" className="text-sm text-rose-300">{reverseError}</p>}
         </div>
       </Modal>

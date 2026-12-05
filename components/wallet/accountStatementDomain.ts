@@ -34,7 +34,8 @@ type StatementRowLike = {
   description: string; amount: number; category: string;
 };
 
-type PayablePaymentLink = { id: string; request_id?: string; payable_id: string; account_id: string | null };
+type PayablePaymentLink = { id: string; request_id?: string; payable_id: string; account_id: string | null; reversed_at?: string | null };
+type PayableSourceLink = { payment_id: string; account_operation_id?: string | null; account_id: string | null; source_kind: string };
 export type StatementOrigin = { kind: 'PAYABLE' | 'INVOICE' | 'CONTRACT'; path: string; label: string };
 
 /** Navigate only by persisted identifiers. Ambiguous legacy rows must remain read-only. */
@@ -44,13 +45,18 @@ export function resolveStatementOrigin(
   payables: readonly PayablePaymentLink[],
   invoices: readonly InvoicePaymentLike[],
   accountId: string,
+  paymentSources: readonly PayableSourceLink[] = [],
 ): StatementOrigin | null {
   if (operation?.contract_id) return {
     kind: 'CONTRACT', path: '/contrato/' + encodeURIComponent(operation.contract_id), label: 'Ver contrato individual',
   };
   const request = operation?.operation_type === 'PAYMENT' && operation.from_account_id === accountId
     ? operation.request_id : undefined;
-  const debt = request ? payables.filter(p => p.request_id === request && p.account_id === accountId) : [];
+  const sourcePaymentIds = new Set(request ? paymentSources.filter(source =>
+    source.source_kind === 'ACCOUNT' && source.account_operation_id === entryId && source.account_id === accountId
+  ).map(source => source.payment_id) : []);
+  const debt = request ? payables.filter(p => !p.reversed_at &&
+    ((p.request_id === request && p.account_id === accountId) || sourcePaymentIds.has(p.id))) : [];
   const invoice = invoices.filter(p => p.account_id === accountId && p.source === 'ACCOUNT' &&
     (request ? p.request_id === request : !operation && entryId === 'card-payment-' + p.id));
   if (debt.length + invoice.length !== 1) return null;

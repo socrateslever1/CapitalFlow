@@ -1,165 +1,48 @@
-<!DOCTYPE html>
-<html lang="pt-br">
+<!doctype html>
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-    <meta name="theme-color" content="#020617">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="CapitalFlow">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    <link rel="icon" type="image/svg+xml" href="/brand/capitalflow-app-icon.svg">
-    
-    <link rel="manifest" href="/manifest.json">
-    
-    <title>CapitalFlow</title>
-    <meta name="description" content="CapitalFlow - Sistema de Gestão Financeira com IA e Notificações.">
-    <meta property="og:title" content="CapitalFlow">
-    <meta property="og:description" content="CapitalFlow - Sistema de Gestão Financeira com IA e Notificações.">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        html, body, #root {
-            min-height: 100%;
-            background: #020617;
-            color-scheme: dark;
-        }
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #020617;
-            color: #f8fafc;
-            -webkit-tap-highlight-color: transparent;
-            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-        }
-        @media (max-width: 640px) {
-            input, select, textarea {
-                font-size: 16px !important;
-            }
-        }
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 10px;
-        }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .pb-safe {
-            padding-bottom: env(safe-area-inset-bottom);
-        }
-
-        /* O modal de condição precisa ficar acima da navegação móvel (z-index 300). */
-        .fixed.inset-0.z-\[140\] {
-            z-index: 500 !important;
-        }
-
-        /* Simulador: densidade mobile semelhante ao mockup, sem afetar as demais telas. */
-        @media (max-width: 679px) {
-            .animate-in.fade-in.pb-28.font-sans.duration-300 {
-                padding-bottom: 10.5rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 > div:nth-of-type(1) > section {
-                padding: 0.9rem 0.7rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 h2 {
-                margin-bottom: 0.8rem !important;
-                font-size: 0.64rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 input,
-            .animate-in.fade-in.pb-28.font-sans.duration-300 select,
-            .animate-in.fade-in.pb-28.font-sans.duration-300 textarea {
-                height: 2.55rem !important;
-                font-size: 0.78rem !important;
-                padding-top: 0.45rem !important;
-                padding-bottom: 0.45rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 label,
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .text-\[10px\] {
-                font-size: 0.56rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 button.h-11 {
-                height: 2.35rem !important;
-                font-size: 0.58rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .space-y-5 > :not([hidden]) ~ :not([hidden]) {
-                margin-top: 0.8rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .py-4 {
-                padding-top: 0.65rem !important;
-                padding-bottom: 0.65rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .h-11.w-11 {
-                width: 2.15rem !important;
-                height: 2.15rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .h-11.w-11 svg {
-                width: 0.95rem !important;
-                height: 0.95rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .text-lg {
-                font-size: 0.92rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .text-3xl {
-                font-size: 1.55rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .mt-6 {
-                margin-top: 0.8rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 .px-5.py-5 {
-                padding: 0.85rem !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 > section:last-child {
-                position: fixed !important;
-                left: 0 !important;
-                right: 0 !important;
-                bottom: calc(4.65rem + env(safe-area-inset-bottom)) !important;
-                z-index: 70 !important;
-                border: 0 !important;
-                padding: 0.5rem 0.75rem !important;
-                background: linear-gradient(180deg, rgba(2, 8, 23, 0), rgba(2, 8, 23, 0.94) 34%, rgba(2, 8, 23, 0.99));
-                backdrop-filter: blur(10px);
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 > section:last-child h2,
-            .animate-in.fade-in.pb-28.font-sans.duration-300 > section:last-child p {
-                display: none !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 > section:last-child button {
-                height: 2.85rem !important;
-                border-radius: 0.75rem !important;
-                font-size: 0.7rem !important;
-                box-shadow: 0 10px 28px rgba(5, 150, 105, 0.28) !important;
-            }
-
-            .animate-in.fade-in.pb-28.font-sans.duration-300 > section:last-child button svg {
-                width: 1rem !important;
-                height: 1rem !important;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Conheça o CapitalFlow: gestão de crédito, contratos, recebimentos e finanças em uma única plataforma.">
+<meta name="theme-color" content="#07182b">
+<meta name="color-scheme" content="dark">
+<title>CapitalFlow — Gestão financeira e de crédito</title>
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <div id="root"></div>
-    <script src="/dev-cache-reset.js"></script>
-    <script type="module" src="./main.tsx"></script>
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+<header class="wrap nav">
+<a class="brand" href="./" aria-label="CapitalFlow, início"><img src="./logo.svg" alt="" width="46" height="46"><span>Capital<span class="green">Flow</span></span></a>
+<nav aria-label="Navegação principal"><a href="#recursos">Recursos</a><a href="#integridade">Integridade</a><a href="https://github.com/socrateslever1/CapitalFlow">GitHub</a></nav>
+<a class="button small" href="https://capflow.pages.dev/">Acessar sistema <span aria-hidden="true">↗</span></a>
+</header>
+<main id="conteudo" class="wrap">
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-copy"><p class="eyebrow"><span class="dot"></span> GESTÃO FINANCEIRA E DE CRÉDITO</p>
+<h1 id="hero-title">Seu capital.<br>Seu fluxo.<br><span class="green">Seu controle.</span></h1>
+<p class="lead">Organize clientes, contratos, recebimentos, contas e cartões em uma plataforma que prioriza a integridade dos seus registros financeiros.</p>
+<div class="actions"><a class="button" href="https://capflow.pages.dev/">Abrir CapitalFlow <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/socrateslever1/CapitalFlow">Ver projeto no GitHub</a></div>
+<p class="muted note">Acesso web e versão Android · Interface em português</p></div>
+<div class="preview" aria-label="Ilustração conceitual de uma visão financeira, com valores fictícios">
+<div class="preview-top"><span class="preview-brand"><img src="./logo.svg" alt="" width="30" height="30"> Visão geral</span><span class="tag">DEMONSTRAÇÃO</span></div>
+<div class="balance"><span>Capital acompanhado</span><strong>R$ 24.800,00</strong><small>Exemplo ilustrativo</small></div>
+<div class="metrics"><div><span>Recebimentos</span><strong>R$ 6.420</strong></div><div><span>Contratos ativos</span><strong>32</strong></div></div>
+<div class="graph"><div class="graph-title">Fluxo de recebimentos <span>Exemplo</span></div><div class="bars" aria-hidden="true"><i style="--h:34%"></i><i style="--h:58%"></i><i style="--h:48%"></i><i style="--h:78%"></i><i style="--h:62%"></i><i style="--h:92%"></i><i style="--h:79%"></i></div><div class="axis" aria-hidden="true"><span>Jun</span><span>Jul</span><span>Ago</span><span>Set</span><span>Out</span><span>Nov</span><span>Dez</span></div></div>
+</div>
+</section>
+<section id="recursos" class="section"><p class="eyebrow">RECURSOS</p><h2>Da operação à visão geral.</h2><p class="section-lead">Acompanhe o ciclo financeiro com ferramentas para organizar e conferir cada movimentação.</p>
+<div class="grid">
+<article><span class="symbol" aria-hidden="true">01</span><h3>Clientes e contratos</h3><p>Organização de cadastros, contratos, parcelas, vencimentos e histórico de crédito.</p></article>
+<article><span class="symbol" aria-hidden="true">02</span><h3>Recebimentos e cobranças</h3><p>Registro de pagamentos, acompanhamento de valores pendentes e renegociação de acordos.</p></article>
+<article><span class="symbol" aria-hidden="true">03</span><h3>Carteira financeira</h3><p>Controle de contas, cartões, despesas, faturas e movimentações financeiras.</p></article>
+<article><span class="symbol" aria-hidden="true">04</span><h3>Auditoria e conciliação</h3><p>Histórico de eventos financeiros, reversões rastreáveis e conferência de saldos.</p></article>
+<article><span class="symbol" aria-hidden="true">05</span><h3>Automação assistiva</h3><p>Integrações de atendimento e cobrança para auxiliar a rotina operacional.</p></article>
+<article><span class="symbol" aria-hidden="true">06</span><h3>Web e Android</h3><p>Acompanhe o projeto e consulte a documentação da versão para dispositivos móveis.</p></article>
+</div></section>
+<section id="integridade" class="section integrity"><div><p class="eyebrow">PRINCÍPIOS DO PROJETO</p><h2>Integridade antes de conveniência.</h2><p class="section-lead">O backend financeiro é a fonte de verdade. A arquitetura busca preservar registros, tornar correções rastreáveis e limitar o acesso ao contexto autorizado.</p></div><ul class="checks"><li>Operações financeiras transacionais e idempotentes</li><li>Regras de cálculo explícitas</li><li>Histórico auditável e estornos vinculados</li><li>Isolamento de dados por perfil autorizado</li></ul></section>
+<section class="section resources"><div><p class="eyebrow">DESENVOLVIMENTO</p><h2>Conheça o projeto.</h2><p class="section-lead">Documentação, evolução e canais de acompanhamento.</p></div><div class="resource-links"><a href="https://github.com/socrateslever1/CapitalFlow">Repositório <span aria-hidden="true">↗</span></a><a href="https://github.com/socrateslever1/CapitalFlow/blob/main/CHANGELOG.md">Histórico de versões <span aria-hidden="true">↗</span></a><a href="https://github.com/socrateslever1/CapitalFlow/blob/main/docs/ANDROID.md">Documentação Android <span aria-hidden="true">↗</span></a><a href="https://github.com/socrateslever1/CapitalFlow/issues">Reportar problema <span aria-hidden="true">↗</span></a></div></section>
+</main>
+<footer class="wrap footer"><a class="brand" href="./"><img src="./logo.svg" alt="" width="36" height="36"><span>Capital<span class="green">Flow</span></span></a><p>Página institucional do projeto · Não realiza operações financeiras.</p><a href="https://capflow.pages.dev/">Acessar plataforma ↗</a></footer>
 </body>
 </html>

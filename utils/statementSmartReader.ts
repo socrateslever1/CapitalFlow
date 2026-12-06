@@ -218,7 +218,7 @@ export async function parseStatementImageWithAi(
   const { base64, dataUrl } = await fileToBase64(new File([buffer], file.name, { type: mimeType }));
 
   const promptText = `Você é um perito em análise fiscal e bancária do Brasil. Analise rigorosamente este documento financeiro (imagem/print de fatura de cartão de crédito, extrato bancário ou comprovante de pagamento/Pix/TED).
-Tipo de destino no sistema: ${kind === 'CARD' ? 'CARTÃO DE CRÉDITO (Faturas e compras)' : 'CONTA BANCÁRIA (Extrato de movimentações)'}.
+Tipo de destino no sistema: CONTA BANCÁRIA (Extrato de movimentações).
 
 Retorne ESTRITAMENTE um JSON com as informações extraídas:
 {

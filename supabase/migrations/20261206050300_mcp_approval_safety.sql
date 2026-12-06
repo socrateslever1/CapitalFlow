@@ -14,7 +14,7 @@ declare
 begin
   if p_token is null or p_token !~ '^cfk_[0-9a-f]{64}$' then return jsonb_build_object('ok', false, 'erro', 'Link invalido.'); end if;
   -- Serialize requests per token, including rate checks and pending-action creation.
-  select * into v_tok from public.integration_tokens where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') for update;
+  select * into v_tok from public.integration_tokens where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') for no key update;
   if not found or v_tok.revoked_at is not null or v_tok.expires_at <= now() then
     return jsonb_build_object('ok', false, 'erro', 'Link invalido, revogado ou expirado.');
   end if;

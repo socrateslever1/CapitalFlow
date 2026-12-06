@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeAiStatementRows, parseStatementOfx, parseSmartFinancialDocument } from '../../utils/statementSmartReader';
+import { normalizeAiStatementRows, parseStatementOfx, parseSmartFinancialDocument, detectStatementImageMime } from '../../utils/statementSmartReader';
 import { formatCardSummaryForClipboard, copyCardDataToClipboard, copyCardFieldToClipboard, copyCardLastFourToClipboard } from '../../utils/cardClipboard';
 import type { PersonalWalletCard } from '../../services/personalWallet.service';
 
@@ -208,4 +208,35 @@ test('Card Clipboard Utility - formata e permite copiar dados do cartão para us
   } finally {
     // Cleanup
   }
+});
+
+test('account image rows fail closed on unknown direction, conflicting signs and fractional cents', () => {
+  const item = { date: '2026-10-21', description: 'Movimentação fictícia' };
+  const result = normalizeAiStatementRows([
+    { ...item, amount: 100, direction: 'INCOME' },
+    { ...item, amount: -25.12, direction: 'EXPENSE' },
+    { ...item, amount: 10, direction: 'UNKNOWN' },
+    { ...item, amount: -12, direction: 'INCOME' },
+    { ...item, amount: 5.123, direction: 'INCOME' },
+    { ...item, amount: '20', direction: 'INCOME' },
+  ], 'hash', true);
+  assert.equal(result.skipped, 4);
+  assert.deepEqual(result.rows.map(row => [row.amount, row.selected, row.confidence]), [[100, false, 'REVIEW'], [-25.12, false, 'REVIEW']]);
+});
+test('image dispatch blocks without explicit account consent and keeps card restrictions', async () => {
+  const file = new File(['synthetic'], 'synthetic.png', { type: 'image/png' });
+  await assert.rejects(parseSmartFinancialDocument(file, 'ACCOUNT'), /Autorize/);
+  await assert.rejects(parseSmartFinancialDocument(file, 'CARD', { cloudConsent: true }), /desativada/);
+});
+
+test('image MIME is checked from bytes rather than filename or declared type', () => {
+  assert.equal(detectStatementImageMime(Uint8Array.from([137,80,78,71,13,10,26,10])), 'image/png');
+  assert.equal(detectStatementImageMime(Uint8Array.from([255,216,255])), 'image/jpeg');
+  assert.equal(detectStatementImageMime(Uint8Array.from([82,73,70,70,0,0,0,0,87,69,66,80])), 'image/webp');
+  assert.equal(detectStatementImageMime(new TextEncoder().encode('<html>')), null);
+  assert.equal(detectStatementImageMime(new Uint8Array()), null);
+});
+test('unsupported or oversized image is rejected before any provider call', async () => {
+  await assert.rejects(parseSmartFinancialDocument(new File(['not an image'], 'fake.png', {type:'image/png'}), 'ACCOUNT', {cloudConsent:true}), /Imagem inválida/);
+  await assert.rejects(parseSmartFinancialDocument(new File([new Uint8Array(5*1024*1024+1)], 'large.png', {type:'image/png'}), 'ACCOUNT', {cloudConsent:true}), /5 MB/);
 });

@@ -181,7 +181,7 @@ export function buildAccountStatementEntries(input: {
       date: row.entry_date,
       label: row.description,
       category: row.category,
-      tag: 'Importado de PDF' as const,
+      tag: 'Importado de extrato' as const,
       amount: Number(row.amount),
     }));
   return [...operationEntries, ...legacyExpenses, ...legacyInvoicePayments, ...importedRows]

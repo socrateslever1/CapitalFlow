@@ -697,6 +697,10 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
         </Modal>
       )}
 
+      <AccountActivityPanel account={account} accounts={accounts}
+        operations={accountOperations} statementRows={statementRows}
+        expenses={expenses} invoicePayments={invoicePayments} payablePayments={payablePayments} payablePaymentSources={payablePaymentSources} recurringReceipts={recurringReceipts} cardFundedLoanIds={cardFundedLoanIds} onSaved={onSaved}
+        betweenMovementAndStatement={<>
       {(() => {
         // Despesas do mês que saíram desta conta, por categoria (anel = participação no total).
         const today = businessDateInManaus();
@@ -710,9 +714,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
       <AccountPendingOperations accountId={account.id} pending={pendingOperations} onSaved={onSaved}
         createOpen={pendingOpen} onCloseCreate={() => setPendingOpen(false)} />
 
-      <AccountActivityPanel account={account} accounts={accounts}
-        operations={accountOperations} statementRows={statementRows}
-        expenses={expenses} invoicePayments={invoicePayments} payablePayments={payablePayments} payablePaymentSources={payablePaymentSources} recurringReceipts={recurringReceipts} cardFundedLoanIds={cardFundedLoanIds} onSaved={onSaved} />
+        </>} />
 
       <section className="grid gap-4 lg:grid-cols-2" aria-label="Lançamentos fixos desta conta">
         <RecurringIncomePanel

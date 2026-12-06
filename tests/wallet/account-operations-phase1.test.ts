@@ -63,7 +63,7 @@ test('unified statement includes imports and hides the legacy invoice duplicate 
 
   assert.deepEqual(entries.map(entry => entry.id), ['operation-1', 'import-row-1']);
   assert.equal(entries[0]?.tag, 'Pagamento de fatura');
-  assert.equal(entries[1]?.tag, 'Importado de PDF');
+  assert.equal(entries[1]?.tag, 'Importado de extrato');
 });
 
 test('contract receipt, loan disbursement and capital transfer use short display labels without changing other descriptions', () => {

@@ -5,6 +5,7 @@ import { formatMoney } from '../../utils/formatters';
 import type { CategoryBreakdown } from '../../features/wallet/domain/walletCategoryBreakdown';
 import { CategoryGaugeIcon } from './CategoryGaugeIcon';
 import { CategoryEntriesTrail, TrailChevron } from './CategoryEntriesTrail';
+import { SmartReveal } from '../ui/SmartReveal';
 
 type Props = {
   title: string;
@@ -29,10 +30,14 @@ export const CategoryBreakdownPanel: React.FC<Props> = ({
   const perDay = (amount: number) => elapsedDays && elapsedDays > 0 ? Math.round(amount * 100 / elapsedDays) / 100 : null;
   return (
     <section aria-label={title} className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+      {note ? <div className="mb-2"><SmartReveal title={title} level={4} className="text-xs font-bold text-slate-200"
+          trailing={breakdown.total > 0 ? <span className="shrink-0 text-[11px] tabular-nums text-slate-400"><PrivateMoney value={formatMoney(breakdown.total)} /></span> : undefined}>{note}</SmartReveal></div>
+        : (
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h4 className="text-xs font-bold text-slate-200">{title}</h4>
         {breakdown.total > 0 && <span className="text-[11px] tabular-nums text-slate-400"><PrivateMoney value={formatMoney(breakdown.total)} /></span>}
       </div>
+        )}
       {breakdown.slices.length === 0 ? (
         <p className="text-xs text-slate-400">{emptyText}</p>
       ) : layout === 'strip' ? (
@@ -78,7 +83,6 @@ export const CategoryBreakdownPanel: React.FC<Props> = ({
         </ul>
       )}
       {layout === 'strip' && openSlice && <CategoryEntriesTrail category={openSlice.name} entries={openSlice.entries} />}
-      {note && <p className="mt-2 text-[10px] text-slate-500">{note}</p>}
     </section>
   );
 };

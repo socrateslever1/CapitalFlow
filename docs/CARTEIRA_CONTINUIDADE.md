@@ -3,6 +3,10 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 06/12/2026 — Smart Reveal e importação da conta
+
+- Ações antes da categoria; sexto botão Importar; saldo inicial e exportação preservados. SmartReveal reutilizável em cabeçalhos com ajuda opcional, fechado por padrão, sem ocultar valores, alertas, consentimento ou decisões. Respeita redução de movimento, teclado e acessibilidade. Imagens apenas para ACCOUNT e após consentimento explícito por arquivo via proxy Gemini autenticado; direção conhecida e coerente com sinal, data válida e centavos exatos; linhas não selecionadas inicialmente. PDF nativo, OFX, QFX, CSV e XLSX mantidos; XLS antigo requer conversão, não é anunciado como aceito. A assinatura binária da imagem é verificada antes do envio e linhas omitidas são sinalizadas. O fluxo existente grava linhas do extrato, não movimenta saldo bancário automaticamente; sem alterações de RPC/schema. Testes de regressão adicionados; CI inicial 47700261990 detectou TS2367 no ramo de imagem restrito a ACCOUNT, corrigido em 895effc. Rótulo do extrato tornou-se neutro para todos os formatos, mantendo as asserções de origem e sinal. CI final, revisão, Android e análise de imagem no provedor real pendentes. Rollback por revert, sem migration.
+
 ## 05/12/2026 — Extrato e estornos vinculados
 
 - Migration `20261205205237_wallet_statement_linked_reversals` registrada e aplicada no banco. RPCs `personal_wallet_reverse_statement_operation` e `personal_wallet_reverse_payable_payment` usam auth.uid, autorização da Carteira, trava por titular, compensação idempotente e rollback integral. Sem exclusão física dos pagamentos ou das operações originais. Não estornar compras com parcelas liquidadas nem registros cuja origem não possa ser comprovada. A edição de contrato e a reabertura de fatura continuam usando os fluxos canônicos.

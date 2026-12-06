@@ -10,6 +10,7 @@ import { businessDateInManaus } from '../../utils/businessDate';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { WalletStatementImport } from './WalletStatementImport';
+import { SmartReveal } from '../ui/SmartReveal';
 import { buildAccountStatementEntries, resolveStatementOrigin } from './accountStatementDomain';
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { SelectOptionList } from '../ui/SelectOptionList';
@@ -35,6 +36,7 @@ type Props = {
   payablePaymentSources?: PersonalWalletPayablePaymentSource[];
   recurringReceipts?: readonly { operation_id?: string }[];
   onSaved: () => Promise<void>;
+  betweenMovementAndStatement?: React.ReactNode;
 };
 type Action = Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC'>;
 const labels: Record<Action,string> = {
@@ -51,7 +53,7 @@ const tagClass = (tag: string, amount = 0) => {
   if (tag === 'PIX/TED enviado') return 'border-amber-700/50 bg-amber-950/30 text-amber-200';
   if (tag === 'Pagamento de fatura' || tag === 'Pagamento de dívida') return 'border-violet-700/50 bg-violet-950/30 text-violet-200';
   if (tag === 'Transferência interna') return 'border-cyan-700/50 bg-cyan-950/30 text-cyan-200';
-  if (tag === 'Importado de PDF') return 'border-slate-700 bg-slate-800/80 text-slate-300';
+  if (tag === 'Importado de extrato' || tag === 'Importado de PDF') return 'border-slate-700 bg-slate-800/80 text-slate-300';
   if (tag === 'Movimentação') return 'border-slate-700/80 bg-slate-800/60 text-slate-300';
   return amount < 0
     ? 'border-rose-700/40 bg-rose-950/25 text-rose-200'
@@ -64,7 +66,7 @@ const AccountOptionIcon: React.FC<{ account: PersonalWalletAccount }> = ({ accou
       </span>
     : <BankLogo name={account.bank_name || account.institution_key} alternateName={account.nickname} customImage={account.image_url} size="sm" />;
 
-export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,payablePaymentSources,recurringReceipts,cardFundedLoanIds,onSaved}) => {
+export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operations,statementRows,expenses,invoicePayments,payablePayments,payablePaymentSources,recurringReceipts,cardFundedLoanIds,onSaved,betweenMovementAndStatement}) => {
   const navigate = useNavigate();
   const [detailId,setDetailId] = useState<string|null>(null);
   const [reverseConfirm,setReverseConfirm] = useState(false);
@@ -367,17 +369,13 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
 
   return (<section className="space-y-4">
     <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="text-base font-bold text-white">Movimentar conta</h2><p className="text-xs text-slate-400">Gerencie seus registros financeiros sem sair da carteira.</p></div>
-        <button type="button" onClick={()=>setImportOpen(true)} className="flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-200">
-          <FileUp size={15}/> Importar PDF
-        </button>
-        {canInitializeOpening&&<button type="button" onClick={()=>{setError('');setSuccess('');setOpeningModalOpen(true);}}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-600">
-          Saldo inicial
-        </button>}
+      <div className="mb-3">
+        <SmartReveal title="Movimentar conta" className="text-base font-bold text-white" trailing={canInitializeOpening ? <button type="button" onClick={()=>{setError('');setSuccess('');setOpeningModalOpen(true);}}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-600">Saldo inicial</button> : undefined}>
+          Gerencie suas movimentações em um só lugar. Importe documentos, imagens ou extratos e confira o que entrou e o que saiu da sua conta antes de salvar.
+        </SmartReveal>
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {([
           ['INCOME','income','Receita'],
           ['RECEIPT','receive','Receber'],
@@ -390,10 +388,16 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
             <span className="cf-icon-interactive inline-flex"><AppIcon name={iconName} size={28}/></span>{label}
           </button>
         ))}
+        <button type="button" onClick={()=>setImportOpen(true)}
+          className="group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-slate-800/45 px-1 py-2 text-xs font-semibold text-slate-200 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-violet-400 sm:gap-2 sm:px-2 sm:py-4">
+          <span className="cf-icon-interactive inline-flex"><FileUp size={28} className="text-violet-400" aria-hidden="true"/></span>Importar
+        </button>
       </div>
       {error && !action && !openingModalOpen && !voidTarget && <p role="alert" className="mt-3 rounded-lg border border-rose-700/50 p-3 text-xs text-rose-300">{error}</p>}
       {success && <p role="status" className="mt-3 rounded-lg border border-emerald-700/50 p-3 text-xs text-emerald-300">{success}</p>}
     </div>
+
+    {betweenMovementAndStatement}
 
     <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -756,7 +760,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
         </div>
       </Modal>
     )}
-    {importOpen && <WalletStatementImport kind="ACCOUNT" targetId={account.id} targetName={account.nickname}
+    {importOpen && <WalletStatementImport key={account.id} kind="ACCOUNT" targetId={account.id} targetName={account.nickname} existingRows={statementRows}
       onClose={()=>setImportOpen(false)} onImported={onSaved}/>}
   </section>);
 };

@@ -91,6 +91,8 @@ export const WalletStatementImport: React.FC<Props> = ({
     (initialDueMonth || businessDateInManaus()).slice(0, 7)
   );
   const [source, setSource] = useState<File | null>(null);
+  const [cloudConsent, setCloudConsent] = useState(false);
+  const isImage = Boolean(source && (source.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(source.name)));
   const [result, setResult] = useState<SmartStatementParseResult | null>(null);
   const [rows, setRows] = useState<ParsedStatementRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -108,6 +110,7 @@ export const WalletStatementImport: React.FC<Props> = ({
     if (previousTarget.current === nextTarget) return;
     previousTarget.current = nextTarget;
     setSource(null);
+    setCloudConsent(false);
     setResult(null);
     setRows([]);
     setReviewedRows([]);
@@ -180,8 +183,12 @@ export const WalletStatementImport: React.FC<Props> = ({
 
   const parse = async (forceAi = false, password?: string) => {
     if (!source) return;
-    if (source.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(source.name) || forceAi) {
+    if ((isImage && kind === 'CARD') || forceAi) {
       setError('A leitura de faturas por imagem/IA foi desativada. Envie o arquivo PDF original do banco ou OFX.');
+      return;
+    }
+    if (isImage && !cloudConsent) {
+      setError('Autorize o envio da imagem para análise antes de continuar.');
       return;
     }
     setBusy(true);
@@ -191,6 +198,7 @@ export const WalletStatementImport: React.FC<Props> = ({
     try {
       const parsed = await parseSmartFinancialDocument(source, kind, {
         pdfPassword: password,
+        cloudConsent: kind === 'ACCOUNT' && isImage && cloudConsent,
       });
       setPdfPassword('');
       if (kind === 'CARD' && parsed.invoiceSummary?.dueDate) changeDueMonth(parsed.invoiceSummary.dueDate.slice(0,7));
@@ -200,14 +208,14 @@ export const WalletStatementImport: React.FC<Props> = ({
         ? { ...row, selected: kind === 'CARD' && mode !== 'DOCUMENT' }
         : detectPreviouslyImported([row], existingRows, kind, targetId, parsed.hash).has(row.rowKey)
           ? { ...row, selected: false }
-          : { ...row, selected: kind === 'CARD' ? !isCardInvoicePaymentDescription(row.description) : true }));
+          : { ...row, selected: kind === 'CARD' ? !isCardInvoicePaymentDescription(row.description) : parsed.sourceType !== 'IMAGE_AI' && row.confidence !== 'REVIEW' }));
       setAllowDuplicates(false);
 
       if (!parsed.rows.length) {
         setError(
           source.name.toLowerCase().endsWith('.pdf')
             ? 'A leitura local não encontrou compras neste PDF. Use o PDF original com texto exportado pelo banco ou o arquivo OFX.'
-            : 'Nenhuma transação válida encontrada. Confira se o arquivo exportado contém lançamentos.'
+            : 'Nenhuma transação válida encontrada. Confira se o documento mostra data, valor e direção da movimentação.'
         );
       }
     } catch (reason: any) {
@@ -323,7 +331,7 @@ export const WalletStatementImport: React.FC<Props> = ({
                   Leitor Inteligente de Faturas e Extratos
                 </h2>
                 <span className="rounded-full bg-cyan-950 px-2 py-0.5 text-[10px] font-semibold text-cyan-300 border border-cyan-800">
-                  OFX / PDF Local
+                  {kind === 'ACCOUNT' ? 'Documentos' : 'OFX / PDF Local'}
                 </span>
               </div>
               <p className="text-xs text-slate-400">
@@ -349,9 +357,9 @@ export const WalletStatementImport: React.FC<Props> = ({
             <Zap size={18} className="shrink-0 text-emerald-400 mt-0.5" />
             <div>
               <strong className="block font-semibold text-emerald-300">
-                Custo R$ 0,00 (100% Local)
+                Leitura local de documentos
               </strong>
-              Arquivos <strong>.OFX</strong> e <strong>PDF com texto</strong> são lidos diretamente no seu navegador, sem custo e com total sigilo.
+              PDF com texto, OFX e planilhas são lidos no aparelho, sem envio para análise externa. {kind === 'ACCOUNT' && 'Imagens exigem autorização específica e conferência antes de salvar.'}
             </div>
           </div>
 
@@ -423,7 +431,7 @@ export const WalletStatementImport: React.FC<Props> = ({
                   {source?.name || 'Clique ou arraste a fatura ou extrato aqui'}
                 </span>
                 <p className="text-xs text-slate-400">
-                  Formatos aceitos: <strong>.OFX</strong>, <strong>.CSV</strong>, <strong>.XLSX</strong> ou <strong>.PDF com texto</strong> até 10 MB
+                  PDF com texto, OFX, QFX, CSV e XLSX até 10 MB. {kind === 'ACCOUNT' && 'PNG, JPEG e WebP até 5 MB.'}
                 </p>
               </div>
 
@@ -437,12 +445,13 @@ export const WalletStatementImport: React.FC<Props> = ({
 
               <input
                 type="file"
-                accept=".ofx,.qfx,.pdf,.csv,.xlsx,.xls,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                accept={'.ofx,.qfx,.pdf,.csv,.xlsx,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' + (kind === 'ACCOUNT' ? ',.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp' : '')}
                 className="sr-only"
                 disabled={busy}
                 onChange={(e) => {
                   const f = e.target.files?.[0] || null;
                   setSource(f);
+                  setCloudConsent(false);
                   setPdfPassword('');
                   setPdfPasswordRequired(false);
                   setResult(null);
@@ -453,9 +462,15 @@ export const WalletStatementImport: React.FC<Props> = ({
               />
             </label>
 
+            {kind === 'ACCOUNT' && isImage && <label className="flex items-start gap-2 rounded-xl border border-amber-700/50 p-3 text-xs text-amber-200">
+              <input type="checkbox" aria-label="Autorizar análise externa da imagem" checked={cloudConsent} disabled={busy}
+                onChange={event => setCloudConsent(event.target.checked)} />
+              Autorizo o envio desta imagem ao serviço Google Gemini para identificar lançamentos. Pode haver custo de análise; confira data, valor e direção antes de confirmar.
+            </label>}
+            {kind === 'ACCOUNT' && <p className="text-xs text-slate-400">A importação registra linhas do extrato para conferência; não altera automaticamente o saldo bancário.</p>}
             <div className="flex items-center justify-between gap-3">
               <button
-                disabled={!source || busy}
+                disabled={!source || busy || (kind === 'ACCOUNT' && isImage && !cloudConsent)}
                 onClick={() => void parse()}
                 type="button"
                 className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 hover:from-blue-500 hover:to-cyan-500 disabled:opacity-40 transition"
@@ -506,6 +521,7 @@ export const WalletStatementImport: React.FC<Props> = ({
                   <span className="text-slate-400">
                     · {result.rows.length} lançamento(s) encontrados
                   </span>
+                  {result.skipped > 0 && <span role="status" className="text-amber-300">{result.skipped} linha(s) não identificadas com segurança. Confira o documento original.</span>}
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -592,6 +608,11 @@ export const WalletStatementImport: React.FC<Props> = ({
                     disabled={busy} value={row.amount}
                     onCommit={raw => revise(i, { amount: raw ? parseWalletSignedMoney(raw, 'valor do lançamento') : 0 })}
                   />
+                        {kind === 'ACCOUNT' && <div className="mt-1 flex gap-1" role="group" aria-label="Tipo de lançamento">
+                          {([['Receita', 1], ['Despesa', -1]] as const).map(([label, sign]) => <button key={label} type="button" disabled={busy}
+                            aria-pressed={Math.sign(row.amount) === sign} onClick={() => revise(i, { amount: sign * Math.abs(row.amount) })}
+                            className={`flex-1 rounded px-1 py-1 text-[10px] font-semibold ${Math.sign(row.amount) === sign ? sign > 0 ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300' : 'bg-slate-800 text-slate-400'}`}>{label}</button>)}
+                        </div>}
                         <p className="text-[10px] text-slate-400 mt-0.5">
                           {formatMoney(row.amount)}
                         </p>

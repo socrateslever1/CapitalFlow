@@ -22,9 +22,10 @@ test('parcelado fixo continua usando a soma do cronograma; sem dados cai no tota
   assert.equal(getContractTotal(loan({ installments: [{ paidTotal: -5 }, { paidTotal: undefined }] }), -10, 0), 0);
 });
 
-test('o cartão do contrato rotula o valor como "Total do contrato" e usa a regra única', () => {
+test('o cartão separa o saldo em aberto de recebimentos históricos', () => {
   const header = fs.readFileSync('components/cards/LoanCardComposition/Header.tsx', 'utf8');
-  assert.match(header, />Total do contrato<\/span>/);
-  assert.doesNotMatch(header, />Valor original<\/span>/);
-  assert.match(header, /getContractTotal\(loan, amountBreakdown\.total, scheduleTotal\)/);
+  assert.match(header, />Saldo em aberto<\/span>/);
+  assert.doesNotMatch(header, />Total do contrato<\/span>/);
+  assert.doesNotMatch(header, /getContractTotal\(/);
+  assert.match(header, /getDisplayedLoanBalance\(rebuildLoanStateFromLedger\(loan\)\)/);
 });

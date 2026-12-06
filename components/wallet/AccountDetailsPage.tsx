@@ -6,6 +6,8 @@ import {
   PersonalWalletExpense,
   PersonalWalletExpenseInstallment,
   PersonalWalletInvoicePayment,
+  PersonalWalletPayablePayment,
+  PersonalWalletPayablePaymentSource,
   PersonalWalletCard,
   WalletAccountOperation,
   WalletStatementRow,
@@ -52,12 +54,14 @@ type Props = {
   installments: PersonalWalletExpenseInstallment[];
   cards: PersonalWalletCard[];
   invoicePayments: PersonalWalletInvoicePayment[];
+  payablePayments?: PersonalWalletPayablePayment[];
+  payablePaymentSources?: PersonalWalletPayablePaymentSource[];
   accounts: PersonalWalletAccount[];
   accountOperations: WalletAccountOperation[];
   statementRows: WalletStatementRow[];
   cardFundedLoanIds?: readonly string[];
   recurringIncomes: WalletRecurringIncome[];
-  recurringReceipts: { income_id: string; reference_month: string }[];
+  recurringReceipts: { income_id: string; reference_month: string; operation_id?: string }[];
   recurringObligations: WalletRecurringObligation[];
   pendingOperations?: WalletPendingOperation[];
   onBack: () => void;
@@ -80,7 +84,7 @@ const typeLabels: Record<string, string> = {
 const inputClass = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500';
 const labelClass = 'block space-y-1 text-xs font-semibold text-slate-300';
 
-export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, expenses, installments, invoicePayments, accountOperations, statementRows, cardFundedLoanIds, recurringIncomes, recurringReceipts, recurringObligations, pendingOperations = [], onBack, onSaved, ownerName, ownerCity, capitalSources, canTransferCapital = false, profileId, onCreateAccount }) => {
+export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, expenses, installments, invoicePayments, payablePayments, payablePaymentSources, accountOperations, statementRows, cardFundedLoanIds, recurringIncomes, recurringReceipts, recurringObligations, pendingOperations = [], onBack, onSaved, ownerName, ownerCity, capitalSources, canTransferCapital = false, profileId, onCreateAccount }) => {
   const [editing, setEditing] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [capitalTransferOpen, setCapitalTransferOpen] = useState(false);
@@ -328,7 +332,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
   };
 
   return (
-    <section className="mx-auto max-w-4xl space-y-4 pb-32 sm:pb-16 animate-in fade-in">
+    <section className="w-full min-w-0 space-y-4 pb-32 sm:pb-16 animate-in fade-in">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => setExpenseOpen(true)}
@@ -708,7 +712,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
 
       <AccountActivityPanel account={account} accounts={accounts}
         operations={accountOperations} statementRows={statementRows}
-        expenses={expenses} invoicePayments={invoicePayments} cardFundedLoanIds={cardFundedLoanIds} onSaved={onSaved} />
+        expenses={expenses} invoicePayments={invoicePayments} payablePayments={payablePayments} payablePaymentSources={payablePaymentSources} recurringReceipts={recurringReceipts} cardFundedLoanIds={cardFundedLoanIds} onSaved={onSaved} />
 
       <section className="grid gap-4 lg:grid-cols-2" aria-label="Lançamentos fixos desta conta">
         <RecurringIncomePanel

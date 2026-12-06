@@ -36,11 +36,14 @@ test('new advance uses one server mutation and routes reversal through the origi
   const service = readFileSync('services/contracts.service.ts', 'utf8');
   const advance = service.slice(service.indexOf('async addAporte'), service.indexOf('async markAsBilled'));
   assert.match(advance, /rpc\('process_wallet_capital_advance_v1'/);
-  assert.equal((advance.match(/supabase\.rpc\(/g) || []).length, 2);
+  assert.equal((advance.match(/supabase\.rpc\(/g) || []).length, 1);
   assert.match(advance, /isAdvanceSignatureUnavailable/);
-  assert.match(advance, /Compatibilidade explícita com a assinatura remota de nove parâmetros/);
-  assert.match(advance, /usesExtendedOptions/);
-  assert.match(advance, /não suporta data retroativa, parcelamento ou repasse de taxa/);
+  assert.match(advance, /p_operation_date: normalizedDate/);
+  assert.match(advance, /p_card_installments: normalizedInstallments/);
+  assert.match(advance, /p_pass_card_fee_to_client: normalizedPassFee/);
+  assert.match(advance, /rpc\('process_wallet_capital_advance_v1', routedParams\)/);
+  assert.doesNotMatch(advance, /rpc\('process_wallet_capital_advance_v1', baseParams\)/);
+  assert.match(advance, /Atualize o banco de dados para registrar aportes com juros e auditoria integrados/);
   assert.match(advance, /data\?\.success !== true/);
   const modal = readFileSync('components/modals/NewAporteModal.tsx','utf8');
   assert.match(modal, /<BankLogo/);

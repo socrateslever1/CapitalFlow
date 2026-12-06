@@ -22,6 +22,50 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.8', codeOnly: true, date: '05/12/2026',
+    title: 'Gerencie as movimentações pelo extrato',
+    summary: 'Consulte a origem, edite lançamentos manuais e estorne transferências ou pagamentos de dívidas com segurança.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Toque no lançamento para consultar seus detalhes ou acessar a dívida, fatura ou contrato correspondente.' },
+      { kind: 'NOVIDADE', text: 'Estorne transferências e pagamentos de dívidas, inclusive quando pagos por mais de uma conta ou cartão. O histórico é preservado.' },
+      { kind: 'MELHORIA', text: 'Em cada dívida, consulte os pagamentos e as origens, inclusive os pagamentos estornados.' },
+      { kind: 'CORRECAO', text: 'Pagamentos de dívidas não são mais identificados como pagamentos de fatura.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '04/12/2026',
+    title: 'Trilha das compras por categoria',
+    summary: 'Toque em uma categoria de gasto para ver cada compra que compõe o valor.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Categorias da visão geral, do relatório, da fatura e da conta abrem a lista de compras com data, origem, parcela e valor.' },
+    ],
+  },
+  {
+    version: '3.7.7', codeOnly: true, date: '04/12/2026',
+    title: 'Ícone para cliente sem foto',
+    summary: 'Quando o cliente não tem foto, aparece um ícone de pessoa no lugar das iniciais.',
+    items: [
+      { kind: 'MELHORIA', text: 'Notificações, lista e detalhe de clientes e chat de suporte usam o ícone de pessoa quando não há foto.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '04/12/2026',
+    title: 'Detalhe da conta alinhado à Carteira',
+    summary: 'A tela de uma conta agora usa a mesma largura das outras páginas da Carteira.',
+    items: [
+      { kind: 'CORRECAO', text: 'O detalhe da conta deixou de ficar estreito e centralizado; agora acompanha o contêiner padrão da Carteira.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '04/12/2026',
+    title: 'Conecte o CapitalFlow ao Claude e ao ChatGPT',
+    summary: 'Lance gastos e consulte a Carteira conversando, com links que você controla.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Em Perfil, Interface, Claude e ChatGPT: crie um link pessoal e conecte o assistente para consultar e lançar despesas e receitas.' },
+      { kind: 'NOVIDADE', text: 'Pagar fatura, transferir e pagar conta só acontecem depois da sua aprovação no app.' },
+    ],
+  },
+  {
     version: '3.7.6', codeOnly: true, date: '03/12/2026',
     title: 'Total do contrato calculado certo',
     summary: 'O cartão do contrato agora mostra o total que já foi recebido mais o que falta.',

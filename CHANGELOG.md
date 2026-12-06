@@ -1,6 +1,22 @@
 # Changelog
 
+## 05/12/2026 — Extrato e estornos da Carteira
+
+- Novidade: detalhes de cada movimentação, edição manual e estorno com confirmação, acesso ao contrato, fatura ou dívida original pelo identificador persistido. Pagamentos de dívidas não aparecem como pagamentos de faturas.
+- Novidade: estorno de transferência e pagamento de compromisso (incluindo divisão entre conta e cartão) em uma única transação, com histórico preservado. O saldo devedor é reaberto, o saldo bancário compensado e a compra de cartão cancelada quando ainda não liquidada. Registros sem vínculo seguro ou com parcelas já pagas são bloqueados sem alteração parcial.
+- Em Contas a pagar, cada compromisso possui consulta ao histórico de pagamentos e ação de estorno. Pagamentos estornados ficam identificados no histórico e não entram novamente nos totais.
+- Migration `20261205205237_wallet_statement_linked_reversals` aplicada no Supabase; teste de integração `tests/db/integration/wallet_statement_linked_reversals.sql` aprovado sob papel authenticated com dados sintéticos e ROLLBACK, incluindo idempotência e isolamento. A migration vinculou apenas uma referência de pagamento dividido comprovada pelo mesmo transaction ID e timestamp, sem alterar valores históricos. Publicação web/Android depende da validação dos workflows para o commit final.
+
+- Categorias de gasto agora são clicáveis: ao tocar em uma categoria (visão geral, relatório, gastos da fatura do cartão e despesas da conta) abre a trilha com cada compra — data, descrição, cartão/conta de origem, parcela e valor. Componente `components/wallet/CategoryEntriesTrail.tsx`; respeita o olho de privacidade. Leitura apenas, sem mudança no banco. Testes em `tests/wallet/wallet-category-visuals.test.ts`.
+
+- Cliente sem foto agora mostra um ícone de pessoa (`components/ui/PersonGlyph.tsx`) em vez das iniciais, nas notificações, na lista e no detalhe de clientes e no chat de suporte. Teste: `tests/architecture/person-glyph.test.ts`. Sem mudança financeira ou no banco.
+
 ## 03/12/2026 — Resumos financeiros da Carteira
+
+- Conexão com Claude/ChatGPT mais simples: guia reduzido a uma linha com passo a passo recolhido, nome do link já preenchido, aviso de que o link só enxerga a Carteira pessoal, e entrada visível no fim da visão geral da Carteira (além de Perfil → Preferências & Menus). Teste novo trava o escopo: só tabelas e funções `personal_wallet_*` (nunca contratos, clientes, fontes ou perfis); o link é `cfk_…`, não uma chave do Supabase.
+- Correção visual: o detalhe de uma conta bancária agora ocupa a mesma largura do contêiner compartilhado das páginas da Carteira, sem ficar estreito e centralizado. Teste de arquitetura incluído em `tests/wallet/wallet-ui-architecture.test.ts`. Sem alteração financeira.
+
+- Integração com Claude e ChatGPT LIGADA: função `capitalflow-mcp` publicada pelo dono e conferida (OpenAPI 200; sem link 401; link falso recusado pelo banco em MCP e REST; 11 ferramentas listadas) e `CHAT_INTEGRATION_ENABLED = true`. Pendente: primeiro teste real com um link no Claude/ChatGPT.
 
 - Cartão do contrato: rótulo "Valor original" trocado por "Total do contrato" e cálculo corrigido: em contratos mensais/semanais/diários o valor vinha do campo `total_to_receive`, uma projeção que muda com renovações e multa e não fecha com o extrato (ex.: principal 1000, campo 1400, pago 520, saldo 1232 mostrava 1400); agora é recebido + saldo em aberto (`domain/finance/contractTotal.ts`); parcelado fixo segue a soma do cronograma. Teste: `tests/financial/contract-total.test.ts`. Sem mudança no banco.
 

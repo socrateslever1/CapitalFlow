@@ -3,7 +3,21 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 05/12/2026 — Extrato e estornos vinculados
+
+- Migration `20261205205237_wallet_statement_linked_reversals` registrada e aplicada no banco. RPCs `personal_wallet_reverse_statement_operation` e `personal_wallet_reverse_payable_payment` usam auth.uid, autorização da Carteira, trava por titular, compensação idempotente e rollback integral. Sem exclusão física dos pagamentos ou das operações originais. Não estornar compras com parcelas liquidadas nem registros cuja origem não possa ser comprovada. A edição de contrato e a reabertura de fatura continuam usando os fluxos canônicos.
+- Vínculo de fonte dividida persistido por `account_operation_id`; um vínculo legado foi recuperado por xid e timestamp transacional iguais, proprietário, conta, valor e correspondência recíproca. Não houve mudança em saldo histórico.
+- Verificação em produção: `tests/db/integration/wallet_statement_linked_reversals.sql` PASS com dados fictícios, papel authenticated, estorno de transferência após consumo do saldo, dívida simples, dívida dividida conta+cartão, idempotência, negação de outro perfil e ROLLBACK. Conferido zero usuários QA residuais; anon não executa RPC, authenticated não executa helper privado. Testes de UI e CI do último commit ainda exigem confirmação.
+- Rollback do frontend via revert; não remover a migration/colunas após estornos reais, pois contêm a auditoria. Se necessário, desabilitar somente o acesso às novas RPCs em migration corretiva após avaliar efeitos. Nenhum estorno real foi solicitado ou executado nesta entrega.
+
 ## 03/12/2026 — Resumos financeiros em cinco escopos
+
+- 04/12: Categorias de gasto clicáveis com trilha de compras (`CategoryEntriesTrail`, `entries` em `SpendingCategory`/`CategorySlice`); `spendingOperations` passou a trazer `description`. Só leitura.
+- 04/12: Cliente sem foto mostra o ícone `components/ui/PersonGlyph.tsx` (não mais iniciais) em notificações, clientes e chat de suporte; travado em `tests/architecture/person-glyph.test.ts`.
+- 04/12: Conexão com Claude/ChatGPT mais simples: guia reduzido a uma linha com passo a passo recolhido, nome do link já preenchido, aviso de que o link só enxerga a Carteira pessoal, e entrada visível no fim da visão geral da Carteira (além de Perfil → Preferências & Menus). Teste novo trava o escopo: só tabelas e funções `personal_wallet_*` (nunca contratos, clientes, fontes ou perfis); o link é `cfk_…`, não uma chave do Supabase.
+- 04/12: Correção visual da Carteira: `components/wallet/AccountDetailsPage.tsx` deixou de usar `mx-auto max-w-4xl` e passou a ocupar `w-full min-w-0`, alinhando o detalhe da conta ao `WalletPageFrame` usado pelas outras páginas. Teste: novo caso em `tests/wallet/wallet-ui-architecture.test.ts`. Sem alteração financeira, de banco ou de navegação. Rollback: reverter o commit.
+
+- 04/12: Integração com Claude e ChatGPT LIGADA: função `capitalflow-mcp` publicada pelo dono e conferida (OpenAPI 200; sem link 401; link falso recusado pelo banco em MCP e REST; 11 ferramentas listadas) e `CHAT_INTEGRATION_ENABLED = true`. Pendente: primeiro teste real com um link no Claude/ChatGPT.
 
 - 03/12: Cartão do contrato: rótulo "Valor original" trocado por "Total do contrato" e cálculo corrigido: em contratos mensais/semanais/diários o valor vinha do campo `total_to_receive`, uma projeção que muda com renovações e multa e não fecha com o extrato (ex.: principal 1000, campo 1400, pago 520, saldo 1232 mostrava 1400); agora é recebido + saldo em aberto (`domain/finance/contractTotal.ts`); parcelado fixo segue a soma do cronograma. Teste: `tests/financial/contract-total.test.ts`. Sem mudança no banco.
 

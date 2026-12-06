@@ -2,18 +2,23 @@ import React, { useMemo, useState } from 'react';
 import { AppIcon } from '../icons/AppIcons';
 import { formatMoney, cleanNumberStr, parseCurrency } from '../../utils/formatters';
 import { FinancialCalculatorInput } from './FinancialCalculatorInput';
+import type { Loan } from '../../types';
+import { getDisplayedLoanBalance } from '../../domain/finance/displayedBalance';
+import { rebuildLoanStateFromLedger } from '../../domain/finance/calculations';
 
-export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: any) => void }> = ({ formData, setFormData }) => {
+export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: any) => void; initialLoan?: Loan | null }> = ({ formData, setFormData, initialLoan }) => {
   const [mode, setMode] = useState<'RATE' | 'VALUE'>('RATE');
   const [valueInput, setValueInput] = useState('');
+  const recorded = useMemo(() => initialLoan ? getDisplayedLoanBalance(rebuildLoanStateFromLedger(initialLoan)) : null, [initialLoan]);
 
   const preview = useMemo(() => {
     const principal = Number(formData.principal || 0);
     const rate = Number(formData.interestRate || 0);
     const isPeriodic = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(formData.billingCycle);
     if (!Number.isFinite(principal) || principal <= 0 || !Number.isFinite(rate) || rate < 0 || !isPeriodic) return null;
-    const interest = principal * (rate / 100);
-    return { interest, total: principal + interest, rate };
+    const principalCents = Math.round(principal * 100);
+    const interestCents = Math.round(principalCents * rate / 100);
+    return { interest: interestCents / 100, total: (principalCents + interestCents) / 100, rate };
   }, [formData.principal, formData.interestRate, formData.billingCycle]);
 
   if (!preview) return null;
@@ -39,14 +44,30 @@ export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: an
 
   return (
     <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 space-y-3">
+      {recorded && (
+        <section className="rounded-md border border-slate-700/80 bg-slate-950/50 p-3 space-y-2" aria-label="Saldo vigente do contrato">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-200">Saldo em aberto registrado</span>
+            <strong className="text-lg font-black tabular-nums text-white">{formatMoney(recorded.totalRemaining)}</strong>
+          </div>
+          <div className="grid grid-cols-1 gap-1 text-xs text-slate-300 sm:grid-cols-2">
+            <span>Capital em aberto: <strong>{formatMoney(recorded.principalRemaining)}</strong></span>
+            <span>Juros em aberto: <strong>{formatMoney(recorded.interestRemaining)}</strong></span>
+            {recorded.lateFeeRemaining > 0 && <span>Multa e mora: <strong>{formatMoney(recorded.lateFeeRemaining)}</strong></span>}
+          </div>
+        </section>
+      )}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-emerald-300">Valor previsto com juros</p>
+          <p className="text-xs font-semibold text-emerald-300">{recorded ? 'Projeção de um ciclo completo' : 'Valor previsto com juros'}</p>
           <p className="mt-1 text-xs text-slate-400">Juros previstos: {formatMoney(interestValue)}</p>
         </div>
         <strong className="text-lg font-black tabular-nums text-white">{formatMoney(preview.total)}</strong>
       </div>
 
+      {recorded && Math.abs(recorded.totalRemaining - preview.total) > 0.005 && (
+        <p className="text-xs leading-relaxed text-slate-300">A projeção usa o capital e a taxa informados. Não é o saldo da parcela vigente e não altera juros já registrados, recebimentos ou condições negociadas por si só.</p>
+      )}
       {fundingCost > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-700 bg-slate-950/50 px-3 py-2 text-xs">
           <span className="text-slate-300">Custo do capital: <strong className="text-rose-300">{formatMoney(fundingCost)}</strong></span>

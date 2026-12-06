@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { formatMoney } from '../../../utils/formatters';
 import { useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import type { SpendingOverview } from '../domain/walletSpendingInsights';
 import { CategoryGaugeIcon } from '../../../components/wallet/CategoryGaugeIcon';
+import { CategoryEntriesTrail, TrailChevron } from '../../../components/wallet/CategoryEntriesTrail';
 import { getWalletCategoryVisual } from '../domain/walletCategoryVisual';
 
 /** Banking-style, read-only spending guidance. No RPCs or financial writes. */
@@ -22,6 +23,7 @@ export const WalletSpendingGuide: React.FC<{
 }> = ({ projectedBalance, creditPercent, cardCount, pendingCount, overdueCount = 0,
   overdueInvoiceCount = 0, dueSoonCount = 0, pendingIncome = 0, spending, onNavigate }) => {
   const privacyHidden = useFinancialPrivacy();
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   // No percentages, category names, labels, amounts or aria-valuenow
   // may reach the DOM when visual privacy is enabled.
   if (privacyHidden) return <section aria-label="Saúde financeira protegida"
@@ -80,8 +82,13 @@ export const WalletSpendingGuide: React.FC<{
         )}
         {spending.categories.length ? (
           <ol className="mt-4 space-y-3" aria-label="Categorias de despesas do mês">
-            {spending.categories.map((category) => (
-              <li key={category.name} className="flex min-w-0 items-center gap-3">
+            {spending.categories.map((category) => {
+              const open = openCategory === category.name;
+              return (
+              <li key={category.name} className="min-w-0">
+                <button type="button" aria-expanded={open} onClick={() => setOpenCategory(open ? null : category.name)}
+                  aria-label={`${category.name}: ver as ${category.count} compras`}
+                  className="flex w-full min-w-0 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
                 {/* Ícone da categoria com anel da fatia no total do mês. */}
                 <CategoryGaugeIcon category={category.name} percentage={category.percentage} size={40} />
                 <div className="min-w-0 flex-1">
@@ -96,8 +103,12 @@ export const WalletSpendingGuide: React.FC<{
                     style={{width: `${Math.min(100,Math.max(0,category.percentage))}%`, backgroundColor: getWalletCategoryVisual(category.name).color}}/>
                 </div>
                 </div>
+                <TrailChevron open={open} />
+                </button>
+                {open && <CategoryEntriesTrail category={category.name} entries={category.entries} />}
               </li>
-            ))}
+              );
+            })}
           </ol>
         ) : (
           <p className="mt-4 rounded-lg border border-dashed border-slate-700 p-4 text-sm text-slate-300">

@@ -67,6 +67,14 @@ export const nativeRemindersService = {
       const obsolete = old.filter(n => !desired.has(n.id));
       if (expected !== generation) return 0;
       if (obsolete.length) await LocalNotifications.cancel({ notifications: obsolete.map(n => ({ id: n.id })) });
+      // A paid/removed cycle can also leave an already displayed alert in the tray.
+      const validEvents = new Set(plan.map(item => item.eventKey).filter(Boolean));
+      const delivered = (await LocalNotifications.getDeliveredNotifications()).notifications.filter(n => {
+        const extra = (n.data?.extra ?? n.data ?? n.extra) as { source?: string; profileId?: string; eventKey?: string } | undefined;
+        return managed(extra) && extra?.profileId === profileId && !!extra.eventKey &&
+          (extra.eventKey.startsWith('wallet:') || extra.eventKey.startsWith('billing:')) && !validEvents.has(extra.eventKey);
+      });
+      if (expected === generation && delivered.length) await LocalNotifications.removeDeliveredNotifications({ notifications: delivered });
       if (expected !== generation) return 0;
       // Stable IDs replace the same event; never clear all valid reminders before scheduling.
       if (notifications.length) await LocalNotifications.schedule({ notifications });

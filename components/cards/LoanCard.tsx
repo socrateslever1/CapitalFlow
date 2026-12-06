@@ -41,7 +41,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
 
   const {
     isLate, hasActiveAgreement, isFullyFinalized, iconStyle,
-    orderedInstallments, totalDebt, activeAgreement, fixedTermStats,
+    orderedInstallments, activeAgreement, fixedTermStats,
     isPaid, isZeroBalance, showProgress, strategy, isDailyFree, isFixedTerm,
     nextDueDate, daysUntilDue, riskProfile
   } = computed;
@@ -145,7 +145,6 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           iconStyle={iconStyle}
           isStealthMode={isStealthMode}
           isExpanded={isExpanded}
-          currentDebt={totalDebt}
           onToggleExpand={handleToggleExpand}
           onNavigate={handleNavigate}
           onMarkAsBilled={props.onMarkAsBilled}

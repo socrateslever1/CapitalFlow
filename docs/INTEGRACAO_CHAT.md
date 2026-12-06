@@ -1,7 +1,8 @@
 # Integração do CapitalFlow com Claude e ChatGPT
 
-Permite lançar e consultar a Carteira conversando. Status (03/12/2026): migration **aplicada e registrada em produção** (privilégios e RLS conferidos);
-função **ainda não publicada**; app com a chave `CHAT_INTEGRATION_ENABLED = false` até a função subir.
+Permite lançar e consultar a Carteira conversando. Status (04/12/2026): migration aplicada e registrada em produção; função `capitalflow-mcp` **publicada** (conferida: OpenAPI 200,
+sem link 401, link falso recusado pelo banco nas vias MCP e REST); chave `CHAT_INTEGRATION_ENABLED = true`.
+Falta o primeiro teste real com um link e o Claude/ChatGPT.
 
 ## Arquitetura
 - **Banco** (`supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql`): tabelas `integration_tokens` (só o hash SHA-256 do link),

@@ -34,6 +34,8 @@ type OperationLike = {
   description: string;
   operation_date: string;
   occurred_at?: string | null;
+  voided_at?: string | null;
+  voids_operation_id?: string | null;
 };
 
 type ExpenseLike = { id: string; description: string; card_id?: string | null };
@@ -118,6 +120,7 @@ export function buildWalletTimeline(input: {
   const accountedOperationIds = new Set<string>();
 
   for (const payment of input.payablePayments || []) {
+    if (payment.reversed_at) continue;
     const payable = payablesById.get(payment.payable_id);
     if (!payable) continue;
     const date = String(payment.paid_at).slice(0, 10);
@@ -138,7 +141,7 @@ export function buildWalletTimeline(input: {
     // as separate creditor payments makes the user believe they paid twice.
     if (complete) for (const row of linkedSources) {
       if (row.source_kind !== 'ACCOUNT' || !row.account_id) continue;
-      const matching = input.operations.find(op =>
+      const matching = row.account_operation_id ? input.operations.find(op => op.id === row.account_operation_id && op.from_account_id === row.account_id) : input.operations.find(op =>
         !accountedOperationIds.has(op.id)
         && op.operation_type === 'PAYMENT'
         && op.from_account_id === row.account_id
@@ -149,6 +152,10 @@ export function buildWalletTimeline(input: {
       if (matching) accountedOperationIds.add(matching.id);
     }
 
+    if (payment.request_id && payment.account_id) {
+      const direct = input.operations.find(op => op.request_id === payment.request_id && op.from_account_id === payment.account_id && op.operation_type === 'PAYMENT');
+      if (direct) accountedOperationIds.add(direct.id);
+    }
     events.push({
       id: 'payable-payment:' + payment.id,
       kind: 'PAYABLE_PAYMENT',
@@ -162,7 +169,7 @@ export function buildWalletTimeline(input: {
   }
 
   for (const operation of input.operations) {
-    if (accountedOperationIds.has(operation.id)) continue;
+    if (operation.voided_at || operation.voids_operation_id || accountedOperationIds.has(operation.id)) continue;
     const date = String(operation.occurred_at || operation.operation_date).slice(0, 10);
     const internalTransfer = operation.operation_type === 'TRANSFER'
       ? [accountsById.get(operation.from_account_id || '')?.nickname,

@@ -7,6 +7,7 @@ import { WalletPayablesPanel } from '../../../components/wallet/WalletPayablesPa
 import { RecurringObligationsPanel } from '../../../components/wallet/RecurringObligationsPanel';
 import { CategoryPickerField } from '../../../components/wallet/CategoryIconPicker';
 import { personalWalletService } from '../../../services/personalWallet.service';
+import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
@@ -140,7 +141,16 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
           <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
-            saving={saving} showCreateButton={false}
+            saving={saving} showCreateButton={false} payments={data.payablePayments} paymentSources={data.payablePaymentSources}
+            onReversePayment={async paymentId => {
+              setSaving(true);setNotice('');
+              try {
+                await personalWalletService.reversePayablePayment(paymentId);
+                notifyFinancialDataChanged({wallet:true,capital:true});
+                try { await refresh(); }
+                catch { setNotice('Estorno confirmado. Atualize a página para consultar os valores atualizados.'); }
+              } finally { setSaving(false); }
+            }}
             onPay={async input => {
               setSaving(true); setNotice('');
               try {

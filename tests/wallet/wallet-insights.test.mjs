@@ -58,9 +58,11 @@ test('duplicate identities, reversed operations and card-funded accounting mirro
  const a=collectSummary(f,{kind:'overview'},'2026-12',1);
  assert.equal(a.total,120.35); assert.equal(a.outgoing,120.23);assert.equal(a.finance,70);
 });
-test('all five screens share the read-only lazy analytics, privacy and modal back integration',()=>{
+test('all five screens render the analytics inline after their operational content',()=>{
  const read=p=>readFileSync(p,'utf8');
- assert.match(read('features/wallet/pages/WalletOverviewPage.tsx'),/WalletInsightsButton scope=\{\{ kind: 'overview'/);
+ const overview=read('features/wallet/pages/WalletOverviewPage.tsx');
+ assert.match(overview,/WalletInsightsSection scope=\{\{ kind: 'overview'/);
+ assert.ok(overview.indexOf('<WalletInsightsSection') > overview.indexOf('Compromissos próximos'));
  assert.match(read('features/wallet/pages/WalletAccountsPage.tsx'),/kind:'account',accountId:selected.id.*kind:'accounts'/);
  const cards=read('features/wallet/pages/WalletCardsPage.tsx');
  assert.match(cards,/kind: 'cards'/);assert.match(cards,/kind:'card',cardId:selected.id/);
@@ -68,5 +70,10 @@ test('all five screens share the read-only lazy analytics, privacy and modal bac
  for(const name of ['getEffectiveInvoiceCycles','getCardAvailablePresentation','buildWalletMonthProjection','PrivateMoney','useFinancialPrivacy','CategoryGaugeIcon','collectSummary']) assert.ok(panel.includes(name),name);
  assert.doesNotMatch(panel,/supabase\.|personalWalletService\.|fetch\(/);
  assert.match(read('features/wallet/components/WalletInsightsButton.tsx'),/lazy\(\(\) => import/);
- assert.match(read('features/wallet/components/WalletInsightsButton.tsx'),/<Modal /);
+ const section=read('features/wallet/components/WalletInsightsButton.tsx');
+ assert.doesNotMatch(section,/<Modal |aria-haspopup|<button/);
+ assert.match(section,/IntersectionObserver/);
+ assert.ok(cards.indexOf('<WalletInsightsSection') > cards.indexOf('<CardInvoiceStatement'));
+ const accounts=read('features/wallet/pages/WalletAccountsPage.tsx');
+ assert.ok(accounts.indexOf('<WalletInsightsSection') > accounts.indexOf('Extrato geral das contas'));
 });

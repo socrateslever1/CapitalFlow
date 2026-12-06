@@ -1,5 +1,5 @@
 import type { Installment, Loan } from '../../types';
-import { calculateTotalDue, computeLoanRemainingBalance, hasActiveAgreement, isInstallmentPaid, type RemainingBalance } from './calculations';
+import { calculateTotalDue, computeLoanRemainingBalance, hasActiveAgreement, isInstallmentPaid, isLoanSettledByStatus, type RemainingBalance } from './calculations';
 import type { CalculationResult } from './modalities/types';
 
 const cents = (value: number): number => Math.round(Number(value) * 100);
@@ -83,7 +83,7 @@ export function getDisplayedInstallmentDebt(
 /** Use the same displayed balance on the contract header and installment cards. */
 export function getDisplayedLoanBalance(loan: Loan): RemainingBalance {
   const calculated = computeLoanRemainingBalance(loan);
-  if (loan.billingCycle !== 'MONTHLY' || hasActiveAgreement(loan)) return calculated;
+  if (loan.isArchived || isLoanSettledByStatus(loan) || loan.billingCycle !== 'MONTHLY' || hasActiveAgreement(loan)) return calculated;
 
   let principalCents = cents(calculated.principalRemaining);
   let interestCents = cents(calculated.interestRemaining);

@@ -63,9 +63,13 @@ test('an old persisted demo marker is discarded at initial load', async ({ page 
   await expect.poll(() => readSession(page)).not.toBe('DEMO');
 });
 
-test('registration opens without submitting or creating an account', async ({ page }) => {
-  await expect(login(page)).toBeVisible();
-  await page.getByRole('button', { name: /Criar Conta/i }).click();
-  await expect(page.getByPlaceholder('Seu Nome')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Criar Perfil/i })).toBeVisible();
-});
+for (const label of ['Criar Conta', 'Criar conta grátis']) {
+  test(`registration via "${label}" opens without submitting or creating an account`, async ({ page }) => {
+    await expect(login(page)).toBeVisible();
+    const trigger = page.getByRole('button', { name: label, exact: true });
+    await expect(trigger).toHaveCount(1);
+    await trigger.click();
+    await expect(page.getByPlaceholder('Seu Nome')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Criar Perfil/i })).toBeVisible();
+  });
+}

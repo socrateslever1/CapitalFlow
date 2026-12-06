@@ -1,4 +1,5 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
+import { CHAT_INTEGRATION_ENABLED } from '../../../src/constants/featureFlags';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { BankLogo } from '../../../components/wallet/BankLogo';
 import { CreditorLogo } from '../../../components/wallet/ServiceLogo';
 import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel, type WalletMonthItem } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
-import { WalletInsightsButton } from '../components/WalletInsightsButton';
+import { WalletInsightsSection } from '../components/WalletInsightsButton';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 import { getBankVisual, getCreditSummary } from '../../../components/wallet/walletPresentation';
 import { walletRepository, type WalletOverviewSnapshot } from '../services/walletRepository';
@@ -81,7 +82,10 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selecte
     getBankVisual(account.institution_key || account.bank_name || account.nickname).key,
   ));
   const credit = getCreditSummary(cards);
-  const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || []);
+  const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || [], {
+    cards: Object.fromEntries(cards.map(card => [card.id, card.nickname])),
+    accounts: Object.fromEntries(accounts.map(account => [account.id, account.nickname])),
+  });
   const invoiceCommitments = buildWalletInvoiceCommitments({
     cards, expenses: snapshot.expenses, installments: snapshot.installments,
     exactDueDates: snapshot.cardInvoiceDates || [],
@@ -302,7 +306,6 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       cardMovements={overview.cardMovements}
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
-    <WalletInsightsButton scope={{ kind: 'overview' }} month={selectedMonth}/>
 
     <WalletSpendingGuide projectedBalance={currentBalance.projectedBalance} creditPercent={credit.percentage}
       cardCount={cards.length} pendingCount={upcoming.length}
@@ -465,6 +468,8 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       </div>}
     </article>
 
+    <WalletInsightsSection scope={{ kind: 'overview' }} month={selectedMonth}/>
+
     {quickModal?.mode === 'CASH_WALLET' && (
       <CreateAccountModal
         activeUser={activeUser}
@@ -492,6 +497,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
         }}
       />
     )}
+    {CHAT_INTEGRATION_ENABLED && <button type="button" onClick={() => onNavigate('integracoes')}
+      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 text-left text-sm text-slate-200 hover:bg-slate-800/70">
+      <span className="flex items-center gap-2"><AppIcon name="ai" size={20} className="shrink-0" />Lance gastos conversando com o Claude ou o ChatGPT</span>
+      <span className="shrink-0 text-xs font-semibold text-blue-300">Conectar</span>
+    </button>}
   </section>;
 };
 

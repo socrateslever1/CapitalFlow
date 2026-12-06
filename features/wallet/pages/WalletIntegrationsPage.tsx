@@ -86,7 +86,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     <section aria-label="Links pessoais" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-bold text-white"><AppIcon name="ai" size={20} />Seus links</h3>
-        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName(''); setScopes(['read', 'write', 'money']); setCreating(true); }}
+        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Claude'); setScopes(['read', 'write', 'money']); setCreating(true); }}
           className="min-h-11 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50">Novo link</button>
       </div>
       {tokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Você ainda não criou nenhum link.</p>
@@ -111,22 +111,21 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
         })}</ul>}
     </section>
 
-    <section aria-label="Como conectar" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300">
+    <section aria-label="Como conectar" className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300">
       <h3 className="text-sm font-bold text-white">Como conectar</h3>
-      <div><strong className="text-slate-100">Claude</strong>
-        <ol className="mt-1 list-decimal space-y-0.5 pl-4"><li>Crie um link acima e copie o endereço completo.</li>
-          <li>No Claude, abra Configurações, Conectores, e adicione um conector personalizado.</li>
-          <li>Cole o endereço, dê um nome (CapitalFlow) e conecte.</li></ol></div>
-      <div><strong className="text-slate-100">ChatGPT com conector</strong>
-        <ol className="mt-1 list-decimal space-y-0.5 pl-4"><li>Em Configurações, ative os recursos de desenvolvedor e crie um novo conector personalizado.</li>
-          <li>Cole o mesmo endereço e escolha a opção sem autenticação: o link já é a sua chave.</li></ol></div>
-      <div><strong className="text-slate-100">ChatGPT com GPT personalizado</strong>
-        <ol className="mt-1 list-decimal space-y-0.5 pl-4"><li>Crie um GPT, vá em Ações e importe o esquema pelo endereço abaixo.</li>
-          <li>Em autenticação, escolha chave de API do tipo Bearer e cole o link pessoal (somente o código que começa com cfk_).</li></ol>
-        <div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 truncate rounded-lg bg-slate-950 px-2 py-2 text-[11px] text-slate-200">{openApiUrl()}</code>
-          <button type="button" onClick={() => void copy('openapi', openApiUrl())} className="flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-100">
-            {copied === 'openapi' ? <Check size={14} /> : <Copy size={14} />}{copied === 'openapi' ? 'Copiado' : 'Copiar'}</button></div></div>
-      <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">Trate o link como uma senha: quem o tiver consegue consultar e lançar na sua Carteira. Pagamentos e transferências nunca acontecem sem a sua aprovação nesta tela.</p>
+      <p>Crie um link, copie o endereço e cole no conector do Claude ou do ChatGPT. Só isso.</p>
+      <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">O link só enxerga a sua Carteira (contas, cartões, despesas e contas a pagar), nunca seus contratos e clientes. Pagamentos e transferências esperam a sua aprovação aqui.</p>
+      <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
+        <summary className="cursor-pointer font-semibold text-slate-100">Passo a passo e GPT personalizado</summary>
+        <div className="mt-2 space-y-2">
+          <p><strong className="text-slate-100">Claude:</strong> Configurações, Conectores, conector personalizado, colar o endereço.</p>
+          <p><strong className="text-slate-100">ChatGPT:</strong> Configurações, recursos de desenvolvedor, novo conector, colar o endereço e escolher sem autenticação.</p>
+          <p><strong className="text-slate-100">GPT personalizado:</strong> em Ações, importe o esquema abaixo e use chave do tipo Bearer com o código que começa com cfk_.</p>
+          <div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate rounded-lg bg-slate-950 px-2 py-2 text-[11px] text-slate-200">{openApiUrl()}</code>
+            <button type="button" onClick={() => void copy('openapi', openApiUrl())} className="flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-100">
+              {copied === 'openapi' ? <Check size={14} /> : <Copy size={14} />}{copied === 'openapi' ? 'Copiado' : 'Copiar'}</button></div>
+        </div>
+      </details>
     </section>
 
     {audit.length > 0 && <section aria-label="Atividade recente" className="space-y-1.5 rounded-2xl border border-slate-800 bg-slate-900 p-4">

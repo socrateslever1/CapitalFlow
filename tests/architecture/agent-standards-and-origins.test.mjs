@@ -46,11 +46,16 @@ test('NewAporteModal exibe erro fixo no rodapé, fecha imediatamente após RPC e
   assert.doesNotMatch(modal, /await onSuccess\?\.\(\)/);
 });
 
-test('contractsService.addAporte usa 1 única chamada de 9 parâmetros quando não há opções estendidas', () => {
+test('contractsService.addAporte exige a assinatura atual em uma única chamada, inclusive para aporte simples', () => {
   const service = readFileSync('services/contracts.service.ts', 'utf8');
   const advance = service.slice(service.indexOf('async addAporte'), service.indexOf('async markAsBilled'));
-  assert.match(advance, /normalizedDate !== businessDateInManaus\(\)/);
-  assert.match(advance, /usesExtendedOptions\s*\?\s*await supabase\.rpc\('process_wallet_capital_advance_v1',\s*routedParams\)\s*:\s*await supabase\.rpc\('process_wallet_capital_advance_v1',\s*baseParams\)/);
+  assert.equal((advance.match(/supabase\.rpc\(/g) || []).length, 1);
+  assert.match(advance, /await supabase\.rpc\('process_wallet_capital_advance_v1',\s*routedParams\)/);
+  assert.doesNotMatch(advance, /supabase\.rpc\('process_wallet_capital_advance_v1',\s*baseParams\)/);
+  assert.match(advance, /p_operation_date: normalizedDate/);
+  assert.match(advance, /p_card_installments: normalizedInstallments/);
+  assert.match(advance, /p_pass_card_fee_to_client: normalizedPassFee/);
+  assert.match(advance, /data\?\.success !== true/);
 });
 
 test('hook pre-commit existe e executa test:architecture', () => {

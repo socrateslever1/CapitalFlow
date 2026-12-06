@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
+import { classifyCardSwipe } from '../../features/wallet/domain/cardSwipe';
 import { cardLimitUsagePercent } from '../../components/wallet/BankStack';
 
 test('medidor de limite usa o disponível exibido e fica entre 0 e 100', () => {
@@ -50,7 +51,7 @@ test('cartão mostra limite (do banco ou estimado) e o medidor "Gasto" no celula
 
 test('arrastar o cartão para baixo abre a seleção vertical de cartões, sem texto explicativo', () => {
   const stack = fs.readFileSync('components/wallet/BankStack.tsx', 'utf8');
-  assert.match(stack, /axis === 'y' && gesture\.deltaY > 60 && displayCards\.length > 1\) setPickerOpen\(true\)/);
+  assert.match(stack, /result === 'picker' && displayCards\.length > 1\) setPickerOpen\(true\)/);
   assert.match(stack, /createPortal\(/);
   assert.match(stack, /role="listbox" aria-label="Cartões"/);
   // Cartões reais empilhados na vertical (cada um mostra só a faixa de cima), não uma lista de linhas.
@@ -88,4 +89,27 @@ test('deslizar passa por todos os cartões: a ordem não gira a cada troca', () 
     visited.push(selected);
   }
   assert.deepEqual(visited, ['B', 'C', 'D', 'E', 'A']);
+});
+
+test('a single short swipe advances or returns regardless of intermediate pointermove events', () => {
+  assert.equal(classifyCardSwipe(-28, 3), 'next');
+  assert.equal(classifyCardSwipe(32, -5), 'previous');
+  assert.equal(classifyCardSwipe(-90, 30), 'next');
+  assert.equal(classifyCardSwipe(5, 70), 'picker');
+  assert.equal(classifyCardSwipe(3, 2), 'tap');
+  assert.equal(classifyCardSwipe(12, 4), 'cancel');
+  assert.equal(classifyCardSwipe(40, 40), 'cancel');
+  assert.equal(classifyCardSwipe(0, -80), 'cancel');
+  assert.equal(classifyCardSwipe(NaN, 1), 'cancel');
+});
+test('mobile stack handles gestures on a stable ancestor, including copy buttons and release position', () => {
+  const stack = fs.readFileSync('components/wallet/BankStack.tsx', 'utf8');
+  assert.match(stack, /onPointerDownCapture=/);
+  assert.match(stack, /onPointerMoveCapture=/);
+  assert.match(stack, /onPointerUpCapture=/);
+  assert.match(stack, /classifyCardSwipe\(event.clientX - gesture.x, event.clientY - gesture.y\)/);
+  assert.match(stack, /onClickCapture=/);
+  assert.match(stack, /onLostPointerCapture=/);
+  assert.doesNotMatch(stack, /onPointerDown=\{event => event.stopPropagation\(\)\}/);
+  assert.match(stack, /disabled:pointer-events-none/);
 });

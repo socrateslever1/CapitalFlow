@@ -176,6 +176,8 @@ export type PersonalWalletPayable = {
 
 export type PersonalWalletPayablePayment = {
   id: string;
+  request_id?: string;
+  reversed_at?: string | null;
   payable_id: string;
   account_id: string | null;
   card_id?: string | null;
@@ -186,6 +188,7 @@ export type PersonalWalletPayablePayment = {
 
 export type PersonalWalletPayablePaymentSource = {
   id: string;
+  account_operation_id?: string | null;
   payment_id: string;
   source_kind: 'ACCOUNT' | 'CARD';
   account_id: string | null;
@@ -484,7 +487,7 @@ const personalWalletServiceImpl = {
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_invoice_facts').select('card_id,due_month,due_date,closing_date,available_limit,updated_at')
           .order('due_month', { ascending: false }).order('card_id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations')
-          .select('id,operation_type,from_account_id,amount,category,operation_date,voided_at,voids_operation_id')
+          .select('id,operation_type,from_account_id,amount,category,description,operation_date,voided_at,voids_operation_id')
           .eq('operation_type', 'EXPENSE').gte('operation_date', spendingSince)
           .order('operation_date', { ascending: false }).order('id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_cycle_settings')
@@ -547,9 +550,9 @@ const personalWalletServiceImpl = {
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations').select('*').order('operation_date', { ascending: false }).order('id', { ascending: false }).range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_statement_rows').select('*').order('entry_date', { ascending: false }).order('id', { ascending: false }).range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_payables').select('*').order('due_date', { ascending: true, nullsFirst: false }).order('id').range(from, to)),
-      loadAllWalletRows((from, to) => supabase.from('personal_wallet_payable_payments').select('id,payable_id,account_id,card_id,amount,proof_path,paid_at').order('paid_at', { ascending: false }).order('id').range(from, to)),
+      loadAllWalletRows((from, to) => supabase.from('personal_wallet_payable_payments').select('id,payable_id,account_id,card_id,amount,proof_path,paid_at,request_id,reversed_at').order('paid_at', { ascending: false }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_payable_payment_sources')
-        .select('id,payment_id,source_kind,account_id,card_id,expense_id,principal_amount,interest_rate,interest_amount')
+        .select('id,payment_id,source_kind,account_id,card_id,expense_id,principal_amount,interest_rate,interest_amount,account_operation_id')
         .order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_recurring_incomes').select('*').order('receipt_day', { ascending: true }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_recurring_receipts').select('id,income_id,reference_month,operation_id').order('reference_month', { ascending: false }).order('id').range(from, to)),
@@ -758,6 +761,22 @@ const personalWalletServiceImpl = {
     if (error) throw new Error(error.message);
     if (!data) throw new Error('O banco não confirmou o estorno.');
     return String(data);
+  },
+
+  async reverseStatementOperation(operationId: string): Promise<string> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operationId)) throw new Error('Movimentação inválida.');
+    const { data, error } = await supabase.rpc('personal_wallet_reverse_statement_operation', { p_operation_id: operationId });
+    if (error) throw new Error(error.message);
+    if (typeof data !== 'string' || !data) throw new Error('O banco não confirmou o estorno.');
+    return data;
+  },
+
+  async reversePayablePayment(paymentId: string): Promise<string> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId)) throw new Error('Pagamento inválido.');
+    const { data, error } = await supabase.rpc('personal_wallet_reverse_payable_payment', { p_payment_id: paymentId });
+    if (error) throw new Error(error.message);
+    if (data !== paymentId) throw new Error('O banco não confirmou o estorno do pagamento.');
+    return data;
   },
 
   async recordExternalTransfer(input: {

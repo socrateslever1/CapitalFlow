@@ -1,6 +1,5 @@
-import React, { lazy, Suspense, useState } from 'react';
-import { ChartNoAxesCombined, ChevronRight } from 'lucide-react';
-import { Modal } from '../../../components/ui/Modal';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ChartNoAxesCombined } from 'lucide-react';
 
 export type WalletInsightScope = { kind: 'overview' | 'accounts' | 'cards' } | { kind: 'account'; accountId: string } | { kind: 'card'; cardId: string };
 export const insightTitle = (kind: WalletInsightScope['kind']) => ({
@@ -9,22 +8,25 @@ export const insightTitle = (kind: WalletInsightScope['kind']) => ({
 })[kind];
 const Insights = lazy(() => import('./WalletInsightsPanel').then(m => ({ default: m.WalletInsightsPanel })));
 
-export function WalletInsightsButton({ scope, month, compact = false }: {
-  scope: WalletInsightScope; month?: string | null; compact?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
+/** Relatório no fluxo normal da página; carrega ao aproximar-se do final, sem clique ou modal. */
+export function WalletInsightsSection({ scope, month }: { scope: WalletInsightScope; month?: string | null }) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: '500px 0px' });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+  const identity = scope.kind === 'card' ? scope.cardId : scope.kind === 'account' ? scope.accountId : scope.kind;
   const title = insightTitle(scope.kind);
-  return <>
-    <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
-      className={`cf-motion-press flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl border border-teal-400/25 bg-slate-900 px-3 py-2 text-left text-teal-200 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-teal-300 ${compact ? 'w-full sm:w-auto' : 'w-full'}`}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-400/10 text-teal-300"><ChartNoAxesCombined size={21} strokeWidth={2} aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-100">{title}</span>{!compact && <span className="block text-xs text-slate-400">Histórico, categorias e comparação</span>}</span>
-      <ChevronRight size={17} className="shrink-0 text-teal-300" aria-hidden="true"/>
-    </button>
-    {open && <Modal title={title} icon={<ChartNoAxesCombined size={20}/>} size="xl" variant="wallet" onClose={() => setOpen(false)} cancelLabel="Fechar resumo">
-      <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-300">Preparando seu resumo…</p>}>
-        <Insights scope={scope} initialMonth={month} />
-      </Suspense>
-    </Modal>}
-  </>;
+  return <section ref={sectionRef} aria-label={title} className="min-w-0 space-y-3 border-t border-slate-800 pt-4 sm:pt-5">
+    <h2 className="flex items-center gap-2 text-base font-bold text-slate-100"><ChartNoAxesCombined size={19} className="text-teal-300" aria-hidden="true"/>{title}</h2>
+    {visible ? <Suspense fallback={<p role="status" className="py-4 text-sm text-slate-400">Preparando seu resumo…</p>}>
+      <Insights key={identity + ':' + String(month || '').slice(0,7)} scope={scope} initialMonth={month}/>
+    </Suspense> : <div aria-hidden="true" className="h-24 rounded-xl bg-slate-900/40"/>}
+  </section>;
 }

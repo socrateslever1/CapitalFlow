@@ -8,6 +8,7 @@ import { WalletPageFrame } from '../components/WalletPageFrame';
 import { deriveOverview } from './WalletOverviewPage';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import { CategoryGaugeIcon } from '../../../components/wallet/CategoryGaugeIcon';
+import { CategoryEntriesTrail, TrailChevron } from '../../../components/wallet/CategoryEntriesTrail';
 import { CategoryDonut } from '../../../components/wallet/CategoryDonut';
 import { getWalletCategoryVisual } from '../domain/walletCategoryVisual';
 
@@ -59,6 +60,7 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
     return () => { active = false; window.removeEventListener('capitalflow:wallet-updated', onUpdated); };
   }, [refresh]);
 
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   const report = useMemo(() => snapshot ? deriveOverview(snapshot, today) : null, [snapshot, today]);
   const monthLabel = useMemo(() => {
     const [year, month] = today.split('-').map(Number);
@@ -136,7 +138,12 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
             center={<><span className="text-[10px] uppercase tracking-wide text-slate-400">Total</span><strong className="text-sm font-bold tabular-nums text-white"><PrivateMoney value={formatMoney(report.spending.total)} /></strong></>} />
         </div>}
         {report.spending.categories.length ? <ul className="mt-4 space-y-3">
-          {report.spending.categories.map(category => <li key={category.name} className="flex items-center gap-3">
+          {report.spending.categories.map(category => {
+            const open = openCategory === category.name;
+            return <li key={category.name} className="min-w-0">
+            <button type="button" aria-expanded={open} onClick={() => setOpenCategory(open ? null : category.name)}
+              aria-label={`${category.name}: ver as ${category.count} compras`}
+              className="flex w-full min-w-0 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
             <CategoryGaugeIcon category={category.name} percentage={category.percentage} size={40} />
             <div className="min-w-0 flex-1">
             <div className="mb-1 flex justify-between gap-3 text-xs">
@@ -149,7 +156,11 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
               <div className="h-full rounded-full" style={{ width: Math.min(100, category.percentage) + '%', backgroundColor: getWalletCategoryVisual(category.name).color }} />
             </div>
             </div>
-          </li>)}
+            <TrailChevron open={open} />
+            </button>
+            {open && <CategoryEntriesTrail category={category.name} entries={category.entries} />}
+          </li>;
+          })}
         </ul> : <p className="mt-4 text-sm text-slate-400">Nenhuma despesa registrada neste mês.</p>}
         <p className="mt-3 text-[11px] text-slate-400">
           As despesas refletem o valor original das compras, inclusive parceladas.

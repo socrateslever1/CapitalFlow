@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
+import { PersonGlyph } from '../../../components/ui/PersonGlyph';
 import { Search, Users, ChevronRight, CheckSquare, Square, Trash2, X, ChevronDown } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { groupContractsByDebtorName } from '../../../utils/chatGroupHelpers';
@@ -97,7 +98,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             ) : (
                 <div className="relative shrink-0">
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-black border ${isActive ? 'bg-blue-600 text-white border-blue-500' : 'bg-slate-800 text-slate-400 border-slate-700'}`}>
-                        {item.clientName?.charAt(0) || '?'}
+                        <PersonGlyph size={20} />
                     </div>
                     {item.unreadCount > 0 && (
                         <div className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 rounded-full flex items-center justify-center text-[9px] font-black text-white border-2 border-slate-950 animate-bounce">
@@ -238,7 +239,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                             >
                                 <div className="flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs font-black text-slate-400 border border-slate-700">
-                                        {item.clientName?.charAt(0) || '?'}
+                                        <PersonGlyph size={16} />
                                     </div>
                                     <div className="text-left">
                                         <span className="text-xs font-black uppercase text-slate-300 block">

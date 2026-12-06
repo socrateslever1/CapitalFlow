@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PersonGlyph } from '../ui/PersonGlyph';
 import { BankLogo } from '../wallet/BankLogo';
 import { AppIcon, type AppIconName } from '../icons/AppIcons';
 
@@ -38,9 +39,6 @@ export const toneClasses: Record<NotificationTone, { stripe: string; ring: strin
   slate: { stripe: 'bg-slate-500', ring: 'ring-slate-500/40', text: 'text-slate-300', bg: 'bg-slate-500/15', dot: 'bg-slate-400' },
 };
 
-const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-  .map(part => part[0]?.toUpperCase() || '').join('') || '?';
-
 const inferBankFromNotification = (notif: NotificationLike): string => {
   const meta = notif.metadata || {};
   const explicit = String(meta.bank || meta.institution || meta.card_name || meta.cardName || '').trim();
@@ -70,7 +68,7 @@ export const NotificationAvatar: React.FC<{ notif: NotificationLike }> = ({ noti
   }
   if (meta.client_name) {
     return <span aria-hidden="true" className={`${frame} flex items-center justify-center text-[13px] font-black ${tone.bg} ${tone.text}`}>
-      {initials(String(meta.client_name))}
+      <PersonGlyph size={22} />
     </span>;
   }
   if (notif.item_type === 'fatura') {

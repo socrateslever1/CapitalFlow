@@ -27,3 +27,17 @@ test('Receitas não exibe fluxo de conciliação histórica e preserva recebimen
   assert.match(incomePage, /RecurringIncomePanel/);
   assert.match(incomePage, /isExternalIncome/);
 });
+
+test('explicitly routed receipts bypass legacy source account credits before any wallet mutation', () => {
+  const sql = readFileSync('supabase/migrations/20261204113059_prevent_routed_receipt_legacy_wallet_credit.sql', 'utf8');
+  const guard = sql.indexOf("if new.type = 'PAYMENT_RECEIVED' and exists (");
+  const firstMutation = sql.indexOf('update public.personal_wallet_accounts');
+  assert.ok(guard >= 0 && firstMutation > guard);
+  const condition = sql.slice(guard, sql.indexOf('-- Serializa', guard));
+  assert.match(condition, /d\.owner_user_id = v_owner_user_id and d\.loan_id = new\.loan_id/);
+  assert.match(condition, /d\.account_id is not null and d\.reversed_at is null/);
+  assert.match(condition, /new\.idempotency_key = d\.idempotency_key::text/);
+  assert.match(condition, /new\.idempotency_key = d\.idempotency_key::text \|\| '_lucro'/);
+  assert.match(condition, /return new;/);
+  assert.match(sql, /elsif new\.type = 'PAYMENT_RECEIVED' then/);
+});

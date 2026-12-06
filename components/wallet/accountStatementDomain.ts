@@ -34,6 +34,41 @@ type StatementRowLike = {
   description: string; amount: number; category: string;
 };
 
+type PayablePaymentLink = { id: string; request_id?: string; payable_id: string; account_id: string | null; reversed_at?: string | null };
+type PayableSourceLink = { payment_id: string; account_operation_id?: string | null; account_id: string | null; source_kind: string };
+export type StatementOrigin = { kind: 'PAYABLE' | 'INVOICE' | 'CONTRACT'; path: string; label: string };
+
+/** Navigate only by persisted identifiers. Ambiguous legacy rows must remain read-only. */
+export function resolveStatementOrigin(
+  entryId: string,
+  operation: Pick<OperationLike, 'request_id' | 'operation_type' | 'from_account_id' | 'contract_id'> | undefined,
+  payables: readonly PayablePaymentLink[],
+  invoices: readonly InvoicePaymentLike[],
+  accountId: string,
+  paymentSources: readonly PayableSourceLink[] = [],
+): StatementOrigin | null {
+  if (operation?.contract_id) return {
+    kind: 'CONTRACT', path: '/contrato/' + encodeURIComponent(operation.contract_id), label: 'Ver contrato individual',
+  };
+  const request = operation?.operation_type === 'PAYMENT' && operation.from_account_id === accountId
+    ? operation.request_id : undefined;
+  const sourcePaymentIds = new Set(request ? paymentSources.filter(source =>
+    source.source_kind === 'ACCOUNT' && source.account_operation_id === entryId && source.account_id === accountId
+  ).map(source => source.payment_id) : []);
+  const debt = request ? payables.filter(p => !p.reversed_at &&
+    ((p.request_id === request && p.account_id === accountId) || sourcePaymentIds.has(p.id))) : [];
+  const invoice = invoices.filter(p => p.account_id === accountId && p.source === 'ACCOUNT' &&
+    (request ? p.request_id === request : !operation && entryId === 'card-payment-' + p.id));
+  if (debt.length + invoice.length !== 1) return null;
+  if (debt.length === 1) return {
+    kind: 'PAYABLE', path: '/carteira/dividas?divida=' + encodeURIComponent(debt[0].payable_id), label: 'Ver dívida individual',
+  };
+  const payment = invoice[0];
+  if (!payment.card_id || !payment.due_month || !/^\d{4}-(0[1-9]|1[0-2])/.test(payment.due_month)) return null;
+  return { kind: 'INVOICE', path: '/carteira/cartoes?card=' + encodeURIComponent(payment.card_id) +
+    '&mes=' + encodeURIComponent(payment.due_month.slice(0, 7)), label: 'Ver fatura e opções de estorno' };
+}
+
 /** Repara descrições legadas em UTF-8 duplamente decodificado sem alterar nomes. */
 export function normalizeWalletStatementDescription(description: string): string {
   return description
@@ -84,7 +119,7 @@ export function buildAccountStatementEntries(input: {
           operation.external_identifier ? `ID ${operation.external_identifier}` : null,
         ].filter(Boolean).join(' · ') || operation.category;
       } else if (operation.operation_type === 'PAYMENT') {
-        tag = 'Pagamento de fatura';
+        tag = operation.category === 'Contas a pagar' ? 'Pagamento de dívida' : 'Pagamento de fatura';
       } else if (operation.operation_type === 'RECEIPT' && operation.charge_id) {
         tag = 'Cobrança recebida';
       } else if (operation.operation_type === 'RECEIPT' && operation.contract_id) {

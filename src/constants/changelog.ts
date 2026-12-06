@@ -41,6 +41,12 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     items: [{ kind: 'MELHORIA', text: 'Importar fica junto das outras ações. Imagens da conta podem ser analisadas com autorização e conferência de receitas e despesas.' }],
   },
   {
+    version: '3.7.8', codeOnly: true, date: '06/12/2026',
+    title: 'Proteção adicional na conexão com assistentes',
+    summary: 'Solicitações inválidas são rejeitadas antes de alcançar a Carteira.',
+    items: [{ kind: 'CORRECAO', text: 'A conexão com assistentes valida solicitações e limita o volume de mensagens sem alterar as permissões de cada link.' }],
+  },
+  {
     version: '3.7.8', codeOnly: true, date: '05/12/2026',
     title: 'Gerencie as movimentações pelo extrato',
     summary: 'Consulte a origem, edite lançamentos manuais e estorne transferências ou pagamentos de dívidas com segurança.',

@@ -53,7 +53,7 @@ const tagClass = (tag: string, amount = 0) => {
   if (tag === 'PIX/TED enviado') return 'border-amber-700/50 bg-amber-950/30 text-amber-200';
   if (tag === 'Pagamento de fatura' || tag === 'Pagamento de dívida') return 'border-violet-700/50 bg-violet-950/30 text-violet-200';
   if (tag === 'Transferência interna') return 'border-cyan-700/50 bg-cyan-950/30 text-cyan-200';
-  if (tag === 'Importado de PDF') return 'border-slate-700 bg-slate-800/80 text-slate-300';
+  if (tag === 'Importado de extrato' || tag === 'Importado de PDF') return 'border-slate-700 bg-slate-800/80 text-slate-300';
   if (tag === 'Movimentação') return 'border-slate-700/80 bg-slate-800/60 text-slate-300';
   return amount < 0
     ? 'border-rose-700/40 bg-rose-950/25 text-rose-200'

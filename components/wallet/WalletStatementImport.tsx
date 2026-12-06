@@ -215,7 +215,7 @@ export const WalletStatementImport: React.FC<Props> = ({
         setError(
           source.name.toLowerCase().endsWith('.pdf')
             ? 'A leitura local não encontrou compras neste PDF. Use o PDF original com texto exportado pelo banco ou o arquivo OFX.'
-            : 'Nenhuma transação válida encontrada. Confira se o arquivo exportado contém lançamentos.'
+            : 'Nenhuma transação válida encontrada. Confira se o documento mostra data, valor e direção da movimentação.'
         );
       }
     } catch (reason: any) {
@@ -431,7 +431,7 @@ export const WalletStatementImport: React.FC<Props> = ({
                   {source?.name || 'Clique ou arraste a fatura ou extrato aqui'}
                 </span>
                 <p className="text-xs text-slate-400">
-                  PDF com texto, OFX, QFX, CSV, XLSX e XLS até 10 MB. {kind === 'ACCOUNT' && 'PNG, JPEG e WebP até 5 MB.'}
+                  PDF com texto, OFX, QFX, CSV e XLSX até 10 MB. {kind === 'ACCOUNT' && 'PNG, JPEG e WebP até 5 MB.'}
                 </p>
               </div>
 
@@ -445,7 +445,7 @@ export const WalletStatementImport: React.FC<Props> = ({
 
               <input
                 type="file"
-                accept={'.ofx,.qfx,.pdf,.csv,.xlsx,.xls,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' + (kind === 'ACCOUNT' ? ',.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp' : '')}
+                accept={'.ofx,.qfx,.pdf,.csv,.xlsx,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' + (kind === 'ACCOUNT' ? ',.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp' : '')}
                 className="sr-only"
                 disabled={busy}
                 onChange={(e) => {
@@ -521,6 +521,7 @@ export const WalletStatementImport: React.FC<Props> = ({
                   <span className="text-slate-400">
                     · {result.rows.length} lançamento(s) encontrados
                   </span>
+                  {result.skipped > 0 && <span role="status" className="text-amber-300">{result.skipped} linha(s) não identificadas com segurança. Confira o documento original.</span>}
                 </div>
 
                 <div className="flex items-center gap-3">

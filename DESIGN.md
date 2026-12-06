@@ -276,3 +276,8 @@ O símbolo oficial está em `public/brand/capitalflow-mark-dark.svg`. `LoadingSc
 ## Movimento funcional — atualização proposta de 27/11/2026
 
 Preservar os SVGs multicoloridos de `AppIcons.tsx`, os efeitos próprios e a paleta do módulo. A organização permanece compacta e legível. Para controles compartilhados, `--cf-motion-press` (100 ms), `--cf-motion-state` (180 ms), `--cf-motion-enter` (260 ms) e `--cf-motion-exit` (200 ms) delimitam resposta, mudança de estado e overlays. As classes `cf-motion-press`, `cf-motion-dialog` e `cf-motion-dialog-panel` são opt-in; não aplicar a toda a página ou animar valores financeiros. Respeitar `prefers-reduced-motion`, preservar foco/rolagem e não adicionar dependências para efeitos CSS. A proposta não certifica renderização integrada ou desempenho em dispositivo físico.
+
+
+## Smart Reveal — explicações contextuais
+
+Use `components/ui/SmartReveal.tsx` para explicações opcionais de seção. Começa fechado, título inteiro acionável por toque/teclado, pequeno brilho, expansão vertical e revelação gradual. Respeita prefers-reduced-motion. Nunca ocultar saldos, avisos críticos, consentimento, rótulos essenciais ou decisões. Não substituir acordeões funcionais que controlam conteúdo de trabalho.

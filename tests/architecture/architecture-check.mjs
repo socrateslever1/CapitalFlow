@@ -307,7 +307,7 @@ const accountDetailsPage = read('components', 'wallet', 'AccountDetailsPage.tsx'
 const walletActivity = read('components', 'wallet', 'AccountActivityPanel.tsx');
 const walletStatementImporter = read('components', 'wallet', 'WalletStatementImport.tsx');
 const walletAccountMigration = read('supabase', 'migrations', '20261025073621_personal_wallet_account_ledger_and_statements.sql');
-for (const required of ["INCOME", "RECEIPT", "EXPENSE", "PAYMENT", "TRANSFER", "Extrato da conta", "Importar PDF"]) {
+for (const required of ["INCOME", "RECEIPT", "EXPENSE", "PAYMENT", "TRANSFER", "Extrato da conta", "Importar"]) {
   if (!walletActivity.includes(required)) failures.push(`Minha Carteira -> operacao ou extrato ausente: ${required}`);
 }
 for (const required of ["parseStatementPdf", "'Confirmar'", "recordStatementRow"]) {
@@ -792,3 +792,4 @@ console.log('✓ MCP V1 expõe somente Tools READ_ONLY com contexto autenticado 
 console.log('✓ navegação desmonta a página anterior imediatamente');
 console.log('✓ cabeçalhos principais usam o padrão compartilhado');
 console.log('✓ chat preserva a navegação inferior no celular');
+

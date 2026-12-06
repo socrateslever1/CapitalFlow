@@ -209,3 +209,22 @@ test('Card Clipboard Utility - formata e permite copiar dados do cartão para us
     // Cleanup
   }
 });
+
+test('account image rows fail closed on unknown direction, conflicting signs and fractional cents', () => {
+  const item = { date: '2026-10-21', description: 'Movimentação fictícia' };
+  const result = normalizeAiStatementRows([
+    { ...item, amount: 100, direction: 'INCOME' },
+    { ...item, amount: -25.12, direction: 'EXPENSE' },
+    { ...item, amount: 10, direction: 'UNKNOWN' },
+    { ...item, amount: -12, direction: 'INCOME' },
+    { ...item, amount: 5.123, direction: 'INCOME' },
+    { ...item, amount: '20', direction: 'INCOME' },
+  ], 'hash', true);
+  assert.equal(result.skipped, 4);
+  assert.deepEqual(result.rows.map(row => [row.amount, row.selected, row.confidence]), [[100, false, 'REVIEW'], [-25.12, false, 'REVIEW']]);
+});
+test('image dispatch blocks without explicit account consent and keeps card restrictions', async () => {
+  const file = new File(['synthetic'], 'synthetic.png', { type: 'image/png' });
+  await assert.rejects(parseSmartFinancialDocument(file, 'ACCOUNT'), /Autorize/);
+  await assert.rejects(parseSmartFinancialDocument(file, 'CARD', { cloudConsent: true }), /desativada/);
+});

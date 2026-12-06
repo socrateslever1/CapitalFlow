@@ -1,5 +1,9 @@
 # Changelog
 
+## 06/12/2026 — Movimentar conta e explicações fluidas
+
+- Movimentar conta aparece antes dos gastos por categoria; Importar é a sexta ação. Smart Reveal compartilhado recolhe somente explicações opcionais e revela com animação, teclado e movimento reduzido. Importação da conta aceita formatos locais existentes e imagens PNG/JPEG/WebP com autorização específica, validação de direção e seleção manual. Extrato mantém conferência sem alteração automática de saldo. Faturas não passam a usar IA. Testes adicionados; CI, revisão e publicação pendentes.
+
 ## 05/12/2026 — Extrato e estornos da Carteira
 
 - Novidade: detalhes de cada movimentação, edição manual e estorno com confirmação, acesso ao contrato, fatura ou dívida original pelo identificador persistido. Pagamentos de dívidas não aparecem como pagamentos de faturas.

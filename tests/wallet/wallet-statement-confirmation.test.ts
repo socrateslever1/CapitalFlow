@@ -62,6 +62,7 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
     review: async () => [] as any[],
     refreshed: async () => {},
     consent: true,
+    parseResult: parsed as any,
   };
   const service = {
     async saveCardInvoiceFacts(...args: any[]) { calls.confirmations.push(args); return io.confirm(); },
@@ -92,7 +93,7 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
     if (specifier === 'react') return { ...React, useState, useRef, useEffect };
     if (specifier.endsWith('/personalWallet.service')) return { personalWalletService: service };
     if (specifier.endsWith('/statementSmartReader')) return {
-      parseSmartFinancialDocument: async (...args: any[]) => { calls.parses.push(args); return parsed; },
+      parseSmartFinancialDocument: async (...args: any[]) => { calls.parses.push(args); return io.parseResult; },
     };
     if (specifier === './CardInvoiceSummaryPreview') return { CardInvoiceSummaryPreview: SummaryPreview };
     return require(specifier);
@@ -269,3 +270,30 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
     assert.throws(() => app.button('Ler imagem com IA'), /Expected reader control is present/);
   });
 }
+
+test('WalletStatementImport: account image requires consent, review and explicit confirmation', async () => {
+  const app = readerHarness('WalletStatementImport');
+  app.props.kind = 'ACCOUNT'; app.props.targetId = 'account-a'; app.props.targetName = 'Conta A';
+  app.io.parseResult = { ...parsed, sourceType: 'IMAGE_AI', invoiceSummary: undefined, rows: [
+    { ...parsed.rows[0], rowKey: 'income', amount: 100, confidence: 'REVIEW', selected: false },
+    { ...parsed.rows[0], rowKey: 'expense', amount: -25, confidence: 'REVIEW', selected: false },
+  ] };
+  app.render(); app.render();
+  await app.load('image/png', 'synthetic.png');
+  assert.equal(app.calls.parses.length, 0);
+  const consent = app.find(node => node.props?.['aria-label'] === 'Autorizar análise externa da imagem');
+  assert.equal(consent.props.checked, false);
+  consent.props.onChange({ target: { checked: true } }); app.render();
+  app.button('Dissecar').props.onClick(); await app.flush();
+  assert.equal(app.calls.parses.length, 1);
+  assert.equal(app.calls.parses[0][2].cloudConsent, true);
+  assert.equal(app.button('Confirmar').props.disabled, true);
+  assert.equal(app.calls.rows.length, 0);
+  for (const i of [1, 2]) {
+    app.find(node => node.props?.['aria-label'] === `Incluir linha ${i}`).props.onChange({ target: { checked: true } });
+    app.render();
+  }
+  await app.save();
+  assert.deepEqual(app.calls.rows.map(row => row.amount), [100, -25]);
+  assert.deepEqual(app.calls.rows.map(row => row.targetId), ['account-a', 'account-a']);
+});

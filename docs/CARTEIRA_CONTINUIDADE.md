@@ -5,7 +5,7 @@
 
 ## 07/12/2026 — Consolidação segura
 
-- Reúne PR #152 e transporte MCP #149 (aprovado em 57254b5 sobre base anterior) sem substituir mudanças Smart Reveal da main. Validação de campos compartilhada (PIX e valor de transferência/fatura): borda vermelha, aria-invalid e aria-describedby; erros de rede/operação permanecem gerais. Corrigido registro obrigatório do checkout nos dois changelogs. Os PRs de revisão de passivos e aprovações MCP no banco exigem homologação SQL isolada; não incluídos nesta publicação para não habilitar RPCs indisponíveis. Laboratório #147 permanece bloqueado por baseline. CI e revisão do conjunto pendentes; sem alteração de dados, migrations ou saldos. Publicar Edge Functions após gates e antes de frontend que dependa da desconexão. Não confundir CI anterior com aprovação do conjunto.
+- Reúne PR #152 e transporte MCP #149 (aprovado em 57254b5 sobre base anterior) sem substituir mudanças Smart Reveal da main. Validação de campos compartilhada (PIX, transferência, despesa, receita manual e pagamento de fatura): borda vermelha, aria-invalid e aria-describedby; erros de rede/operação permanecem gerais. Corrigido registro obrigatório do checkout nos dois changelogs. Os PRs de revisão de passivos e aprovações MCP no banco exigem homologação SQL isolada; não incluídos nesta publicação para não habilitar RPCs indisponíveis. Laboratório #147 permanece bloqueado por baseline. CI e revisão do conjunto pendentes; sem alteração de dados, migrations ou saldos. Publicar Edge Functions após gates e antes de frontend que dependa da desconexão. Não confundir CI anterior com aprovação do conjunto.
 
 ## 07/12/2026 — Integrações da conta
 

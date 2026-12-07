@@ -1,10 +1,11 @@
+import { FieldError, invalidFieldClass, useFieldErrorId } from '../../../components/forms/FieldError';
 import React, { useMemo, useRef, useState } from 'react';
 import { localDiagnostics } from '../../../services/localDiagnostics';
 import { ArrowDownToLine, Building2, HandCoins, Landmark, ShieldCheck } from 'lucide-react';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { personalWalletService } from '../../../services/personalWallet.service';
-import { openContractInstallments, prepareManualIncome, resolveClientReceipt } from '../domain/quickReceipt';
+import { openContractInstallments, prepareManualIncome, resolveClientReceipt, ManualIncomeValidationError } from '../domain/quickReceipt';
 import { generateUUID } from '../../../utils/generators';
 import { calculateTotalDue } from '../../../domain/finance/calculations';
 import { formatMoney } from '../../../utils/formatters';
@@ -32,12 +33,17 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [category, setCategory] = useState('Outras receitas');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldError,setFieldError]=useState<ManualIncomeValidationError|null>(null);
+  const fieldId=useFieldErrorId();
+  const message=(field:ManualIncomeValidationError['field'])=>fieldError?.field===field?fieldError.message:undefined;
+  const clear=(field:ManualIncomeValidationError['field'])=>setFieldError(prev=>prev?.field===field?null:prev);
   const requestId = useRef(generateUUID());
   const accounts = data?.accounts ?? [];
   const selectedAccount = accounts.find(account => account.id === (accountId || accounts[0]?.id));
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    setError('');setFieldError(null);
     try {
       const operation = prepareManualIncome({
         accountId: selectedAccount?.id || '',
@@ -52,6 +58,7 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       try { await refresh(); } catch { /* The operation already committed; avoid retrying it. */ }
       onClose();
     } catch (cause) {
+      if(cause instanceof ManualIncomeValidationError){setFieldError(cause);return;}
       localDiagnostics.record('interface', cause);
       setError(cause instanceof Error ? cause.message : 'Não foi possível registrar o recebimento.');
       // Preserve request ID on failure; retries must be idempotent.
@@ -79,17 +86,19 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           rightValue: formatMoney(Number(account.balance || 0), privacyHidden),
           icon: <WalletAccountLogo account={account} />,
         }))}
-        onChange={setAccountId}
+        onChange={next=>{setAccountId(next);clear('account');}}
       />
+      <FieldError id={fieldId+'-account'} message={message('account')}/>
     </div>
     <div className="grid grid-cols-2 gap-3">
       <label className={`${labelClass} min-w-0`}>Valor recebido (R$)
         <FinancialCalculatorInput required autoComplete="off" placeholder="Ex.: 250,50"
-          className={inputClass} value={amount} fieldLabel="valor recebido" onCommit={setAmount} disabled={saving}/>
+          className={inputClass} value={amount} fieldLabel="valor recebido" fieldError={message('amount')} onCommit={next=>{setAmount(next);clear('amount');}} disabled={saving}/>
       </label>
       <label className={`${labelClass} min-w-0`}>Data
-        <input required type="date" max={today()} aria-label="Data do recebimento" className={inputClass} value={date}
-          onChange={e => setDate(e.target.value)} disabled={saving}/>
+        <input required type="date" max={today()} aria-label="Data do recebimento" aria-invalid={Boolean(message('date'))} aria-describedby={message('date')?fieldId+'-date':undefined} className={invalidFieldClass(inputClass,Boolean(message('date')))} value={date}
+          onChange={e => {setDate(e.target.value);clear('date');}} disabled={saving}/>
+        <FieldError id={fieldId+'-date'} message={message('date')}/>
       </label>
     </div>
     <div className={labelClass}>
@@ -102,12 +111,14 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           value: item,
           label: item,
         }))}
-        onChange={setCategory}
+        onChange={next=>{setCategory(next);clear('category');}}
       />
+      <FieldError id={fieldId+'-category'} message={message('category')}/>
     </div>
     <label className={labelClass}>Descrição
-      <input required maxLength={240} className={inputClass} value={description}
-        onChange={e => setDescription(e.target.value)} placeholder="Ex.: Pagamento de serviço" disabled={saving}/>
+      <input required maxLength={240} aria-invalid={Boolean(message('description'))} aria-describedby={message('description')?fieldId+'-description':undefined} className={invalidFieldClass(inputClass,Boolean(message('description')))} value={description}
+        onChange={e => {setDescription(e.target.value);clear('description');}} placeholder="Ex.: Pagamento de serviço" disabled={saving}/>
+      <FieldError id={fieldId+'-description'} message={message('description')}/>
     </label>
     {selectedAccount?.capital_source_id && <p className="rounded-lg border border-blue-800/40 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
       Conta vinculada ao CapitalFlow. O espelhamento seguirá a integração financeira existente, sem lançar uma segunda entrada.

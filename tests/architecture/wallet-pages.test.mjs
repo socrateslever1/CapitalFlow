@@ -167,7 +167,9 @@ test('Compromissos exibe a seção ativa e mantém a geração de recorrentes na
   assert.match(page, /activeTab === 'dividas' && \(<\>[\s\S]*?<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
   assert.match(page, /<RecurringObligationsPanel[^>]+visible=\{activeTab === 'recorrentes'\}/);
   assert.match(page, /activeTab === 'timeline' && \(/);
-  assert.match(page, /limit: 15/);
+  assert.match(page, /slice\(0,15\)/);
+  assert.match(page, /operations: \[\]/);
+  assert.match(page, /<SmartReveal title="Sobre os vencimentos"/);
   assert.match(page, /const payable = await personalWalletService.createPayable/);
   assert.match(page, /next.set\('divida', payable.id\)/);
   assert.match(page, /searchParams.get\('acao'\) !== 'novo-compromisso'/);

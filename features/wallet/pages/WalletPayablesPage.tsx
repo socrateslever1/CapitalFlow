@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, Repeat } from 'lucide-react';
+import { ClipboardList, Repeat, ChevronRight } from 'lucide-react';
+import { SmartReveal } from '../../../components/ui/SmartReveal';
+import { CreditorLogo } from '../../../components/wallet/ServiceLogo';
 import { WalletCommitmentsNavigation } from '../components/WalletCommitmentsNavigation';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -24,7 +26,7 @@ import { businessDateInManaus } from '../../../utils/businessDate';
 import { buildWalletInvoiceCommitments, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
-import { resolveWalletPayablesTab, walletPayablesTabParams } from '../domain/walletPayablesNavigation';
+import { resolveWalletPayablesTab, walletPayablesTabParams, walletPayablesEntryParams } from '../domain/walletPayablesNavigation';
 
 const emptyPayableForm = {
   description: '', creditor_name: '', creditor_type: 'COMPANY' as 'COMPANY' | 'PERSON',
@@ -83,11 +85,16 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
   }).filter(item => item.kind === 'INVOICE' || item.kind === 'PAYABLE' || item.kind === 'PENDING_OUT') : [], [data, selectedMonth, today]);
   const monthOpen = monthDue.filter(item => item.status === 'OPEN' || item.status === 'OVERDUE').reduce((total, item) => total + item.amount, 0);
   const monthPaid = monthDue.filter(item => item.status === 'PAID').reduce((total, item) => total + item.amount, 0);
+  const [timelineFilter,setTimelineFilter]=useState<'all'|'paid'|'open'>('all');
+  const upcoming=useMemo(()=>monthDue.filter(item=>item.status==='OPEN'||item.status==='OVERDUE').sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).slice(0,3),[monthDue]);
+  const payablesById=useMemo(()=>new Map((data?.payables??[]).map(item=>[item.id,item])),[data?.payables]);
+  const dueSearch=(id:string)=>{const next=walletPayablesEntryParams(searchParams,id.startsWith('payable:')?'dividas':'vencimentos');next.set('mes',selectedMonth);if(id.startsWith('payable:')){next.delete('tipo');next.set('divida',id.slice('payable:'.length));}return '?'+next.toString();};
   const timelineEvents = useMemo(() => {
     if (!data) return [];
     return buildWalletTimeline({
       referenceDate: businessDateInManaus(),
-      operations: data.accountOperations || [],
+      // This view contains only commitments, not the account ledger. Keeping operations empty also preserves canonical invoice payment events.
+      operations: [],
       expenses: data.expenses || [],
       installments: data.installments || [],
       payables: data.payables || [],
@@ -96,9 +103,11 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       invoicePayments: data.invoicePayments || [],
       accounts: data.accounts || [],
       cards: data.cards || [],
-      limit: 15,
-    });
+      cardInvoiceDates: data.cardInvoiceFacts || [],
+      limit: Number.MAX_SAFE_INTEGER,
+    }).filter(event=>['PAYABLE','PAYABLE_PAYMENT','CARD_INVOICE','INVOICE_PAYMENT','INSTALLMENT'].includes(event.kind));
   }, [data]);
+  const shownTimeline=useMemo(()=>timelineEvents.filter(event=>timelineFilter==='all'||(timelineFilter==='paid'?event.status==='PAID':event.status!=='PAID')).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id)).slice(0,15),[timelineEvents,timelineFilter]);
   useEffect(() => {
     if (searchParams.get('acao') !== 'novo-compromisso') return;
     setCreateChooserOpen(true);
@@ -131,11 +140,29 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Falha ao cadastrar compromisso.'); }
     finally { setSaving(false); }
   };
-  return <WalletPageFrame title="Compromissos" description="Contas a pagar e despesas recorrentes."
+  return <WalletPageFrame
     loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
-    {data && <div className="space-y-5">
+    {data && <div className="space-y-3">
       <WalletCommitmentsNavigation activeTab={activeTab} searchParams={searchParams} onCreate={()=>setCreateChooserOpen(true)} />
-      {activeTab === 'inicio' && <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} className="border-blue-500/35" />}
+      {activeTab === 'inicio' && <div className="space-y-3">
+        <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} />
+        <dl aria-label="Resumo do mês" className="grid grid-cols-2 gap-2">
+          <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3"><dt className="flex items-center gap-1.5 text-xs text-slate-400"><AppIcon name="contractLate" size={17}/>Em aberto</dt><dd className="mt-1 break-words text-base font-bold tabular-nums text-rose-300"><PrivateMoney value={formatMoney(monthOpen)}/></dd></div>
+          <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3"><dt className="flex items-center gap-1.5 text-xs text-slate-400"><AppIcon name="paid" size={17}/>Pago</dt><dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300"><PrivateMoney value={formatMoney(monthPaid)}/></dd></div>
+        </dl>
+        <section aria-label="Compromissos em aberto no mês" className="space-y-2">
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold text-white">Em aberto no mês</h3><Link to={{search:dueSearch('all')}} className="flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-blue-300 focus-visible:ring-2 focus-visible:ring-blue-400">Ver todos<ChevronRight size={15}/></Link></div>
+          {upcoming.length?upcoming.map(item=>{
+            const payable=item.kind==='PAYABLE'?payablesById.get(item.id.slice('payable:'.length)):undefined;
+            const recurring=payable?recurringPayableIds.has(payable.id):false;
+            return <Link key={item.id} to={{search:dueSearch(item.id)}} className="flex min-h-16 min-w-0 items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 p-2.5 hover:border-blue-500/60 focus-visible:ring-2 focus-visible:ring-blue-400">
+              {payable?<CreditorLogo size="sm" name={payable.creditor_name} description={payable.description} type={payable.creditor_type}/>:<AppIcon name={item.kind==='INVOICE'?'wallet':'calendar'} size={30}/>}
+              <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-white sm:text-sm">{payable?.creditor_name||item.title}</span>{payable&&<span className="block truncate text-[11px] text-slate-400">{payable.description}</span>}<span className="mt-0.5 block text-[11px] text-slate-400">{item.date.split('-').reverse().join('/')}{recurring?' · Fixa':''}</span></span>
+              <span className="min-w-0 shrink-0 text-right"><strong className="block text-sm font-bold tabular-nums text-white"><PrivateMoney value={formatMoney(item.amount)}/></strong><span className={'text-[10px] font-semibold '+(item.status==='OVERDUE'?'text-rose-300':'text-amber-300')}>{walletMonthItemStatusLabel[item.status]}</span></span><ChevronRight size={14} className="shrink-0 text-slate-500" aria-hidden="true"/>
+            </Link>;
+          }):<p className="rounded-xl border border-dashed border-slate-700 p-3 text-center text-xs text-slate-400">Nenhum compromisso em aberto neste mês.</p>}
+        </section>
+      </div>}
       {activeTab === 'vencimentos' && <div className="space-y-2.5">
         <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} />
         <section aria-label={'Vencimentos de ' + walletMonthLabel(selectedMonth).toLowerCase()} className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
@@ -163,7 +190,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
               </div>
             </li>)}
           </ul> : <p className="mt-2 rounded-lg border border-dashed border-slate-700 p-3 text-center text-xs text-slate-400">Nada vence neste mês.</p>}
-          <p className="mt-2 text-[11px] text-slate-500">Faturas, contas a pagar e saídas pendentes do mês. Uma conta gerada por recorrência aparece aqui e em Dívidas como o mesmo lançamento.</p>
+          <SmartReveal title="Sobre os vencimentos" level={4} className="text-xs font-semibold text-slate-400">Faturas, contas a pagar e saídas pendentes do mês. Uma conta gerada por recorrência aparece aqui e em Dívidas como o mesmo lançamento.</SmartReveal>
         </section>
       </div>}
       {activeTab === 'dividas' && (<>
@@ -171,7 +198,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           <Link to={{search:debtScopeSearch(true)}} aria-current={avulsaOnly?'page':undefined} className="min-h-11 rounded-xl border border-slate-700 px-3 py-3 text-xs font-semibold text-slate-300 aria-[current=page]:border-blue-400 aria-[current=page]:bg-blue-950">Avulsas</Link>
           <Link to={{search:debtScopeSearch(false)}} aria-current={!avulsaOnly?'page':undefined} className="min-h-11 rounded-xl border border-slate-700 px-3 py-3 text-xs font-semibold text-slate-300 aria-[current=page]:border-blue-400 aria-[current=page]:bg-blue-950">Todas a pagar</Link>
         </div>
-        <p className="text-xs text-slate-400">{avulsaOnly?'Compromissos sem recorrência. Em Todas a pagar, consulte também os vencimentos gerados pelas dívidas fixas.':'Contas avulsas e vencimentos já gerados pelas dívidas fixas. Cada lançamento é pago apenas uma vez.'}</p>
+        <SmartReveal title="Sobre as dívidas" level={3} className="text-xs font-semibold text-slate-400">{avulsaOnly?'Compromissos sem recorrência. Em Todas a pagar, consulte também os vencimentos gerados pelas dívidas fixas.':'Contas avulsas e vencimentos já gerados pelas dívidas fixas. Cada lançamento é pago apenas uma vez.'}</SmartReveal>
         <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={visiblePayables} accounts={data.accounts} cards={data.cards}
           recurringObligationsByPayable={recurringObligationsByPayable}
           recurringTabSearch={'?' + walletPayablesTabParams(searchParams, 'recorrentes').toString()}
@@ -213,21 +240,24 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AppIcon name="calendar" size={20} />
-              <h3 className="text-sm font-semibold text-white">Linha do Tempo de Compromissos e Eventos</h3>
+              <h3 className="text-sm font-semibold text-white">Histórico de compromissos</h3>
             </div>
-            <span className="text-xs text-slate-400">{timelineEvents.length} eventos cronológicos</span>
+            <span className="shrink-0 text-xs text-slate-400">{shownTimeline.length} eventos</span>
           </div>
-          {timelineEvents.length === 0 && <p className="text-xs text-slate-400">Nenhum evento para mostrar.</p>}
+          <div role="group" aria-label="Filtrar histórico" className="mb-2 flex flex-wrap gap-1">
+            {([['all','Todos'],['paid','Pagos'],['open','Em aberto']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={timelineFilter===value} onClick={()=>setTimelineFilter(value)} className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-300 aria-pressed:bg-blue-950 aria-pressed:border-blue-400">{label}</button>)}
+          </div>
+          {shownTimeline.length === 0 && <p className="text-xs text-slate-400">Nenhum evento para mostrar.</p>}
           <div className="divide-y divide-slate-800/80">
-            {timelineEvents.map(event => (
-              <div key={event.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 shrink-0 rounded-md bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-300">
-                    {event.date.slice(8, 10) + '/' + event.date.slice(5, 7) + '/' + event.date.slice(0, 4)}
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-slate-100">{event.label}</span>
+            {shownTimeline.map((event,index) => (
+              <div key={event.id} className="py-2.5">
+                {(index===0||shownTimeline[index-1].date!==event.date)&&<p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-400"><AppIcon name="calendar" size={15}/>{event.date.split('-').reverse().join('/')}</p>}
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <AppIcon name={event.status==='PAID'?'paid':event.kind==='CARD_INVOICE'||event.kind==='INVOICE_PAYMENT'?'wallet':'notes'} size={22}/>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="break-words text-xs font-semibold text-slate-100 sm:text-sm">{event.label}</span>
                       <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-slate-800 text-slate-300">
                         {event.kind === 'PAYABLE' ? 'Conta a Pagar' :
                          event.kind === 'PAYABLE_PAYMENT' ? 'Quitação' :
@@ -260,8 +290,8 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
                     )}
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-3 sm:justify-end">
-                  <span className={`text-xs font-medium ${
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className={`text-[11px] font-medium ${
                     event.status === 'PAID' ? 'text-emerald-400' :
                     event.status === 'OVERDUE' ? 'text-rose-400' :
                     event.status === 'RECORDED' ? 'text-slate-300' :
@@ -272,9 +302,10 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
                      event.status === 'RECORDED' ? 'Registrado' :
                      event.status === 'SCHEDULED' ? 'Agendado' : 'Pendente'}
                   </span>
-                  <span className="font-mono text-sm font-semibold text-white">
+                  <span className="text-sm font-bold tabular-nums text-white">
                     <PrivateMoney value={formatMoney(event.amount)}/>
                   </span>
+                </div>
                 </div>
               </div>
             ))}

@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  {version:'3.7.8',codeOnly:true,date:'07/12/2026',title:'Compromissos mais claros',summary:'Novo início com resumo do mês, atalhos e próximos pagamentos.',items:[{kind:'MELHORIA',text:'Cards padronizados, opções compactas e histórico organizado por data.'}]},
   {version:'3.7.8',codeOnly:true,date:'07/12/2026',title:'Novo início de Compromissos',summary:'Atalhos com ícones para vencimentos, dívidas avulsas, fixas e histórico.',items:[{kind:'MELHORIA',text:'Dívidas avulsas e fixas agora seguem o mesmo visual, com editar e excluir no mesmo lugar.'}]},
   {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',

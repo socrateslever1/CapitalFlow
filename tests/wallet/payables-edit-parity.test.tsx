@@ -21,6 +21,7 @@ test('o card de recorrência renderiza Editar, Excluir e Gerenciar com alvos de 
     items: [recurringObligationFixture], accounts: [], cards: [], onSaved: async () => {},
   }));
   assert.ok(html.includes(`class="${actionRow}"`));
+  assert.match(html,/<summary[^>]*aria-label="Opções do compromisso"/);
   for (const [label, color] of [
     ['Editar recorrência', 'text-blue-300'],
     ['Excluir recorrência', 'text-rose-300'],

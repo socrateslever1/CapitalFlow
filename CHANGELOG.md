@@ -13,6 +13,10 @@
 
 - Perfil: aba Integrações substitui Pagamentos Real; InfinitePay compacta, configuração em modal e desconexão explícita por perfil. WhatsApp e CRM aparecem como recursos em revisão, sem apagar configurações ou alterar automações. Outros ajustes continuam acessíveis. Checkout respeita tag vazia persistida; configuração ausente mantém compatibilidade legada. Webhook e registros financeiros preservados. CI, revisão e publicação da Edge Function pendentes.
 
+## 06/12/2026 — Segurança do conector de chat
+
+- Correção: notificações MCP sem ID, identificadores inválidos e argumentos que não são objetos não podem disparar ferramentas. Limite real de 16 KiB UTF-8 antes do parse; lotes legados limitados a 32 mensagens e tratados em sequência. As 11 ferramentas, escopos, aprovações e RPCs permanecem inalterados. Testes adversos adicionados; publicação da Edge Function condicionada aos gates e revisão independente.
+
 ## 06/12/2026 — Movimentar conta e explicações fluidas
 
 - Movimentar conta aparece antes dos gastos por categoria; Importar é a sexta ação. Smart Reveal compartilhado recolhe somente explicações opcionais e revela com animação, teclado e movimento reduzido. Importação da conta aceita formatos locais existentes e imagens PNG/JPEG/WebP com autorização específica, validação de direção e seleção manual. Extrato mantém conferência sem alteração automática de saldo. Faturas não passam a usar IA. Testes adicionados; CI, revisão e publicação pendentes.

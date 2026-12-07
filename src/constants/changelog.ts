@@ -27,6 +27,13 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     summary: 'Corrija valores e vencimentos e retire dívidas incorretas dos compromissos ativos.',
     items: [{ kind: 'MELHORIA', text: 'Editar, excluir, histórico e pagar ficam juntos quando o banco suporta as novas ações. Pagamentos anteriores são preservados.' }],
   },
+  { version: '3.7.8', codeOnly: true, date: '07/12/2026', title: 'Formulários mais claros e integrações protegidas', summary: 'Confira erros diretamente no campo e gerencie suas conexões.', items: [{ kind: 'CORRECAO', text: 'Campos inválidos de cobranças, transferências, despesas, receitas e faturas são destacados e explicados no local. A cobrança e a conexão com assistentes ganham proteções adicionais.' }] },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Integrações da conta mais simples',
+    summary: 'Gerencie a InfinitePay e encontre as configurações da conta com facilidade.',
+    items: [{ kind: 'MELHORIA', text: 'A conexão InfinitePay ganha gerenciamento e desconexão. WhatsApp e CRM ficam em revisão.' }],
+  },
   {
     version: '3.7.8', codeOnly: true, date: '06/12/2026',
     title: 'Movimente sua conta com mais facilidade',

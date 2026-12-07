@@ -24,6 +24,10 @@ import {
   ChevronLeft,
   CreditCard as PaymentIcon,
   Loader2,
+  ChevronRight,
+  Clock,
+  Layers,
+  Settings,
 } from 'lucide-react';
 
 import type { AppTab, Loan, UserProfile, Client, CapitalSource } from '../types';
@@ -39,7 +43,6 @@ import { ProfileDangerZone } from '../features/profile/components/ProfileDangerZ
 import { MercadoPagoConfig } from '../features/profile/components/MercadoPagoConfig';
 import { AsaasConfig } from '../features/profile/components/AsaasConfig';
 import { InfinitePayConfig } from '../features/profile/components/InfinitePayConfig';
-import { WhatsAppConfig } from '../features/profile/components/WhatsAppConfig';
 import { ProfileExportReports } from '../features/profile/components/ProfileExportReports';
 import { LanguageSelector } from '../components/settings/LanguageSelector';
 import { AndroidQuickAccessSettings } from '../components/settings/AndroidQuickAccessSettings';
@@ -139,13 +142,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       />
       <PageHeader iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30"
         icon={<AppIcon name="profile" size={28} />}
-        title={<>Meu <span className="text-blue-500">Perfil</span></>}
-        subtitle="Configurações da conta, financeiro, pagamentos e segurança"
+        title={activeSection === 'PAYMENTS' ? <>Integrações <span className="text-blue-500">da conta</span></> : <>Meu <span className="text-blue-500">Perfil</span></>}
+        subtitle={activeSection === 'PAYMENTS' ? 'Gerencie suas conexões e configurações relacionadas.' : 'Configurações da conta, financeiro e segurança'}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
       {/* SIDEBAR */}
-      <div className="lg:col-span-3">
+      <div className={activeSection === 'PAYMENTS' ? 'hidden lg:block lg:col-span-3' : 'lg:col-span-3'}>
         <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
           <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-800/80">
             <div className="flex items-center gap-3 min-w-0">
@@ -227,7 +230,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               }`}
             >
               <AppIcon name="payments" size={18} />
-              <span>Pagamentos Real</span>
+              <span>Integrações</span>
             </button>
 
             <button
@@ -290,7 +293,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       {/* CONTEÚDO */}
       <div className="lg:col-span-9 space-y-6 lg:pr-14">
-        <div className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl">
+        <div className={activeSection === 'PAYMENTS' ? 'space-y-4' : 'bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl'}>
           {/* GENERAL */}
           {activeSection === 'GENERAL' && (
             <div className="space-y-6">
@@ -477,7 +480,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     placeholder="CPF, Email ou Telefone"
                   />
                   <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-                    Apenas informativo para o cliente. Para <span className="text-blue-400 font-medium">baixa automática</span>, configure a aba &quot;Pagamentos Real&quot;.
+                    Apenas informativo para o cliente. Para <span className="text-blue-400 font-medium">baixa automática</span>, configure a aba &quot;Integrações&quot;.
                   </p>
                 </div>
                 </div>
@@ -805,10 +808,32 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
           {/* PAYMENTS */}
           {activeSection === 'PAYMENTS' && (
-             <div className="space-y-10">
-                <InfinitePayConfig profileId={profileEditForm.id} showToast={showToast} />
-                <div className="border-t border-slate-800 my-8"></div>
-                <WhatsAppConfig profileId={profileEditForm.id} showToast={showToast} />
+             <div className="space-y-4">
+                <InfinitePayConfig key={profileEditForm.id} profileId={profileEditForm.id} showToast={showToast} />
+                <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+                  <div className="flex items-center gap-3"><Settings size={22} className="text-blue-400" aria-hidden="true"/><h2 className="text-base font-bold text-white">Outras configurações</h2></div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {([
+                      ['GENERAL', 'Dados do perfil', 'Identificação e contato', 'profileData'],
+                      ['SECURITY', 'Perfil e segurança', 'Auditoria e segurança da conta', 'security'],
+                      ['DATA', 'Dados da conta', 'Backup e exportação', 'export'],
+                      ['FINANCE', 'Financeiro e metas', 'Taxas e objetivos', 'goals'],
+                      ['INTERFACE', 'Preferências e menus', 'Idioma, atalhos e assistentes', 'preferences'],
+                      ['CHANGELOG', 'Atualizações', 'Histórico de melhorias', 'updates'],
+                    ] as const).map(([section,label,description,icon]) => <button key={section} type="button" onClick={()=>setActiveSection(section)}
+                      className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-left hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-blue-400">
+                      <AppIcon name={icon} size={21}/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-white">{label}</span><span className="block text-xs text-slate-400">{description}</span></span><ChevronRight size={16} className="shrink-0 text-slate-400" aria-hidden="true"/>
+                    </button>)}
+                  </div>
+                </section>
+                <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4" aria-label="Recursos em revisão">
+                  <div className="flex items-center gap-3"><Clock size={22} className="text-slate-400" aria-hidden="true"/><h2 className="text-base font-bold text-white">Recursos em revisão</h2></div>
+                  <p className="text-xs text-slate-400">Integrações que ainda precisam de validação.</p>
+                  {([{label:'WhatsApp',description:'Integração em revisão.',state:'Em revisão',icon:MessageCircle},{label:'CRM',description:'Funcionalidade indisponível no momento.',state:'Indisponível',icon:Layers}]).map(({label,description,state,icon:Icon})=><div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/40 p-3">
+                    <Icon size={22} className="shrink-0 text-slate-400" aria-hidden="true"/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-slate-200">{label}</h3><p className="text-xs text-slate-400">{description}</p></div><span className="shrink-0 rounded-full border border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-400">{state}</span>
+                  </div>)}
+                </section>
+                <button type="button" onClick={handleLogout} className="lg:hidden flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-xs font-semibold text-rose-300"><LogOut size={16}/> Sair</button>
              </div>
           )}
 

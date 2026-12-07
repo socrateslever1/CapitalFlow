@@ -1,3 +1,4 @@
+import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { localDiagnostics } from '../../services/localDiagnostics';
 import { createPortal } from 'react-dom';
@@ -209,6 +210,9 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
   const [saving, setSaving] = useState<boolean>(false);
   const [persisted, setPersisted] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [amountError,setAmountError]=useState('');
+  const [descriptionError,setDescriptionError]=useState('');
+  const descriptionErrorId=useFieldErrorId();
   const requestIdRef = useRef<string>(notificationPrefill?.requestId || generateUUID());
 
   const resetIdempotencyKey = () => {
@@ -299,13 +303,14 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
     event.preventDefault();
     if (saving || persisted) return;
 
+    setError('');setAmountError('');setDescriptionError('');
     const cleanDescription = description.trim();
     if (!cleanDescription) {
-      setError('Informe a descrição da despesa.');
+      setDescriptionError('Informe a descrição da despesa.');
       return;
     }
     if (amountValue <= 0 || installmentPlan.remainingTotalAmount <= 0) {
-      setError('Informe um valor válido maior que R$ 0,00.');
+      setAmountError('Informe um valor válido maior que R$ 0,00.');
       return;
     }
     if (paymentMode === 'CARD' && closedInvoiceWarning?.shouldWarn && closedInvoiceWarning.isDateAfterClosing) {
@@ -533,8 +538,8 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
               <div className="mt-1.5 flex min-h-14 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/60 px-3 focus-within:border-blue-500">
                 <span className="shrink-0 text-lg font-bold text-slate-400">R$</span>
                 <FinancialCalculatorInput required centsEntry autoComplete="off" spellCheck={false}
-                  value={amountFormatted} onCommit={value => { resetIdempotencyKey(); setAmountFormatted(value); setError(''); }}
-                  fieldLabel="valor da despesa" placeholder="0,00" aria-label="Valor; aceita cálculos digitados"
+                  value={amountFormatted} onCommit={value => { resetIdempotencyKey(); setAmountFormatted(value); setAmountError(''); setError(''); }}
+                  fieldLabel="valor da despesa" fieldError={amountError} placeholder="0,00" aria-label="Valor; aceita cálculos digitados"
                   className="min-w-0 flex-1 border-0 bg-transparent py-2 text-2xl font-bold tracking-tight text-white outline-none placeholder:text-slate-600"
                 />
               </div>
@@ -557,11 +562,13 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                 value={description}
                 onChange={(e) => {
                   resetIdempotencyKey();
-                  setDescription(e.target.value);
+                  setDescription(e.target.value);setDescriptionError('');
                 }}
                 placeholder="Ex: Supermercado, Posto de Combustível, Farmácia"
-                className={fieldClass}
+                aria-invalid={Boolean(descriptionError)} aria-describedby={descriptionError?descriptionErrorId:undefined}
+                className={invalidFieldClass(fieldClass,Boolean(descriptionError))}
               />
+              <FieldError id={descriptionErrorId} message={descriptionError}/>
             </label>
 
             {/* Categoria */}

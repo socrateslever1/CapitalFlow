@@ -18,6 +18,9 @@ export const resolveClientReceipt = (
   return inst ? { loan, inst } : null;
 };
 
+export class ManualIncomeValidationError extends Error {
+  constructor(public readonly field: 'account'|'description'|'amount'|'date'|'category', message:string) { super(message);this.name='ManualIncomeValidationError'; }
+}
 /** A manual receipt increases one account; it is NOT a contract settlement. */
 export function prepareManualIncome(
   input: {
@@ -32,20 +35,21 @@ export function prepareManualIncome(
   currentDate: string,
 ): RecordWalletOperation {
   if (!input.permittedAccountIds.includes(input.accountId)) {
-    throw new Error('Selecione uma conta de destino disponível.');
+    throw new ManualIncomeValidationError('account','Selecione uma conta de destino disponível.');
   }
   const description = input.description.trim();
   if (!description || description.length > 240) {
-    throw new Error('Informe uma descrição de até 240 caracteres.');
+    throw new ManualIncomeValidationError('description','Informe uma descrição de até 240 caracteres.');
   }
-  const value = parseWalletMoney(input.amount, 'o valor recebido');
-  if (value <= 0) throw new Error('O recebimento deve ser maior que zero.');
+  let value:number;
+  try { value=parseWalletMoney(input.amount, 'o valor recebido'); } catch(cause) { throw new ManualIncomeValidationError('amount',cause instanceof Error?cause.message:'Confira o valor recebido.'); }
+  if (value <= 0) throw new ManualIncomeValidationError('amount','O recebimento deve ser maior que zero.');
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.date);
   const parsed = match ? new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]))) : null;
   if (!parsed || parsed.toISOString().slice(0,10) !== input.date || input.date > currentDate) {
-    throw new Error('Informe uma data de recebimento válida, sem datas futuras.');
+    throw new ManualIncomeValidationError('date','Informe uma data de recebimento válida, sem datas futuras.');
   }
-  if (!input.category.trim() || input.category.length > 100) throw new Error('Categoria inválida.');
+  if (!input.category.trim() || input.category.length > 100) throw new ManualIncomeValidationError('category','Categoria inválida.');
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.requestId)) {
     throw new Error('Identificador de operação inválido.');
   }

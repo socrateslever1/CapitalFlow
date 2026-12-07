@@ -19,7 +19,13 @@ test('disconnect persists an explicit empty tag and checkout does not revive glo
  assert.match(edge,/config \? config.infinitepay_handle : GLOBAL_INFINITEPAY_HANDLE/);
  assert.match(edge,/if \(configError\) return json/);
  assert.doesNotMatch(edge,/config\?\.infinitepay_handle \|\| GLOBAL/);
- assert.match(client,/if \(config && !String\(config.infinitepay_handle/);
+ const server=read('server.ts');
+ assert.match(server,/functions\/v1\/infinitepay-create-checkout/);
+ assert.match(server,/authorization\.startsWith\("Bearer "\)/);
+ assert.match(server,/handle: _untrustedHandle/);
+ assert.doesNotMatch(server,/api\.checkout\.infinitepay\.io\/links/);
+ assert.doesNotMatch(client,/fetch\('\/api\/infinitepay\/checkout'/);
+ assert.match(client,/CHECKOUT_UNCONFIRMED/);
  assert.match(ui,/dialog==='disconnect'/);
  assert.match(ui,/await paymentConfigService.disconnectInfinitePayConfig\(profileId\)/);
  assert.match(ui,/lock.current = true/);

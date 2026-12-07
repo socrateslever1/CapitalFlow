@@ -1,6 +1,4 @@
 import { supabase } from '../lib/supabase';
-import { safeUUID } from '../utils/uuid';
-import { paymentConfigService } from './paymentConfig.service';
 
 export interface InfinitePayCheckoutInput {
   handle?: string;
@@ -30,8 +28,8 @@ export interface InfinitePayCheckoutResponse {
 /**
  * Cria um link de checkout da InfinitePay.
  * 1. Tenta a Edge Function Supabase (infinitepay-create-checkout).
- * 2. Se a Edge Function não estiver implantada ou falhar (404/indisponível),
- *    executa o fallback direto via API /api/infinitepay/checkout do backend Express.
+ * Sem fallback direto ao provedor: uma resposta perdida pode ocultar cobrança já criada.
+ * O servidor autoritativo valida perfil, parcelas e configuração de recebimento.
  */
 async function getFreshAccessToken(forceRefresh = false): Promise<string | null> {
   try {
@@ -54,8 +52,6 @@ async function getFreshAccessToken(forceRefresh = false): Promise<string | null>
 export async function createInfinitePayCheckout(
   input: InfinitePayCheckoutInput
 ): Promise<InfinitePayCheckoutResponse> {
-  const profileId = safeUUID(input.profile_id);
-
   // 1. Tentar Edge Function Supabase (com token de sessão fresco e 1 retry automático em UNAUTHORIZED)
   try {
     const isPortalCall = Boolean(input.portal_token && input.portal_code);
@@ -100,74 +96,18 @@ export async function createInfinitePayCheckout(
       };
     }
 
-    // Se o erro foi que a função não existe no Supabase, continua para o fallback local
-    const errorMsg = String(error?.message || data?.error || '');
-    if (!errorMsg.includes('Failed to send a request') && !errorMsg.includes('NOT_FOUND') && !errorMsg.includes('indisponivel')) {
-      if (data?.code === 'UNAUTHORIZED' || /unauthorized|invalid token/i.test(errorMsg)) {
-        return {
-          ok: false,
-          error: 'Sessão expirada. Atualize a página ou entre novamente para gerar o checkout InfinitePay.',
-          code: 'UNAUTHORIZED',
-        };
-      }
-      // Erro de validação de negócio (ex: valor zero)
-      if (data?.error) {
-        return { ok: false, error: data.error, code: data.code };
-      }
+    // Never retry a financial mutation through a second backend after an ambiguous failure.
+    const response = (error as {context?: Response}|null)?.context;
+    let failure = data;
+    if (response && typeof response.clone === 'function') {
+      try { failure = await response.clone().json(); } catch { /* preserve original error */ }
     }
-  } catch (err: any) {
-    console.warn('[InfinitePay] Edge Function não respondeu, tentando fallback local...', err?.message);
-  }
-
-  // 2. Fallback local via backend Express (/api/infinitepay/checkout)
-  try {
-    let resolvedHandle = input.handle?.trim().replace(/^[@$]+/, '');
-
-    // Se o handle não foi passado diretamente, tenta buscar no banco pelo profile_id
-    if (profileId) {
-      const config = await paymentConfigService.getInfinitePayConfig(profileId);
-      if (config && !String(config.infinitepay_handle || '').trim()) {
-        return { ok: false, error: 'InfinitePay desconectada para este perfil.', code: 'HANDLE_NOT_CONFIGURED' };
-      }
-      if (config?.infinitepay_handle) resolvedHandle = config.infinitepay_handle.trim().replace(/^[@$]+/, '');
-    } else {
-      return { ok: false, error: 'Perfil não identificado para gerar a cobrança.', code: 'HANDLE_NOT_CONFIGURED' };
+    if (failure?.code === 'UNAUTHORIZED' || /unauthorized|invalid token|jwt/i.test(String(failure?.error || error?.message || ''))) {
+      return {ok:false,error:'Sessão expirada. Entre novamente para gerar a cobrança.',code:'UNAUTHORIZED'};
     }
-
-    if (!resolvedHandle) {
-      return {
-        ok: false,
-        error: 'InfiniteTag não configurada. Informe sua tag da InfinitePay (ex: socrateslever) nas configurações.',
-        code: 'HANDLE_NOT_CONFIGURED',
-      };
-    }
-
-    const res = await fetch('/api/infinitepay/checkout', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        handle: resolvedHandle,
-        amount: input.amount,
-        loan_id: input.loan_id,
-        installment_id: input.installment_id,
-        installment_ids: input.installment_ids,
-        payer_name: input.payer_name,
-        payer_email: input.payer_email,
-        payer_doc: input.payer_doc,
-        payer_phone: input.payer_phone,
-        return_url: input.return_url || (typeof window !== 'undefined' ? window.location.href : undefined),
-      }),
-    });
-
-    const result = await res.json();
-    return result;
-  } catch (fallbackErr: any) {
-    console.error('[InfinitePay] Falha no fallback local:', fallbackErr);
-    return {
-      ok: false,
-      error: fallbackErr?.message || 'Falha ao gerar link da InfinitePay.',
-    };
+    if (failure?.error) return {ok:false,error:failure.error,code:failure.code};
+    return {ok:false,error:'Não foi possível confirmar a cobrança. Confira o histórico antes de tentar novamente.',code:'CHECKOUT_UNCONFIRMED'};
+  } catch {
+    return {ok:false,error:'Não foi possível confirmar a cobrança. Confira o histórico antes de tentar novamente.',code:'CHECKOUT_UNCONFIRMED'};
   }
 }

@@ -64,89 +64,35 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
+  // Compatibility endpoint: delegate authorization, contract ownership, amount,
+  // persisted disconnection and charge history to the canonical Edge Function.
   app.post("/api/infinitepay/checkout", async (req, res) => {
+    const authorization = req.get("authorization") || "";
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ok:false,error:"Solicitação inválida."});
+    }
+    if (!authorization.startsWith("Bearer ") && !(body.portal_token && body.portal_code)) {
+      return res.status(401).json({ok:false,error:"Sessão necessária.",code:"UNAUTHORIZED"});
+    }
+    const origin = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+    const key = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+    if (!origin || !key) return res.status(503).json({ok:false,error:"Serviço de cobrança indisponível.",code:"CONFIG_UNAVAILABLE"});
     try {
-      const {
-        handle,
-        amount,
-        loan_id,
-        installment_id,
-        payer_name,
-        payer_email,
-        payer_phone,
-        return_url,
-      } = req.body || {};
-
-      let cleanHandle = String(handle || "").trim().replace(/^[@$]+/, "");
-
-      if (!cleanHandle) {
-        cleanHandle = String(process.env.INFINITEPAY_HANDLE || "").trim().replace(/^[@$]+/, "");
+      const url = new URL("/functions/v1/infinitepay-create-checkout", origin);
+      if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname))) {
+        return res.status(503).json({ok:false,error:"Configuração de cobrança inválida.",code:"CONFIG_UNAVAILABLE"});
       }
-
-      if (!cleanHandle) {
-        return res.status(400).json({
-          ok: false,
-          error: "InfiniteTag não informada. Configure sua InfiniteTag (ex: socrateslever).",
-        });
-      }
-
-      const numAmount = Number(amount || 0);
-      if (!Number.isFinite(numAmount) || numAmount <= 0) {
-        return res.status(400).json({ ok: false, error: "Valor inválido para cobrança." });
-      }
-
-      const orderNsu = "cf_" + Date.now() + "_" + Math.random().toString(36).substring(2, 8);
-      const redirectUrl = String(
-        return_url || (req.headers.referer ? String(req.headers.referer) : "https://capitalflow.app")
-      );
-
-      const checkoutPayload: Record<string, unknown> = {
-        handle: cleanHandle,
-        redirect_url: redirectUrl,
-        order_nsu: orderNsu,
-        items: [
-          {
-            quantity: 1,
-            price: Math.round(numAmount * 100),
-            description: `Parcela - Contrato ${String(loan_id || "").slice(0, 8)}`,
-          },
-        ],
-      };
-
-      const customerName = String(payer_name || "").trim();
-      const customerEmail = String(payer_email || "").trim();
-      const customerPhone = String(payer_phone || "").trim();
-
-      if (customerName || customerEmail || customerPhone) {
-        checkoutPayload.customer = {
-          name: customerName || "Cliente",
-          email: customerEmail || "cliente@capitalflow.app",
-          phone_number: customerPhone || undefined,
-        };
-      }
-
-      const providerRes = await fetch("https://api.checkout.infinitepay.io/links", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(checkoutPayload),
+      const { handle: _untrustedHandle, ...payload } = body;
+      const upstream = await fetch(url, {
+        method:"POST", headers:{"Content-Type":"application/json",apikey:key,...(authorization?{Authorization:authorization}:{})},
+        body:JSON.stringify(payload),signal:AbortSignal.timeout(20000),redirect:"error"
       });
-
-      const providerData: any = await providerRes.json().catch(() => null);
-
-      if (!providerRes.ok || !providerData?.url) {
-        const errorMsg =
-          providerData?.message || providerData?.error || "Erro ao gerar checkout na InfinitePay.";
-        return res.status(400).json({ ok: false, error: errorMsg, details: providerData });
-      }
-
-      return res.json({
-        ok: true,
-        checkout_url: providerData.url,
-        external_reference: orderNsu,
-      });
-    } catch (err: any) {
-      console.error("[InfinitePay API Error]:", err);
-      return res.status(500).json({ ok: false, error: err?.message || "Erro interno no servidor." });
+      const result = await upstream.json().catch(()=>null);
+      if (!result || typeof result !== "object") return res.status(502).json({ok:false,error:"Resposta de cobrança não confirmada. Confira o histórico antes de tentar novamente."});
+      return res.status(upstream.status).json(result);
+    } catch {
+      return res.status(502).json({ok:false,error:"Não foi possível confirmar a cobrança. Confira o histórico antes de tentar novamente."});
     }
   });
 

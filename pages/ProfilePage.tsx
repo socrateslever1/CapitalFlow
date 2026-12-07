@@ -480,7 +480,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     placeholder="CPF, Email ou Telefone"
                   />
                   <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-                    Apenas informativo para o cliente. Para <span className="text-blue-400 font-medium">baixa automática</span>, configure a aba &quot;Pagamentos Real&quot;.
+                    Apenas informativo para o cliente. Para <span className="text-blue-400 font-medium">baixa automática</span>, configure a aba &quot;Integrações&quot;.
                   </p>
                 </div>
                 </div>

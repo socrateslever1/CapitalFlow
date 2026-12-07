@@ -33,8 +33,14 @@ BEGIN
  INSERT INTO public.personal_wallet_payables(id,owner_user_id,creditor_name,description,amount,total_amount,outstanding_balance) VALUES(gen_random_uuid(),u,'Credor fictício','QA cancelamento',15,15,15) RETURNING id,updated_at INTO d,rev;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM public.personal_wallet_revise_payable(d,'CANCEL',rev,gen_random_uuid(),'{}');
+ denied:=false; BEGIN PERFORM public.personal_wallet_pay_payable(d,1,a,NULL,gen_random_uuid()); EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE '%Divida encerrada%' THEN RAISE; END IF;denied:=true;END; IF NOT denied THEN RAISE EXCEPTION 'Pagamento de cancelada aceito';END IF;
  EXECUTE 'RESET ROLE';
  IF NOT EXISTS(SELECT 1 FROM public.personal_wallet_payables WHERE id=d AND status='CANCELED') THEN RAISE EXCEPTION 'Cancelamento falhou';END IF;
  IF (SELECT balance FROM public.personal_wallet_accounts WHERE id=a)<>480 THEN RAISE EXCEPTION 'Cancelamento movimentou conta';END IF;
+ IF has_function_privilege('anon','public.personal_wallet_revise_payable(uuid,text,timestamptz,uuid,jsonb)','execute') OR has_table_privilege('authenticated','private.wallet_payable_revisions','select') THEN RAISE EXCEPTION 'Privilégio excessivo';END IF;
+ UPDATE public.user_modulos SET ativo=false WHERE user_id=u AND modulo_chave='carteira';
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF public.personal_wallet_payable_revision_available() THEN RAISE EXCEPTION 'Módulo desativado aceito';END IF;
+ EXECUTE 'RESET ROLE';
 END;$qa$;
 ROLLBACK;

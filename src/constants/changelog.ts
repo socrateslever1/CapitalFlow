@@ -22,6 +22,12 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Integrações da conta mais simples',
+    summary: 'Gerencie a InfinitePay e encontre as configurações da conta com facilidade.',
+    items: [{ kind: 'MELHORIA', text: 'A conexão InfinitePay ganha gerenciamento e desconexão. WhatsApp e CRM ficam em revisão.' }],
+  },
+  {
     version: '3.7.8', codeOnly: true, date: '06/12/2026',
     title: 'Movimente sua conta com mais facilidade',
     summary: 'As ações vêm primeiro; toque nos títulos para revelar explicações.',

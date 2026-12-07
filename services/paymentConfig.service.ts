@@ -84,25 +84,32 @@ export const paymentConfigService = {
   },
 
   async getInfinitePayConfig(profileId: string) {
-    if (!profileId) return null;
+    if (!profileId) throw new Error('Perfil não informado.');
     const { data, error } = await supabase
       .from('perfis_config_infinitepay')
       .select('*')
       .eq('profile_id', profileId)
       .maybeSingle();
 
-    if (error) {
-      console.error('Erro ao buscar config InfinitePay:', error);
-      return null;
-    }
+    if (error) throw error;
     return data;
+  },
+
+  async disconnectInfinitePayConfig(profileId: string) {
+    if (!profileId) throw new Error('Perfil não informado.');
+    // A persisted empty tag explicitly disables new checkout; deleting a row would revive the legacy fallback.
+    const { data, error } = await supabase.from('perfis_config_infinitepay')
+      .upsert({ profile_id: profileId, infinitepay_handle: '', updated_at: new Date().toISOString() }, { onConflict: 'profile_id' })
+      .select('infinitepay_handle').single();
+    if (error) throw error;
+    if (data?.infinitepay_handle !== '') throw new Error('Desconexão não confirmada.');
+    return true;
   },
 
   async saveInfinitePayConfig(profileId: string, handle: string) {
     if (!profileId) throw new Error('ID do perfil nao informado.');
-    if (!handle.trim()) throw new Error('InfiniteTag obrigatoria.');
-
     const normalizedHandle = handle.trim().replace(/^[@$]+/, '');
+    if (!normalizedHandle || normalizedHandle.length > 120) throw new Error('InfiniteTag inválida.');
 
     const { error } = await supabase
       .from('perfis_config_infinitepay')

@@ -124,11 +124,14 @@ export async function createInfinitePayCheckout(
     let resolvedHandle = input.handle?.trim().replace(/^[@$]+/, '');
 
     // Se o handle não foi passado diretamente, tenta buscar no banco pelo profile_id
-    if (!resolvedHandle && profileId) {
+    if (profileId) {
       const config = await paymentConfigService.getInfinitePayConfig(profileId);
-      if (config?.infinitepay_handle) {
-        resolvedHandle = config.infinitepay_handle.trim().replace(/^[@$]+/, '');
+      if (config && !String(config.infinitepay_handle || '').trim()) {
+        return { ok: false, error: 'InfinitePay desconectada para este perfil.', code: 'HANDLE_NOT_CONFIGURED' };
       }
+      if (config?.infinitepay_handle) resolvedHandle = config.infinitepay_handle.trim().replace(/^[@$]+/, '');
+    } else {
+      return { ok: false, error: 'Perfil não identificado para gerar a cobrança.', code: 'HANDLE_NOT_CONFIGURED' };
     }
 
     if (!resolvedHandle) {

@@ -90,13 +90,14 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
   // Carrega a configuração da InfinitePay do perfil
   useEffect(() => {
     const profileId = safeUUID((loan as any).profile_id) || safeUUID(activeUser?.id);
+    let current = true;
+    setInfinitePayHandle('');
     if (profileId) {
       paymentConfigService.getInfinitePayConfig(profileId).then((cfg) => {
-        if (cfg?.infinitepay_handle) {
-          setInfinitePayHandle(cfg.infinitepay_handle);
-        }
-      });
+        if (current) setInfinitePayHandle(cfg?.infinitepay_handle || '');
+      }).catch(() => { if (current) setInfinitePayError('Não foi possível verificar a configuração InfinitePay.'); });
     }
+    return () => { current = false; };
   }, [loan, activeUser]);
 
   // Beneficiário padrão

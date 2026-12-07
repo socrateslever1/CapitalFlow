@@ -229,16 +229,16 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   {listMode==='open'&&radarSplit.upcoming.length>0&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)} className="min-h-11 w-full rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
   {revision && <Modal variant="wallet" compact title={revision.action==='EDIT'?'Editar dívida':'Excluir dívida?'} busy={revisionBusy} onClose={closeRevision}
     footer={<button form="revise-payable-form" type="submit" disabled={revisionBusy||saving} className={revision.action==='EDIT'?modalPrimaryActionClass:'min-h-11 w-full rounded-lg bg-rose-700 text-sm font-bold text-white disabled:opacity-50'}>{revisionBusy?'Salvando...':revision.action==='EDIT'?'Salvar alterações':'Confirmar exclusão'}</button>}>
-    <form id="revise-payable-form" onSubmit={submitRevision} className="space-y-3">
+    <form id="revise-payable-form" onSubmit={submitRevision} className="grid gap-3 sm:grid-cols-2">
      {revision.action==='EDIT'?<>
       <label className="block text-xs text-slate-300">Credor<input required maxLength={160} value={editForm.creditor_name} onChange={e=>setEditForm(f=>({...f,creditor_name:e.target.value}))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
       <label className="block text-xs text-slate-300">Descrição<input required maxLength={240} value={editForm.description} onChange={e=>setEditForm(f=>({...f,description:e.target.value}))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
-      <CategoryPickerField value={editForm.category} onChange={category=>setEditForm(f=>({...f,category}))}/>
+      <CategoryPickerField className="sm:col-span-2" value={editForm.category} onChange={category=>setEditForm(f=>({...f,category}))}/>
       <label className="block text-xs text-slate-300">Valor total<FinancialCalculatorInput required value={editForm.total_amount} onCommit={total_amount=>setEditForm(f=>({...f,total_amount}))} fieldLabel="valor total da dívida" className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
-      {Number(revision.payable.total_amount)>Number(revision.payable.outstanding_balance)&&<p className="text-xs text-slate-400">Já pago: <PrivateMoney value={formatMoney(Number(revision.payable.total_amount)-Number(revision.payable.outstanding_balance))}/>. O pagamento será preservado.</p>}
       <label className="block text-xs text-slate-300">Vencimento<input type="date" value={editForm.due_date} onChange={e=>setEditForm(f=>({...f,due_date:e.target.value}))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
-     </>:<p className="text-sm text-slate-300">A dívida de {revision.payable.creditor_name} sairá dos compromissos em aberto e ficará no histórico como cancelada. Pagamentos existentes precisam ser estornados antes. Nenhum dinheiro será movimentado.</p>}
-     {revisionError&&<p role="alert" className="text-xs text-rose-300">{revisionError}</p>}
+      {Number(revision.payable.total_amount)>Number(revision.payable.outstanding_balance)&&<p className="text-xs text-slate-400 sm:col-span-2">Já pago: <PrivateMoney value={formatMoney(Number(revision.payable.total_amount)-Number(revision.payable.outstanding_balance))}/>. O pagamento será preservado.</p>}
+     </>:<div className="sm:col-span-2"><p className="text-sm text-slate-300">A dívida de {revision.payable.creditor_name} sairá dos compromissos em aberto e ficará no histórico como cancelada. Pagamentos existentes precisam ser estornados antes. Nenhum dinheiro será movimentado.</p></div>}
+     {revisionError&&<p role="alert" className="text-xs text-rose-300 sm:col-span-2">{revisionError}</p>}
     </form>
   </Modal>}
   {historyPayable && <Modal variant="wallet" title="Pagamentos da dívida" subtitle={historyPayable.creditor_name} busy={historyBusy}

@@ -542,7 +542,7 @@ const personalWalletServiceImpl = {
 
   async load() {
     const walletReset = await getActiveWalletReset();
-    const [accounts, cards, expenses, installments, invoicePayments, accountOperations, statementRows, payables, payablePayments, payablePaymentSources, recurringIncomes, recurringReceipts, recurringObligations, capitalSources, cardInvoiceFacts, cycleSettings, pendingOperations] = await Promise.all([
+    const [accounts, cards, expenses, installments, invoicePayments, accountOperations, statementRows, payables, payablePayments, payablePaymentSources, recurringIncomes, recurringReceipts, recurringObligations, recurringObligationIssues, capitalSources, cardInvoiceFacts, cycleSettings, pendingOperations] = await Promise.all([
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_accounts').select('*').order('created_at', { ascending: false }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_cards').select('*').order('created_at', { ascending: false }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_expenses').select('*').order('expense_date', { ascending: false }).order('id').range(from, to)),
@@ -558,6 +558,9 @@ const personalWalletServiceImpl = {
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_recurring_incomes').select('*').order('receipt_day', { ascending: true }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_recurring_receipts').select('id,income_id,reference_month,operation_id').order('reference_month', { ascending: false }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_recurring_obligations').select('*').order('created_at', { ascending: false }).order('id').range(from, to)),
+      loadAllWalletRows<{ obligation_id: string; payable_id: string; reference_month: string }>((from, to) =>
+        supabase.from('personal_wallet_recurring_obligation_issues')
+          .select('obligation_id,payable_id,reference_month').order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('fontes').select('id,profile_id,name,balance,type,logo_url').is('archived_at', null).order('name', { ascending: true }).order('id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_invoice_facts').select('*').order('due_month', { ascending: false }).order('card_id').range(from, to)),
       loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_cycle_settings')
@@ -633,6 +636,7 @@ const personalWalletServiceImpl = {
       recurringIncomes: filterCurrentWalletRows((recurringIncomes.data || []) as WalletRecurringIncome[], walletReset, 'recurringIncomes'),
       recurringReceipts: filterCurrentWalletRows((recurringReceipts.data || []) as WalletRecurringReceipt[], walletReset, 'recurringReceipts'),
       recurringObligations: filterCurrentWalletRows((recurringObligations.data || []) as WalletRecurringObligation[], walletReset, 'recurringObligations'),
+      recurringObligationIssues: recurringObligationIssues.data,
       capitalSources: (capitalSources.data || []) as CapitalSource[],
       pendingOperations: visiblePendingOperations(pendingOperations.data, accountsWithImages),
       cardInvoiceFacts: ((cardInvoiceFacts.data || []) as WalletCardInvoiceFacts[])

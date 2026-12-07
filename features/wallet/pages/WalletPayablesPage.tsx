@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, Plus, Repeat } from 'lucide-react';
+import { ClipboardList, Repeat } from 'lucide-react';
+import { WalletCommitmentsNavigation } from '../components/WalletCommitmentsNavigation';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { UserProfile } from '../../../types';
 import { WalletPayablesPanel } from '../../../components/wallet/WalletPayablesPanel';
 import { RecurringObligationsPanel } from '../../../components/wallet/RecurringObligationsPanel';
 import { CategoryPickerField } from '../../../components/wallet/CategoryIconPicker';
-import { personalWalletService } from '../../../services/personalWallet.service';
+import { personalWalletService, type WalletRecurringObligation } from '../../../services/personalWallet.service';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { WalletPageFrame } from '../components/WalletPageFrame';
@@ -23,7 +24,7 @@ import { businessDateInManaus } from '../../../utils/businessDate';
 import { buildWalletInvoiceCommitments, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
-import { resolveWalletPayablesTab, walletPayablesTabParams, walletPayablesTabs } from '../domain/walletPayablesNavigation';
+import { resolveWalletPayablesTab, walletPayablesTabParams } from '../domain/walletPayablesNavigation';
 
 const emptyPayableForm = {
   description: '', creditor_name: '', creditor_type: 'COMPANY' as 'COMPANY' | 'PERSON',
@@ -43,6 +44,19 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
   const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
   const activeTab = resolveWalletPayablesTab(searchParams);
   const highlightedPayableId = searchParams.get('divida');
+  const avulsaOnly = searchParams.get('tipo') === 'avulsa' && !highlightedPayableId && Array.isArray(data?.recurringObligationIssues);
+  const recurringPayableIds = useMemo(()=>new Set((data?.recurringObligationIssues ?? []).map(issue=>issue.payable_id)),[data?.recurringObligationIssues]);
+  const visiblePayables = useMemo(()=> (data?.payables ?? []).filter(payable=>!avulsaOnly||!recurringPayableIds.has(payable.id)),[data?.payables,avulsaOnly,recurringPayableIds]);
+  const debtScopeSearch=(onlyAvulsas:boolean)=>{const next=walletPayablesTabParams(searchParams,'dividas');next.delete('divida');if(onlyAvulsas)next.set('tipo','avulsa');else next.delete('tipo');return '?'+next.toString();};
+  const recurringObligationsByPayable = useMemo(() => {
+    const byPayable = new Map<string, WalletRecurringObligation>();
+    const byId = new Map(data?.recurringObligations.map(obligation => [obligation.id, obligation]));
+    for (const issue of data?.recurringObligationIssues ?? []) {
+      const obligation = byId.get(issue.obligation_id);
+      if (obligation) byPayable.set(issue.payable_id, obligation);
+    }
+    return byPayable;
+  }, [data]);
   const notificationMonth = searchParams.get('mes');
   useEffect(() => {
     if (notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth)) setSelectedMonth(notificationMonth);
@@ -111,25 +125,17 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       setCreating(false);
       clearFormDraft();
       const next = walletPayablesTabParams(searchParams, 'dividas');
+      next.delete('tipo');
       next.set('divida', payable.id);
       setSearchParams(next);
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Falha ao cadastrar compromisso.'); }
     finally { setSaving(false); }
   };
   return <WalletPageFrame title="Compromissos" description="Contas a pagar e despesas recorrentes."
-    actions={<button type="button" onClick={() => setCreateChooserOpen(true)}
-      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><Plus size={17} /> Novo compromisso</button>}
     loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
     {data && <div className="space-y-5">
-      <nav aria-label="Seções de Compromissos" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1 sm:flex">
-        {walletPayablesTabs.map(tab => (
-          <Link key={tab.id} to={{ search: '?' + walletPayablesTabParams(searchParams, tab.id).toString() }}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 aria-[current=page]:bg-blue-950 aria-[current=page]:text-blue-200 sm:px-4">
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
+      <WalletCommitmentsNavigation activeTab={activeTab} searchParams={searchParams} onCreate={()=>setCreateChooserOpen(true)} />
+      {activeTab === 'inicio' && <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} className="border-blue-500/35" />}
       {activeTab === 'vencimentos' && <div className="space-y-2.5">
         <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} />
         <section aria-label={'Vencimentos de ' + walletMonthLabel(selectedMonth).toLowerCase()} className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
@@ -160,8 +166,15 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           <p className="mt-2 text-[11px] text-slate-500">Faturas, contas a pagar e saídas pendentes do mês. Uma conta gerada por recorrência aparece aqui e em Dívidas como o mesmo lançamento.</p>
         </section>
       </div>}
-      {activeTab === 'dividas' && (
-        <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
+      {activeTab === 'dividas' && (<>
+        <div role="group" aria-label="Tipo de dívida a pagar" className="flex flex-wrap gap-2">
+          <Link to={{search:debtScopeSearch(true)}} aria-current={avulsaOnly?'page':undefined} className="min-h-11 rounded-xl border border-slate-700 px-3 py-3 text-xs font-semibold text-slate-300 aria-[current=page]:border-blue-400 aria-[current=page]:bg-blue-950">Avulsas</Link>
+          <Link to={{search:debtScopeSearch(false)}} aria-current={!avulsaOnly?'page':undefined} className="min-h-11 rounded-xl border border-slate-700 px-3 py-3 text-xs font-semibold text-slate-300 aria-[current=page]:border-blue-400 aria-[current=page]:bg-blue-950">Todas a pagar</Link>
+        </div>
+        <p className="text-xs text-slate-400">{avulsaOnly?'Compromissos sem recorrência. Em Todas a pagar, consulte também os vencimentos gerados pelas dívidas fixas.':'Contas avulsas e vencimentos já gerados pelas dívidas fixas. Cada lançamento é pago apenas uma vez.'}</p>
+        <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={visiblePayables} accounts={data.accounts} cards={data.cards}
+          recurringObligationsByPayable={recurringObligationsByPayable}
+          recurringTabSearch={'?' + walletPayablesTabParams(searchParams, 'recorrentes').toString()}
           saving={saving} showCreateButton={false} payments={data.payablePayments} paymentSources={data.payablePaymentSources}
           onRevise={async input => {
             setSaving(true);setNotice('');
@@ -190,7 +203,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
               throw cause;
             } finally { setSaving(false); }
           }} />
-      )}
+      </>)}
       <RecurringObligationsPanel accounts={data.accounts} cards={data.cards}
         visible={activeTab === 'recorrentes'} items={data.recurringObligations}
         showCreateButton={false} createRequest={recurringCreateRequest}
@@ -271,8 +284,8 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       {createChooserOpen && <Modal compact title="Novo compromisso" subtitle="Escolha o tipo de obrigação" icon={<AppIcon name="notes" size={18} />} onClose={() => setCreateChooserOpen(false)}>
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={() => { setCreateChooserOpen(false); setCreating(true); }}
-            className="group rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 text-left transition hover:border-rose-400/40 hover:bg-rose-500/10">
-            <span className="flex items-center gap-2 text-sm font-bold text-white"><ClipboardList size={18} className="text-rose-300" /> Conta a pagar</span>
+            className="group rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-left transition hover:border-emerald-400/40 hover:bg-emerald-500/10">
+            <span className="flex items-center gap-2 text-sm font-bold text-white"><ClipboardList size={18} className="text-emerald-300" /> Dívida avulsa</span>
             <span className="mt-2 block text-xs text-slate-400">Dívidas, parcelas e obrigações pontuais.</span>
           </button>
           <button type="button" onClick={() => {
@@ -280,8 +293,8 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
             setSearchParams(walletPayablesTabParams(searchParams, 'recorrentes'));
             setRecurringCreateRequest(value => (value ?? 0) + 1);
           }}
-            className="group rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-left transition hover:border-amber-400/40 hover:bg-amber-500/10">
-            <span className="flex items-center gap-2 text-sm font-bold text-white"><Repeat size={18} className="text-amber-300" /> Despesa recorrente</span>
+            className="group rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-left transition hover:border-emerald-400/40 hover:bg-emerald-500/10">
+            <span className="flex items-center gap-2 text-sm font-bold text-white"><Repeat size={18} className="text-emerald-300" /> Dívida fixa</span>
             <span className="mt-2 block text-xs text-slate-400">Vencimentos mensais sem débito automático.</span>
           </button>
         </div>

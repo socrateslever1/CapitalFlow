@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createMemoryRouter, MemoryRouter } from 'react-router-dom';
+import { WalletPayablesPanel } from '../../components/wallet/WalletPayablesPanel';
+import { resolveWalletPayablesTab, walletPayablesTabParams } from '../../features/wallet/domain/walletPayablesNavigation';
+import type { PersonalWalletPayable } from '../../services/personalWallet.service';
 import { RecurringObligationsPanel } from '../../components/wallet/RecurringObligationsPanel';
 import { recurringObligationFixture } from './fixtures/recurring-obligation';
 
@@ -53,4 +57,56 @@ test('as ações diretas usam o editor e a confirmação do modelo sem depender 
   assert.doesNotMatch(card, /revisionAvailable|payableRevisionAvailable/i);
   assert.match(recurring, /personalWalletService\.updateRecurringObligation\(editingId,/);
   assert.match(recurring, /personalWalletService\.deleteRecurringObligation\(managed.id\)/);
+});
+
+const recurringPayable: PersonalWalletPayable = {
+  id: 'pagavel-ficticio', creditor_name: recurringObligationFixture.creditor_name,
+  creditor_type: 'COMPANY', description: recurringObligationFixture.description,
+  amount: 23.45, total_amount: 23.45, outstanding_balance: 23.45,
+  due_date: '2026-01-02', status: 'PENDING', interest_rate: 0, fine_percent: 0,
+  created_at: '2026-01-01',
+};
+const commitmentsUrl = '/carteira/compromissos?aba=dividas&divida=pagavel-ficticio&mes=2026-01';
+const recurringTabSearch = '?' + walletPayablesTabParams(
+  new URL(commitmentsUrl, 'https://example.test').searchParams, 'recorrentes',
+).toString();
+
+function renderPayable(recurringObligationsByPayable = new Map<string, typeof recurringObligationFixture>()) {
+  return renderToStaticMarkup(
+    <MemoryRouter initialEntries={[commitmentsUrl]}>
+      <WalletPayablesPanel payables={[recurringPayable]} accounts={[]} cards={[]} saving={false}
+        onPay={async () => {}} recurringObligationsByPayable={recurringObligationsByPayable}
+        recurringTabSearch={recurringTabSearch} />
+    </MemoryRouter>,
+  );
+}
+
+test('o pagável vinculado mantém a ação de pagar e mostra o dia do modelo no selo âmbar', () => {
+  const html = renderPayable(new Map([[recurringPayable.id, recurringObligationFixture]]));
+  assert.match(html, /class="[^"]*text-amber-300[^"]*">Recorrente · dia 15<\/span>/);
+  assert.match(html, /<button[^>]*aria-label="Pagar dívida"/);
+});
+
+test('o link do selo leva à aba Recorrentes e preserva o mês', async () => {
+  const html = renderPayable(new Map([[recurringPayable.id, recurringObligationFixture]]));
+  const href = html.match(/<a[^>]*href="([^"]+)"[^>]*><span[^>]*>Recorrente · dia 15/)?.[1];
+  assert.ok(href);
+  const router = createMemoryRouter([{ path: '/carteira/compromissos', element: null }], {
+    initialEntries: [commitmentsUrl],
+  });
+  try {
+    await router.navigate(href.replaceAll('&amp;', '&'));
+    const params = new URLSearchParams(router.state.location.search);
+    assert.equal(resolveWalletPayablesTab(params), 'recorrentes');
+    assert.equal(params.get('mes'), '2026-01');
+    assert.equal(params.has('divida'), false);
+  } finally {
+    router.dispose();
+  }
+});
+
+test('um pagável com os mesmos dados do modelo fica sem selo quando seu ID não tem vínculo', () => {
+  const html = renderPayable(new Map([['outro-pagavel-ficticio', recurringObligationFixture]]));
+  assert.ok(html.includes(recurringPayable.description));
+  assert.doesNotMatch(html, /Recorrente · dia/);
 });

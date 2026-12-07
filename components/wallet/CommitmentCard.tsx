@@ -6,7 +6,7 @@ type Action = { label: string; onClick: () => void; disabled?: boolean; title?: 
 type Props = {
   creditor: string; description: string; creditorType?: 'PERSON' | 'COMPANY';
   status: ReactNode; amountLabel: string; amount: ReactNode; amountClass: string;
-  detail?: ReactNode; highlighted?: boolean; help?: { id: string; text: string };
+  detail?: ReactNode; secondary?: ReactNode; highlighted?: boolean; help?: { id: string; text: string };
   edit?: Action; remove?: Action; history?: Action;
   primary?: Action & { kind: 'pay' | 'manage' };
 };
@@ -20,7 +20,7 @@ function IconAction({ action, icon, tone }: {action:Action;icon:ReactNode;tone:s
 
 /** Shared visual structure only. Each owner supplies its existing domain callbacks. */
 export const CommitmentCard = forwardRef<HTMLElement, Props>(function CommitmentCard({
-  creditor, description, creditorType, status, amountLabel, amount, amountClass, detail, highlighted, help, edit, remove, history, primary,
+  creditor, description, creditorType, status, amountLabel, amount, amountClass, detail, secondary, highlighted, help, edit, remove, history, primary,
 }, ref) {
   return <article ref={ref} className={'rounded-xl border bg-slate-900 p-3 '+(highlighted?'border-blue-400 ring-2 ring-blue-500/40':'border-slate-800')}>
     <div className="flex items-start justify-between gap-2">
@@ -30,6 +30,7 @@ export const CommitmentCard = forwardRef<HTMLElement, Props>(function Commitment
       </div>
       <div className="shrink-0 max-w-[45%] text-right text-[10px] font-bold">{status}</div>
     </div>
+    {secondary}
     <div className="mt-2 flex items-end justify-between gap-2">
       <div className="min-w-0"><span className="block text-xs text-slate-400">{amountLabel}</span><strong className={'text-base tabular-nums '+amountClass}>{amount}</strong></div>
       {detail&&<div className="min-w-0 text-right text-xs text-slate-400">{detail}</div>}

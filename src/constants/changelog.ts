@@ -21,7 +21,15 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
-  { version: '3.7.8', codeOnly: true, date: '07/12/2026', title: 'Compromissos com o mesmo visual', summary: 'Dívidas e recorrências seguem o mesmo padrão de cartões e ações.', items: [{kind:'MELHORIA',text:'Editar e excluir ficam no mesmo lugar, com valor e vencimento organizados.'}] },
+  {version:'3.7.8',codeOnly:true,date:'07/12/2026',title:'Novo início de Compromissos',summary:'Atalhos com ícones para vencimentos, dívidas avulsas, fixas e histórico.',items:[{kind:'MELHORIA',text:'Dívidas avulsas e fixas agora seguem o mesmo visual, com editar e excluir no mesmo lugar.'}]},
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Recorrências identificadas em Dívidas',
+    summary: 'As contas geradas por recorrência mostram no card o dia do modelo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Toque no selo Recorrente para abrir a aba Recorrentes. O pagamento continua na aba Dívidas.' },
+    ],
+  },
   {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',
     title: 'Edição mais fácil em Compromissos',

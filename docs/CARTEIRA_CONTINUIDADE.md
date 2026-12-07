@@ -3,6 +3,11 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 07/12/2026 — Ativação da revisão e componente único
+
+- Migration exata testada no PostgreSQL descartável (run 47824997413 PASS, SHA 87f5add) aplicada no Supabase de produção pelo registro 20261207154331, nome wallet_payable_revisions; arquivo original 20261207043000. RPCs de revisão/capacidade e tabela privada conferidas; authenticated pode executar RPCs, anon não; auditoria com RLS e leitura direta negada; zero revisões realizadas e oito compromissos ativos antes/depois. Sem alteração de dados de clientes. APK assinado 100886 no commit e01491d, assinatura anterior preservada, run 47855380037 PASS. Teste físico ainda não realizado.
+- Resposta ao apontamento P1 de #155: CommitmentCard centraliza superfície, cabeçalho, valor e rodapé nos dois painéis; callbacks e regras existentes preservados. Teste arquitetural conectado ao gate e testes de render/fluxo atualizados. Sem nova alteração de banco. CI e revisão do novo componente pendentes. Reverter somente frontend se necessário, sem reverter a migration já ativa.
+
 ## 07/12/2026 — Paridade de edição em Compromissos
 
 - Branch `fix/wallet-payables-edit-parity-20261207`, base `883239f7`. O commit desta entrada expõe Editar, Excluir e Gerenciar no rodapé da recorrência. Excluir abre a confirmação existente. A edição da dívida usa grid responsivo e preserva os cinco campos editáveis. A RPC da dívida não aceita Origem. Editar e Excluir na aba Dívidas continuam visíveis com ajuda e desabilitados em produção até a aplicação da migration `20261207043000` e a confirmação de disponibilidade da RPC. A edição do modelo usa a RPC de recorrência existente.

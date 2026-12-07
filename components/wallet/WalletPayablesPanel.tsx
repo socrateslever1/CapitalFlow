@@ -1,8 +1,8 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
 import React,{useEffect,useMemo,useState,useRef} from 'react';
 import { createPortal } from 'react-dom';
-import {CheckCircle2,FileUp,HandCoins,Plus,X,History,Undo2,Pencil,Trash2} from 'lucide-react';
-import {CreditorLogo} from './ServiceLogo';
+import {CheckCircle2,FileUp,HandCoins,Plus,X,Undo2} from 'lucide-react';
+import {CommitmentCard} from './CommitmentCard';
 import {personalWalletService,PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable,PersonalWalletPayablePayment,PersonalWalletPayablePaymentSource} from '../../services/personalWallet.service';
 import {formatMoney} from '../../utils/formatters';
 import {generateUUID} from '../../utils/generators';
@@ -197,34 +197,20 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
    else if(!p.updated_at)revisionHelp='Atualize a página para editar ou excluir esta dívida.';
    const revisionHelpId=revisionHelp?'payable-revision-help-'+p.id:undefined;
    const revisionDisabled=saving||Boolean(revisionHelp);
-   return <article key={p.id} ref={p.id===highlightedPayableId?highlightedRef:undefined} className={'rounded-xl border bg-slate-900 p-3 '+(p.id===highlightedPayableId?'border-blue-400 ring-2 ring-blue-500/40':'border-slate-800')}>
-    <div className="flex items-start justify-between gap-2">
-     <div className="flex min-w-0 items-center gap-2"><CreditorLogo size="sm" name={p.creditor_name} description={p.description} type={p.creditor_type}/><div className="min-w-0"><strong className="block truncate text-sm text-white">{p.creditor_name}</strong><span className="block truncate text-xs text-slate-400">{p.description}</span></div></div>
-     <span className={'text-[10px] font-bold '+badge[status]}>{labels[status]}</span>
-    </div>
-    <div className="mt-2 flex items-end justify-between gap-2"><div>
-      <span className="block text-xs text-slate-400">{status==='PAID'?'Valor quitado':status==='CANCELED'?'Valor cancelado':'Saldo devedor'}</span>
-      <strong className={'text-base '+(status==='PAID'?'text-emerald-300':status==='CANCELED'?'text-slate-400':'text-rose-300')}>
-        <PrivateMoney value={formatMoney(status==='PAID'?p.total_amount:p.outstanding_balance)} />
-      </strong>
-    </div><div className="text-right text-xs text-slate-400">
-      {status==='PAID' ? <div>Quitado em {String(p.paid_at||'').slice(0,10).split('-').reverse().join('/')}</div> : Number(p.total_amount)!==Number(p.outstanding_balance) ? <div>Total <PrivateMoney value={formatMoney(p.total_amount)} /></div> : null}
-      Venc. {p.due_date?String(p.due_date).slice(0,10).split('-').reverse().join('/'):'não informado'}
-    </div></div>
-    <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-800 pt-1">
-      {showOpenActions&&<>
-        <button type="button" aria-label="Editar dívida" title={revisionHelp||'Editar dívida'}
-          aria-describedby={revisionHelpId} disabled={revisionDisabled} onClick={()=>beginRevision(p,'EDIT')}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-blue-300 hover:bg-slate-800 disabled:opacity-50"><Pencil size={17}/></button>
-        <button type="button" aria-label="Excluir dívida" title={revisionHelp||'Excluir dívida'}
-          aria-describedby={revisionHelpId} disabled={revisionDisabled} onClick={()=>beginRevision(p,'CANCEL')}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-rose-300 hover:bg-slate-800 disabled:opacity-50"><Trash2 size={17}/></button>
-      </>}
-      {onReversePayment && <button type="button" aria-label="Ver pagamentos" title="Ver pagamentos" onClick={()=>openHistory(p.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800"><History size={17}/></button>}
-      {showOpenActions&&<button type="button" aria-label="Pagar dívida" onClick={()=>start(p)} disabled={saving} className="ml-auto min-h-11 rounded-lg bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50">Pagar</button>}
-    </div>
-    {showOpenActions&&revisionHelp&&<p id={revisionHelpId} className="mt-1 text-xs text-slate-400">{revisionHelp}</p>}
-   </article>;
+   return <CommitmentCard key={p.id} ref={p.id===highlightedPayableId?highlightedRef:undefined} highlighted={p.id===highlightedPayableId}
+    creditor={p.creditor_name} description={p.description} creditorType={p.creditor_type}
+    status={<span className={badge[status]}>{labels[status]}</span>}
+    amountLabel={status==='PAID'?'Valor quitado':status==='CANCELED'?'Valor cancelado':'Saldo devedor'}
+    amountClass={status==='PAID'?'text-emerald-300':status==='CANCELED'?'text-slate-400':'text-rose-300'}
+    amount={<PrivateMoney value={formatMoney(status==='PAID'?p.total_amount:p.outstanding_balance)} />}
+    detail={<>{status==='PAID' ? <div>Quitado em {String(p.paid_at||'').slice(0,10).split('-').reverse().join('/')}</div> : Number(p.total_amount)!==Number(p.outstanding_balance) ? <div>Total <PrivateMoney value={formatMoney(p.total_amount)} /></div> : null}
+      Venc. {p.due_date?String(p.due_date).slice(0,10).split('-').reverse().join('/'):'não informado'}</>}
+    edit={showOpenActions?{label:'Editar dívida',title:revisionHelp||'Editar dívida',describedBy:revisionHelpId,disabled:revisionDisabled,onClick:()=>beginRevision(p,'EDIT')}:undefined}
+    remove={showOpenActions?{label:'Excluir dívida',title:revisionHelp||'Excluir dívida',describedBy:revisionHelpId,disabled:revisionDisabled,onClick:()=>beginRevision(p,'CANCEL')}:undefined}
+    history={onReversePayment?{label:'Ver pagamentos',onClick:()=>openHistory(p.id)}:undefined}
+    primary={showOpenActions?{kind:'pay',label:'Pagar dívida',disabled:saving,onClick:()=>start(p)}:undefined}
+    help={showOpenActions&&revisionHelp&&revisionHelpId?{id:revisionHelpId,text:revisionHelp}:undefined}
+   />;
   })}</div>}
   {listMode==='open'&&radarSplit.upcoming.length>0&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)} className="min-h-11 w-full rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
   {revision && <Modal variant="wallet" compact title={revision.action==='EDIT'?'Editar dívida':'Excluir dívida?'} busy={revisionBusy} onClose={closeRevision}

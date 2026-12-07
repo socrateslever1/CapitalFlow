@@ -1,5 +1,9 @@
 # Changelog
 
+## 07/12/2026 — Cards de compromissos padronizados
+
+- Dívidas e recorrências usam o mesmo componente de card, tipografia, valor, ações acessíveis e tamanho de logo. Pagamento e gestão de recorrência continuam separados. Migration de revisão já publicada no Supabase (registro 20261207154331; arquivo versionado 20261207043000): RPCs e auditoria conferidas, nenhum lançamento alterado. Novo componente sujeito aos gates e revisão.
+
 ## 07/12/2026 — Paridade de edição em Compromissos
 
 - Melhoria de interface: Editar e Excluir ficam no rodapé dos cards de recorrência. Excluir abre a confirmação existente em Gerenciar. O formulário de edição da dívida usa duas colunas a partir de `sm`, com categoria, valor já pago e erro em largura total. A revisão de dívidas continua condicionada ao suporte da RPC.

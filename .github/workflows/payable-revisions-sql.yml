@@ -1,0 +1,54 @@
+name: Payable revision SQL
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261207043000_wallet_payable_revisions.sql'
+      - 'tests/db/integration/wallet_payable_revisions.sql'
+      - 'tests/fixtures/sql/payable-revisions-schema.sql'
+      - '.github/workflows/payable-revisions-sql.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: payable_revision_test
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d payable_revision_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '54329'
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: payable_revision_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify isolated database
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$PGHOST" = 127.0.0.1
+          test "$PGPORT" = 54329
+          test "$PGDATABASE" = payable_revision_test
+          test "$(psql -X -Atc 'select current_database()')" = payable_revision_test
+      - name: Install fixture and exact migration
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/sql/payable-revisions-schema.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261207043000_wallet_payable_revisions.sql
+      - name: Exercise revision, ownership, idempotency and canonical payment
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/db/integration/wallet_payable_revisions.sql

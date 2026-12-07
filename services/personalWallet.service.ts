@@ -172,6 +172,7 @@ export type PersonalWalletPayable = {
   notes?: string | null;
   paid_at?: string | null;
   created_at: string;
+  updated_at?: string;
 };
 
 export type PersonalWalletPayablePayment = {
@@ -1616,6 +1617,18 @@ const personalWalletServiceImpl = {
     }
   },
 
+  async payableRevisionAvailable(): Promise<boolean> {
+    try { const {data,error}=await supabase.rpc('personal_wallet_payable_revision_available');return !error&&data===true; } catch {return false;}
+  },
+
+  async revisePayable(input: { payableId: string; action: 'EDIT'|'CANCEL'; expectedUpdatedAt: string; requestId: string; patch?: { creditor_name: string; description: string; category: string; total_amount: number; due_date: string|null } }) {
+    if (!input.expectedUpdatedAt) throw new Error('Atualize a página antes de modificar a dívida.');
+    const {data,error}=await supabase.rpc('personal_wallet_revise_payable',{p_payable_id:input.payableId,p_action:input.action,p_expected_updated_at:input.expectedUpdatedAt,p_request_id:input.requestId,p_patch:input.patch||{}});
+    if(error) throw new Error(error.message);
+    if(data!==input.payableId) throw new Error('O banco não confirmou a alteração.');
+    return data;
+  },
+
   async createPayable(input: { creditor_name: string; creditor_type: 'PERSON' | 'COMPANY'; creditor_document?: string | null; description: string; category?: string; origin_type?: 'ACCOUNT' | 'CARD' | 'CASH'; origin_account_id?: string | null; origin_card_id?: string | null; total_amount: number; due_date?: string | null; interest_rate?: number; fine_percent?: number; notes?: string | null }) {
     if (!Number.isFinite(input.total_amount) || input.total_amount <= 0) throw new Error('Informe um valor válido para a dívida.');
     const document = String(input.creditor_document || '').replace(/\D/g, '');
@@ -1929,6 +1942,7 @@ const READ_ONLY_WALLET_METHODS = new Set<keyof typeof personalWalletServiceImpl>
   'getCardLoginVault',
   'ensureDefaultCashAccount',
   'loadInvoiceReminderCards',
+  'payableRevisionAvailable',
 ]);
 
 export { assertWalletOnlineForWrite };

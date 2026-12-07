@@ -1,5 +1,10 @@
 # Changelog
 
+## 07/12/2026 — Compromissos editáveis e compactos
+
+- Cards menores, ações editar/excluir/histórico/pagar na mesma linha. Edição do total preserva pagamentos e recalcula apenas o passivo aberto. Exclusão por cancelamento exige ausência de pagamentos ativos; auditoria preservada. RPC com autorização, versão e idempotência, sem alterar saldos ou pagamentos. Corrigida tipagem das fontes de pagamento na página legada. Ações novas ficam ocultas até o banco confirmar capacidade em consulta sem escrita. Sonda de capacidade isenta da guarda de escrita offline (não quebra a visão em cache sem internet) e com rejeição tratada no painel. Migration e publicação pendentes de testes/revisão.
+
+
 ## 07/12/2026 — Validação contextual e checkout seguro
 
 - Cobrança PIX, movimentação, despesa, recebimento manual e pagamento de fatura: erros de valor e descrição junto aos campos, borda vermelha e acessibilidade; falhas remotas continuam gerais. Campo financeiro compartilhado respeita erros externos e internos. Checkout Express delega ao backend autoritativo e cliente não tenta outro backend após falha ambígua. Integrações substitui todo rótulo anterior. Transporte MCP preserva as 11 ferramentas e bloqueia notificações sem ID, limita bytes e lotes. Revisões anteriores aprovadas em seus SHAs (exceto ajuste documental do checkout); combinação ainda exige CI e revisão próprios. Nenhuma migration aplicada.

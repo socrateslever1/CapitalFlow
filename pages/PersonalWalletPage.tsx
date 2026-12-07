@@ -21,6 +21,7 @@ import {
   PersonalWalletInvoicePayment,
   PersonalWalletPayable,
   PersonalWalletPayablePayment,
+  PersonalWalletPayablePaymentSource,
   WalletRecurringIncome,
   WalletRecurringReceipt,
   WalletRecurringObligation,
@@ -59,6 +60,7 @@ type WalletData = {
   statementRows: WalletStatementRow[];
   payables: PersonalWalletPayable[];
   payablePayments: PersonalWalletPayablePayment[];
+  payablePaymentSources: PersonalWalletPayablePaymentSource[];
   recurringIncomes: WalletRecurringIncome[];
   recurringReceipts: WalletRecurringReceipt[];
   recurringObligations: WalletRecurringObligation[];
@@ -77,7 +79,7 @@ export type InvoiceSummary = {
   installmentCount: number;
 };
 
-const emptyWallet: WalletData = { accounts: [], cards: [], expenses: [], installments: [], invoicePayments: [], accountOperations: [], statementRows: [], payables: [], payablePayments: [], recurringIncomes: [], recurringReceipts: [], recurringObligations: [], capitalSources: [] };
+const emptyWallet: WalletData = { accounts: [], cards: [], expenses: [], installments: [], invoicePayments: [], accountOperations: [], statementRows: [], payables: [], payablePayments: [], payablePaymentSources: [], recurringIncomes: [], recurringReceipts: [], recurringObligations: [], capitalSources: [] };
 const fieldClass = 'w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white outline-none transition-colors focus:border-blue-500';
 const labelClass = 'mb-1 block text-[9px] font-bold uppercase tracking-wider text-slate-400';
 const today = () => businessDateInManaus();
@@ -568,7 +570,7 @@ export const PersonalWalletPage: React.FC<PersonalWalletPageProps> = ({ activeUs
               {!data.accounts.length ? <EmptyState text="Nenhuma conta cadastrada." actionLabel="Cadastrar conta" onAction={() => openForm('ACCOUNT')}/> : <AccountCardStack accounts={data.accounts} onOpen={account => openAccountDetails(account.id)}/>}
             </div>}
 
-            {activeTab === 'dividas' && <div className="space-y-4 animate-in fade-in"><RecurringObligationsPanel accounts={data.accounts} cards={data.cards} items={data.recurringObligations} onSaved={refresh}/><WalletPayablesPanel payables={data.payables} accounts={data.accounts} cards={data.cards} saving={saving} onCreate={() => openForm('PAYABLE')} onPay={async input => { setSaving(true); setError(''); try { await personalWalletService.payPayable(input); await refresh(); setSuccess('Pagamento registrado e passivo atualizado.'); } catch (reason) { const message = reason instanceof Error ? reason.message : 'Pagamento não realizado'; setError(message); throw new Error(message); } finally { setSaving(false); } }}/></div>}
+            {activeTab === 'dividas' && <div className="space-y-4 animate-in fade-in"><RecurringObligationsPanel accounts={data.accounts} cards={data.cards} items={data.recurringObligations} onSaved={refresh}/><WalletPayablesPanel payables={data.payables} accounts={data.accounts} cards={data.cards} saving={saving} onCreate={() => openForm('PAYABLE')} payments={data.payablePayments} paymentSources={data.payablePaymentSources} onReversePayment={async id=>{setSaving(true);try{await personalWalletService.reversePayablePayment(id);try{await refresh();}catch{setError('Estorno confirmado. Atualize a página.');}}finally{setSaving(false);}}} onRevise={async input=>{setSaving(true);try{await personalWalletService.revisePayable(input);try{await refresh();}catch{setError('Alteração confirmada. Atualize a página.');}}finally{setSaving(false);}}} onPay={async input => { setSaving(true); setError(''); try { await personalWalletService.payPayable(input); await refresh(); setSuccess('Pagamento registrado e passivo atualizado.'); } catch (reason) { const message = reason instanceof Error ? reason.message : 'Pagamento não realizado'; setError(message); throw new Error(message); } finally { setSaving(false); } }}/></div>}
 
             {activeTab === 'receitas' && (
               <RecurringIncomePanel accounts={data.accounts} incomes={data.recurringIncomes}

@@ -1942,6 +1942,7 @@ const READ_ONLY_WALLET_METHODS = new Set<keyof typeof personalWalletServiceImpl>
   'getCardLoginVault',
   'ensureDefaultCashAccount',
   'loadInvoiceReminderCards',
+  'payableRevisionAvailable',
 ]);
 
 export { assertWalletOnlineForWrite };

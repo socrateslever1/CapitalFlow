@@ -115,3 +115,20 @@ test('guardWalletWrites bloqueia mutações offline em tempo de execução e lib
   assert.equal(calledWrite, 1);
 });
 
+test('sonda de capacidade de revisão não quebra a visão offline em cache', () => {
+  let online = false;
+  let calledProbe = 0;
+  const service = guardWalletWrites(
+    {
+      payableRevisionAvailable: () => { calledProbe += 1; return false; },
+      revisePayable: () => { throw new Error('não deve ser chamado offline'); },
+    },
+    new Set(['payableRevisionAvailable']),
+    () => online,
+  );
+
+  assert.equal(service.payableRevisionAvailable(), false);
+  assert.equal(calledProbe, 1);
+  assert.throws(() => service.revisePayable(), /Conecte-se à internet para salvar alterações na Minha Carteira/);
+});
+

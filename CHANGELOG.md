@@ -2,7 +2,7 @@
 
 ## 07/12/2026 — Compromissos editáveis e compactos
 
-- Cards menores, ações editar/excluir/histórico/pagar na mesma linha. Edição do total preserva pagamentos e recalcula apenas o passivo aberto. Exclusão por cancelamento exige ausência de pagamentos ativos; auditoria preservada. RPC com autorização, versão e idempotência, sem alterar saldos ou pagamentos. Corrigida tipagem das fontes de pagamento na página legada. Ações novas ficam ocultas até o banco confirmar capacidade em consulta sem escrita. Migration e publicação pendentes de testes/revisão.
+- Cards menores, ações editar/excluir/histórico/pagar na mesma linha. Edição do total preserva pagamentos e recalcula apenas o passivo aberto. Exclusão por cancelamento exige ausência de pagamentos ativos; auditoria preservada. RPC com autorização, versão e idempotência, sem alterar saldos ou pagamentos. Corrigida tipagem das fontes de pagamento na página legada. Ações novas ficam ocultas até o banco confirmar capacidade em consulta sem escrita. Sonda de capacidade isenta da guarda de escrita offline (não quebra a visão em cache sem internet) e com rejeição tratada no painel. Migration e publicação pendentes de testes/revisão.
 
 
 ## 07/12/2026 — Validação contextual e checkout seguro

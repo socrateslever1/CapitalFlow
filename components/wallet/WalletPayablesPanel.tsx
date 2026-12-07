@@ -70,7 +70,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   finally{historyLock.current=false;setHistoryBusy(false);}
  };
  const [revisionAvailable,setRevisionAvailable]=useState(false);
- useEffect(()=>{let active=true;setRevisionAvailable(false);if(onRevise)void personalWalletService.payableRevisionAvailable().then(available=>{if(active)setRevisionAvailable(available);});return()=>{active=false;};},[onRevise]);
+ useEffect(()=>{let active=true;setRevisionAvailable(false);if(onRevise)void personalWalletService.payableRevisionAvailable().then(available=>{if(active)setRevisionAvailable(available);}).catch(()=>{if(active)setRevisionAvailable(false);});return()=>{active=false;};},[onRevise]);
  const [revision,setRevision]=useState<{payable:PersonalWalletPayable;action:'EDIT'|'CANCEL';requestId:string}|null>(null);
  const [editForm,setEditForm]=useState({creditor_name:'',description:'',category:'Outros',total_amount:'',due_date:''});
  const [revisionBusy,setRevisionBusy]=useState(false);

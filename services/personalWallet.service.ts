@@ -1617,6 +1617,10 @@ const personalWalletServiceImpl = {
     }
   },
 
+  async payableRevisionAvailable(): Promise<boolean> {
+    try { const {data,error}=await supabase.rpc('personal_wallet_payable_revision_available');return !error&&data===true; } catch {return false;}
+  },
+
   async revisePayable(input: { payableId: string; action: 'EDIT'|'CANCEL'; expectedUpdatedAt: string; requestId: string; patch?: { creditor_name: string; description: string; category: string; total_amount: number; due_date: string|null } }) {
     if (!input.expectedUpdatedAt) throw new Error('Atualize a página antes de modificar a dívida.');
     const {data,error}=await supabase.rpc('personal_wallet_revise_payable',{p_payable_id:input.payableId,p_action:input.action,p_expected_updated_at:input.expectedUpdatedAt,p_request_id:input.requestId,p_patch:input.patch||{}});

@@ -5,7 +5,7 @@
 
 ## 07/12/2026 — Compromissos compactos e revisão
 
-- Cards menores com ações em linha, edição do credor, descrição, categoria, valor e vencimento e exclusão por cancelamento, preservando histórico. RPC nova com autorização explícita, trava por proprietário e linha, versão otimista, idempotência e snapshots privados antes/depois. Total deve permanecer maior que pagamentos ativos; divergência de saldo recusa revisão, exclusão exige estorno prévio. Preserva origem, recorrência, pagamentos e saldos. Ambas as páginas usam o componente. Teste SQL versionado para banco isolado; migration não aplicada, CI/revisão pendentes. Publicar RPC antes do frontend. Rollback frontend por revert, manter auditoria e estados cancelados.
+- Cards menores com ações em linha, edição do credor, descrição, categoria, valor e vencimento e exclusão por cancelamento, preservando histórico. RPC nova com autorização explícita, trava por proprietário e linha, versão otimista, idempotência e snapshots privados antes/depois. Total deve permanecer maior que pagamentos ativos; divergência de saldo recusa revisão, exclusão exige estorno prévio. Preserva origem, recorrência, pagamentos e saldos. Ambas as páginas usam o componente. Teste SQL versionado para banco isolado; migration não aplicada, CI/revisão pendentes. CI anterior falhou em TS2551 (payablePaymentSources ausente na tipagem legada); corrigido. Controles novos consultam capacidade de revisão em RPC somente leitura, permanecendo ocultos em bancos anteriores ou indisponíveis. Publicar RPC antes de habilitar as ações. Rollback frontend por revert, manter auditoria e estados cancelados.
 
 ## 06/12/2026 — Smart Reveal e importação da conta
 

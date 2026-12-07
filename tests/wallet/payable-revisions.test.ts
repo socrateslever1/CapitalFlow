@@ -15,3 +15,11 @@ test('revision uses one authorized, idempotent RPC and never deletes payable his
  assert.match(q,/reversed_at IS NULL/);assert.match(q,/outstanding_balance=v_total-v_paid/);assert.match(q,/status='CANCELED'/);
  assert.match(q,/before_row,after_row/);assert.doesNotMatch(q,/DELETE FROM public.personal_wallet_payables/i);
 });
+
+test('revision controls are gated by a read-only database capability',()=>{
+ const panel=readFileSync('components/wallet/WalletPayablesPanel.tsx','utf8');
+ const service=readFileSync('services/personalWallet.service.ts','utf8');
+ assert.match(panel,/revisionAvailable&&p.updated_at/);
+ assert.match(service,/rpc\('personal_wallet_payable_revision_available'\)/);
+ assert.match(service,/return !error&&data===true/);
+});

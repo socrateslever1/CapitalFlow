@@ -68,3 +68,11 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.personal_wallet_revise_payable(uuid,text,timestamptz,uuid,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.personal_wallet_revise_payable(uuid,text,timestamptz,uuid,jsonb) TO authenticated;
+
+-- Read-only capability check: older database instances leave revision controls hidden.
+CREATE OR REPLACE FUNCTION public.personal_wallet_payable_revision_available()
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT auth.uid() IS NOT NULL AND public.can_access_personal_wallet()
+$$;
+REVOKE ALL ON FUNCTION public.personal_wallet_payable_revision_available() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.personal_wallet_payable_revision_available() TO authenticated;

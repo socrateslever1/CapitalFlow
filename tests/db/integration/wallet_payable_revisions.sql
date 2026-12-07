@@ -11,6 +11,7 @@ BEGIN
  payload:=jsonb_build_object('creditor_name','Credor corrigido','description','QA corrigido','category','Outros','total_amount',80.25,'due_date','2026-12-10');
  PERFORM set_config('request.jwt.claim.sub',u::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
+ IF NOT public.personal_wallet_payable_revision_available() THEN RAISE EXCEPTION 'Capacidade indisponível'; END IF;
  IF public.personal_wallet_revise_payable(d,'EDIT',rev,req,payload)<>d THEN RAISE EXCEPTION 'Edição falhou'; END IF;
  IF public.personal_wallet_revise_payable(d,'EDIT',rev,req,payload)<>d THEN RAISE EXCEPTION 'Replay falhou'; END IF;
  denied:=false; BEGIN PERFORM public.personal_wallet_revise_payable(d,'EDIT',rev,gen_random_uuid(),payload); EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE '%mudou%' THEN RAISE; END IF;denied:=true;END; IF NOT denied THEN RAISE EXCEPTION 'Versão antiga aceita';END IF;

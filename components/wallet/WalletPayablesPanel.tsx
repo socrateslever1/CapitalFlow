@@ -3,7 +3,7 @@ import React,{useEffect,useMemo,useState,useRef} from 'react';
 import { createPortal } from 'react-dom';
 import {CheckCircle2,FileUp,HandCoins,Plus,X,History,Undo2,Pencil,Trash2} from 'lucide-react';
 import {CreditorLogo} from './ServiceLogo';
-import {PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable,PersonalWalletPayablePayment,PersonalWalletPayablePaymentSource} from '../../services/personalWallet.service';
+import {personalWalletService,PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable,PersonalWalletPayablePayment,PersonalWalletPayablePaymentSource} from '../../services/personalWallet.service';
 import {formatMoney} from '../../utils/formatters';
 import {generateUUID} from '../../utils/generators';
 import {derivePayableStatus,summarizePayables} from './payablesDomain';
@@ -69,18 +69,21 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   catch(cause){setHistoryError(cause instanceof Error?cause.message:'Não foi possível confirmar o estorno.');}
   finally{historyLock.current=false;setHistoryBusy(false);}
  };
+ const [revisionAvailable,setRevisionAvailable]=useState(false);
+ useEffect(()=>{let active=true;setRevisionAvailable(false);if(onRevise)void personalWalletService.payableRevisionAvailable().then(available=>{if(active)setRevisionAvailable(available);});return()=>{active=false;};},[onRevise]);
  const [revision,setRevision]=useState<{payable:PersonalWalletPayable;action:'EDIT'|'CANCEL';requestId:string}|null>(null);
  const [editForm,setEditForm]=useState({creditor_name:'',description:'',category:'Outros',total_amount:'',due_date:''});
  const [revisionBusy,setRevisionBusy]=useState(false);
  const [revisionError,setRevisionError]=useState('');
  const revisionLock=useRef(false);
  const beginRevision=(p:PersonalWalletPayable,action:'EDIT'|'CANCEL')=>{
+  if(!revisionAvailable||!p.updated_at)return;
   setRevision({payable:p,action,requestId:generateUUID()});setRevisionError('');
   setEditForm({creditor_name:p.creditor_name,description:p.description,category:p.category||'Outros',total_amount:String(p.total_amount),due_date:p.due_date?.slice(0,10)||''});
  };
  const closeRevision=()=>{if(!revisionLock.current){setRevision(null);setRevisionError('');}};
  const submitRevision=async(event:React.FormEvent)=>{
-  event.preventDefault();if(!revision||!onRevise||revisionLock.current||saving)return;
+  event.preventDefault();if(!revision||!onRevise||!revisionAvailable||revisionLock.current||saving)return;
   revisionLock.current=true;setRevisionBusy(true);setRevisionError('');
   try{
    const p=revision.payable;
@@ -191,7 +194,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
       Venc. {p.due_date?String(p.due_date).slice(0,10).split('-').reverse().join('/'):'não informado'}
     </div></div>
     <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-800 pt-1">
-      {listMode==='open'&&!['PAID','CANCELED'].includes(status)&&onRevise&&<>
+      {listMode==='open'&&!['PAID','CANCELED'].includes(status)&&onRevise&&revisionAvailable&&p.updated_at&&<>
         <button type="button" aria-label="Editar dívida" title="Editar dívida" disabled={saving} onClick={()=>beginRevision(p,'EDIT')} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-blue-300 hover:bg-slate-800 disabled:opacity-50"><Pencil size={17}/></button>
         <button type="button" aria-label="Excluir dívida" title="Excluir dívida" disabled={saving} onClick={()=>beginRevision(p,'CANCEL')} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-rose-300 hover:bg-slate-800 disabled:opacity-50"><Trash2 size={17}/></button>
       </>}

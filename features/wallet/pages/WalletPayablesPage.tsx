@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, Plus, Repeat } from 'lucide-react';
+import { ClipboardList, Clock3, Repeat } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { UserProfile } from '../../../types';
@@ -125,19 +125,23 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Falha ao cadastrar compromisso.'); }
     finally { setSaving(false); }
   };
-  return <WalletPageFrame title="Compromissos" description="Contas a pagar e despesas recorrentes."
-    actions={<button type="button" onClick={() => setCreateChooserOpen(true)}
-      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><Plus size={17} /> Novo compromisso</button>}
-    loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
-    {data && <div className="space-y-5">
-      <nav aria-label="Seções de Compromissos" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1 sm:flex">
-        {walletPayablesTabs.map(tab => (
+  const pillTabs = walletPayablesTabs.filter(tab => tab.id !== 'timeline');
+  return <WalletPageFrame loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
+    {data && <div className="space-y-4 pb-10 sm:space-y-5">
+      <nav aria-label="Seções de Compromissos" className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5">
+        {pillTabs.map(tab => (
           <Link key={tab.id} to={{ search: '?' + walletPayablesTabParams(searchParams, tab.id).toString() }}
             aria-current={activeTab === tab.id ? 'page' : undefined}
-            className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 aria-[current=page]:bg-blue-950 aria-[current=page]:text-blue-200 sm:px-4">
+            className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-slate-700 bg-slate-900 px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 aria-[current=page]:border-blue-500 aria-[current=page]:bg-blue-600 aria-[current=page]:text-white sm:px-4 sm:text-sm">
             {tab.label}
           </Link>
         ))}
+        <Link to={{ search: '?' + walletPayablesTabParams(searchParams, 'timeline').toString() }}
+          aria-label="Linha do tempo" title="Linha do tempo"
+          aria-current={activeTab === 'timeline' ? 'page' : undefined}
+          className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-300 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 aria-[current=page]:border-blue-500 aria-[current=page]:bg-blue-600 aria-[current=page]:text-white">
+          <Clock3 size={18} aria-hidden="true" />
+        </Link>
       </nav>
       {activeTab === 'vencimentos' && <div className="space-y-2.5">
         <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} />
@@ -146,12 +150,11 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
             <h3 className="text-sm font-bold text-white">Vencimentos de {walletMonthLabel(selectedMonth).toLowerCase()}</h3>
             <span className="text-xs text-slate-400">{monthDue.length} {monthDue.length === 1 ? 'item' : 'itens'}</span>
           </div>
-          <dl className="mt-2 grid grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
-            <div><dt className="text-[11px] text-slate-400">Em aberto</dt>
-              <dd className={`text-sm font-bold tabular-nums ${monthOpen > 0 && !privacyHidden ? 'text-rose-300' : 'text-slate-200'}`}><PrivateMoney value={formatMoney(monthOpen)} /></dd></div>
-            <div className="border-l border-slate-800 pl-3"><dt className="text-[11px] text-slate-400">Pago</dt>
-              <dd className="text-sm font-bold tabular-nums text-emerald-300"><PrivateMoney value={formatMoney(monthPaid)} /></dd></div>
-          </dl>
+          <div className="mt-2 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 sm:text-sm">
+            <span>Em aberto <strong className={`font-bold tabular-nums ${monthOpen > 0 && !privacyHidden ? 'text-rose-300' : 'text-white'}`}><PrivateMoney value={formatMoney(monthOpen)} /></strong></span>
+            <span aria-hidden="true" className="mx-1.5 text-slate-500">·</span>
+            <span>Pago <strong className="font-bold tabular-nums text-emerald-300"><PrivateMoney value={formatMoney(monthPaid)} /></strong></span>
+          </div>
           {monthDue.length ? <ul className="mt-1 divide-y divide-slate-800">
             {monthDue.map(item => <li key={item.id} className="flex items-center justify-between gap-2.5 py-2">
               <div className="min-w-0">
@@ -166,7 +169,6 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
               </div>
             </li>)}
           </ul> : <p className="mt-2 rounded-lg border border-dashed border-slate-700 p-3 text-center text-xs text-slate-400">Nada vence neste mês.</p>}
-          <p className="mt-2 text-[11px] text-slate-500">Faturas, contas a pagar e saídas pendentes do mês. Uma conta gerada por recorrência aparece aqui e em Dívidas como o mesmo lançamento.</p>
         </section>
       </div>}
       {activeTab === 'dividas' && (

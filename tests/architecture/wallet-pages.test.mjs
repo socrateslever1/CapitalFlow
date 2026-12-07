@@ -155,11 +155,23 @@ test('a slower manual fact refresh cannot replace the current card generation', 
   assert.match(cards, /invoiceFactsRequestGeneration\.current \+= 1/);
 });
 
-test('Compromissos exibe a seção ativa e mantém a geração de recorrentes na montagem', () => {
+test('Compromissos exibe a seção ativa em pílulas de linha única e mantém a geração de recorrentes na montagem', () => {
   const page = read('features/wallet/pages/WalletPayablesPage.tsx');
+  const panel = read('components/wallet/WalletPayablesPanel.tsx');
   const recurring = read('components/wallet/RecurringObligationsPanel.tsx');
-  assert.match(page, /walletPayablesTabParams\(searchParams, tab.id\)/);
-  assert.match(page, /aria-current=\{activeTab === tab.id/);
+  const nav = page.match(/<nav aria-label="Seções de Compromissos"[\s\S]*?<\/nav>/)?.[0] ?? '';
+  assert.doesNotMatch(nav, /grid-cols-2/);
+  assert.doesNotMatch(page, /title="Compromissos"/);
+  assert.doesNotMatch(page, /> Novo compromisso<\/button>/);
+  assert.match(nav, /flex flex-nowrap items-center gap-2 overflow-x-auto/);
+  assert.match(nav, /aria-\[current=page\]:bg-blue-600 aria-\[current=page\]:text-white/);
+  assert.match(nav, /walletPayablesTabParams\(searchParams, tab.id\)/);
+  assert.match(nav, /aria-current=\{activeTab === tab.id/);
+  assert.match(nav, /walletPayablesTabParams\(searchParams, 'timeline'\)/);
+  assert.match(nav, /aria-current=\{activeTab === 'timeline'/);
+  assert.match(nav, /<Clock3 /);
+  assert.match(page, /pb-10/);
+  assert.doesNotMatch(page, /Faturas, contas a pagar e saídas pendentes do mês\./);
   assert.match(page, /activeTab === 'vencimentos' && [\s\S]*?<WalletMonthSelector/);
   assert.match(page, /activeTab === 'dividas' && \(\s*<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
   assert.match(page, /<RecurringObligationsPanel[^>]+visible=\{activeTab === 'recorrentes'\}/);
@@ -168,6 +180,12 @@ test('Compromissos exibe a seção ativa e mantém a geração de recorrentes na
   assert.match(page, /const payable = await personalWalletService.createPayable/);
   assert.match(page, /next.set\('divida', payable.id\)/);
   assert.match(page, /searchParams.get\('acao'\) !== 'novo-compromisso'/);
+  assert.doesNotMatch(panel, /<WalletMetricStrip/);
+  assert.doesNotMatch(panel, /Contas a pagar<\/h2>/);
+  assert.match(panel, /Passivo aberto[\s\S]*Vencido/);
+  assert.doesNotMatch(recurring, /Vencimentos mensais sem débito automático/);
+  assert.doesNotMatch(recurring, /Cada recorrência gera uma conta a pagar por mês/);
+  assert.match(recurring, /aria-label="Gerar vencimentos dos próximos 3 meses"[\s\S]*?<CalendarDays/);
   assert.match(recurring, /useEffect\(\(\)=>\{\s*if\(initialized.current[\s\S]+?generateRecurringObligations\(month\(\),3\)[\s\S]+?if\(!visible\)return null/);
 });
 

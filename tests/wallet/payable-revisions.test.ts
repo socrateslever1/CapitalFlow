@@ -7,7 +7,8 @@ import { WalletPayablesPanel } from '../../components/wallet/WalletPayablesPanel
 test('compact payable card retains edit, cancel, payment and history actions',()=>{
  const c=readFileSync('components/wallet/WalletPayablesPanel.tsx','utf8');
  for(const label of ['Editar dívida','Excluir dívida','Ver pagamentos','Pagar dívida']) assert.ok(c.includes(label));
- assert.match(c,/ml-auto min-h-11 rounded-lg bg-emerald-700/);
+ assert.match(c,/<CommitmentCard/);
+ assert.match(readFileSync('components/wallet/CommitmentCard.tsx','utf8'),/ml-auto min-h-11 rounded-lg bg-emerald-700/);
  for(const path of ['features/wallet/pages/WalletPayablesPage.tsx','pages/PersonalWalletPage.tsx']) assert.match(readFileSync(path,'utf8'),/onRevise=\{async input/);
 });
 test('revision uses one authorized, idempotent RPC and never deletes payable history',()=>{

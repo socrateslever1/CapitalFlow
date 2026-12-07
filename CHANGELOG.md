@@ -1,5 +1,14 @@
 # Changelog
 
+## 07/12/2026 — Navegação da Carteira no conceito A
+
+- Melhoria de interface na aba Pagar/Compromissos da Carteira (`/carteira/dividas`), sem alterar cálculos, RPCs, migrations, RLS ou saldos:
+  - Navegação reorganizada em uma linha horizontal de pílulas (Vencimentos, Dívidas e Recorrentes) com botão-ícone de relógio ao final para abrir a Linha do tempo (`?aba=timeline`), preservando deep links (`?aba=`, `?divida=`, `?mes=`, `?acao=novo-compromisso`).
+  - Removidos o cabeçalho "Compromissos" e o botão superior "Novo compromisso", mantendo a criação pelo FAB global com folga inferior extra (`pb-10`) para evitar sobreposição.
+  - Resumos de Vencimentos, Dívidas e Recorrentes convertidos em faixa fina de uma linha, sem textos explicativos extensos; em Recorrentes, a geração manual dos próximos 3 meses passou para botão-ícone discreto na faixa de resumo, preservando a geração automática.
+  - Novo componente compartilhado `CommitmentCard` adotado em Dívidas e Recorrentes com valor em destaque à direita, vencimento/situação no detalhe, selo clicável `Recorrente · dia` preservado, alvos de toque `min-h-11 min-w-11` e botão verde `Pagar`.
+  - Testes de paridade e arquitetura atualizados e novo `tests/architecture/commitment-card-parity.test.ts` vinculado ao `test:architecture`.
+
 ## 07/12/2026 — Selo de recorrência em Dívidas
 
 - Correção dos dois P1s da revisão da #154. O card em Dívidas identifica o pagável gerado com um selo âmbar que mostra o dia do modelo e abre Recorrentes. O vínculo vem de uma leitura paginada das emissões existentes, com RLS por perfil. A continuidade registra o parecer e a revisão desta correção como pendente.

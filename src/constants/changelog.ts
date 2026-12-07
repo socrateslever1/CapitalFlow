@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Navegação mais limpa em Compromissos',
+    summary: 'Abas em linha única, resumos compactos e cartões padronizados entre Dívidas e Recorrentes.',
+    items: [
+      { kind: 'MELHORIA', text: 'Vencimentos, Dívidas e Recorrentes agora ficam em uma única linha de pílulas, com acesso rápido ao histórico pelo ícone de relógio.' },
+      { kind: 'MELHORIA', text: 'Cartões de dívidas e recorrências compartilham o mesmo visual compacto, com valor e vencimento à direita e ações rápidas no rodapé.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
     title: 'Recorrências identificadas em Dívidas',
     summary: 'As contas geradas por recorrência mostram no card o dia do modelo.',
     items: [

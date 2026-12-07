@@ -1,5 +1,13 @@
 # Changelog
 
+## 07/12/2026 — Refinamento visual de Compromissos
+
+- Início compacto com ícones oficiais, resumo mensal real e prévia de vencimentos navegável. Cards unificados com menu de opções e pagamento/gestão visíveis. Explicações recolhidas com Smart Reveal, histórico filtrado por compromissos, agrupado por data; atalho duplicado de criação removido apenas nesta página, demais ações rápidas preservadas. Sem mudanças financeiras. CI e revisão pendentes.
+
+## 07/12/2026 — Início de Compromissos
+
+- Nova tela inicial com quatro atalhos ilustrados, novo compromisso em destaque, retorno ao início e seletor de mês. Dívidas avulsas e fixas usam o mesmo componente visual; o filtro de avulsas é baseado no vínculo de recorrência e mantém Todos a pagar para vencimentos gerados. Links antigos, operações e regras financeiras preservados. Migration de revisão aplicada anteriormente (registro 20261207154331, sem alteração de lançamentos). CI e revisão do conjunto pendentes.
+
 ## 07/12/2026 — Selo de recorrência em Dívidas
 
 - Correção dos dois P1s da revisão da #154. O card em Dívidas identifica o pagável gerado com um selo âmbar que mostra o dia do modelo e abre Recorrentes. O vínculo vem de uma leitura paginada das emissões existentes, com RLS por perfil. A continuidade registra o parecer e a revisão desta correção como pendente.

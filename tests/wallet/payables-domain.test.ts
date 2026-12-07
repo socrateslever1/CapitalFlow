@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { derivePayableStatus, summarizePayables } from '../../components/wallet/payablesDomain';
 
-import { resolveWalletPayablesTab, walletPayablesTabParams } from '../../features/wallet/domain/walletPayablesNavigation';
+import { resolveWalletPayablesTab, walletPayablesTabParams, walletPayablesEntryParams } from '../../features/wallet/domain/walletPayablesNavigation';
 
 test('Compromissos preserva links antigos e permite sair da dívida destacada', () => {
-  assert.equal(resolveWalletPayablesTab(new URLSearchParams()), 'vencimentos');
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams()), 'inicio');
   assert.equal(resolveWalletPayablesTab(new URLSearchParams('mes=2026-02')), 'vencimentos');
-  assert.equal(resolveWalletPayablesTab(new URLSearchParams('acao=novo-compromisso')), 'vencimentos');
-  assert.equal(resolveWalletPayablesTab(new URLSearchParams('aba=invalida')), 'vencimentos');
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams('acao=novo-compromisso')), 'inicio');
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams('aba=invalida')), 'inicio');
   const legacy = new URLSearchParams('divida=ficticia&mes=2026-02&aba=timeline');
   assert.equal(resolveWalletPayablesTab(legacy), 'dividas');
   assert.equal(walletPayablesTabParams(legacy, 'dividas').get('divida'), 'ficticia');
-  for (const tab of ['vencimentos', 'recorrentes', 'timeline'] as const) {
+  for (const tab of ['inicio','vencimentos', 'recorrentes', 'timeline'] as const) {
     const next = walletPayablesTabParams(legacy, tab);
     assert.equal(resolveWalletPayablesTab(next), tab);
     assert.equal(next.get('mes'), '2026-02');
@@ -47,4 +47,11 @@ test('sem data informada, "hoje" é o dia civil de Manaus: vence hoje não fica 
   const summary = summarizePayables([{ outstanding_balance: 100, due_date: '2026-11-12' }]);
   assert.equal(summary.overdue, 0);
   assert.equal(summary.total, 100);
+});
+
+test('hub abre dívidas avulsas, preserva mês e permite voltar ao início',()=>{
+ const old=new URLSearchParams('mes=2026-02&divida=ficticia&acao=novo-compromisso');
+ const next=walletPayablesEntryParams(old,'dividas');
+ assert.equal(next.get('tipo'),'avulsa');assert.equal(next.has('divida'),false);assert.equal(next.has('acao'),false);assert.equal(next.get('mes'),'2026-02');
+ const home=walletPayablesEntryParams(next,'inicio');assert.equal(resolveWalletPayablesTab(home),'inicio');assert.equal(home.has('tipo'),false);assert.equal(home.get('mes'),'2026-02');
 });

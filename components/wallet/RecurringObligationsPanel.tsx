@@ -1,8 +1,9 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {Repeat,Plus,Check,CalendarDays,PauseCircle,PlayCircle,Pencil,Trash2,Archive,ArchiveRestore,CalendarX2,Settings2} from 'lucide-react';
 import {Modal,modalPrimaryActionClass} from '../ui/Modal';
+import {SmartReveal} from '../ui/SmartReveal';
 import {AppIcon} from '../icons/AppIcons';
-import {CreditorLogo} from './ServiceLogo';
+import {CommitmentCard} from './CommitmentCard';
 import {CategoryPickerField} from './CategoryIconPicker';
 import {personalWalletService,PersonalWalletAccount,PersonalWalletCard,WalletRecurringObligation,WalletRecurringIssue} from '../../services/personalWallet.service';
 import {formatMoney} from '../../utils/formatters';
@@ -86,29 +87,22 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
   <div className="flex items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 text-sm font-bold text-white"><Repeat size={17} className="text-amber-300"/> Despesas recorrentes</h3><p className="text-xs text-slate-400">Vencimentos mensais sem débito automático</p></div>{showCreateButton && <button type="button" onClick={()=>setOpen(true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white"><Plus size={13} className="inline"/> Nova</button>}</div>
   <div className="flex items-center justify-between rounded-lg bg-slate-950 p-3 text-xs"><span className="text-slate-400">Compromissos mensais ativos</span><strong className="text-amber-300"><PrivateMoney value={formatMoney(monthly)} /></strong></div>
   <button type="button" disabled={busy||!active.length} onClick={()=>run(async()=>{await personalWalletService.generateRecurringObligations(month(),3);},'Vencimentos atualizados.')} className="w-full rounded-xl border border-blue-700 bg-blue-950/25 py-3 text-xs font-bold text-blue-200 disabled:opacity-40"><CalendarDays size={15} className="mr-1 inline"/> Gerar vencimentos dos próximos 3 meses</button>
-  <p className="text-xs text-slate-400">
-   Cada recorrência gera uma conta a pagar por mês. Você vê a mesma conta em Dívidas e em Vencimentos.
-   O débito só acontece ao registrar o pagamento.
-  </p>
-  <p className="text-xs text-slate-400">
-   Alterar uma conta afeta aquele lançamento. Edite o modelo para atualizar vencimentos sem pagamentos registrados
-   a partir do mês atual. Pausar ou arquivar mantém as contas já geradas.
-  </p>
-  <div className="space-y-2">{visibleItems.map(item=>{
+  <SmartReveal title="Como funcionam as dívidas fixas" level={4} className="text-xs font-semibold text-slate-400">
+   <p>Cada recorrência gera uma conta a pagar por mês, também exibida em Vencimentos. O débito só acontece ao registrar o pagamento.</p>
+   <p className="mt-2">Alterar uma conta afeta apenas aquele lançamento. Edite o modelo para atualizar vencimentos sem pagamentos registrados a partir do mês atual. Pausar ou arquivar mantém as contas já geradas.</p>
+  </SmartReveal>
+  <div className="grid gap-2 sm:grid-cols-2">{visibleItems.map(item=>{
    const ended=Boolean(item.end_month)&&item.end_month!<currentMonth;
    const badge=item.archived_at?'Arquivada':ended?`Encerrada em ${monthLabel(item.end_month!)}`:item.end_month?`Termina em ${monthLabel(item.end_month)}`:!item.active?'Pausada':null;
-   return <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-3">
-    <div className="flex items-center justify-between gap-3"><CreditorLogo name={item.creditor_name} description={item.description} type={item.creditor_type}/><div className="min-w-0 flex-1"><strong className="block truncate text-sm text-slate-200">{item.description}</strong><p className="truncate text-xs text-slate-400">{item.creditor_name} · {item.kind==='EXPENSE'?'Despesa':'Dívida'} · dia {item.due_day}</p><div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-amber-300"><PrivateMoney value={formatMoney(item.amount)} /></strong>{badge&&<span className="rounded-md border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">{badge}</span>}</div></div>
-    </div>
-    <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-800 pt-1">
-     <button type="button" aria-label="Editar recorrência" title="Editar recorrência" disabled={busy} onClick={() => startEdit(item)}
-      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-blue-300 hover:bg-slate-800 disabled:opacity-50"><Pencil size={17}/></button>
-     <button type="button" aria-label="Excluir recorrência" title="Excluir recorrência" disabled={busy} onClick={() => openManage(item.id, { confirmDelete: true })}
-      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-rose-300 hover:bg-slate-800 disabled:opacity-50"><Trash2 size={17}/></button>
-     <button type="button" disabled={busy} aria-label={'Gerenciar '+item.description} onClick={()=>openManage(item.id)} className="ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800"><Settings2 size={19}/></button>
-    </div>
-   </div>;})}
-   {archivedItems.length>0&&<button type="button" aria-expanded={showArchived} onClick={()=>setShowArchived(value=>!value)} className="w-full rounded-lg border border-dashed border-slate-700 py-2 text-xs font-semibold text-slate-400">{showArchived?'Ocultar arquivadas':`Arquivadas (${archivedItems.length})`}</button>}</div>
+   return <CommitmentCard key={item.id} creditor={item.creditor_name} description={item.description} creditorType={item.creditor_type}
+    status={<span className={badge?'text-slate-300':'text-amber-300'}>{badge||'Recorrente'}</span>}
+    amountLabel="Valor mensal" amountClass="text-amber-300" amount={<PrivateMoney value={formatMoney(item.amount)} />}
+    detail={<>{item.kind==='EXPENSE'?'Despesa':'Dívida'} · dia {item.due_day}</>}
+    edit={{label:'Editar recorrência',disabled:busy,onClick:()=>startEdit(item)}}
+    remove={{label:'Excluir recorrência',disabled:busy,onClick:()=>openManage(item.id, { confirmDelete: true })}}
+    primary={{kind:'manage',label:'Gerenciar '+item.description,disabled:busy,onClick:()=>openManage(item.id)}}
+   />;})}
+   {archivedItems.length>0&&<button type="button" aria-expanded={showArchived} onClick={()=>setShowArchived(value=>!value)} className="w-full rounded-lg border border-dashed border-slate-700 py-2 text-xs font-semibold text-slate-400 sm:col-span-2">{showArchived?'Ocultar arquivadas':`Arquivadas (${archivedItems.length})`}</button>}</div>
   {notice&&<p role="status" className="text-xs text-emerald-300">{notice}</p>}
   {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
   {open&&<Modal onClose={closeForm} title={editingId?'Editar despesa ou dívida fixa':'Nova despesa ou dívida fixa'} icon={<AppIcon name="calendar" size={18}/>} size="lg" busy={busy}

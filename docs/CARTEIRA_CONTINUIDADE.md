@@ -3,6 +3,14 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
+## 07/12/2026 — Refinamento visual de Compromissos
+
+- Mantido DESIGN.md e AppIcons: início compacto, resumo mensal calculado pelo mesmo domínio, três compromissos em aberto no mês e links reais; sem dados de exemplo. Card único com menu nativo de opções, ação principal visível, acessibilidade e confirmação original. Smart Reveal recolhe explicações, não alertas. Histórico da página usa fatos de compromisso sem operações gerais, filtragem antes do limite, datas canônicas de fatura, filtros e agrupamento. FAB permanece para outras ações, sem duplicar cadastro nesta rota. Sem SQL ou regras financeiras alterados. CI anterior cab3cb5: regressão, arquitetura, carga, Android debug e revisão Codex PASS; gate documental FAIL por seção de revisão sem palavra exigida. PR atualizado com evidências reais; novo SHA exige gates/revisão próprios. Reversão só frontend. Sem teste físico.
+
+## 07/12/2026 — Início de Compromissos e card único
+
+- Responde ao pedido de tela inicial com ícones e paridade avulsas/fixas. Nova rota padrão `inicio`, links legados com mês/dívida preservados, retorno explícito e seletor de mês no início. Avulsas usa vínculo real das emissões, com alternativa Todas a pagar para não perder pagamento das fixas; em snapshot antigo sem vínculo, mantém todas. Recorrentes montado para geração existente. Componente único CommitmentCard preserva selo clicável de e9f15f5, privacidade, edição, exclusão e pagamento. Sem mudança de banco ou dados nesta entrega. Migration de revisão já aplicada no Supabase, registro 20261207154331, função e permissões verificadas. Gates e revisão do novo SHA pendentes; rollback por revert de frontend. PR #156 reconciliado sobre main atual, sem sobrescrever selo de recorrência.
+
 ## 07/12/2026 — Correção: selo de recorrência em Dívidas
 
 - Commit desta entrada na branch `fix/wallet-recurring-badge-20261207`, base `e01491da`. Os dois P1s da revisão da #154 foram corrigidos. O snapshot lê as emissões recorrentes em uma consulta paginada com a RLS existente. Dívidas identifica o pagável pelo vínculo da emissão e mostra o dia do modelo. O selo abre Recorrentes, preservando os parâmetros das abas e removendo o destaque de dívida conforme a navegação existente. O botão Pagar permanece no card. O histórico da #154 registra os pareceres e o estado da revisão.

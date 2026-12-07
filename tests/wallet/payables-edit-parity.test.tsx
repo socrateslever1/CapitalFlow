@@ -21,26 +21,28 @@ test('o card de recorrência renderiza Editar, Excluir e Gerenciar com alvos de 
     items: [recurringObligationFixture], accounts: [], cards: [], onSaved: async () => {},
   }));
   assert.ok(html.includes(`class="${actionRow}"`));
+  assert.match(html,/<summary[^>]*aria-label="Opções do compromisso"/);
   for (const [label, color] of [
     ['Editar recorrência', 'text-blue-300'],
     ['Excluir recorrência', 'text-rose-300'],
     [`Gerenciar ${recurringObligationFixture.description}`, 'ml-auto'],
   ]) {
     const button = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`))?.[0] ?? '';
-    assert.match(button, /min-h-11 min-w-11/, label);
+    assert.match(button, label.startsWith('Gerenciar')?/min-h-11/:/min-h-11 min-w-11/, label);
     assert.ok(button.includes(color), label);
     assert.doesNotMatch(button, /\bdisabled(?:=|\s|>)/, label);
   }
 });
 
-test('dívidas e recorrências usam o mesmo rodapé e alvos de toque para Editar e Excluir', () => {
+test('dívidas e recorrências usam o componente único para layout e ações', () => {
   for (const [source, type] of [[payables, 'dívida'], [card, 'recorrência']]) {
-    assert.ok(source.includes(`className="${actionRow}"`));
-    for (const action of ['Editar', 'Excluir']) {
-      const button = source.match(new RegExp(`aria-label="${action} ${type}"[\\s\\S]*?</button>`))?.[0] ?? '';
-      assert.match(button, /min-h-11 min-w-11/);
-    }
+    assert.match(source, /<CommitmentCard/);
+    assert.ok(source.includes("label:'Editar "+type+"'"));
+    assert.ok(source.includes("label:'Excluir "+type+"'"));
   }
+  const shared=readFileSync('components/wallet/CommitmentCard.tsx','utf8');
+  assert.ok(shared.includes(actionRow));
+  assert.match(shared,/min-h-11 min-w-11/);
 });
 
 test('a edição da dívida conserva os cinco campos e a nota de pagamento em um grid', () => {
@@ -50,8 +52,8 @@ test('a edição da dívida conserva os cinco campos e a nota de pagamento em um
 });
 
 test('as ações diretas usam o editor e a confirmação do modelo sem depender da revisão da dívida', () => {
-  assert.match(card, /aria-label="Editar recorrência"[^>]*disabled=\{busy\} onClick=\{\(\) => startEdit\(item\)\}/);
-  assert.match(card, /aria-label="Excluir recorrência"[^>]*disabled=\{busy\} onClick=\{\(\) => openManage\(item.id, \{ confirmDelete: true \}\)\}/);
+  assert.ok(card.includes("edit={{label:'Editar recorrência',disabled:busy,onClick:()=>startEdit(item)}}"));
+  assert.ok(card.includes("remove={{label:'Excluir recorrência',disabled:busy,onClick:()=>openManage(item.id, { confirmDelete: true })}}"));
   assert.match(recurring, /const openManage=.*confirmDelete=false.*setConfirmDelete\(confirmDelete\)/);
   assert.doesNotMatch(card, /revisionAvailable|payableRevisionAvailable/i);
   assert.match(recurring, /personalWalletService\.updateRecurringObligation\(editingId,/);

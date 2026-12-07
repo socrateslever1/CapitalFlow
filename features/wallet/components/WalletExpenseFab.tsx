@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Plus, X, MoreHorizontal } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
@@ -29,6 +29,7 @@ export const WalletExpenseFab: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const onCards = location.pathname.startsWith('/carteira/cartoes');
+  const onCommitments = /^\/carteira\/(dividas|compromissos|pagar)(?:\/|$)/.test(location.pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [incomeOpen, setIncomeOpen] = useState(false);
@@ -70,7 +71,7 @@ export const WalletExpenseFab: React.FC = () => {
         onClick={() => setMenuOpen(value => !value)}
         className={`flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white shadow-xl transition-all hover:scale-105 active:scale-95 ${menuOpen ? 'rotate-90 bg-slate-700 shadow-black/40' : 'bg-gradient-to-r from-emerald-600 to-teal-500 shadow-emerald-950/40'}`}
       >
-        {menuOpen ? <X size={21}/> : <Plus size={22} strokeWidth={2.5}/>}
+        {menuOpen ? <X size={21}/> : onCommitments ? <MoreHorizontal size={22}/> : <Plus size={22} strokeWidth={2.5}/>}
       </button>
       {menuOpen && <div id="wallet-quick-actions" role="menu" aria-label="Ações rápidas da Carteira"
         className="grid w-[min(19rem,calc(100vw-2rem))] max-h-[min(68dvh,26rem)] grid-cols-2 gap-2 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-2.5 shadow-xl shadow-black/40 animate-in fade-in duration-150">
@@ -87,9 +88,9 @@ export const WalletExpenseFab: React.FC = () => {
         <button role="menuitem" type="button" onClick={() => goToAction('/carteira/contas?acao=nova-conta')} className={menuItemClass}>
           <AppIcon name="bank" size={18} />Adicionar conta
         </button>
-        <button role="menuitem" type="button" onClick={() => goToAction('/carteira/dividas?acao=novo-compromisso')} className={menuItemClass}>
+        {!onCommitments&&<button role="menuitem" type="button" onClick={() => goToAction('/carteira/dividas?acao=novo-compromisso')} className={menuItemClass}>
           <AppIcon name="calendar" size={18} />Compromisso
-        </button>
+        </button>}
         <button role="menuitem" type="button" onClick={() => goToAction('/carteira/notificacoes')} className={menuItemClass + ' col-span-2'}>
           <AppIcon name="bell" size={18} />Notificações bancárias
         </button>

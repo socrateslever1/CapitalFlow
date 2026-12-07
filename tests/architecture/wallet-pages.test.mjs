@@ -158,13 +158,18 @@ test('a slower manual fact refresh cannot replace the current card generation', 
 test('Compromissos exibe a seção ativa e mantém a geração de recorrentes na montagem', () => {
   const page = read('features/wallet/pages/WalletPayablesPage.tsx');
   const recurring = read('components/wallet/RecurringObligationsPanel.tsx');
-  assert.match(page, /walletPayablesTabParams\(searchParams, tab.id\)/);
-  assert.match(page, /aria-current=\{activeTab === tab.id/);
+  const nav=read('features/wallet/components/WalletCommitmentsNavigation.tsx');
+  assert.match(page, /<WalletCommitmentsNavigation activeTab=\{activeTab\}/);
+  assert.match(nav, /walletPayablesEntryParams\(searchParams,tab.id\)/);
+  assert.match(nav, /home&&<nav/);
+  assert.match(nav, /ArrowLeft/);
   assert.match(page, /activeTab === 'vencimentos' && [\s\S]*?<WalletMonthSelector/);
-  assert.match(page, /activeTab === 'dividas' && \(\s*<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
+  assert.match(page, /activeTab === 'dividas' && \(<\>[\s\S]*?<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
   assert.match(page, /<RecurringObligationsPanel[^>]+visible=\{activeTab === 'recorrentes'\}/);
   assert.match(page, /activeTab === 'timeline' && \(/);
-  assert.match(page, /limit: 15/);
+  assert.match(page, /slice\(0,15\)/);
+  assert.match(page, /operations: \[\]/);
+  assert.match(page, /<SmartReveal title="Sobre os vencimentos"/);
   assert.match(page, /const payable = await personalWalletService.createPayable/);
   assert.match(page, /next.set\('divida', payable.id\)/);
   assert.match(page, /searchParams.get\('acao'\) !== 'novo-compromisso'/);
@@ -178,6 +183,6 @@ test('o selo em Dívidas vem das issues e usa os mesmos parâmetros da navegaç�
   assert.match(service, /from\('personal_wallet_recurring_obligation_issues'\)\s*\.select\('obligation_id,payable_id,reference_month'\)\.order\('id'\)\.range\(from, to\)/);
   assert.match(service, /recurringObligationIssues: recurringObligationIssues\.data/);
   assert.match(page, /for \(const issue of data\?\.recurringObligationIssues \?\? \[\]\) \{\s*const obligation = byId\.get\(issue\.obligation_id\);\s*if \(obligation\) byPayable\.set\(issue\.payable_id, obligation\)/);
-  assert.match(page, /<WalletPayablesPanel[^>]*payables=\{data\.payables\}[^>]*recurringObligationsByPayable=\{recurringObligationsByPayable\}[^>]*recurringTabSearch=\{[^}]*walletPayablesTabParams\(searchParams, 'recorrentes'\)/);
+  assert.match(page, /<WalletPayablesPanel[^>]*payables=\{visiblePayables\}[^>]*recurringObligationsByPayable=\{recurringObligationsByPayable\}[^>]*recurringTabSearch=\{[^}]*walletPayablesTabParams\(searchParams, 'recorrentes'\)/);
   assert.match(panel, /recurringObligationsByPayable\?\.get\(p\.id\)/);
 });

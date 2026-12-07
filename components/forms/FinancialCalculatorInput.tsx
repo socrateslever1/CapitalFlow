@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FieldError, invalidFieldClass, useFieldErrorId } from './FieldError';
 import { parseWalletMoney, parseWalletRate, parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { formatLiveBrazilianMoney, formatLiveBrazilianCents, backspaceLiveBrazilianCents, formatPastedBrazilianMoney, formatLiveBrazilianSignedCents, backspaceLiveBrazilianSignedCents, formatMoneyExpressionOperand, insertMoneyExpressionOperator, backspaceMoneyExpressionOperand, normalizePastedMoneyExpression, isAllowedFinancialInputDraft } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 
@@ -17,18 +18,22 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChan
   /** Digitação monetária por centavos, padrão dos campos financeiros. */
   centsEntry?: boolean;
   fieldLabel?: string;
+  fieldError?: string;
 };
 
 /** Mantém a expressão local enquanto o usuário digita, sem alimentar fórmulas com texto parcial. */
 export const FinancialCalculatorInput: React.FC<Props> = ({
   value, onCommit, onDraftChange, onChange, onBlur, type: _type, rate = false, currencyIndicator = false, signed = false, centsEntry = true, fieldLabel = 'valor', className = '',
-  onFocus, onKeyDown, onPaste, disabled, ...rest
+  onFocus, onKeyDown, onPaste, disabled, fieldError, 'aria-invalid': externalInvalid, 'aria-describedby': externalDescription, ...rest
 }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [operatorsOpen, setOperatorsOpen] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const errorId = useFieldErrorId();
+  const visibleError = error || fieldError;
+  const invalid = Boolean(visibleError) || externalInvalid === true || externalInvalid === 'true';
   useEffect(() => {
     if (editing) onDraftChange?.(draft);
   }, [draft, editing, onDraftChange]);
@@ -269,8 +274,9 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
             }
             onKeyDown?.(e);
           }}
-          aria-invalid={!!error}
-          className={className + ' pr-12'}
+          aria-invalid={invalid || externalInvalid}
+          aria-describedby={[externalDescription,visibleError?errorId:undefined].filter(Boolean).join(' ')||undefined}
+          className={invalidFieldClass(className + ' pr-12',invalid)}
         />
         <button type="button" disabled={disabled} aria-label="Operadores de cálculo"
           onPointerDown={e => e.preventDefault()}
@@ -289,7 +295,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
           ))}
         </div>
       )}
-      {error && <p role="alert" className="mt-1 text-xs text-rose-300">{error}</p>}
+      <FieldError id={errorId} message={visibleError}/>
     </div>
   );
 };

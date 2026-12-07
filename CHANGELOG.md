@@ -1,5 +1,9 @@
 # Changelog
 
+## 07/12/2026 — Validação contextual e checkout seguro
+
+- Cobrança PIX e movimentação: erros de valor e descrição junto aos campos, borda vermelha e acessibilidade; falhas remotas continuam gerais. Campo financeiro compartilhado respeita erros externos e internos. Checkout Express delega ao backend autoritativo e cliente não tenta outro backend após falha ambígua. Integrações substitui todo rótulo anterior. Transporte MCP preserva as 11 ferramentas e bloqueia notificações sem ID, limita bytes e lotes. Revisões anteriores aprovadas em seus SHAs (exceto ajuste documental do checkout); combinação ainda exige CI e revisão próprios. Nenhuma migration aplicada.
+
 ## 07/12/2026 — Integrações da conta
 
 - Perfil: aba Integrações substitui Pagamentos Real; InfinitePay compacta, configuração em modal e desconexão explícita por perfil. WhatsApp e CRM aparecem como recursos em revisão, sem apagar configurações ou alterar automações. Outros ajustes continuam acessíveis. Checkout respeita tag vazia persistida; configuração ausente mantém compatibilidade legada. Webhook e registros financeiros preservados. CI, revisão e publicação da Edge Function pendentes.

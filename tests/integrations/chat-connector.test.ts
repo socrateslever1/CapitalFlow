@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
-import { TOOLS, handleRpc, extractToken, openApiDocument, type ToolCaller } from '../../supabase/functions/capitalflow-mcp/protocol';
+import { TOOLS, handleRpc, extractToken, openApiDocument, readJsonBounded, type ToolCaller } from '../../supabase/functions/capitalflow-mcp/protocol';
 
 const TOKEN = 'cfk_' + 'a1'.repeat(32);
 const echo: ToolCaller = async (name, args) => ({ ok: true, chamada: name, args });
@@ -144,4 +144,44 @@ test('escopo: o chat só alcança a Carteira pessoal, nunca contratos, clientes,
   // O link não é chave do Supabase: tem formato próprio e só o hash fica no banco.
   assert.match(sql, /'cfk_' \|\| replace\(gen_random_uuid\(\)::text/);
   assert.match(sql, /token_hash text not null unique/);
+});
+
+test('MCP: notificações, ids inválidos e argumentos não-objeto nunca executam ferramentas', async () => {
+  let calls = 0;
+  const spy: ToolCaller = async () => { calls++; return { ok: true }; };
+  for (const tool of TOOLS) {
+    const params = { name: tool.name, arguments: {} };
+    assert.equal(await handleRpc({ jsonrpc: '2.0', method: 'tools/call', params }, spy), null);
+    for (const id of [null, {}, [], true]) {
+      const response = await handleRpc({ jsonrpc: '2.0', id, method: 'tools/call', params }, spy) as any;
+      assert.equal(response.error.code, -32600);
+    }
+    for (const args of [[], null, 1, 'invalid']) {
+      const response = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool.name, arguments: args } }, spy) as any;
+      assert.equal(response.error.code, -32602);
+    }
+  }
+  assert.equal(calls, 0);
+  const valid = await handleRpc({ jsonrpc: '2.0', id: 0, method: 'tools/call', params: { name: 'listar_contas' } }, spy) as any;
+  assert.equal(valid.id, 0);
+  assert.equal(valid.result.structuredContent.ok, true);
+  assert.equal(calls, 1);
+});
+
+test('MCP: limite por bytes reais, inclusive UTF-8 e corpo em fluxo; JSON inválido bloqueado', async () => {
+  const payload = JSON.stringify({ texto: 'á' });
+  const bytes = new TextEncoder().encode(payload).length;
+  const make = (body: string, headers?: Record<string,string>) => new Request('https://example.test', { method: 'POST', body, headers });
+  assert.deepEqual(await readJsonBounded(make(payload), bytes), { ok: true, value: { texto: 'á' } });
+  assert.deepEqual(await readJsonBounded(make(payload), bytes - 1), { ok: false });
+  assert.deepEqual(await readJsonBounded(make(payload, { 'content-length': '1' }), bytes - 1), { ok: false });
+  assert.deepEqual(await readJsonBounded(make('{'), 64), { ok: false });
+  assert.deepEqual(await readJsonBounded(make('{}', { 'content-length': '65' }), 64), { ok: false });
+  const stream = new ReadableStream<Uint8Array>({ start(controller) {
+    controller.enqueue(new Uint8Array(8));
+    controller.enqueue(new Uint8Array(8));
+    controller.close();
+  }});
+  const fake = { headers: new Headers(), body: stream } as unknown as Request;
+  assert.deepEqual(await readJsonBounded(fake, 10), { ok: false });
 });

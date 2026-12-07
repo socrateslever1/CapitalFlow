@@ -68,6 +68,8 @@ export const AccountMovementModal: React.FC<Props> = ({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [amountError,setAmountError]=useState('');
+  const changeAmount=(next:string)=>{setAmount(next);setAmountError('');};
   const [success, setSuccess] = useState('');
   const requestRef = useRef({ signature: '', id: generateUUID() });
 
@@ -82,13 +84,15 @@ export const AccountMovementModal: React.FC<Props> = ({
   const resetRequest = () => { requestRef.current = { signature: '', id: generateUUID() }; };
   const changeTab = (next: Tab) => {
     if (saving) return;
-    setTab(next); setError(''); setSuccess(''); setAmount(''); setDescription(''); resetRequest();
+    setTab(next); setError(''); setAmountError(''); setSuccess(''); setAmount(''); setDescription(''); resetRequest();
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    if (!validAmount(numericAmount)) { setError('Informe um valor positivo com até duas casas decimais.'); return; }
+    setAmountError(''); setError('');
+    if (!validAmount(numericAmount)) { setAmountError('Informe um valor positivo com até duas casas decimais.'); return; }
+    if (tab === 'INVOICE' && selectedInvoice && numericAmount > selectedInvoice.openAmount) { setAmountError('O valor excede o saldo em aberto da fatura.'); return; }
     setSaving(true); setError(''); setSuccess('');
     try {
       if (tab === 'INTERNAL') {
@@ -114,7 +118,6 @@ export const AccountMovementModal: React.FC<Props> = ({
         setSuccess('Saída externa registrada contabilmente.');
       } else {
         if (!sourceId || !selectedInvoice) throw new Error('Selecione a conta e a fatura em aberto.');
-        if (numericAmount > selectedInvoice.openAmount) throw new Error('O valor excede o saldo em aberto da fatura.');
         const signature = [tab, sourceId, selectedInvoice.cardId, selectedInvoice.dueMonth, numericAmount.toFixed(2)].join(':');
         await personalWalletService.payInvoicePartial(
           selectedInvoice.cardId, selectedInvoice.dueMonth, sourceId, numericAmount, requestIdFor(signature),
@@ -174,7 +177,7 @@ export const AccountMovementModal: React.FC<Props> = ({
           {accountSelect('Para qual conta vai?', destinationId, setDestinationId, sourceId)}
           <div className="grid grid-cols-2 gap-3 sm:col-span-2">
             <label className={`${labelClass} min-w-0`}>Valor
-              <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={setAmount} fieldLabel="valor da transferência" placeholder="0,00"/>
+              <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da transferência" placeholder="0,00"/>
             </label>
             <div className="min-w-0 space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -218,7 +221,7 @@ export const AccountMovementModal: React.FC<Props> = ({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">{accountSelect('Conta de origem', sourceId, setSourceId)}</div>
           <label className={labelClass}>Valor
-            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={setAmount} fieldLabel="valor da saída" placeholder="0,00"/>
+            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da saída" placeholder="0,00"/>
           </label>
           <label className={labelClass}>Data e hora
             <input required type="datetime-local" max={localDateTime()} className={inputClass} value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/>
@@ -260,7 +263,7 @@ export const AccountMovementModal: React.FC<Props> = ({
             />
           </div>
           <label className={`${labelClass} sm:col-span-2`}>Valor a abater
-            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={setAmount} fieldLabel="valor da fatura" placeholder="0,00"/>
+            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da fatura" placeholder="0,00"/>
           </label>
         </div>
         {!invoiceOptions.length && <p role="status" className="text-xs text-slate-400">Nenhuma fatura pendente foi encontrada.</p>}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Plus, Repeat } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { UserProfile } from '../../../types';
 import { WalletPayablesPanel } from '../../../components/wallet/WalletPayablesPanel';
 import { RecurringObligationsPanel } from '../../../components/wallet/RecurringObligationsPanel';
@@ -23,6 +23,7 @@ import { businessDateInManaus } from '../../../utils/businessDate';
 import { buildWalletInvoiceCommitments, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel } from '../domain/walletMonthView';
 import { WalletMonthSelector } from '../components/WalletMonthSelector';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
+import { resolveWalletPayablesTab, walletPayablesTabParams, walletPayablesTabs } from '../domain/walletPayablesNavigation';
 
 const emptyPayableForm = {
   description: '', creditor_name: '', creditor_type: 'COMPANY' as 'COMPANY' | 'PERSON',
@@ -40,11 +41,19 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
   const [form, setForm, clearFormDraft] = useWalletDraft('payables:new', emptyPayableForm, activeUser?.id);
 
   const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
+  const activeTab = resolveWalletPayablesTab(searchParams);
   const highlightedPayableId = searchParams.get('divida');
   const notificationMonth = searchParams.get('mes');
   useEffect(() => {
     if (notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth)) setSelectedMonth(notificationMonth);
   }, [notificationMonth, setSelectedMonth]);
+  const changeMonth = (month: string) => {
+    setSelectedMonth(month);
+    if (!searchParams.has('mes')) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('mes', month);
+    setSearchParams(next, { replace: true });
+  };
   const privacyHidden = useFinancialPrivacy();
   const today = businessDateInManaus();
   // Saídas que vencem no mês escolhido (faturas, contas e saídas pendentes), com a situação de hoje.
@@ -90,7 +99,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
     try {
       const parsedAmount = parseWalletMoney(form.total_amount, 'valor do compromisso');
       if (parsedAmount <= 0) throw new Error('Informe um valor maior que zero para o compromisso.');
-      await personalWalletService.createPayable({
+      const payable = await personalWalletService.createPayable({
         description: form.description, creditor_name: form.creditor_name,
         creditor_type: form.creditor_type, category: form.category,
         total_amount: parsedAmount, due_date: form.due_date || null,
@@ -98,8 +107,12 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
         origin_account_id: source === 'ACCOUNT' ? id : null,
         origin_card_id: source === 'CARD' ? id : null,
       });
-      await refresh(); setCreating(false);
+      await refresh();
+      setCreating(false);
       clearFormDraft();
+      const next = walletPayablesTabParams(searchParams, 'dividas');
+      next.set('divida', payable.id);
+      setSearchParams(next);
     } catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Falha ao cadastrar compromisso.'); }
     finally { setSaving(false); }
   };
@@ -108,8 +121,17 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><Plus size={17} /> Novo compromisso</button>}
     loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
     {data && <div className="space-y-5">
-      <div className="space-y-2.5">
-        <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+      <nav aria-label="Seções de Compromissos" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1 sm:flex">
+        {walletPayablesTabs.map(tab => (
+          <Link key={tab.id} to={{ search: '?' + walletPayablesTabParams(searchParams, tab.id).toString() }}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+            className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 aria-[current=page]:bg-blue-950 aria-[current=page]:text-blue-200 sm:px-4">
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+      {activeTab === 'vencimentos' && <div className="space-y-2.5">
+        <WalletMonthSelector month={selectedMonth} today={today} onChange={changeMonth} />
         <section aria-label={'Vencimentos de ' + walletMonthLabel(selectedMonth).toLowerCase()} className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-white">Vencimentos de {walletMonthLabel(selectedMonth).toLowerCase()}</h3>
@@ -135,48 +157,45 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
               </div>
             </li>)}
           </ul> : <p className="mt-2 rounded-lg border border-dashed border-slate-700 p-3 text-center text-xs text-slate-400">Nada vence neste mês.</p>}
-          <p className="mt-2 text-[11px] text-slate-500">Faturas, contas a pagar e saídas pendentes com vencimento no mês. Despesas recorrentes aparecem quando já geradas como conta a pagar.</p>
+          <p className="mt-2 text-[11px] text-slate-500">Faturas, contas a pagar e saídas pendentes do mês. Uma conta gerada por recorrência aparece aqui e em Dívidas como o mesmo lançamento.</p>
         </section>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7">
-          <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
-            saving={saving} showCreateButton={false} payments={data.payablePayments} paymentSources={data.payablePaymentSources}
-            onRevise={async input => {
-              setSaving(true);setNotice('');
-              try {
-                await personalWalletService.revisePayable(input);
-                notifyFinancialDataChanged({wallet:true});
-                try { await refresh(); } catch { setNotice('Alteração confirmada. Atualize a página para consultar os valores.'); }
-              } finally { setSaving(false); }
-            }}
-            onReversePayment={async paymentId => {
-              setSaving(true);setNotice('');
-              try {
-                await personalWalletService.reversePayablePayment(paymentId);
-                notifyFinancialDataChanged({wallet:true,capital:true});
-                try { await refresh(); }
-                catch { setNotice('Estorno confirmado. Atualize a página para consultar os valores atualizados.'); }
-              } finally { setSaving(false); }
-            }}
-            onPay={async input => {
-              setSaving(true); setNotice('');
-              try {
-                await personalWalletService.payPayable(input);
-                await refresh();
-              } catch (cause) {
-                setNotice(cause instanceof Error ? cause.message : 'Pagamento não realizado.');
-                throw cause;
-              } finally { setSaving(false); }
-            }} />
-        </div>
-        <div className="min-w-0 border-t border-slate-800 pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-          <RecurringObligationsPanel accounts={data.accounts} cards={data.cards}
-            items={data.recurringObligations} showCreateButton={false} createRequest={recurringCreateRequest}
-            onSaved={async () => { await refresh(); }} />
-        </div>
-      </div>
-      {timelineEvents.length > 0 && (
+      </div>}
+      {activeTab === 'dividas' && (
+        <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
+          saving={saving} showCreateButton={false} payments={data.payablePayments} paymentSources={data.payablePaymentSources}
+          onRevise={async input => {
+            setSaving(true);setNotice('');
+            try {
+              await personalWalletService.revisePayable(input);
+              notifyFinancialDataChanged({wallet:true});
+              try { await refresh(); } catch { setNotice('Alteração confirmada. Atualize a página para consultar os valores.'); }
+            } finally { setSaving(false); }
+          }}
+          onReversePayment={async paymentId => {
+            setSaving(true);setNotice('');
+            try {
+              await personalWalletService.reversePayablePayment(paymentId);
+              notifyFinancialDataChanged({wallet:true,capital:true});
+              try { await refresh(); }
+              catch { setNotice('Estorno confirmado. Atualize a página para consultar os valores atualizados.'); }
+            } finally { setSaving(false); }
+          }}
+          onPay={async input => {
+            setSaving(true); setNotice('');
+            try {
+              await personalWalletService.payPayable(input);
+              await refresh();
+            } catch (cause) {
+              setNotice(cause instanceof Error ? cause.message : 'Pagamento não realizado.');
+              throw cause;
+            } finally { setSaving(false); }
+          }} />
+      )}
+      <RecurringObligationsPanel accounts={data.accounts} cards={data.cards}
+        visible={activeTab === 'recorrentes'} items={data.recurringObligations}
+        showCreateButton={false} createRequest={recurringCreateRequest}
+        onSaved={async () => { await refresh(); }} />
+      {activeTab === 'timeline' && (
         <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -185,6 +204,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
             </div>
             <span className="text-xs text-slate-400">{timelineEvents.length} eventos cronológicos</span>
           </div>
+          {timelineEvents.length === 0 && <p className="text-xs text-slate-400">Nenhum evento para mostrar.</p>}
           <div className="divide-y divide-slate-800/80">
             {timelineEvents.map(event => (
               <div key={event.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -255,7 +275,11 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
             <span className="flex items-center gap-2 text-sm font-bold text-white"><ClipboardList size={18} className="text-rose-300" /> Conta a pagar</span>
             <span className="mt-2 block text-xs text-slate-400">Dívidas, parcelas e obrigações pontuais.</span>
           </button>
-          <button type="button" onClick={() => { setCreateChooserOpen(false); setRecurringCreateRequest(value => (value ?? 0) + 1); }}
+          <button type="button" onClick={() => {
+            setCreateChooserOpen(false);
+            setSearchParams(walletPayablesTabParams(searchParams, 'recorrentes'));
+            setRecurringCreateRequest(value => (value ?? 0) + 1);
+          }}
             className="group rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-left transition hover:border-amber-400/40 hover:bg-amber-500/10">
             <span className="flex items-center gap-2 text-sm font-bold text-white"><Repeat size={18} className="text-amber-300" /> Despesa recorrente</span>
             <span className="mt-2 block text-xs text-slate-400">Vencimentos mensais sem débito automático.</span>

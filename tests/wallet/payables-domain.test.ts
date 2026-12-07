@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { derivePayableStatus, summarizePayables } from '../../components/wallet/payablesDomain';
 
+import { resolveWalletPayablesTab, walletPayablesTabParams } from '../../features/wallet/domain/walletPayablesNavigation';
+
+test('Compromissos preserva links antigos e permite sair da dívida destacada', () => {
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams()), 'vencimentos');
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams('mes=2026-02')), 'vencimentos');
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams('acao=novo-compromisso')), 'vencimentos');
+  assert.equal(resolveWalletPayablesTab(new URLSearchParams('aba=invalida')), 'vencimentos');
+  const legacy = new URLSearchParams('divida=ficticia&mes=2026-02&aba=timeline');
+  assert.equal(resolveWalletPayablesTab(legacy), 'dividas');
+  assert.equal(walletPayablesTabParams(legacy, 'dividas').get('divida'), 'ficticia');
+  for (const tab of ['vencimentos', 'recorrentes', 'timeline'] as const) {
+    const next = walletPayablesTabParams(legacy, tab);
+    assert.equal(resolveWalletPayablesTab(next), tab);
+    assert.equal(next.get('mes'), '2026-02');
+    assert.equal(next.has('divida'), false);
+  }
+  assert.equal(legacy.get('divida'), 'ficticia');
+});
+
 test('deriva status liquidado, parcial, atrasado e pendente', () => {
   const today = '2026-10-25';
   assert.equal(derivePayableStatus({ total_amount: 100, outstanding_balance: 0, due_date: '2026-10-20' }, today), 'PAID');

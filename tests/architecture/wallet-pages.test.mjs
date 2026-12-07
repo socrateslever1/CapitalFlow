@@ -154,3 +154,19 @@ test('a slower manual fact refresh cannot replace the current card generation', 
   assert.match(manualRefresh, /outcome: 'ERROR'/);
   assert.match(cards, /invoiceFactsRequestGeneration\.current \+= 1/);
 });
+
+test('Compromissos exibe a seção ativa e mantém a geração de recorrentes na montagem', () => {
+  const page = read('features/wallet/pages/WalletPayablesPage.tsx');
+  const recurring = read('components/wallet/RecurringObligationsPanel.tsx');
+  assert.match(page, /walletPayablesTabParams\(searchParams, tab.id\)/);
+  assert.match(page, /aria-current=\{activeTab === tab.id/);
+  assert.match(page, /activeTab === 'vencimentos' && [\s\S]*?<WalletMonthSelector/);
+  assert.match(page, /activeTab === 'dividas' && \(\s*<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
+  assert.match(page, /<RecurringObligationsPanel[^>]+visible=\{activeTab === 'recorrentes'\}/);
+  assert.match(page, /activeTab === 'timeline' && \(/);
+  assert.match(page, /limit: 15/);
+  assert.match(page, /const payable = await personalWalletService.createPayable/);
+  assert.match(page, /next.set\('divida', payable.id\)/);
+  assert.match(page, /searchParams.get\('acao'\) !== 'novo-compromisso'/);
+  assert.match(recurring, /useEffect\(\(\)=>\{\s*if\(initialized.current[\s\S]+?generateRecurringObligations\(month\(\),3\)[\s\S]+?if\(!visible\)return null/);
+});

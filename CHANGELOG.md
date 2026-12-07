@@ -1,5 +1,10 @@
 # Changelog
 
+## 07/12/2026 — Navegação em Compromissos
+
+- Melhoria: abas Vencimentos, Dívidas, Recorrentes e Linha do tempo com seleção na URL e compatibilidade com links de dívida, mês e criação.
+- Correção: Editar e Excluir permanecem visíveis com ajuda quando a revisão está indisponível. O resumo de recorrências ativas exclui modelos cujo último mês cobrado já passou. A interface explica que Vencimentos e Dívidas exibem o mesmo pagável gerado por um modelo. Mudanças de frontend, com as RPCs existentes.
+
 ## 07/12/2026 — Compromissos editáveis e compactos
 
 - Cards menores, ações editar/excluir/histórico/pagar na mesma linha. Edição do total preserva pagamentos e recalcula apenas o passivo aberto. Exclusão por cancelamento exige ausência de pagamentos ativos; auditoria preservada. RPC com autorização, versão e idempotência, sem alterar saldos ou pagamentos. Corrigida tipagem das fontes de pagamento na página legada. Ações novas ficam ocultas até o banco confirmar capacidade em consulta sem escrita. Sonda de capacidade isenta da guarda de escrita offline (não quebra a visão em cache sem internet) e com rejeição tratada no painel. Migration e publicação pendentes de testes/revisão.

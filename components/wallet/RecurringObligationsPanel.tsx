@@ -13,7 +13,7 @@ import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
 import {SelectOptionList} from '../ui/SelectOptionList';
 import {walletOriginOptions} from './WalletAccountLogo';
 
-type Props={accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];items:WalletRecurringObligation[];onSaved:()=>Promise<void>;showCreateButton?:boolean;createRequest?:number};
+type Props={accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];items:WalletRecurringObligation[];onSaved:()=>Promise<void>;showCreateButton?:boolean;createRequest?:number;visible?:boolean};
 const field='mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white';
 const month=()=>businessDateInManaus().slice(0,7)+'-01';
 const monthLabel=(value:string)=>`${value.slice(5,7)}/${value.slice(0,4)}`;
@@ -26,7 +26,7 @@ export const dueDayAlreadyPassed=(dueDay:number,today:string=businessDateInManau
  const [y,m,d]=today.split('-').map(Number);
  return Math.min(dueDay,new Date(Date.UTC(y,m,0)).getUTCDate())<d;
 };
-export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,onSaved,showCreateButton=true,createRequest})=>{
+export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,onSaved,showCreateButton=true,createRequest,visible=true})=>{
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const initialized=useRef(false);
  const [lateChoice,setLateChoice]=useState<'NEXT'|'NOW'>('NEXT');
@@ -77,15 +77,25 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
  const openManage=(id:string)=>{setManageId(id);setConfirmDelete(false);setEndingOpen(false);setEndMonthDraft('');setIssues([]);setIssuesLoading(true);
   personalWalletService.listRecurringObligationIssues(id).then(setIssues).catch(e=>setError(e instanceof Error?e.message:'Não foi possível listar os vencimentos.')).finally(()=>setIssuesLoading(false));};
  const reloadIssues=(id:string)=>personalWalletService.listRecurringObligationIssues(id).then(setIssues);
- const active=items.filter(x=>x.active&&!x.archived_at);
+ // Mantém a geração inicial mesmo quando outra aba de Compromissos está aberta.
+ if(!visible)return null;
+ const currentMonth=month();
+ const active=items.filter(x=>x.active&&!x.archived_at&&(!x.end_month||x.end_month>=currentMonth));
  const monthly=active.reduce((sum,x)=>sum+Number(x.amount),0);
  return <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
   <div className="flex items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 text-sm font-bold text-white"><Repeat size={17} className="text-amber-300"/> Despesas recorrentes</h3><p className="text-xs text-slate-400">Vencimentos mensais sem débito automático</p></div>{showCreateButton && <button type="button" onClick={()=>setOpen(true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white"><Plus size={13} className="inline"/> Nova</button>}</div>
   <div className="flex items-center justify-between rounded-lg bg-slate-950 p-3 text-xs"><span className="text-slate-400">Compromissos mensais ativos</span><strong className="text-amber-300"><PrivateMoney value={formatMoney(monthly)} /></strong></div>
   <button type="button" disabled={busy||!active.length} onClick={()=>run(async()=>{await personalWalletService.generateRecurringObligations(month(),3);},'Vencimentos atualizados.')} className="w-full rounded-xl border border-blue-700 bg-blue-950/25 py-3 text-xs font-bold text-blue-200 disabled:opacity-40"><CalendarDays size={15} className="mr-1 inline"/> Gerar vencimentos dos próximos 3 meses</button>
-  <p className="text-xs text-slate-400">A geração é idempotente: repetir a ação não duplica parcelas. A conta ou o cartão só será movimentado ao registrar o pagamento.</p>
+  <p className="text-xs text-slate-400">
+   Cada recorrência gera uma conta a pagar por mês. Você vê a mesma conta em Dívidas e em Vencimentos.
+   O débito só acontece ao registrar o pagamento.
+  </p>
+  <p className="text-xs text-slate-400">
+   Alterar uma conta afeta aquele lançamento. Edite o modelo para atualizar vencimentos sem pagamentos registrados
+   a partir do mês atual. Pausar ou arquivar mantém as contas já geradas.
+  </p>
   <div className="space-y-2">{visibleItems.map(item=>{
-   const ended=Boolean(item.end_month)&&item.end_month!<month();
+   const ended=Boolean(item.end_month)&&item.end_month!<currentMonth;
    const badge=item.archived_at?'Arquivada':ended?`Encerrada em ${monthLabel(item.end_month!)}`:item.end_month?`Termina em ${monthLabel(item.end_month)}`:!item.active?'Pausada':null;
    return <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-3"><CreditorLogo name={item.creditor_name} description={item.description} type={item.creditor_type}/><div className="min-w-0 flex-1"><strong className="block truncate text-sm text-slate-200">{item.description}</strong><p className="truncate text-xs text-slate-400">{item.creditor_name} · {item.kind==='EXPENSE'?'Despesa':'Dívida'} · dia {item.due_day}</p><div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-amber-300"><PrivateMoney value={formatMoney(item.amount)} /></strong>{badge&&<span className="rounded-md border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">{badge}</span>}</div></div>
    <button type="button" disabled={busy} aria-label={'Gerenciar '+item.description} onClick={()=>openManage(item.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800"><Settings2 size={19}/></button></div>;})}

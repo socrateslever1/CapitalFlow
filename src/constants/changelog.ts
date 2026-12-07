@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Compromissos organizados por abas',
+    summary: 'Acesse Vencimentos, Dívidas, Recorrentes e Linha do tempo pelo menu de Compromissos.',
+    items: [
+      { kind: 'MELHORIA', text: 'A Carteira explica onde aparecem as contas geradas por uma recorrência.' },
+      { kind: 'CORRECAO', text: 'Editar e Excluir continuam visíveis e explicam quando estão indisponíveis.' },
+      { kind: 'CORRECAO', text: 'Recorrências encerradas em meses anteriores saem do resumo mensal ativo.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
     title: 'Contas a pagar mais compactas',
     summary: 'Corrija valores e vencimentos e retire dívidas incorretas dos compromissos ativos.',
     items: [{ kind: 'MELHORIA', text: 'Editar, excluir, histórico e pagar ficam juntos quando o banco suporta as novas ações. Pagamentos anteriores são preservados.' }, { kind: 'CORRECAO', text: 'A verificação de suporte não interrompe a visualização dos compromissos quando o aparelho está sem internet.' }],

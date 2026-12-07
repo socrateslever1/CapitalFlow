@@ -47,6 +47,12 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     items: [{ kind: 'CORRECAO', text: 'A conexão com assistentes valida solicitações e limita o volume de mensagens sem alterar as permissões de cada link.' }],
   },
   {
+    version: '3.7.8', codeOnly: true, date: '06/12/2026',
+    title: 'Aprovações sem repetição indevida',
+    summary: 'Solicitações repetidas pelo assistente não criam outra aprovação.',
+    items: [{ kind: 'CORRECAO', text: 'A conexão também respeita o bloqueio da Carteira pelo administrador.' }],
+  },
+  {
     version: '3.7.8', codeOnly: true, date: '05/12/2026',
     title: 'Gerencie as movimentações pelo extrato',
     summary: 'Consulte a origem, edite lançamentos manuais e estorne transferências ou pagamentos de dívidas com segurança.',

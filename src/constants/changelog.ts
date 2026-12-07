@@ -22,6 +22,12 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Contas a pagar mais compactas',
+    summary: 'Corrija valores e vencimentos e retire dívidas incorretas dos compromissos ativos.',
+    items: [{ kind: 'MELHORIA', text: 'Editar, excluir, histórico e pagar ficam juntos. Pagamentos anteriores são preservados.' }],
+  },
+  {
     version: '3.7.8', codeOnly: true, date: '06/12/2026',
     title: 'Movimente sua conta com mais facilidade',
     summary: 'As ações vêm primeiro; toque nos títulos para revelar explicações.',

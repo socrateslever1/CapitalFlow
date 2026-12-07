@@ -1,5 +1,9 @@
 # Changelog
 
+## 07/12/2026 — Compromissos editáveis e compactos
+
+- Cards menores, ações editar/excluir/histórico/pagar na mesma linha. Edição do total preserva pagamentos e recalcula apenas o passivo aberto. Exclusão por cancelamento exige ausência de pagamentos ativos; auditoria preservada. RPC com autorização, versão e idempotência, sem alterar saldos ou pagamentos. Migration e publicação pendentes de testes/revisão.
+
 ## 06/12/2026 — Movimentar conta e explicações fluidas
 
 - Movimentar conta aparece antes dos gastos por categoria; Importar é a sexta ação. Smart Reveal compartilhado recolhe somente explicações opcionais e revela com animação, teclado e movimento reduzido. Importação da conta aceita formatos locais existentes e imagens PNG/JPEG/WebP com autorização específica, validação de direção e seleção manual. Extrato mantém conferência sem alteração automática de saldo. Faturas não passam a usar IA. Testes adicionados; CI, revisão e publicação pendentes.

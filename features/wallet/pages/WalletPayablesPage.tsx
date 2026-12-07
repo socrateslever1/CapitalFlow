@@ -142,6 +142,14 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
         <div className="min-w-0 lg:col-span-7">
           <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
             saving={saving} showCreateButton={false} payments={data.payablePayments} paymentSources={data.payablePaymentSources}
+            onRevise={async input => {
+              setSaving(true);setNotice('');
+              try {
+                await personalWalletService.revisePayable(input);
+                notifyFinancialDataChanged({wallet:true});
+                try { await refresh(); } catch { setNotice('Alteração confirmada. Atualize a página para consultar os valores.'); }
+              } finally { setSaving(false); }
+            }}
             onReversePayment={async paymentId => {
               setSaving(true);setNotice('');
               try {

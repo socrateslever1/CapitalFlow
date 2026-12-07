@@ -6,7 +6,7 @@ import type { UserProfile } from '../../../types';
 import { WalletPayablesPanel } from '../../../components/wallet/WalletPayablesPanel';
 import { RecurringObligationsPanel } from '../../../components/wallet/RecurringObligationsPanel';
 import { CategoryPickerField } from '../../../components/wallet/CategoryIconPicker';
-import { personalWalletService } from '../../../services/personalWallet.service';
+import { personalWalletService, type WalletRecurringObligation } from '../../../services/personalWallet.service';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { WalletPageFrame } from '../components/WalletPageFrame';
@@ -43,6 +43,15 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
   const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
   const activeTab = resolveWalletPayablesTab(searchParams);
   const highlightedPayableId = searchParams.get('divida');
+  const recurringObligationsByPayable = useMemo(() => {
+    const byPayable = new Map<string, WalletRecurringObligation>();
+    const byId = new Map(data?.recurringObligations.map(obligation => [obligation.id, obligation]));
+    for (const issue of data?.recurringObligationIssues ?? []) {
+      const obligation = byId.get(issue.obligation_id);
+      if (obligation) byPayable.set(issue.payable_id, obligation);
+    }
+    return byPayable;
+  }, [data]);
   const notificationMonth = searchParams.get('mes');
   useEffect(() => {
     if (notificationMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(notificationMonth)) setSelectedMonth(notificationMonth);
@@ -162,6 +171,8 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       </div>}
       {activeTab === 'dividas' && (
         <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
+          recurringObligationsByPayable={recurringObligationsByPayable}
+          recurringTabSearch={'?' + walletPayablesTabParams(searchParams, 'recorrentes').toString()}
           saving={saving} showCreateButton={false} payments={data.payablePayments} paymentSources={data.payablePaymentSources}
           onRevise={async input => {
             setSaving(true);setNotice('');

@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Recorrências identificadas em Dívidas',
+    summary: 'As contas geradas por recorrência mostram no card o dia do modelo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Toque no selo Recorrente para abrir a aba Recorrentes. O pagamento continua na aba Dívidas.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
     title: 'Edição mais fácil em Compromissos',
     summary: 'Edite ou abra a confirmação de exclusão direto no cartão da recorrência.',
     items: [

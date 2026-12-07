@@ -1,5 +1,9 @@
 # Changelog
 
+## 07/12/2026 — Selo de recorrência em Dívidas
+
+- Correção dos dois P1s da revisão da #154. O card em Dívidas identifica o pagável gerado com um selo âmbar que mostra o dia do modelo e abre Recorrentes. O vínculo vem de uma leitura paginada das emissões existentes, com RLS por perfil. A continuidade registra o parecer e a revisão desta correção como pendente.
+
 ## 07/12/2026 — Paridade de edição em Compromissos
 
 - Melhoria de interface: Editar e Excluir ficam no rodapé dos cards de recorrência. Excluir abre a confirmação existente em Gerenciar. O formulário de edição da dívida usa duas colunas a partir de `sm`, com categoria, valor já pago e erro em largura total. A revisão de dívidas continua condicionada ao suporte da RPC.

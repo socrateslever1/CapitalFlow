@@ -1,6 +1,8 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
 import React,{useEffect,useMemo,useState,useRef} from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import type { WalletRecurringObligation } from '../../services/personalWallet.service';
 import {CheckCircle2,FileUp,HandCoins,Plus,X,History,Undo2,Pencil,Trash2} from 'lucide-react';
 import {CreditorLogo} from './ServiceLogo';
 import {personalWalletService,PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable,PersonalWalletPayablePayment,PersonalWalletPayablePaymentSource} from '../../services/personalWallet.service';
@@ -18,6 +20,8 @@ import {Modal,modalPrimaryActionClass} from '../ui/Modal';
 import {CategoryPickerField} from './CategoryIconPicker';
 type Props={
  payables:PersonalWalletPayable[];accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];
+ recurringObligationsByPayable?:ReadonlyMap<string,WalletRecurringObligation>;
+ recurringTabSearch?:string;
  payments?:PersonalWalletPayablePayment[]; paymentSources?:PersonalWalletPayablePaymentSource[];
  onReversePayment?:(paymentId:string)=>Promise<void>;
  onRevise?:(input: {payableId:string; action:'EDIT'|'CANCEL'; expectedUpdatedAt:string; requestId:string; patch?: {creditor_name:string; description:string; category:string; total_amount:number; due_date:string|null}})=>Promise<void>;
@@ -29,7 +33,7 @@ type Props={
 type PaymentSource={kind:'ACCOUNT'|'CARD';id:string;amount:string;interestRate:string};
 const labels={PENDING:'Pendente',PARTIAL:'Parcial',PAID:'Liquidado',OVERDUE:'Atrasado',CANCELED:'Cancelado'} as const;
 const badge={PENDING:'text-amber-300',PARTIAL:'text-blue-300',PAID:'text-emerald-300',OVERDUE:'text-rose-300',CANCELED:'text-slate-400'} as const;
-export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,saving,onCreate,showCreateButton=true,onPay,highlightedPayableId,payments=[],paymentSources=[],onReversePayment,onRevise})=>{
+export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,saving,onCreate,showCreateButton=true,onPay,highlightedPayableId,payments=[],paymentSources=[],onReversePayment,onRevise,recurringObligationsByPayable,recurringTabSearch})=>{
  const hideFinancialValues = useFinancialPrivacy();
  const summary=useMemo(()=>summarizePayables(payables),[payables]);
  const [listMode,setListMode]=useState<'open'|'history'>('open');
@@ -189,6 +193,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   {!visiblePayables.length?<p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-300">
     {listMode==='open'?(radarSplit.upcoming.length?`Nada vence nos próximos ${PAYABLE_RADAR_DAYS} dias.`:'Nenhuma conta a pagar em aberto.'):'Nenhum compromisso liquidado ou cancelado no histórico.'}
   </p>:<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
+   const recurringObligation=recurringObligationsByPayable?.get(p.id);
    const status=derivePayableStatus(p);
    const showOpenActions=listMode==='open'&&!['PAID','CANCELED'].includes(status);
    let revisionHelp='';
@@ -202,6 +207,13 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
      <div className="flex min-w-0 items-center gap-2"><CreditorLogo size="sm" name={p.creditor_name} description={p.description} type={p.creditor_type}/><div className="min-w-0"><strong className="block truncate text-sm text-white">{p.creditor_name}</strong><span className="block truncate text-xs text-slate-400">{p.description}</span></div></div>
      <span className={'text-[10px] font-bold '+badge[status]}>{labels[status]}</span>
     </div>
+    {recurringObligation && recurringTabSearch && (
+      <Link to={{ search: recurringTabSearch }} className="inline-flex min-h-11 max-w-full items-center rounded-md focus-visible:outline-2 focus-visible:outline-blue-400">
+        <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 underline underline-offset-2">
+          Recorrente · dia {recurringObligation.due_day}
+        </span>
+      </Link>
+    )}
     <div className="mt-2 flex items-end justify-between gap-2"><div>
       <span className="block text-xs text-slate-400">{status==='PAID'?'Valor quitado':status==='CANCELED'?'Valor cancelado':'Saldo devedor'}</span>
       <strong className={'text-base '+(status==='PAID'?'text-emerald-300':status==='CANCELED'?'text-slate-400':'text-rose-300')}>

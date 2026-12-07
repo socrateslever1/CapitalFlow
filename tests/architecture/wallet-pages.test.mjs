@@ -170,3 +170,14 @@ test('Compromissos exibe a seção ativa e mantém a geração de recorrentes na
   assert.match(page, /searchParams.get\('acao'\) !== 'novo-compromisso'/);
   assert.match(recurring, /useEffect\(\(\)=>\{\s*if\(initialized.current[\s\S]+?generateRecurringObligations\(month\(\),3\)[\s\S]+?if\(!visible\)return null/);
 });
+
+test('o selo em Dívidas vem das issues e usa os mesmos parâmetros da navegação por abas', () => {
+  const page = read('features/wallet/pages/WalletPayablesPage.tsx');
+  const panel = read('components/wallet/WalletPayablesPanel.tsx');
+  const service = read('services/personalWallet.service.ts');
+  assert.match(service, /from\('personal_wallet_recurring_obligation_issues'\)\s*\.select\('obligation_id,payable_id,reference_month'\)\.order\('id'\)\.range\(from, to\)/);
+  assert.match(service, /recurringObligationIssues: recurringObligationIssues\.data/);
+  assert.match(page, /for \(const issue of data\?\.recurringObligationIssues \?\? \[\]\) \{\s*const obligation = byId\.get\(issue\.obligation_id\);\s*if \(obligation\) byPayable\.set\(issue\.payable_id, obligation\)/);
+  assert.match(page, /<WalletPayablesPanel[^>]*payables=\{data\.payables\}[^>]*recurringObligationsByPayable=\{recurringObligationsByPayable\}[^>]*recurringTabSearch=\{[^}]*walletPayablesTabParams\(searchParams, 'recorrentes'\)/);
+  assert.match(panel, /recurringObligationsByPayable\?\.get\(p\.id\)/);
+});

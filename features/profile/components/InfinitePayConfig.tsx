@@ -1,150 +1,82 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, ExternalLink, Link2, Save, ShieldCheck, AlertCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Copy, ExternalLink, Link2, Unlink, Save, RefreshCw } from 'lucide-react';
 import { paymentConfigService } from '../../../services/paymentConfig.service';
+import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { SmartReveal } from '../../../components/ui/SmartReveal';
 
 interface InfinitePayConfigProps {
   profileId: string;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
+type Status = 'loading' | 'error' | 'unconfigured' | 'disconnected' | 'configured';
 
 export const InfinitePayConfig: React.FC<InfinitePayConfigProps> = ({ profileId, showToast }) => {
+  const [status, setStatus] = useState<Status>('loading');
+  const [savedHandle, setSavedHandle] = useState('');
   const [handle, setHandle] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const projectWebhookUrl = `https://hzchchbxkhryextaymkn.supabase.co/functions/v1/infinitepay-webhook`;
-
+  const [dialog, setDialog] = useState<'manage' | 'disconnect' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const lock = useRef(false);
+  const projectWebhookUrl = 'https://hzchchbxkhryextaymkn.supabase.co/functions/v1/infinitepay-webhook';
   useEffect(() => {
-    const loadConfig = async () => {
-      setIsLoading(true);
-      try {
-        const config = await paymentConfigService.getInfinitePayConfig(profileId);
-        if (config?.infinitepay_handle) setHandle(config.infinitepay_handle);
-      } catch (err) {
-        console.error('Erro ao carregar configuracoes InfinitePay:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (profileId) loadConfig();
-  }, [profileId]);
-
-  const handleSave = async () => {
-    if (!handle.trim()) {
-      showToast('A InfiniteTag e obrigatoria.', 'error');
-      return;
-    }
-
-    setIsSaving(true);
+    let current = true;
+    setStatus('loading'); setSavedHandle(''); setHandle(''); setError('');
+    paymentConfigService.getInfinitePayConfig(profileId).then(config => {
+      if (!current) return;
+      const tag = String(config?.infinitepay_handle || '').trim();
+      setSavedHandle(tag); setHandle(tag);
+      setStatus(tag ? 'configured' : config ? 'disconnected' : 'unconfigured');
+    }).catch(() => { if (current) setStatus('error'); });
+    return () => { current = false; };
+  }, [profileId, reload]);
+  const close = () => { if (!lock.current) { setDialog(null); setError(''); } };
+  const persist = async (disconnect: boolean) => {
+    if (lock.current) return;
+    const tag = handle.trim().replace(/^[@$]+/, '');
+    if (!disconnect && !tag) { setError('Informe sua InfiniteTag.'); return; }
+    lock.current = true; setBusy(true); setError('');
     try {
-      await paymentConfigService.saveInfinitePayConfig(profileId, handle.trim());
-      showToast('Configuracao InfinitePay salva!', 'success');
-    } catch (err: any) {
-      showToast('Erro ao salvar: ' + (err.message || 'Erro desconhecido'), 'error');
-    } finally {
-      setIsSaving(false);
-    }
+      if (disconnect) await paymentConfigService.disconnectInfinitePayConfig(profileId);
+      else await paymentConfigService.saveInfinitePayConfig(profileId, tag);
+      setSavedHandle(disconnect ? '' : tag); setHandle(disconnect ? '' : tag);
+      setStatus(disconnect ? 'disconnected' : 'configured'); setDialog(null);
+      showToast(disconnect ? 'Integração desativada para novas cobranças.' : 'Configuração da InfinitePay salva.', 'success');
+    } catch {
+      setError('Não foi possível confirmar a alteração. Confira sua conexão e tente novamente.');
+    } finally { lock.current = false; setBusy(false); }
   };
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(projectWebhookUrl);
-    setCopied(true);
-    showToast('URL do Webhook copiada!', 'info');
-    setTimeout(() => setCopied(false), 2000);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(projectWebhookUrl); showToast('Endereço de retorno copiado.', 'info'); }
+    catch { showToast('Não foi possível copiar o endereço.', 'error'); }
   };
-
-  if (isLoading) {
-    return <div className="animate-pulse h-40 bg-slate-800 rounded-lg"></div>;
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3 text-emerald-500">
-        <Link2 size={24} />
-        <h3 className="text-lg font-black uppercase">InfinitePay (Checkout Integrado)</h3>
-      </div>
-
-      <div className="bg-emerald-900/10 border border-emerald-900/30 p-4 rounded-lg flex gap-3">
-        <ShieldCheck className="text-emerald-500 shrink-0" size={20} />
-        <div className="text-[10px] text-slate-400 leading-relaxed font-medium">
-          <p className="text-emerald-400 font-bold uppercase mb-1">Pix e cartao por link</p>
-          O cliente paga no checkout hospedado da InfinitePay. Quando o webhook confirma o pagamento, a parcela e baixada automaticamente no CapitalFlow.
-        </div>
-      </div>
-
-      <div className="space-y-6 bg-slate-950 p-6 rounded-lg border border-slate-800 shadow-xl">
-        <div>
-          <label className="text-[10px] font-black text-slate-500 uppercase ml-1 flex items-center justify-between mb-2">
-            <span>InfiniteTag / Handle</span>
-            <a
-              href="https://ajuda.infinitepay.io/pt-BR/articles/10766888-como-usar-o-checkout-integrado-da-infinitepay"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-500 hover:underline flex items-center gap-1 normal-case font-bold"
-            >
-              Ver documentacao <ExternalLink size={10} />
-            </a>
-          </label>
-          <div className="relative">
-            <input
-              type="text"
-              value={handle}
-              onChange={(e) => setHandle(e.target.value)}
-              placeholder="sua_infinite_tag"
-              className="w-full bg-slate-900 border border-slate-800 rounded-lg p-4 text-white font-mono text-sm outline-none focus:border-emerald-500 transition-all shadow-inner"
-            />
-            {handle && (
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 flex gap-2">
-                <div className="px-2 py-0.5 bg-emerald-600/20 text-emerald-500 text-[10px] font-bold rounded uppercase flex items-center gap-1">
-                  <CheckCircle2 size={10} /> Ativo
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-slate-900">
-          <label className="text-[10px] font-black text-slate-500 uppercase ml-1 flex items-center justify-between mb-2">
-            <span>Webhook InfinitePay</span>
-            <span className="text-[9px] text-emerald-500 font-bold uppercase tracking-widest">Baixa Automatica</span>
-          </label>
-          <div className="flex gap-2">
-            <div className="flex-1 bg-slate-900 border border-slate-800 rounded-lg p-3 text-slate-400 font-mono text-[10px] truncate">
-              {projectWebhookUrl}
-            </div>
-            <button
-              onClick={handleCopy}
-              className="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-all border border-slate-700 flex items-center justify-center gap-2"
-            >
-              {copied ? <CheckCircle2 size={16} className="text-emerald-500" /> : <Copy size={16} />}
-              <span className="text-[10px] font-bold uppercase hidden sm:inline">Copiar</span>
-            </button>
-          </div>
-        </div>
-
-        <button
-          onClick={handleSave}
-          disabled={isSaving}
-          className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 text-white rounded-lg font-bold uppercase text-xs transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/20"
-        >
-          {isSaving ? (
-            <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-          ) : (
-            <>
-              <Save size={16} /> Salvar InfinitePay
-            </>
-          )}
-        </button>
-      </div>
-
-      <div className="bg-blue-900/10 border border-blue-900/30 p-4 rounded-lg flex gap-3">
-        <AlertCircle className="text-blue-500 shrink-0" size={20} />
-        <div className="text-[10px] text-slate-400 leading-relaxed font-medium">
-          Ative o Checkout Integrado na InfinitePay e use a URL acima para receber a notificacao de pagamento.
-        </div>
-      </div>
+  const statusLabel = { loading:'Carregando', error:'Não verificado', unconfigured:'Sem configuração própria', disconnected:'Desconectado', configured:'Configurado' }[status];
+  return <section className="space-y-3 rounded-2xl border border-emerald-700/60 bg-emerald-950/15 p-4">
+    <div className="flex items-center gap-3">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><Link2 size={24} aria-hidden="true"/></div>
+      <div className="min-w-0 flex-1"><SmartReveal title="InfinitePay (Checkout)" className="text-base font-bold text-white">Receba pagamentos por links de Pix ou cartão. A confirmação de pagamento continua sendo processada pelo sistema.</SmartReveal></div>
     </div>
-  );
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+      <span className="min-w-0 break-all text-sm font-semibold text-slate-200">{savedHandle ? '$'+savedHandle : 'InfiniteTag'}</span>
+      <span role="status" className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${status==='configured'?'border-emerald-700 bg-emerald-950 text-emerald-300':'border-slate-700 text-slate-300'}`}>{statusLabel}</span>
+    </div>
+    {status === 'error' ? <button type="button" onClick={()=>setReload(n=>n+1)} className={modalPrimaryActionClass}><RefreshCw size={16}/> Tentar novamente</button> :
+      <button type="button" disabled={status==='loading' || busy} onClick={()=>{setHandle(savedHandle);setError('');setDialog('manage');}}
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-500/50 bg-blue-950/30 text-sm font-semibold text-blue-100 hover:bg-blue-950 focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50"><ExternalLink size={17}/>{status==='configured'?'Gerenciar integração':'Configurar integração'}</button>}
+    {(status==='configured'||status==='unconfigured') && <button type="button" disabled={busy} onClick={()=>{setError('');setDialog('disconnect');}} className="flex min-h-11 w-full items-center justify-center gap-2 border-t border-slate-800 pt-2 text-sm font-semibold text-rose-300 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-rose-400"><Unlink size={16}/> Desconectar integração</button>}
+    {dialog==='manage' && <Modal compact title="Gerenciar InfinitePay" busy={busy} onClose={close} footer={<button type="submit" form="infinitepay-config-form" disabled={busy} className={modalPrimaryActionClass}><Save size={16}/>{busy?'Salvando...':'Salvar configuração'}</button>}>
+      <form id="infinitepay-config-form" className="space-y-3" onSubmit={event=>{event.preventDefault();void persist(false);}}>
+        <label className="block text-xs font-semibold text-slate-300">Sua InfiniteTag<input value={handle} onChange={event=>setHandle(event.target.value)} disabled={busy} required maxLength={120} placeholder="sua_infinite_tag" className="mt-1 min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white"/></label>
+        <a className="inline-flex items-center gap-1 text-xs text-blue-300" href="https://ajuda.infinitepay.io/pt-BR/articles/10766888-como-usar-o-checkout-integrado-da-infinitepay" target="_blank" rel="noopener noreferrer">Instruções da InfinitePay <ExternalLink size={12}/></a>
+        <div className="rounded-xl border border-slate-800 p-3"><p className="text-xs text-slate-400">Endereço para confirmação automática</p><div className="mt-2 flex items-center gap-2"><span className="min-w-0 flex-1 break-all text-xs text-slate-300">{projectWebhookUrl}</span><button type="button" onClick={()=>void copy()} aria-label="Copiar endereço" className="min-h-11 rounded-lg border border-slate-700 px-3 text-slate-300"><Copy size={16}/></button></div></div>
+        <p className="text-xs text-slate-400">A configuração salva não comprova a conexão com a instituição. Verifique o checkout antes de enviar cobranças.</p>
+        {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+      </form>
+    </Modal>}
+    {dialog==='disconnect' && <Modal compact title="Desconectar InfinitePay?" busy={busy} onClose={close} footer={<button type="button" disabled={busy} onClick={()=>void persist(true)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-rose-700 text-sm font-bold text-white disabled:opacity-50"><Unlink size={16}/>{busy?'Desconectando...':'Confirmar desconexão'}</button>}>
+      <p className="text-sm text-slate-300">Novos links da InfinitePay ficarão desativados para este perfil. Cobranças já emitidas podem continuar válidas e seus pagamentos permanecem registrados. Você poderá configurar novamente a integração.</p>
+      {error && <p role="alert" className="mt-3 text-xs text-rose-300">{error}</p>}
+    </Modal>}
+  </section>;
 };

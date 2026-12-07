@@ -10,6 +10,7 @@ import { pixKeyTypeLabel } from './walletPresentation';
 import { generateUUID } from '../../utils/generators';
 import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { BankLogo } from './BankLogo';
+import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import { buildPersistedPixCharge, PersistedWalletChargePreview } from './walletChargeDomain';
 
 type Props = {
@@ -39,6 +40,10 @@ export const WalletPixCharge: React.FC<Props> = ({
   const [confirmingSettlement, setConfirmingSettlement] = useState(false);
   const [settled, setSettled] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{amount?:string;description?:string;account?:string}>({});
+  const fieldId = useFieldErrorId();
+  const amountRef = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState<'pix'|'link'|''>('');
   const createRequest = useRef({ signature: '', id: generateUUID() });
   const settleRequest = useRef({ signature: '', id: generateUUID(), occurredAt: '' });
@@ -47,20 +52,27 @@ export const WalletPixCharge: React.FC<Props> = ({
   const clearPreview = () => {
     setPreview(null); setSettled(false); setConfirmingSettlement(false); setCopied(''); setError('');
   };
-  const changeAccount = (value: string) => { setAccountId(value); clearPreview(); };
-  const changeAmount = (value: string) => { setAmount(value); clearPreview(); };
-  const changeDescription = (value: string) => { setDescription(value); clearPreview(); };
+  const changeAccount = (value: string) => { setAccountId(value); setFieldErrors(e=>({...e,account:undefined})); clearPreview(); };
+  const changeAmount = (value: string) => { setAmount(value); setFieldErrors(e=>({...e,amount:undefined})); clearPreview(); };
+  const changeDescription = (value: string) => { setDescription(value); setFieldErrors(e=>({...e,description:undefined})); clearPreview(); };
 
   const generate = async () => {
     if (generating || settling) return;
     const normalized = amount.trim();
     let value = Number.NaN;
     try { value = parseWalletMoney(normalized); } catch { /* Valor inválido permanece bloqueado. */ }
-    if (!account) { setError('Selecione uma conta com chave PIX cadastrada.'); return; }
-    if (!Number.isFinite(value) || value <= 0) {
-      setError('Informe um valor positivo com até duas casas decimais.'); return;
+    setError('');
+    const errors: typeof fieldErrors = {};
+    if (!account) errors.account='Selecione uma conta com chave PIX cadastrada.';
+    if (!Number.isFinite(value) || value <= 0) errors.amount='Informe um valor maior que R$ 0,00.';
+    if (!description.trim()) errors.description='Informe a descrição da cobrança.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      if (errors.amount) amountRef.current?.focus();
+      else if (errors.description) descriptionRef.current?.focus();
+      return;
     }
-    if (!description.trim()) { setError('Informe a descrição ou o identificador da cobrança.'); return; }
+    if (!account) return;
     if (!recipient.trim()) { setError('Preencha o nome do recebedor no perfil autenticado.'); return; }
     const signature = [account.id, value.toFixed(2), description.trim()].join(':');
     if (createRequest.current.signature !== signature) createRequest.current = { signature, id: generateUUID() };
@@ -141,27 +153,30 @@ export const WalletPixCharge: React.FC<Props> = ({
       <div className="space-y-4">
       <div>
         <p className="mb-2 text-xs font-semibold text-slate-300">Conta bancária de destino</p>
-        {eligibleAccounts.length ? <div className="grid gap-2 sm:grid-cols-2">
+        {eligibleAccounts.length ? <div role="group" aria-label="Conta bancária de destino" aria-invalid={Boolean(fieldErrors.account)} aria-describedby={fieldErrors.account?fieldId+'-account':undefined} className={invalidFieldClass('grid gap-2 rounded-xl sm:grid-cols-2',Boolean(fieldErrors.account))}>
           {eligibleAccounts.map(item => <button key={item.id} type="button" disabled={generating || settling} onClick={() => changeAccount(item.id)}
             aria-pressed={accountId === item.id} className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left ${accountId === item.id ? 'border-emerald-400 bg-emerald-950/30' : 'border-slate-700 bg-slate-950 hover:border-slate-500'}`}>
             <BankLogo name={item.bank_name} alternateName={item.nickname} customImage={item.image_url} size="sm"/>
             <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-white">{item.nickname}</strong><span className="block truncate text-[10px] text-slate-400">{item.bank_name || 'Instituição não informada'} · {formatMoney(Number(item.balance))}</span><span className="block truncate text-[10px] text-emerald-300">PIX {pixKeyTypeLabel(item.pix_key_type)}: {item.pix_key}</span></span>
           </button>)}
         </div> : <p role="alert" className="rounded-xl border border-amber-700/40 bg-amber-950/20 p-3 text-xs text-amber-200">Cadastre uma chave PIX em uma conta para gerar cobranças.</p>}
+        <FieldError id={fieldId+'-account'} message={fieldErrors.account}/>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-slate-300">Valor (R$)
-          <input inputMode="decimal" value={amount} onChange={event => {const next=resolveLiveBrazilianCentsChange(event.currentTarget.value,amount,(event.nativeEvent as InputEvent).inputType);if(next)changeAmount(next.value);}} className={`${inputClass} text-lg font-bold`} placeholder="0,00"/>
+          <input ref={amountRef} inputMode="decimal" value={amount} aria-invalid={Boolean(fieldErrors.amount)} aria-describedby={fieldErrors.amount?fieldId+'-amount':undefined} onChange={event => {const next=resolveLiveBrazilianCentsChange(event.currentTarget.value,amount,(event.nativeEvent as InputEvent).inputType);if(next)changeAmount(next.value);}} className={invalidFieldClass(inputClass+' text-lg font-bold',Boolean(fieldErrors.amount))} placeholder="0,00"/>
+          <FieldError id={fieldId+'-amount'} message={fieldErrors.amount}/>
         </label>
         <label className="text-xs text-slate-300">Descrição / identificador
-          <input value={description} maxLength={240} onChange={event => changeDescription(event.target.value)} className={inputClass} placeholder="Referência da cobrança"/>
+          <input ref={descriptionRef} value={description} maxLength={240} aria-invalid={Boolean(fieldErrors.description)} aria-describedby={fieldErrors.description?fieldId+'-description':undefined} onChange={event => changeDescription(event.target.value)} className={invalidFieldClass(inputClass,Boolean(fieldErrors.description))} placeholder="Referência da cobrança"/>
+          <FieldError id={fieldId+'-description'} message={fieldErrors.description}/>
         </label>
       </div>
       <p className="text-xs text-slate-400">Recebedor: {recipient || 'Perfil sem nome'} · destino: {account?.nickname || 'nenhuma conta selecionada'}.</p>
       <button type="button" onClick={() => { void generate(); }} disabled={generating || settling || !account}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50">
-        {generating ? <Loader2 size={17} className="animate-spin"/> : <QrCode size={17}/>} {generating ? 'Persistindo cobrança...' : preview ? 'Regerar cobrança persistida' : 'Gerar cobrança e QR Code'}
+        {generating ? <Loader2 size={17} className="animate-spin"/> : <QrCode size={17}/>} {generating ? 'Gerando cobrança...' : preview ? 'Gerar novamente' : 'Gerar cobrança e QR Code'}
       </button>
       </div>
 
@@ -191,7 +206,7 @@ export const WalletPixCharge: React.FC<Props> = ({
           </>}
         </div>
         <p className="text-[10px] text-slate-500">O link contém BR Code estático com CRC16. Não existe liquidação automática via Bacen ou Open Finance.</p>
-      </div> : <p className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/40 p-8 text-center text-xs text-slate-400">Selecione a conta, informe valor e descrição e persista a cobrança para exibir o QR Code.</p>}
+      </div> : <p className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/40 p-8 text-center text-xs text-slate-400">Preencha os dados da cobrança para gerar o QR Code.</p>}
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-700/50 bg-rose-950/20 p-3 text-xs text-rose-300">{error}</p>}
     </section>

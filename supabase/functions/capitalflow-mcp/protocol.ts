@@ -74,12 +74,50 @@ export type ToolCaller = (name: string, args: Record<string, unknown>) => Promis
 const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 type RpcMessage = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Bound UTF-8 bytes before parsing; Content-Length alone is not trustworthy. */
+export async function readJsonBounded(req: Request, maxBytes: number): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  const length = req.headers.get('content-length');
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) return { ok: false };
+  if (!req.body) return { ok: true, value: {} };
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const body = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return { ok: true, value: body ? JSON.parse(body) : {} };
+  } catch {
+    return { ok: false };
+  } finally {
+    reader.releaseLock();
+  }
+}
 const rpcError = (id: RpcMessage['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
 export async function handleRpc(message: unknown, callTool: ToolCaller): Promise<unknown | null> {
-  const msg = (message && typeof message === 'object' ? message : {}) as RpcMessage;
-  if (msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return rpcError(msg.id, -32600, 'Requisição inválida.');
-  const isNotification = msg.id === undefined;
+  const msg = (isRecord(message) ? message : {}) as RpcMessage;
+  const validId = typeof msg.id === 'string' || (typeof msg.id === 'number' && Number.isFinite(msg.id));
+  if (msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || (msg.id !== undefined && !validId))
+    return rpcError(validId ? msg.id : null, -32600, 'Requisição inválida.');
+  // A notification cannot receive a result or confirmation. Never dispatch
+  // any tool for it, even if it carries a valid financial action and token.
+  if (msg.id === undefined) return null;
+  if (msg.params !== undefined && !isRecord(msg.params)) return rpcError(msg.id, -32602, 'Argumentos inválidos.');
   switch (msg.method) {
     case 'initialize': {
       const requested = String(msg.params?.protocolVersion ?? '');
@@ -90,7 +128,7 @@ export async function handleRpc(message: unknown, callTool: ToolCaller): Promise
         instructions: SERVER_INSTRUCTIONS,
       } };
     }
-    case 'ping': return isNotification ? null : { jsonrpc: '2.0', id: msg.id, result: {} };
+    case 'ping': return { jsonrpc: '2.0', id: msg.id, result: {} };
     case 'tools/list':
       return { jsonrpc: '2.0', id: msg.id, result: { tools: TOOLS.map(tool => ({
         name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema,
@@ -99,7 +137,9 @@ export async function handleRpc(message: unknown, callTool: ToolCaller): Promise
     case 'tools/call': {
       const name = String(msg.params?.name ?? '');
       if (!TOOLS.some(tool => tool.name === name)) return rpcError(msg.id, -32602, 'Ferramenta desconhecida.');
-      const args = (msg.params?.arguments && typeof msg.params.arguments === 'object' ? msg.params.arguments : {}) as Record<string, unknown>;
+      if (msg.params?.arguments !== undefined && !isRecord(msg.params.arguments))
+        return rpcError(msg.id, -32602, 'Argumentos inválidos.');
+      const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       const outcome = await callTool(name, args);
       return { jsonrpc: '2.0', id: msg.id, result: {
         content: [{ type: 'text', text: JSON.stringify(outcome) }],
@@ -109,7 +149,7 @@ export async function handleRpc(message: unknown, callTool: ToolCaller): Promise
     }
     default:
       if (msg.method.startsWith('notifications/')) return null;
-      return isNotification ? null : rpcError(msg.id, -32601, 'Método não suportado.');
+      return rpcError(msg.id, -32601, 'Método não suportado.');
   }
 }
 

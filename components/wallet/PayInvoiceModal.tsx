@@ -1,3 +1,4 @@
+import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, CheckCircle2, AlertCircle, Loader2, Check } from 'lucide-react';
@@ -55,6 +56,9 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   const [planInstallmentValue, setPlanInstallmentValue] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [amountError,setAmountError]=useState('');
+  const [planError,setPlanError]=useState('');
+  const fieldId=useFieldErrorId();
   // Reuse request ID after a network failure; changing the payment creates a new operation.
   const operation = useRef({ signature: '', id: generateUUID() });
   const amount = (() => { try { return parseWalletMoney(paymentText); } catch { return Number.NaN; } })();
@@ -84,12 +88,14 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (loading) return;
+    setError('');setAmountError('');setPlanError('');
     if (!isValid) {
-      setError('Informe um valor maior que zero e menor ou igual ao saldo da fatura.');
+      setAmountError('Informe um valor maior que zero e menor ou igual ao saldo da fatura.');
       return;
     }
     if (isPartialPayment && remainderMode === 'INSTALLMENT_PLAN' && totalFinancedAmount < remainderAmount) {
-      setError(`O total parcelado (${formatMoney(totalFinancedAmount)}) não pode ser menor que o saldo restante (${formatMoney(remainderAmount)}).`);
+      setPlanError(`O total parcelado (${formatMoney(totalFinancedAmount)}) não pode ser menor que o saldo restante (${formatMoney(remainderAmount)}).`);
       return;
     }
     const account = accountId === 'MANUAL' ? null : accountId;
@@ -165,26 +171,28 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                   const input = event.currentTarget;
                   const next = resolveLiveBrazilianCentsChange(input.value, paymentText, (event.nativeEvent as InputEvent).inputType);
                   if (!next) return;
-                  setPaymentText(next.value); setError('');
+                  setPaymentText(next.value); setAmountError(''); setPlanError(''); setError('');
                   requestAnimationFrame(() => {
                     if (document.activeElement === input) input.setSelectionRange(next.caret, next.caret);
                   });
                 }}
                 onBlur={(event) => { try { setPaymentText(formatWalletMoneyInput(event.target.value)); } catch {} }}
                 placeholder="0,00" aria-label="Valor do pagamento parcial"
-                className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-3 text-base text-white outline-none focus:border-emerald-500" />
+                aria-invalid={Boolean(amountError)} aria-describedby={amountError?fieldId+'-amount':undefined}
+                className={invalidFieldClass("min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-3 text-base text-white outline-none focus:border-emerald-500",Boolean(amountError))} />
               {minimumPayment != null && Number(minimumPayment) > 0 && Number(minimumPayment) < remaining && (
                 <button
                   type="button"
-                  onClick={() => setPaymentText(Number(minimumPayment).toFixed(2).replace('.', ','))}
+                  onClick={() => {setPaymentText(Number(minimumPayment).toFixed(2).replace('.', ','));setAmountError('');setPlanError('');}}
                   className="cf-motion-press rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800"
                 >
                   Mínimo
                 </button>
               )}
-              <button type="button" onClick={() => setPaymentText(remaining.toFixed(2).replace('.', ','))}
+              <button type="button" onClick={() => {setPaymentText(remaining.toFixed(2).replace('.', ','));setAmountError('');setPlanError('');}}
                 className="cf-motion-press rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800">Total</button>
             </div>
+            <FieldError id={fieldId+'-amount'} message={amountError}/>
           </label>
           <div className="block space-y-1.5">
             <span className="block text-[11px] font-bold uppercase text-slate-300">Origem do pagamento</span>
@@ -250,7 +258,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                       min={2}
                       max={24}
                       value={planInstallments}
-                      onChange={(e) => setPlanInstallments(e.target.value)}
+                      onChange={(e) => {setPlanInstallments(e.target.value);setPlanError('');}}
                       className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-white"
                     />
                   </label>
@@ -264,7 +272,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                          const input = event.currentTarget;
                          const next = resolveLiveBrazilianCentsChange(input.value, planInstallmentValue, (event.nativeEvent as InputEvent).inputType);
                          if (!next) return;
-                         setPlanInstallmentValue(next.value);
+                         setPlanInstallmentValue(next.value);setPlanError('');
                          requestAnimationFrame(() => {
                            if (document.activeElement === input) input.setSelectionRange(next.caret, next.caret);
                          });
@@ -273,8 +281,10 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                         try { setPlanInstallmentValue(formatWalletMoneyInput(e.target.value)); } catch {}
                       }}
                       placeholder={defaultPerInstallment.toFixed(2).replace('.', ',')}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-white"
+                      aria-invalid={Boolean(planError)} aria-describedby={planError?fieldId+'-plan':undefined}
+                      className={invalidFieldClass("w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-white",Boolean(planError))}
                     />
+                    <FieldError id={fieldId+'-plan'} message={planError}/>
                   </label>
                   <p className="col-span-2 text-[11px] text-amber-200/90">
                     Serão lançadas <strong>{parsedPlanCount}x de {formatMoney(effectivePlanInstallmentAmount)}</strong> (total {formatMoney(totalFinancedAmount)}) a partir de <span className="capitalize">{nextCycle.label}</span>.
@@ -290,7 +300,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
           </div>
           <div className="flex items-center justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <button type="button" onClick={onClose} disabled={loading} className="cf-motion-press rounded-lg bg-slate-800 px-3 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700">Cancelar</button>
-            <button type="submit" disabled={!isValid || loading}
+            <button type="submit" disabled={loading}
               className="cf-motion-press flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40">
               {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
               {loading ? 'Confirmando...' : 'Confirmar'}

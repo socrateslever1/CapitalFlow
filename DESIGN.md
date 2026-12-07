@@ -281,3 +281,8 @@ Preservar os SVGs multicoloridos de `AppIcons.tsx`, os efeitos próprios e a pal
 ## Smart Reveal — explicações contextuais
 
 Use `components/ui/SmartReveal.tsx` para explicações opcionais de seção. Começa fechado, título inteiro acionável por toque/teclado, pequeno brilho, expansão vertical e revelação gradual. Respeita prefers-reduced-motion. Nunca ocultar saldos, avisos críticos, consentimento, rótulos essenciais ou decisões. Não substituir acordeões funcionais que controlam conteúdo de trabalho.
+
+
+## Validação contextual de formulários
+
+Erros de preenchimento devem aparecer imediatamente junto ao campo, com borda e texto de erro, aria-invalid e aria-describedby. Use FieldError e invalidFieldClass, ou fieldError no FinancialCalculatorInput. Limpe o erro do campo ao corrigir sua entrada. Não ocultar alertas operacionais, de conexão ou confirmação de operação. Nunca usar texto técnico de persistência na interface.

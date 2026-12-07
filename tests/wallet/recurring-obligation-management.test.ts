@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RecurringObligationsPanel } from '../../components/wallet/RecurringObligationsPanel';
 import type { WalletRecurringObligation } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
+import { recurringObligationFixture } from './fixtures/recurring-obligation';
 
 const panel = fs.readFileSync('components/wallet/RecurringObligationsPanel.tsx', 'utf8');
 const service = fs.readFileSync('services/personalWallet.service.ts', 'utf8');
@@ -47,13 +48,7 @@ test('recorrência: a geração respeita encerramento e arquivamento, e pagament
 
 test('o resumo mensal exclui encerradas, pausadas e arquivadas e inclui o último mês cobrado', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-08-12T12:00:00Z') });
-  const active: WalletRecurringObligation = {
-    id: 'modelo-ficticio', owner_user_id: 'perfil-ficticio', kind: 'EXPENSE',
-    description: 'Modelo de exemplo', creditor_name: 'Credor de exemplo', creditor_type: 'COMPANY',
-    category: 'Moradia', amount: 23.45, due_day: 15, origin_type: 'ACCOUNT',
-    origin_account_id: 'conta-ficticia', origin_card_id: null, start_month: '2026-01-01',
-    active: true, created_at: '2026-01-01',
-  };
+  const active = recurringObligationFixture;
   const items: WalletRecurringObligation[] = [
     active,
     { ...active, id: 'modelo-divida', kind: 'DEBT', amount: 7.12, end_month: '2026-08-01' },

@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Edição mais fácil em Compromissos',
+    summary: 'Edite ou abra a confirmação de exclusão direto no cartão da recorrência.',
+    items: [
+      { kind: 'MELHORIA', text: 'Editar, Excluir e Gerenciar aparecem juntos no cartão da recorrência.' },
+      { kind: 'MELHORIA', text: 'A edição de dívidas segue a organização dos demais formulários de Compromissos.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
     title: 'Compromissos organizados por abas',
     summary: 'Acesse Vencimentos, Dívidas, Recorrentes e Linha do tempo pelo menu de Compromissos.',
     items: [

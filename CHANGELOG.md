@@ -1,5 +1,9 @@
 # Changelog
 
+## 07/12/2026 — Paridade de edição em Compromissos
+
+- Melhoria de interface: Editar e Excluir ficam no rodapé dos cards de recorrência. Excluir abre a confirmação existente em Gerenciar. O formulário de edição da dívida usa duas colunas a partir de `sm`, com categoria, valor já pago e erro em largura total. A revisão de dívidas continua condicionada ao suporte da RPC.
+
 ## 07/12/2026 — Navegação em Compromissos
 
 - Melhoria: abas Vencimentos, Dívidas, Recorrentes e Linha do tempo com seleção na URL e compatibilidade com links de dívida, mês e criação.

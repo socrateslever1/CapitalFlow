@@ -48,7 +48,7 @@ AS $function$
         AND um.modulo_chave = 'carteira'
         AND um.ativo = false
     );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.personal_wallet_pay_payable(p_payable_id uuid, p_amount numeric, p_account_id uuid, p_proof_path text, p_request_id uuid)
@@ -90,7 +90,7 @@ begin
   values(v_owner, p_payable_id, p_account_id, p_amount, p_proof_path, p_request_id);
   return jsonb_build_object('outstanding_balance', v_new_balance, 'idempotent', false);
 end;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION public.personal_wallet_pay_payable(uuid,numeric,uuid,text,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.personal_wallet_pay_payable(uuid,numeric,uuid,text,uuid) TO authenticated;

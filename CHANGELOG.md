@@ -1,5 +1,11 @@
 # Changelog
 
+## 08/12/2026 — WhatsApp gateway removido
+
+- Revert do commit `878ccd73` (feat(automation): add WhatsApp gateway and Claude recommendations), por decisão do proprietário: função nova durante o congelamento de estabilização (nenhuma função nova até a Fase 4 concluir) e cliente Baileys não oficial.
+- Removidos os 12 arquivos criados pelo commit: a skill `.agents/skills/claude-automation-recommender/` (SKILL.md + 5 referências) e o `automation/whatsapp-gateway/` (servidor, núcleo, testes, instalador, README e `package.json`).
+- O gateway era código dormente, sem importação ou referência no aplicativo; nenhuma funcionalidade, teste ou dependência do app foi alterada.
+
 ## 08/12/2026 — Mensagem de acesso não enumera contas
 
 - O login agora usa a mesma mensagem neutra para e-mail inexistente, senha incorreta e e-mail ainda não confirmado, sem revelar se uma conta foi cadastrada.

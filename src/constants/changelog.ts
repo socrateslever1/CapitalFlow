@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.15', codeOnly: true, date: '08/12/2026',
+    title: 'WhatsApp gateway removido',
+    summary: 'O gateway de WhatsApp adicionado na madrugada foi revertido por decisão do proprietário.',
+    items: [
+      { kind: 'CORRECAO', text: 'Removidos o gateway de WhatsApp e a skill de recomendações de automação: função nova durante o congelamento e cliente não oficial.' },
+    ],
+  },
+  {
     version: '3.7.14', codeOnly: true, date: '08/12/2026',
     title: 'Mensagem de acesso mais segura',
     summary: 'O login não revela se um e-mail está cadastrado.',

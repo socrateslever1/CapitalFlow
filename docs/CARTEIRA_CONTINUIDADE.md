@@ -1,5 +1,12 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 08/12/2026 — WhatsApp gateway removido
+
+- Branch `fix/revert-whatsapp-gateway-20261208`, base `origin/main` (`976de2df`). Revert do commit `878ccd73` por decisão do proprietário (08/12/2026): função nova durante o congelamento de estabilização (nenhuma função nova até a Fase 4 concluir) e cliente Baileys não oficial.
+- Mudanças: removidos os 12 arquivos criados pelo commit — a skill `.agents/skills/claude-automation-recommender/` (SKILL.md + 5 referências) e `automation/whatsapp-gateway/` (servidor, núcleo, testes, instalador, README e `package.json`). O gateway era código dormente, sem importação ou referência no aplicativo; nenhuma funcionalidade, teste ou dependência do app foi alterada. Os demais commits diretos da madrugada (`9a08d1a3`, `819a85cf`, `47c7f205`, `976de2df`) permanecem intactos.
+- Gates: `npm run test:quality` (código 0, 1.403 passagens, 10 TODOs preexistentes de auditoria, 0 falhas) e `npm run test:wallet-visual-next` (77/77), `git diff --check` (0 ocorrências).
+- Limitações e rollback: sem validação visual em aparelho físico (não aplicável — remoção de código dormente, sem UI). Revisão independente: Claude Code via npx (08/12/2026) — APROVADO, sem P0/P1. Rollback por `git revert` deste commit (reaplicar `878ccd73`), sem reversão de dados ou migration. Observação: a versão `3.7.13` nunca existiu (salto pré-existente 3.7.12 → 3.7.14 vindo do `976de2df`); a `3.7.15` deste revert segue corretamente a `3.7.14`.
+
 ## 08/12/2026 — Mensagem de acesso não enumera contas
 
 - O login converte `email not confirmed` para a mesma mensagem neutra usada em credenciais incorretas, evitando revelar se o e-mail existe; teste arquitetural dedicado adicionado.
@@ -19,6 +26,7 @@
 - O texto de credenciais inválidas foi substituído por uma orientação neutra nos três idiomas, sem enumeração de contas; o fluxo Auth e o controle de acesso permanecem inalterados.
 
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
+> Histórico de 29/11/2026 (dois blocos mais antigos) arquivado em 08/12/2026 em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
 
 ## 07/12/2026 — Redefinição administrativa de senha
@@ -384,15 +392,3 @@
 - Estabilizados callbacks/refs em `App.tsx`, `hooks/useAppNotifications.ts` e `layout/AppShell.tsx` (fim do loop de reconexão Realtime e consultas contínuas em `notificacoes`/`mensagens_suporte`).
 - Removido polling de 3s (`ClientsPage.tsx`) e 45s (`LegalPage.tsx`), adicionados cooldowns no `focus`/`visibilitychange` (`useAppNotifications.ts`, `PlatformAdminMfa.tsx`, `useWalletAccess.ts`) e pausa com aba oculta em suporte/portal.
 - Ajustado push Web Mobile e APK Android (`useNetworkSync.ts`, `pushSubscription.service.ts`, `notification.service.ts`, `HeaderBar.tsx`). Limitação conhecida no APK: lembretes locais via `@capacitor/local-notifications`; push remoto com APK fechado exigiria FCM futuro.
-
-## 29/11/2026 — Formulário de contrato, Pix direto (+55) e Novo Aporte (`aafab5e`)
-
-- Combobox unificado de cliente, alinhamento de datas, contraste dos botões de modalidade e grade `grid-cols-2 sm:grid-cols-3` em `LoanFundingCostFields.tsx`.
-- Correção do Pix direto (EMVCo/Bacen) para celulares de 11 dígitos (`+55`) e validação de CPF módulo 11 (`utils/pixGenerator.ts`, `InstallmentPixModal.tsx`).
-- Atalho **Novo Aporte** dentro de **Ajustar Contrato** e migration candidata `20261129043000_wallet_capital_advance_v1_card_options.sql`.
-
-## 29/11/2026 — Listas de contas com logo, ações ao alcance do polegar e APK (`131e454`, `4462f60`, `02873fc`)
-
-- `WalletAccountLogo` nas listas de contas e ações de confirmação à direita no mobile.
-- `@capacitor/local-notifications` registrado em `capacitor.config.json` para avisos de vencimento no APK Android.
-- Transferência negativa entre fonte independente e conta da Carteira homologada com PGlite e PostgreSQL 17.6 (migration aplicada em `20261129180217`).

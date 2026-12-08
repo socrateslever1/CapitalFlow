@@ -384,13 +384,13 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
           ['TRANSFER','transfer','Transferir'],
         ] as const).map(([value,iconName,label])=>(
           <button type="button" key={value} onClick={() => openAction(value)}
-            className={`group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-semibold transition-colors sm:gap-2 sm:px-2 sm:py-4 ${action===value?'bg-blue-600/20 text-blue-100 ring-1 ring-inset ring-blue-500/50':'bg-slate-800/45 text-slate-200 ring-1 ring-inset ring-white/[0.06] hover:bg-slate-800 hover:text-white'}`}>
-            <span className="cf-icon-interactive inline-flex"><AppIcon name={iconName} size={28}/></span>{label}
+            className={`group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-semibold transition-colors sm:gap-2.5 sm:px-3 sm:py-4 sm:text-sm ${action===value?'bg-blue-600/20 text-blue-100 ring-1 ring-inset ring-blue-500/50':'bg-slate-800/45 text-slate-200 ring-1 ring-inset ring-white/[0.06] hover:bg-slate-800 hover:text-white'}`}>
+            <span className="cf-icon-interactive inline-flex items-center justify-center sm:scale-125 lg:scale-[1.35]"><AppIcon name={iconName} size={28}/></span><span>{label}</span>
           </button>
         ))}
         <button type="button" onClick={()=>setImportOpen(true)}
-          className="group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-slate-800/45 px-1 py-2 text-xs font-semibold text-slate-200 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-violet-400 sm:gap-2 sm:px-2 sm:py-4">
-          <span className="cf-icon-interactive inline-flex"><FileUp size={28} className="text-violet-400" aria-hidden="true"/></span>Importar
+          className="group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-slate-800/45 px-1 py-2 text-xs font-semibold text-slate-200 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-violet-400 sm:gap-2.5 sm:px-3 sm:py-4 sm:text-sm">
+          <span className="cf-icon-interactive inline-flex items-center justify-center sm:scale-125 lg:scale-[1.35]"><FileUp size={28} className="text-violet-400" aria-hidden="true"/></span><span>Importar</span>
         </button>
       </div>
       {error && !action && !openingModalOpen && !voidTarget && <p role="alert" className="mt-3 rounded-lg border border-rose-700/50 p-3 text-xs text-rose-300">{error}</p>}

@@ -1,6 +1,6 @@
 import { AppIcon } from '../../components/icons/AppIcons';
 import React, { useMemo, useState } from 'react';
-import { CalendarX, ChevronDown, Loader2 } from 'lucide-react';
+import { CalendarX, ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
 import { Building2, Calculator, Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, CreditCard, Percent, TrendingUp, UserRound } from '../../components/icons/brandIcons';
 import { formatDate } from '../../utils/loanCalculator';
 import { formatMoney } from '../../utils/formatters';
@@ -44,7 +44,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const [selectedClientId, setSelectedClientId] = useState('');
   const [selectedSourceId, setSelectedSourceId] = useState('');
   const [selectedModality, setSelectedModality] = useState<LoanBillingModality>('MONTHLY');
-  const [startDateStr, setStartDateStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [startDateStr, setStartDateStr] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [principal, setPrincipal] = useState(1000);
   const [interestRate, setInterestRate] = useState(30);
   const [fixedDuration, setFixedDuration] = useState('30');
@@ -69,6 +69,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     }
 
     try {
+      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(fixedDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 1200))) throw new Error('Parâmetros inválidos');
       const strategy = modalityRegistry.get(selectedModality);
       const { installments: installmentList, totalToReceive } = strategy.generateInstallments({
         principal: effectivePrincipal,
@@ -86,7 +87,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       const totalInterest = Math.max(0, totalToReceive - effectivePrincipal);
       const dueDateStr = installmentList[installmentList.length - 1]?.dueDate || startDateStr;
       const dueDate = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr) ? `${dueDateStr}T12:00:00` : dueDateStr);
-      if (!Number.isFinite(dueDate.getTime()) || !Number.isFinite(totalToReceive) || !Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !installmentList.length) throw new Error('Simulação inválida');
+      if (!Number.isFinite(dueDate.getTime()) || !Number.isFinite(totalToReceive) || !Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !installmentList.length || installmentList.some(item => !Number.isFinite(item.amount) || item.amount < 0)) throw new Error('Simulação inválida');
 
       return {
         installmentList,
@@ -138,6 +139,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     if (!selectedClientId) return showToast('Selecione um cliente para criar o contrato.', 'error');
     if (!selectedSourceId) return showToast('Selecione uma fonte de capital.', 'error');
 
+    if (isSavingContract) return;
     setIsSavingContract(true);
     try {
       const { contractsService } = await import('../../services/contracts.service');
@@ -188,7 +190,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       await fetchFullData(activeUser.id);
       onClose();
     } catch (error: any) {
-      showToast(`Erro ao criar contrato: ${error.message}`, 'error');
+      console.error('Falha ao criar contrato', error);
+      showToast('Não foi possível concluir a operação. Confira seus contratos antes de tentar novamente.', 'error');
     } finally {
       setIsSavingContract(false);
     }
@@ -199,7 +202,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const labelClass = 'mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-slate-500';
   const selectedClient = clients.find((item) => item.id === selectedClientId);
   const selectedSource = sources.find((item) => item.id === selectedSourceId);
-  const installmentCount = Math.max(1, calculation.installmentList.length);
+  const installmentCount = calculation.installmentList.length;
   const modalityLabel =
     selectedModality === 'MONTHLY'
       ? 'Mensal'
@@ -237,9 +240,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         subtitle="Cálculos e projeções"
       />
 
-      <div className="grid gap-0 overflow-hidden border-b border-slate-800/70 bg-[#020817]/40 min-[680px]:grid-cols-[1fr_1.05fr]">
-        <section className="border-b border-slate-800/70 px-3 py-6 min-[680px]:border-b-0 min-[680px]:border-r min-[680px]:px-5">
-          <h2 className="mb-5 text-xs font-black uppercase tracking-[0.08em] text-blue-500">1. Parâmetros do empréstimo</h2>
+      <div className="grid gap-3 min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
+          <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-blue-400"><SlidersHorizontal size={18} /> Parâmetros do empréstimo</h2>
 
           {selectedModality !== 'INSTALLMENT_FIXED' && (
             <div className="mb-4">
@@ -249,13 +252,15 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   <button
                     key={mode}
                     type="button"
+                    aria-pressed={calculationMode === mode}
                     onClick={() => setCalculationMode(mode)}
-                    className={`min-h-10 rounded-lg border text-[11px] font-black uppercase transition ${
+                    className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-semibold transition ${
                       calculationMode === mode
                         ? 'border-blue-500 bg-blue-600 text-white shadow-[0_0_18px_rgba(37,99,235,0.22)]'
-                        : 'border-slate-800 bg-[#050b18] text-slate-500'
+                        : 'border-slate-700 bg-[#050b18] text-slate-300'
                     }`}
                   >
+                    {mode === 'NORMAL' ? <ArrowRight size={17} /> : <ArrowRightLeft size={17} />}
                     {mode === 'NORMAL' ? 'Normal' : 'Reversa'}
                   </button>
                 ))}
@@ -266,30 +271,32 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
           <p className={labelClass}>Modalidade do empréstimo</p>
           <div className="mb-4 grid grid-cols-2 gap-2">
             {[
-              ['MONTHLY', 'Mensal'],
-              ['INSTALLMENT_FIXED', 'Parcelado'],
-              ['DAILY_FREE', 'Diário livre'],
-              ['DAILY_FIXED_TERM', 'Prazo fixo'],
-            ].map(([value, label]) => (
+              { value: 'MONTHLY', label: 'Mensal', Icon: CalendarDays, description: 'Cobrança mensal' },
+              { value: 'INSTALLMENT_FIXED', label: 'Parcelado', Icon: ListChecks, description: 'Parcelas programadas' },
+              { value: 'DAILY_FREE', label: 'Diário livre', Icon: CalendarRange, description: 'Cobrança diária' },
+              { value: 'DAILY_FIXED_TERM', label: 'Prazo fixo', Icon: CalendarClock, description: 'Duração definida' },
+            ].map(({value, label, Icon, description}) => (
               <button
                 key={value}
                 type="button"
+                aria-pressed={selectedModality === value}
                 onClick={() => {
                   setSelectedModality(value as LoanBillingModality);
                   if (value === 'INSTALLMENT_FIXED') setCalculationMode('NORMAL');
                 }}
-                className={`min-h-10 rounded-lg border px-2 text-[10px] font-black uppercase transition ${
+                className={`flex min-h-[64px] min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition ${
                   selectedModality === value
                     ? 'border-blue-500 bg-blue-600 text-white shadow-[0_0_18px_rgba(37,99,235,0.22)]'
-                    : 'border-slate-800 bg-[#050b18] text-slate-500'
+                    : 'border-slate-700 bg-[#050b18] text-slate-300'
                 }`}
               >
-                {label}
+                <Icon size={20} className="shrink-0" />
+                <span className="min-w-0"><span className="block text-xs font-bold">{label}</span><span className="block text-[10px] opacity-80">{description}</span></span>
               </button>
             ))}
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div>
               <label className={labelClass}>Vincular ao cliente</label>
               <div className="relative">
@@ -343,7 +350,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
 
             {selectedModality !== 'INSTALLMENT_FIXED' ? (
               <>
-                <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:grid-cols-2">
                   <div className="min-w-0">
                     <label className={labelClass}>
                       {calculationMode === 'REVERSE' ? 'Pagamento desejado (R$)' : 'Valor do capital (R$)'}
@@ -426,13 +433,15 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     <button
                       key={mode}
                       type="button"
+                      aria-pressed={fundingCalculationMode === mode}
                       onClick={() => setFundingCalculationMode(mode)}
-                      className={`h-10 rounded-lg border text-[9px] font-black uppercase ${
+                      className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border text-xs font-semibold ${
                         fundingCalculationMode === mode
                           ? 'border-fuchsia-500/50 bg-fuchsia-500/15 text-fuchsia-300'
-                          : 'border-slate-800 bg-[#050b18] text-slate-500'
+                          : 'border-slate-700 bg-[#050b18] text-slate-300'
                       }`}
                     >
+                      {mode === 'TOTAL' ? <Wallet size={16} /> : <Percent size={16} />}
                       {mode === 'TOTAL' ? 'Valor final' : 'Taxa mensal'}
                     </button>
                   ))}
@@ -479,6 +488,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
             {(selectedModality === 'DAILY_FREE' || selectedModality === 'DAILY_FIXED_TERM') && (
               <button
                 type="button"
+                aria-pressed={skipWeekends}
                 onClick={() => setSkipWeekends((current) => !current)}
                 className="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-[#050b18] px-4 py-3 text-left"
               >
@@ -497,7 +507,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
           </div>
         </section>
 
-        <section className="px-3 py-6 min-[680px]:px-6">
+        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
           <h2 className="mb-3 text-xs font-black uppercase tracking-[0.08em] text-blue-500">2. Resumo do cálculo</h2>
           {!calculation.valid && <p role="alert" className="mb-3 text-sm text-amber-300">Revise os parâmetros para obter uma simulação válida.</p>}
 
@@ -528,7 +538,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
             />
             <MetricRow
               icon={<TrendingUp size={20} />}
-              label="Custo efetivo (CET)"
+              label="Juros totais sobre o capital"
               value={`+${calculation.cet.toFixed(1)}%`}
               tone="border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
             />
@@ -578,8 +588,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         <button
           type="button"
           onClick={handleCreateContract}
-          disabled={!calculation.valid || isSavingContract || !selectedClientId || !selectedSourceId}
-          className="flex h-16 w-full items-center justify-center gap-3 rounded-lg border border-emerald-400/60 bg-gradient-to-r from-emerald-700 to-emerald-600 text-sm font-black uppercase tracking-[0.05em] text-white shadow-[0_0_28px_rgba(5,150,105,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          disabled={!calculation.valid || isSavingContract || !selectedClient || !selectedSource || !activeUser}
+          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-emerald-400/60 bg-gradient-to-r from-emerald-700 to-emerald-600 text-sm font-black uppercase tracking-[0.05em] text-white shadow-[0_0_28px_rgba(5,150,105,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isSavingContract ? <Loader2 size={21} className="animate-spin" /> : <CheckCircle2 size={21} />}
           {isSavingContract ? 'Gerando contrato...' : 'Gerar contrato real'}

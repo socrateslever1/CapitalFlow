@@ -2,10 +2,10 @@
 
 ## 08/12/2026 — Store e conexões de IA amadurecidas
 
-- `pages/PlatformAdminPage.tsx` agora diferencia módulos nativos ativos para todos (`Minha Carteira`, `Jurídico`, `Simulador` e `Chat e atendimento`), capacidades administráveis por perfil (`Fontes múltiplas`) e futuras extensões da Store. “Ativar” significa liberar acesso a uma função já presente; “Adicionar à Store” fica reservado para ferramentas novas.
+- `pages/PlatformAdminPage.tsx` agora diferencia módulos nativos disponíveis por padrão (`Minha Carteira`, `Jurídico`, `Simulador` e `Chat e atendimento`), controles administrativos preparados para o mecanismo real de acesso e futuras extensões da Store. O controle de perfil desconectado da `Minha Carteira` foi removido; “Ativar” significa liberar acesso a uma função já presente; “Adicionar à Store” fica reservado para ferramentas novas.
 - `features/wallet/pages/WalletIntegrationsPage.tsx` passou a apresentar o fluxo como hub de conexão, começa novos links somente com `read`, descreve consulta/lançamento/dinheiro e mantém aprovação obrigatória para pagamentos e transferências.
 - Nenhuma RPC, migration, RLS, ledger, saldo ou regra de carteira foi alterada. Rollback: reverter os dois arquivos de interface e os registros dos changelogs.
-- Evidências: `npm run lint`; `npm run test:ui-copy`; `npm run test:chat-integration`. Gates completos e revisão independente pendentes nesta etapa; validação visual em dispositivo físico não realizada.
+- Evidências: `npm run lint`; `npm run test:quality` (aprovado); `npm run test:wallet-visual-next` (77/77); `npm run test:ui-copy`; `npm run test:chat-integration`; revisão independente de follow-up registrada nesta sessão. Validação visual em dispositivo físico não realizada.
 
 ## 08/12/2026 — Datas Manaus, segurança npm e Compromissos compactos
 

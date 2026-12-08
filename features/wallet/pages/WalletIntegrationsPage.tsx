@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Trash2 } from 'lucide-react';
+import { Activity, Check, Copy, Eye, LockKeyhole, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { WalletPageFrame } from '../components/WalletPageFrame';
@@ -14,6 +14,11 @@ const field = 'mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 t
 const PENDING_STATUS: Record<IntegrationPending['status'], string> = {
   PENDING: 'Aguardando você', APPROVED: 'Aprovada', REJECTED: 'Recusada', EXPIRED: 'Vencida', FAILED: 'Não concluída',
 };
+const SCOPE_HELP: Record<IntegrationScope, string> = {
+  read: 'Consultar saldos, cartões, contas e compromissos.',
+  write: 'Lançar despesas e receitas quando você pedir.',
+  money: 'Solicitar pagamentos e transferências. Sempre aguardará sua aprovação.',
+};
 
 export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void }> = () => {
   const [tokens, setTokens] = useState<IntegrationToken[]>([]);
@@ -25,7 +30,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const [notice, setNotice] = useState('');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money']);
+  const [scopes, setScopes] = useState<IntegrationScope[]>(['read']);
   const [created, setCreated] = useState<{ secret: string } | null>(null);
   const [copied, setCopied] = useState('');
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
@@ -83,10 +88,25 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       </div>)}
     </section>}
 
+    <section aria-label="Como funciona a conexão" className="rounded-2xl border border-blue-500/20 bg-blue-950/10 p-4">
+      <div className="flex items-start gap-3">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-500/15 text-blue-300"><Sparkles size={19} /></div>
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold text-white">Um assistente conectado, sob seu controle</h3>
+          <p className="mt-1 text-xs leading-relaxed text-slate-300">O CapitalFlow compartilha somente a Carteira autorizada. A conexão começa em modo consulta; você decide quando liberar lançamentos e cada ação que move dinheiro.</p>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 border-t border-blue-500/15 pt-3 sm:grid-cols-3">
+        <div className="flex gap-2"><Eye size={16} className="mt-0.5 shrink-0 text-cyan-300" /><p className="text-[11px] leading-relaxed text-slate-300"><strong className="text-white">Consulta</strong><br />Leitura da sua Carteira.</p></div>
+        <div className="flex gap-2"><Activity size={16} className="mt-0.5 shrink-0 text-amber-300" /><p className="text-[11px] leading-relaxed text-slate-300"><strong className="text-white">Lançamentos</strong><br />Só quando você liberar.</p></div>
+        <div className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-300" /><p className="text-[11px] leading-relaxed text-slate-300"><strong className="text-white">Dinheiro</strong><br />Aprovação no app.</p></div>
+      </div>
+    </section>
+
     <section aria-label="Links pessoais" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-white"><AppIcon name="ai" size={20} />Seus links</h3>
-        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Claude'); setScopes(['read', 'write', 'money']); setCreating(true); }}
+        <div><h3 className="flex items-center gap-2 text-sm font-bold text-white"><AppIcon name="ai" size={20} />Conexões ativas</h3><p className="mt-1 text-[11px] text-slate-500">{activeTokens.length} de 10 conexões em uso</p></div>
+        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read']); setCreating(true); }}
           className="min-h-11 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50">Novo link</button>
       </div>
       {tokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Você ainda não criou nenhum link.</p>
@@ -143,10 +163,11 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       }}>
         <label className="block text-xs font-semibold text-slate-300">Nome
           <input required maxLength={80} className={field} value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Claude no celular" /></label>
-        <fieldset className="space-y-1.5"><legend className="text-xs font-semibold text-slate-300">O que o chat pode fazer</legend>
-          {(['read', 'write', 'money'] as IntegrationScope[]).map(scope => <label key={scope} className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm ${scopes.includes(scope) ? 'border-blue-500/60 bg-blue-500/10 text-white' : 'border-slate-700 text-slate-300'}`}>
-            <input type="checkbox" className="accent-blue-500" checked={scopes.includes(scope)} disabled={scope === 'read'} onChange={() => toggleScope(scope)} />{SCOPE_LABEL[scope]}</label>)}
+        <fieldset className="space-y-1.5"><legend className="text-xs font-semibold text-slate-300">Permissões desta conexão</legend>
+          {(['read', 'write', 'money'] as IntegrationScope[]).map(scope => <label key={scope} className={`flex min-h-14 items-start gap-3 rounded-xl border px-3 py-2.5 text-sm ${scopes.includes(scope) ? 'border-blue-500/60 bg-blue-500/10 text-white' : 'border-slate-700 text-slate-300'}`}>
+            <input type="checkbox" className="mt-1 accent-blue-500" checked={scopes.includes(scope)} disabled={scope === 'read'} onChange={() => toggleScope(scope)} /><span><strong className="block text-xs">{SCOPE_LABEL[scope]}</strong><span className="text-[11px] text-slate-400">{SCOPE_HELP[scope]}</span></span></label>)}
         </fieldset>
+        <p className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-950/15 p-2.5 text-[11px] leading-relaxed text-emerald-200"><LockKeyhole size={14} className="shrink-0" /> Despesas e receitas podem ser lançadas quando liberadas; pagamentos e transferências nunca são executados sem sua aprovação.</p>
       </form>
     </Modal>}
 

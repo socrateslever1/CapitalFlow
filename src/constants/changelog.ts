@@ -26,7 +26,7 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     title: 'Store e conexões de IA amadurecidas',
     summary: 'A Store separa módulos ativos, recursos por perfil e futuras extensões; a conexão com IA começa protegida por consulta.',
     items: [
-      { kind: 'MELHORIA', text: 'Módulos nativos mostram quando já estão ativos para todos e a Store reserva “Adicionar” para ferramentas futuras.' },
+      { kind: 'MELHORIA', text: 'Módulos nativos mostram quando estão disponíveis por padrão nesta fase e a Store reserva “Adicionar” para ferramentas futuras.' },
       { kind: 'MELHORIA', text: 'Novos links de IA começam em modo consulta, com explicação de permissões e aprovação obrigatória para ações financeiras.' },
     ],
   },

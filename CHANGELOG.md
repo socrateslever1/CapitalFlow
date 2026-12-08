@@ -2,7 +2,7 @@
 
 ## 08/12/2026 — Store e conexões de IA amadurecidas
 
-- A Store passou a diferenciar módulos nativos ativos para todos, recursos administráveis por perfil e futuras ferramentas que serão adicionadas ao catálogo.
+- A Store passou a diferenciar módulos nativos disponíveis por padrão, controles por perfil ligados ao contrato de acesso e futuras ferramentas que serão adicionadas ao catálogo.
 - A conexão com Claude e ChatGPT agora começa somente com consulta, explica permissões antes da criação do link e reforça que lançamentos e dinheiro permanecem sob aprovação da pessoa.
 - Nenhuma RPC, migration, RLS, regra financeira ou dado histórico foi alterado. Rollback: reverter `pages/PlatformAdminPage.tsx`, `features/wallet/pages/WalletIntegrationsPage.tsx` e os registros correspondentes.
 

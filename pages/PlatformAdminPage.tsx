@@ -27,16 +27,15 @@ type AdminTab = 'USERS' | 'STORE' | 'DIAGNOSTICS';
 
 const featureLabels = [
   { key: 'MULTI_SOURCE_FUNDING', label: 'Fontes múltiplas' },
-  { key: 'PERSONAL_WALLET', label: 'Minha Carteira' },
 ];
 
 const storeModules = [
-  { key: 'MULTI_SOURCE_FUNDING', label: 'Fontes múltiplas', description: 'Distribua contratos entre mais de uma fonte de capital.', status: 'AVAILABLE', icon: WalletCards },
-  { key: 'PERSONAL_WALLET', label: 'Minha Carteira', description: 'Contas, cartões, faturas e compromissos pessoais.', status: 'AVAILABLE', icon: WalletCards },
-  { key: 'LEGAL_MODULE', label: 'Jurídico', description: 'Documentos, assinaturas e ciclo jurídico da operação.', status: 'PLANNED', icon: Scale },
-  { key: 'SIMULATOR_MODULE', label: 'Simulador', description: 'Cenários de contrato e projeções antes da emissão.', status: 'PLANNED', icon: Calculator },
-  { key: 'CHAT_MODULE', label: 'Chat e atendimento', description: 'Atendimento integrado com escopo e autorização por perfil.', status: 'PLANNED', icon: MessageCircle },
-  { key: 'CUSTOM_TOOLKIT', label: 'Nova ferramenta', description: 'Espaço reservado para extensões instaláveis do CapitalFlow.', status: 'PLANNED', icon: Wrench },
+  { key: 'MULTI_SOURCE_FUNDING', label: 'Fontes múltiplas', description: 'Distribua contratos entre mais de uma fonte de capital.', status: 'AVAILABLE', activation: 'PROFILE', icon: WalletCards },
+  { key: 'PERSONAL_WALLET', label: 'Minha Carteira', description: 'Contas, cartões, faturas e compromissos pessoais.', status: 'AVAILABLE', activation: 'GLOBAL', icon: WalletCards },
+  { key: 'LEGAL_MODULE', label: 'Jurídico', description: 'Documentos, assinaturas e ciclo jurídico da operação.', status: 'AVAILABLE', activation: 'GLOBAL', icon: Scale },
+  { key: 'SIMULATOR_MODULE', label: 'Simulador', description: 'Cenários de contrato e projeções antes da emissão.', status: 'AVAILABLE', activation: 'GLOBAL', icon: Calculator },
+  { key: 'CHAT_MODULE', label: 'Chat e atendimento', description: 'Atendimento integrado com escopo e autorização por perfil.', status: 'AVAILABLE', activation: 'GLOBAL', icon: MessageCircle },
+  { key: 'CUSTOM_TOOLKIT', label: 'Nova ferramenta', description: 'Espaço para extensões que poderão ser adicionadas ao CapitalFlow.', status: 'PLANNED', activation: 'PLANNED', icon: Wrench },
 ] as const;
 
 export const PlatformAdminPage: React.FC = () => {
@@ -44,7 +43,6 @@ export const PlatformAdminPage: React.FC = () => {
   const [diagnosticsCount, setDiagnosticsCount] = useState(() => localDiagnostics.list().length);
   const [profiles, setProfiles] = useState<PlatformProfileSummary[]>([]);
   const [featureState, setFeatureState] = useState<Record<string, boolean>>({});
-  const [featureFocus, setFeatureFocus] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -102,9 +100,6 @@ export const PlatformAdminPage: React.FC = () => {
     [profiles]
   );
   const blockedUsersCount = profiles.length - activeUsersCount;
-  const availableModuleCounts = useMemo(() => Object.fromEntries(
-    featureLabels.map((feature) => [feature.key, profiles.filter((profile) => featureState[`${profile.id}:${feature.key}`] === true).length])
-  ), [featureState, profiles]);
 
   const toggleFeature = async (profileId: string, featureKey: string) => {
     const key = `${profileId}:${featureKey}`;
@@ -201,7 +196,7 @@ export const PlatformAdminPage: React.FC = () => {
         <nav aria-label="Seções da administração" className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => { setFeatureFocus(null); setActiveAdminTab('USERS'); }}
+            onClick={() => setActiveAdminTab('USERS')}
             aria-current={activeAdminTab === 'USERS' ? 'page' : undefined}
             className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors ${
               activeAdminTab === 'USERS'
@@ -290,12 +285,6 @@ export const PlatformAdminPage: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {featureFocus && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/25 bg-blue-950/20 px-2.5 py-1.5 text-blue-300">
-                  Gerenciando: <strong>{featureLabels.find((feature) => feature.key === featureFocus)?.label || featureFocus}</strong>
-                  <button type="button" onClick={() => setFeatureFocus(null)} className="ml-1 text-blue-400 hover:text-white" aria-label="Limpar módulo em foco">×</button>
-                </span>
-              )}
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-950/20 px-2.5 py-1.5 text-emerald-300">
                 <CheckCircle size={13} aria-hidden="true" />
                 <strong className="tabular-nums">{activeUsersCount}</strong> ativos
@@ -366,7 +355,7 @@ export const PlatformAdminPage: React.FC = () => {
                                 type="button"
                                 disabled={busy === key}
                                 onClick={() => toggleFeature(profile.id, feature.key)}
-                                className={`rounded-lg px-2.5 py-1.5 text-[9px] font-black uppercase transition-colors ${featureFocus === feature.key ? 'ring-1 ring-blue-400/70' : ''} ${
+                                className={`rounded-lg px-2.5 py-1.5 text-[9px] font-black uppercase transition-colors ${
                                   enabled
                                     ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600/30'
                                     : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
@@ -429,35 +418,36 @@ export const PlatformAdminPage: React.FC = () => {
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300"><Store size={22} aria-hidden="true" /></div>
                 <div>
                   <h2 className="text-base font-black text-white">Store CapitalFlow</h2>
-                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-300">Gerencie módulos oficiais por perfil e acompanhe as ferramentas que serão instaladas diretamente na plataforma.</p>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-300">Ative módulos oficiais e acompanhe as ferramentas que poderão entrar no catálogo do CapitalFlow.</p>
                 </div>
               </div>
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-950/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-amber-300"><Package size={13} /> Catálogo inicial</span>
             </div>
             <div className="mt-4 grid gap-2 text-xs text-slate-400 sm:grid-cols-3">
-              <p><strong className="text-slate-200">Disponíveis:</strong> controle persistido por usuário.</p>
-              <p><strong className="text-slate-200">Planejados:</strong> aguardam registro e rota segura.</p>
-              <p><strong className="text-slate-200">Instalação:</strong> sempre com permissão administrativa.</p>
+              <p><strong className="text-slate-200">Ativar:</strong> libera uma função que já existe no app.</p>
+              <p><strong className="text-slate-200">Disponível para todos:</strong> módulos nativos já abertos nesta fase.</p>
+              <p><strong className="text-slate-200">Adicionar:</strong> reservado para futuras ferramentas da Store.</p>
             </div>
           </section>
 
           <section aria-labelledby="available-modules-title">
-            <div className="mb-3 flex items-end justify-between gap-3"><div><h2 id="available-modules-title" className="text-sm font-black text-white">Módulos disponíveis</h2><p className="mt-1 text-xs text-slate-500">A ativação real continua sendo feita por usuário na aba Usuários e Acessos.</p></div><button type="button" onClick={() => { setFeatureFocus(null); setActiveAdminTab('USERS'); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-300 hover:text-blue-200">Gerenciar perfis <ArrowRight size={14} /></button></div>
+            <div className="mb-3 flex items-end justify-between gap-3"><div><h2 id="available-modules-title" className="text-sm font-black text-white">Módulos do catálogo</h2><p className="mt-1 max-w-3xl text-xs text-slate-500">Os módulos nativos ficam disponíveis por padrão nesta fase. Controles por perfil só aparecem quando estiverem conectados ao acesso real do módulo.</p></div><button type="button" onClick={() => setActiveAdminTab('USERS')} className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-300 hover:text-blue-200">Ver controles de perfil <ArrowRight size={14} /></button></div>
             <div className="grid gap-3 md:grid-cols-2">
               {storeModules.filter((module) => module.status === 'AVAILABLE').map((module) => {
                 const Icon = module.icon;
+                const isGlobal = module.activation === 'GLOBAL';
                 return <article key={module.key} className="rounded-xl border border-slate-800 bg-slate-900 p-4 transition hover:border-slate-700">
-                  <div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-300"><Icon size={19} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-white">{module.label}</h3><span className="rounded-full border border-emerald-500/25 bg-emerald-950/20 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-300">Disponível</span></div><p className="mt-1 text-xs leading-relaxed text-slate-400">{module.description}</p></div></div>
-                  <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-800 pt-3"><span className="text-[11px] text-slate-500"><strong className="text-slate-200">{availableModuleCounts[module.key] || 0}</strong> perfil(is) ativo(s)</span><button type="button" onClick={() => { setFeatureFocus(module.key); setActiveAdminTab('USERS'); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-950/20 px-3 text-[10px] font-black uppercase text-blue-300 transition hover:bg-blue-900/30">Ativar ou desativar <ArrowRight size={13} /></button></div>
+                  <div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-300"><Icon size={19} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-white">{module.label}</h3><span className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase ${isGlobal ? 'border-emerald-500/25 bg-emerald-950/20 text-emerald-300' : 'border-blue-500/25 bg-blue-950/20 text-blue-300'}`}>{isGlobal ? 'Disponível por padrão' : 'Controle por perfil'}</span></div><p className="mt-1 text-xs leading-relaxed text-slate-400">{module.description}</p></div></div>
+                  <div className="mt-4 border-t border-slate-800 pt-3 text-[11px] text-slate-500">{isGlobal ? 'Liberado na fase atual; o acesso não depende de instalação no dispositivo.' : 'O controle administrativo fica disponível enquanto o vínculo de acesso é amadurecido.'}</div>
                 </article>;
               })}
             </div>
           </section>
 
           <section aria-labelledby="planned-modules-title">
-            <div className="mb-3"><h2 id="planned-modules-title" className="text-sm font-black text-white">Em planejamento</h2><p className="mt-1 text-xs text-slate-500">A Store já reserva o espaço para novas ferramentas. Elas serão liberadas após revisão e aprovação da plataforma.</p></div>
+            <div className="mb-3"><h2 id="planned-modules-title" className="text-sm font-black text-white">Adicionar à Store</h2><p className="mt-1 text-xs text-slate-500">Aqui entram ferramentas novas que poderão ser adicionadas ao app e depois ativadas por perfil ou para todos.</p></div>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {storeModules.filter((module) => module.status === 'PLANNED').map((module) => { const Icon = module.icon; return <div key={module.key} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="flex items-center gap-2.5"><Icon size={18} className="text-slate-400" /><h3 className="text-sm font-semibold text-slate-200">{module.label}</h3></div><p className="mt-2 text-xs leading-relaxed text-slate-500">{module.description}</p><span className="mt-4 inline-flex rounded-full border border-slate-700 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-slate-400">Registro pendente</span></div>; })}
+              {storeModules.filter((module) => module.status === 'PLANNED').map((module) => { const Icon = module.icon; return <div key={module.key} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="flex items-center gap-2.5"><Icon size={18} className="text-slate-400" /><h3 className="text-sm font-semibold text-slate-200">{module.label}</h3></div><p className="mt-2 text-xs leading-relaxed text-slate-500">{module.description}</p><span className="mt-4 inline-flex rounded-full border border-slate-700 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-slate-400">Em preparação</span></div>; })}
             </div>
           </section>
         </div>

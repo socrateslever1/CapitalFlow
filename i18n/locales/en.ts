@@ -108,11 +108,12 @@ export const en: Record<MessageKey, string> = {
   'auth.err.authServer': 'Could not validate access with the authentication server. Please try again shortly.',
   'auth.err.dataServer': 'The data server is slow to respond. Check your connection or reload the page.',
   'auth.err.connection': 'Connection to the servers failed. Check your internet or VPN.',
-  'auth.err.invalidCredentials': 'Invalid user or password.',
+  'auth.err.invalidCredentials': 'Unable to sign in. Check your email and password.',
   'auth.err.emailNotConfirmed': 'E-mail not confirmed.',
   'auth.err.sessionExpired': 'Session expired. Please sign in again.',
   'auth.err.sessionConflict': 'Session conflict detected. The system is recovering automatically...',
   'auth.err.unknown': 'Unknown sign-in error.',
+  'auth.rateLimitWait': 'For security, wait {seconds} seconds before trying again.',
   'auth.noActiveProfile': 'No active profile.',
   'auth.profileEmailMissing': 'Profile e-mail not found. Please sign in again.',
 };

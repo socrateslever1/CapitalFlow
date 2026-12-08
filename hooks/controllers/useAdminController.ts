@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { UserProfile, AccessLevel } from '../../types';
 import { isUUID, safeUUID } from '../../utils/uuid';
+import { platformAdminService } from '../../services/platformAdmin.service';
 
 export const useAdminController = (
   activeUser: UserProfile | null,
@@ -85,8 +86,12 @@ export const useAdminController = (
         accessLevel: targetUser.accessLevel,
       };
 
-      // Segurança: A atualização de senha por admin deve ser feita via RPC dedicada
-      // e não via objeto de perfil comum no frontend.
+      const originalTargetEmail = ui.masterEditUser?.id === targetUser.id
+        ? ui.masterEditUser.email
+        : targetUser.email;
+      if (typeof targetUser.newPassword === 'string' && targetUser.newPassword.trim()) {
+        await platformAdminService.resetUserPassword(originalTargetEmail, targetUser.newPassword);
+      }
 
       // ✅ update limitado ao owner
       const { error } = await supabase

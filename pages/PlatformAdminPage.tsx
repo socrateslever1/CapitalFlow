@@ -34,6 +34,7 @@ export const PlatformAdminPage: React.FC = () => {
   // Modal de troca de senha
   const [passwordModalProfile, setPasswordModalProfile] = useState<PlatformProfileSummary | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Confirmação interna de bloqueio/desbloqueio (sem window.confirm)
@@ -123,6 +124,7 @@ export const PlatformAdminPage: React.FC = () => {
   const handleOpenPasswordModal = (profile: PlatformProfileSummary) => {
     setPasswordModalProfile(profile);
     setNewPassword('');
+    setConfirmPassword('');
     setError('');
   };
 
@@ -131,18 +133,25 @@ export const PlatformAdminPage: React.FC = () => {
       setError('E-mail do operador não encontrado.');
       return;
     }
-    if (newPassword.trim().length < 12) {
-      setError('A credencial legada deve ter pelo menos 12 caracteres.');
+    const normalizedPassword = newPassword.trim();
+    const normalizedConfirmation = confirmPassword.trim();
+    if (normalizedPassword.length < 6) {
+      setError('A nova senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (normalizedPassword !== normalizedConfirmation) {
+      setError('A confirmação da senha não confere.');
       return;
     }
 
     setIsChangingPassword(true);
     setError('');
     try {
-      await platformAdminService.resetUserPassword(passwordModalProfile.email, newPassword.trim());
-      setSuccessMsg('Credencial legada atualizada. A senha de login permanece inalterada.');
+      await platformAdminService.resetUserPassword(passwordModalProfile.email, normalizedPassword);
+      setSuccessMsg('Senha de login atualizada com sucesso. O usuário já pode entrar com a nova senha.');
       setPasswordModalProfile(null);
       setNewPassword('');
+      setConfirmPassword('');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (reason: any) {
       setError(String(reason?.message || reason));
@@ -457,20 +466,38 @@ export const PlatformAdminPage: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-400">
-              Atualize a credencial legada do operador (não altera a senha de login){' '}
+              Defina uma nova senha de login para{' '}
               <strong className="text-white">{passwordModalProfile.name || passwordModalProfile.email}</strong>.
             </p>
 
             <div className="space-y-1">
               <label className="text-[10px] font-black uppercase text-slate-500 ml-1">Nova Senha</label>
               <input
-                type="text"
+                type="password"
                 autoFocus
+                minLength={6}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Credencial legada (mínimo 12 caracteres)..."
+                placeholder="Mínimo de 6 caracteres"
                 className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-sm font-bold text-white outline-none focus:border-amber-500/50"
               />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase text-slate-500 ml-1">Confirmar nova senha</label>
+              <input
+                type="password"
+                minLength={6}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Digite a senha novamente"
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-sm font-bold text-white outline-none focus:border-amber-500/50"
+              />
+              {confirmPassword && newPassword !== confirmPassword && (
+                <p className="text-[11px] text-rose-300">As senhas ainda não conferem.</p>
+              )}
             </div>
 
             <div className="flex gap-2 pt-2">
@@ -483,7 +510,7 @@ export const PlatformAdminPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={isChangingPassword || newPassword.trim().length < 12}
+                disabled={isChangingPassword || newPassword.trim().length < 6 || newPassword !== confirmPassword}
                 onClick={handleConfirmPasswordChange}
                 className="flex-[2] rounded-xl bg-amber-500 py-3 text-xs font-black uppercase text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors"
               >

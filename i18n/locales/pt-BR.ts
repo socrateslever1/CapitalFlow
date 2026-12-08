@@ -110,11 +110,12 @@ export const ptBR = {
   'auth.err.authServer': 'Falha ao validar acesso com o servidor de autenticação. Tente novamente em instantes.',
   'auth.err.dataServer': 'O servidor de dados está demorando para responder. Verifique sua conexão ou tente recarregar a página.',
   'auth.err.connection': 'Falha de conexão com os servidores. Verifique sua internet ou VPN.',
-  'auth.err.invalidCredentials': 'Usuário ou senha inválidos.',
+  'auth.err.invalidCredentials': 'Não foi possível entrar. Verifique o e-mail e a senha.',
   'auth.err.emailNotConfirmed': 'E-mail não confirmado.',
   'auth.err.sessionExpired': 'Sessão expirada. Faça login novamente.',
   'auth.err.sessionConflict': 'Conflito de sessão detectado. O sistema está se recuperando automaticamente...',
   'auth.err.unknown': 'Erro desconhecido no login.',
+  'auth.rateLimitWait': 'Por segurança, aguarde {seconds} segundos antes de tentar novamente.',
   'auth.noActiveProfile': 'Nenhum perfil ativo.',
   'auth.profileEmailMissing': 'E-mail do perfil não encontrado. Faça login novamente.',
 } as const;

@@ -43,6 +43,14 @@ const fetchInviteByToken = async (token: string) => {
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
+const authRateLimitMessage = (error: unknown) => {
+  const raw = String((error as { message?: unknown } | null)?.message || error || '');
+  const seconds = raw.match(/(?:after|aguarde)\s+(\d+)\s+seconds?/i)?.[1];
+  return seconds
+    ? translate('auth.rateLimitWait', { seconds })
+    : translate('errors.rateLimit');
+};
+
 const ensureProfileWriteSession = async (
   email: string,
   password: string,
@@ -332,7 +340,8 @@ const useCreateProfile = (setLoginUser: any, setIsCreatingProfile: any, showToas
       showToast(translate('auth.accountCreated'), 'success');
       setIsCreatingProfile(false);
     } catch (e: any) {
-      showToast(e.message, 'error');
+      const raw = String(e?.message || e || '');
+      showToast(/rate limit|too many requests|for security purposes/i.test(raw) ? authRateLimitMessage(e) : e.message, 'error');
     } finally {
       setIsProcessing(false);
     }
@@ -362,7 +371,10 @@ const useRecoveryAndSupport = (setIsRecoveringPassword: any, showToast: any, sup
       return;
     }
     const { error } = await supabase.auth.resetPasswordForEmail(email);
-    if (error) showToast(error.message, 'error');
+    if (error) {
+      const raw = String(error.message || '');
+      showToast(/rate limit|too many requests|for security purposes/i.test(raw) ? authRateLimitMessage(error) : error.message, 'error');
+    }
     else showToast(translate('auth.recoverySent'), 'success');
     setIsRecoveringPassword(false);
   };

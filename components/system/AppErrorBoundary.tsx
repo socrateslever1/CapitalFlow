@@ -37,8 +37,6 @@ export class AppErrorBoundary extends React.Component<Props, State> {
 
   private async clearBrowserStateAndReload() {
     try {
-      localStorage.clear();
-      sessionStorage.clear();
 
       if ('serviceWorker' in navigator) {
         const registrations = await navigator.serviceWorker.getRegistrations();
@@ -47,7 +45,7 @@ export class AppErrorBoundary extends React.Component<Props, State> {
 
       if ('caches' in window) {
         const keys = await caches.keys();
-        await Promise.all(keys.map((key) => caches.delete(key)));
+        await Promise.all(keys.filter((key) => key.startsWith('capitalflow-')).map((key) => caches.delete(key)));
       }
     } finally {
       const url = new URL(location.href);
@@ -75,7 +73,7 @@ export class AppErrorBoundary extends React.Component<Props, State> {
       }
       if ('caches' in window) {
         const keys = await caches.keys();
-        await Promise.all(keys.map((key) => caches.delete(key)));
+        await Promise.all(keys.filter((key) => key.startsWith('capitalflow-')).map((key) => caches.delete(key)));
       }
     } finally {
       const url = new URL(location.href);
@@ -133,38 +131,12 @@ export class AppErrorBoundary extends React.Component<Props, State> {
             </div>
 
             <h1 style={{ fontSize: 24, fontWeight: 900, marginBottom: 12, color: 'white', letterSpacing: '-0.025em' }}>
-              Falha na Inicialização
+              Não foi possível carregar esta página
             </h1>
             
             <p style={{ fontSize: 14, color: '#94a3b8', marginBottom: 24, lineHeight: 1.6 }}>
-              {this.state.message?.includes('Configuração do Supabase ausente') 
-                ? 'As variáveis de ambiente do Supabase não foram detectadas. Verifique as configurações no painel do Cloudflare Pages.'
-                : 'Ocorreu um erro inesperado ao carregar a aplicação. Tente recarregar a página, tentar novamente ou limpar o cache.'}
+              Ocorreu um problema inesperado. Tente novamente para continuar utilizando o CapitalFlow.
             </p>
-
-            <div style={{
-              textAlign: 'left',
-              background: '#020617',
-              padding: 16,
-              borderRadius: 16,
-              marginBottom: 24,
-              border: '1px solid #1e293b',
-              maxHeight: 200,
-              overflow: 'auto'
-            }}>
-              <p style={{ fontSize: 11, fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', marginBottom: 8, letterSpacing: '0.05em' }}>
-                Detalhes Técnicos:
-              </p>
-              <pre style={{
-                whiteSpace: 'pre-wrap',
-                fontSize: 11,
-                lineHeight: 1.5,
-                color: '#64748b',
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
-              }}>
-                {'Anote o horário da falha. O master pode consultar o diagnóstico local no Admin após reabrir o sistema.'}
-              </pre>
-            </div>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button

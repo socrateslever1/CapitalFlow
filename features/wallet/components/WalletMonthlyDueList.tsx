@@ -136,7 +136,11 @@ export const WalletMonthlyDueList: React.FC<WalletMonthlyDueListProps> = ({
     const openSum = allOpen.reduce((acc, item) => acc + item.amount, 0);
     const paidSum = paid.reduce((acc, item) => acc + item.amount, 0);
     const total = openSum + paidSum;
-    const pct = total > 0 ? Math.min(100, Math.round((paidSum / total) * 100)) : 0;
+    const pct = total <= 0
+      ? 0
+      : openSum <= 0
+        ? 100
+        : Math.min(99, Math.floor((paidSum / total) * 100));
     return {
       allOpenItems: allOpen,
       displayOpenItems: displayOpen,
@@ -272,7 +276,7 @@ export const WalletMonthlyDueList: React.FC<WalletMonthlyDueListProps> = ({
   return (
     <section
       aria-label={`Vencimentos de ${monthTitle}`}
-      className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3 sm:space-y-4 sm:p-5"
+      className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/90 p-2.5 sm:space-y-4 sm:p-5"
     >
       {/* Header + Month Selector: compact on mobile so due items appear immediately above the fold */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -286,7 +290,7 @@ export const WalletMonthlyDueList: React.FC<WalletMonthlyDueListProps> = ({
                 : `${allOpenItems.length} em aberto${overdueCount > 0 ? ` (${overdueCount} ${overdueCount === 1 ? 'vencido' : 'vencidos'})` : ''} · ${paidItems.length} ${paidItems.length === 1 ? 'pago' : 'pagos'}`}
           </p>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
           <div className="min-w-0 flex-1 sm:min-w-[260px]">
             {monthSelector}
           </div>
@@ -294,53 +298,80 @@ export const WalletMonthlyDueList: React.FC<WalletMonthlyDueListProps> = ({
         </div>
       </div>
 
-      {/* Summary strip: ultra-compact 2-col + slim progress on mobile, 3-col cards on desktop */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
-        <div className={`rounded-xl border px-2.5 py-2 sm:p-3 ${openTotal > 0 ? 'border-rose-500/25 bg-rose-950/15' : 'border-emerald-500/20 bg-emerald-950/10'}`}>
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">Em aberto</span>
-            <span className="text-[10px] text-slate-400 sm:hidden">{allOpenItems.length}</span>
+      {/* Mobile: single ultra-compact summary strip (~44px) so debts appear immediately */}
+      <div className="rounded-xl border border-slate-800/90 bg-slate-950/55 px-2.5 py-2 sm:hidden">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <span className="text-slate-400">
+              Aberto{' '}
+              <strong className={`font-bold tabular-nums ${openTotal > 0 && !privacyHidden ? 'text-rose-300' : 'text-emerald-300'}`}>
+                <PrivateMoney value={formatMoney(openTotal)} />
+              </strong>
+            </span>
+            <span className="text-slate-400">
+              Pago{' '}
+              <strong className="font-bold tabular-nums text-emerald-300">
+                <PrivateMoney value={formatMoney(paidTotal)} />
+              </strong>
+            </span>
           </div>
-          <strong className={`mt-0.5 block truncate text-sm font-extrabold tabular-nums sm:mt-1 sm:text-lg ${openTotal > 0 && !privacyHidden ? 'text-rose-300' : 'text-emerald-300'}`}>
+          {grandTotal > 0 && (
+            <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+              {privacyHidden ? '••%' : `${paidPercent}%`}
+            </span>
+          )}
+        </div>
+        <div
+          className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-800"
+          role="progressbar"
+          aria-label="Progresso de pagamento do mês"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={privacyHidden ? 0 : paidPercent}
+        >
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            style={{ width: `${privacyHidden ? 0 : paidPercent}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Desktop: clean 3-column KPI cards */}
+      <div className="hidden sm:grid sm:grid-cols-3 sm:gap-2.5">
+        <div className={`rounded-xl border p-3 ${openTotal > 0 ? 'border-rose-500/25 bg-rose-950/15' : 'border-emerald-500/20 bg-emerald-950/10'}`}>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Em aberto</span>
+          <strong className={`mt-1 block truncate text-lg font-extrabold tabular-nums ${openTotal > 0 && !privacyHidden ? 'text-rose-300' : 'text-emerald-300'}`}>
             <PrivateMoney value={formatMoney(openTotal)} />
           </strong>
-          <span className="mt-0.5 hidden text-[11px] text-slate-400 sm:block">
+          <span className="mt-0.5 block text-[11px] text-slate-400">
             {allOpenItems.length === 0 ? 'Nada pendente' : `${allOpenItems.length} ${allOpenItems.length === 1 ? 'item a pagar' : 'itens a pagar'}`}
           </span>
         </div>
 
-        <div className="rounded-xl border border-emerald-500/20 bg-slate-950/55 px-2.5 py-2 sm:p-3">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">Pago no mês</span>
-            <span className="text-[10px] text-slate-400 sm:hidden">{paidItems.length}</span>
-          </div>
-          <strong className="mt-0.5 block truncate text-sm font-extrabold tabular-nums text-emerald-300 sm:mt-1 sm:text-lg">
+        <div className="rounded-xl border border-emerald-500/20 bg-slate-950/55 p-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pago no mês</span>
+          <strong className="mt-1 block truncate text-lg font-extrabold tabular-nums text-emerald-300">
             <PrivateMoney value={formatMoney(paidTotal)} />
           </strong>
-          <span className="mt-0.5 hidden text-[11px] text-slate-400 sm:block">
+          <span className="mt-0.5 block text-[11px] text-slate-400">
             {paidItems.length} {paidItems.length === 1 ? 'item quitado' : 'itens quitados'}
           </span>
         </div>
 
-        <div className="col-span-2 rounded-xl border border-slate-800 bg-slate-950/55 px-2.5 py-2 sm:col-span-1 sm:p-3">
+        <div className="rounded-xl border border-slate-800 bg-slate-950/55 p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">Total do mês</span>
-            <div className="flex items-center gap-1.5">
-              <strong className="text-xs font-bold tabular-nums text-white sm:hidden">
-                <PrivateMoney value={formatMoney(grandTotal)} />
-              </strong>
-              {grandTotal > 0 && (
-                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 sm:px-2">
-                  {privacyHidden ? '••%' : `${paidPercent}% pago`}
-                </span>
-              )}
-            </div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total do mês</span>
+            {grandTotal > 0 && (
+              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                {privacyHidden ? '••%' : `${paidPercent}% pago`}
+              </span>
+            )}
           </div>
-          <strong className="mt-1 hidden text-lg font-extrabold tabular-nums text-white sm:block">
+          <strong className="mt-1 block text-lg font-extrabold tabular-nums text-white">
             <PrivateMoney value={formatMoney(grandTotal)} />
           </strong>
           <div
-            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800 sm:mt-2"
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800"
             role="progressbar"
             aria-label="Progresso de pagamento do mês"
             aria-valuemin={0}

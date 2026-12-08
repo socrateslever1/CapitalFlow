@@ -85,9 +85,12 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
  return <section className="space-y-3">
   {!compactHeader && <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-bold text-white"><Repeat size={17} className="text-amber-300"/> Despesas recorrentes</h3>{showCreateButton && <button type="button" onClick={()=>setOpen(true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white"><Plus size={13} className="inline"/> Nova</button>}</div>}
   {compactHeader ? (
-   <div className="flex items-center justify-between gap-2 px-0.5 text-xs text-slate-400">
+   <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-slate-400">
     <span>Modelos mensais ativos</span>
-    <button type="button" disabled={busy||!active.length} aria-label="Gerar vencimentos dos próximos 3 meses" title="Gerar vencimentos dos próximos 3 meses" onClick={()=>run(async()=>{await personalWalletService.generateRecurringObligations(month(),3);},'Vencimentos atualizados.')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 text-xs font-semibold text-blue-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40"><CalendarDays size={15} aria-hidden="true"/><span>Gerar 3 meses</span></button>
+    <div className="flex items-center gap-2">
+     <button type="button" disabled={busy||!active.length} aria-label="Gerar vencimentos dos próximos 3 meses" title="Gerar vencimentos dos próximos 3 meses" onClick={()=>run(async()=>{await personalWalletService.generateRecurringObligations(month(),3);},'Vencimentos atualizados.')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 text-xs font-semibold text-blue-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40"><CalendarDays size={15} aria-hidden="true"/><span>Gerar 3 meses</span></button>
+     <button type="button" onClick={()=>setOpen(true)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-amber-600/90 px-2.5 text-xs font-bold text-white hover:bg-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"><Plus size={14} aria-hidden="true"/><span>Nova recorrência</span></button>
+    </div>
    </div>
   ) : (
    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs sm:text-sm">

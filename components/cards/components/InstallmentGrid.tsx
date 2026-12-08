@@ -8,6 +8,7 @@ import { DebtCompositionSummary } from '../../modals/payment/DebtCompositionSumm
 import { ReceiptRemainderDecision } from '../../modals/payment/ReceiptRemainderDecision';
 import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../../wallet/ReceiptDestinationSelector';
 import { parseDateOnlyUTC, toISODateOnlyUTC, formatBRDate } from '../../../utils/dateHelpers';
+import { businessDateInManaus } from '../../../utils/businessDate';
 import { formatMoney } from '../../../utils/formatters';
 import { Loan, Installment, Agreement, AgreementInstallment, UserProfile, CapitalSource } from '../../../types';
 import { InstallmentCard } from './InstallmentCard';
@@ -160,7 +161,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                 setSelectedDebt(targetDebt);
                                 const offerAmount = Number(targetInst.paymentOfferAmount || 0);
                                 const offerIsActive = String(targetInst.paymentOfferStatus || '') === 'ACTIVE'
-                                    && String(targetInst.paymentOfferValidUntil || '') >= new Date().toISOString().slice(0, 10)
+                                    && String(targetInst.paymentOfferValidUntil || '') >= businessDateInManaus()
                                     && offerAmount > 0.05;
                                 setReceiptAmount(String(Number(offerIsActive ? offerAmount : targetDebt?.total || targetInst.amount || 0).toFixed(2)));
                                 setPaymentDateStr(toISODateOnlyUTC(new Date()));

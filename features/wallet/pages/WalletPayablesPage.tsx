@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, ClipboardList, Clock3, Repeat } from 'lucide-react';
+import { ChevronDown, ChevronUp, ClipboardList, Clock3, Plus, Repeat } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { useSearchParams } from 'react-router-dom';
 import type { UserProfile } from '../../../types';
@@ -230,9 +230,19 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
         aria-label="Contas a pagar e dívidas"
         className="space-y-3 pt-1"
       >
-        <div className="flex items-center gap-2 px-0.5">
-          <ClipboardList size={16} className="shrink-0 text-rose-300" aria-hidden="true" />
-          <h3 className="text-sm font-bold text-white">Dívidas e contas a pagar</h3>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            <ClipboardList size={16} className="shrink-0 text-rose-300" aria-hidden="true" />
+            <h3 className="text-sm font-bold text-white">Dívidas e contas a pagar</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>Nova dívida</span>
+          </button>
         </div>
         <WalletPayablesPanel highlightedPayableId={highlightedPayableId} payables={data.payables} accounts={data.accounts} cards={data.cards}
           recurringObligationsByPayable={recurringObligationsByPayable}

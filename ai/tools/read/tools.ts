@@ -9,6 +9,7 @@ import type {
   SkillProfitability,
 } from '../../skills/core/gateway';
 import { SkillBackendError } from '../../skills/core/gateway';
+import { businessDateInManaus } from '../../../utils/businessDate';
 import type { ToolContext } from '../core/context';
 import { toolFailure, toolSuccess, type ToolResult } from '../core/errors';
 import type { CapitalFlowTool } from '../core/types';
@@ -104,7 +105,7 @@ export function createReadOnlyTools(gateway: CapitalFlowSkillGateway): CapitalFl
       const contract = await resolveContract(gateway, input, context);
       if ('error' in contract) return contract;
       try {
-        const referenceDate = input.referenceDate || new Date().toISOString().slice(0, 10);
+        const referenceDate = input.referenceDate || businessDateInManaus();
         const position = await gateway.getDebtPosition(contract.data.id, referenceDate, context);
         return position
           ? toolSuccess(position, { authoritativeBackend: 'skill_get_debt_position_v1' })
@@ -138,7 +139,7 @@ export function createReadOnlyTools(gateway: CapitalFlowSkillGateway): CapitalFl
     risk: 'READ_ONLY', enabled: true, inputSchema: dueDatesSchema,
     permissions: ['SKILLS_READ'], requiresAuthentication: true, requiresConfirmation: false,
     async execute(input, context) {
-      const reference = input.referenceDate || new Date().toISOString().slice(0, 10);
+      const reference = input.referenceDate || businessDateInManaus();
       let from = reference;
       let to = reference;
       let onlyOverdue = false;

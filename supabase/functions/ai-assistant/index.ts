@@ -362,7 +362,7 @@ function buildBriefing(context: AssistantContext) {
       alerts.push({ kind: 'balance', severity: 'attention', text: `${String(account.nickname || account.bank_name || 'Conta')} está sem saldo registrado.` });
     }
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessDateInManaus();
   const horizon = new Date(`${today}T00:00:00Z`);
   horizon.setUTCDate(horizon.getUTCDate() + 7);
   for (const payable of context.payables) {

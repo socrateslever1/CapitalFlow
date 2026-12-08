@@ -1,6 +1,7 @@
 import { Installment, Loan, LoanStatus } from '../types';
 import { loanEngine } from '../domain/loanEngine';
 import { getDaysDiff } from './dateHelpers';
+import { businessDateInManaus } from './businessDate';
 import { ZERO_BALANCE_THRESHOLD, isInstallmentPaid } from '../domain/finance/calculations';
 
 export type LoanVisualClassification =
@@ -14,7 +15,7 @@ export type LoanVisualClassification =
 
 const hasValidPaymentOffer = (installment: Installment | any) =>
   String(installment?.paymentOfferStatus || '').toUpperCase() === 'ACTIVE'
-  && String(installment?.paymentOfferValidUntil || '').slice(0, 10) >= new Date().toISOString().slice(0, 10)
+  && String(installment?.paymentOfferValidUntil || '').slice(0, 10) >= businessDateInManaus()
   && Number(installment?.paymentOfferAmount || 0) > ZERO_BALANCE_THRESHOLD;
 
 export const hasActiveLoanAgreement = (loan: Loan): boolean =>

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.7";
+import { businessDateInManaus } from "../_shared/businessDate.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -615,7 +616,7 @@ Deno.serve(async (req) => {
           const calculated = await supabase.rpc("prepare_installment_for_online_payment", {
             p_loan_id: installment.loan_id,
             p_installment_id: installment.id,
-            p_reference_date: new Date().toISOString().slice(0, 10),
+            p_reference_date: businessDateInManaus(),
           });
           if (calculated.error) throw calculated.error;
           const due = Array.isArray(calculated.data) ? calculated.data[0] : calculated.data;

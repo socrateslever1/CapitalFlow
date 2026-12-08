@@ -105,6 +105,22 @@ test('WalletMonthlyDueList com hideOpenPayables evita duplicar conta aberta, pre
   assert.match(html, /aria-expanded="false"/);
 });
 
+test('WalletMonthlyDueList nunca exibe 100% pago enquanto houver valor em aberto', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(WalletMonthlyDueList, {
+      month: '2026-12',
+      today: '2026-12-07',
+      items: [
+        { id: 'invoice-paid:c1:2026-12', kind: 'INVOICE', title: 'Fatura Exemplo', date: '2026-12-02', amount: 996, status: 'PAID', accountId: null },
+        { id: 'payable:p1', kind: 'PAYABLE', title: 'Conta Exemplo', date: '2026-12-10', amount: 4, status: 'OPEN', accountId: null },
+      ],
+      monthSelector: React.createElement('div', null, 'Seletor'),
+    })
+  );
+  assert.match(html, /99% pago/);
+  assert.doesNotMatch(html, /100% pago/);
+});
+
 test('WalletMonthlyDueList exibe estado vazio amigavel quando nao ha vencimentos', () => {
   const html = renderToStaticMarkup(
     React.createElement(WalletMonthlyDueList, {

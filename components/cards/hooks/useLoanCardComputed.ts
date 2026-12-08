@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { Loan, CapitalSource, Installment } from '../../../types';
 import { parseDateOnlyUTC, addDaysUTC, getDaysDiff } from '../../../utils/dateHelpers';
+import { businessDateInManaus } from '../../../utils/businessDate';
 import { hasActiveAgreement as hasActiveAgreementData, rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../../../domain/finance/calculations';
 import { getDisplayedLoanBalance } from '../../../domain/finance/displayedBalance';
 import { modalityRegistry } from '../../../domain/finance/modalities/registry';
@@ -12,7 +13,7 @@ import { isInstallmentOpen, isInstallmentPaidOrSettled } from '../../../utils/lo
 const hasOpenInstallmentBalance = (inst: any): boolean => isInstallmentOpen(inst);
 
 const getActiveOfferDate = (inst: any): string | null => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessDateInManaus();
   const isActive =
     String(inst?.paymentOfferStatus || '').toUpperCase() === 'ACTIVE'
     && String(inst?.paymentOfferValidUntil || '').slice(0, 10) >= today

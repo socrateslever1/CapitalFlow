@@ -1,5 +1,18 @@
 # Changelog
 
+## 08/12/2026 — Store e conexões de IA amadurecidas
+
+- A Store passou a diferenciar módulos nativos ativos para todos, recursos administráveis por perfil e futuras ferramentas que serão adicionadas ao catálogo.
+- A conexão com Claude e ChatGPT agora começa somente com consulta, explica permissões antes da criação do link e reforça que lançamentos e dinheiro permanecem sob aprovação da pessoa.
+- Nenhuma RPC, migration, RLS, regra financeira ou dado histórico foi alterado. Rollback: reverter `pages/PlatformAdminPage.tsx`, `features/wallet/pages/WalletIntegrationsPage.tsx` e os registros correspondentes.
+
+## 08/12/2026 — Estabilização de datas Manaus, segurança de dependências e UX de Compromissos
+
+- Corrigidos os últimos 7 arquivos que ainda usavam data UTC (`new Date().toISOString().slice(0, 10)`) para usar a data civil canônica `America/Manaus` (`businessDateInManaus`), zerando os 10 TODOs de `tests/audit/business-date-consistency.test.ts` (23/23 pass).
+- Resolvidas as 7 vulnerabilidades de produção do `npm audit --omit=dev` (2 HIGH, 5 MODERATE) via overrides transitivos em `package.json` (`archiver`, `unzipper`, `minimatch`), mantendo `exceljs@4.4.0` sem regressão na leitura/escrita `.xlsx`.
+- Em Minha Carteira → Compromissos: resumo móvel compactado para uma faixa única, botões explícitos `+ Nova dívida` e `+ Nova recorrência` adicionados nos cabeçalhos das seções, e arredondamento corrigido para nunca exibir `100% pago` enquanto houver valor em aberto.
+- Nenhuma RPC, migration, RLS ou regra financeira foi alterada. Rollback: reverter este commit; sem reversão de dados.
+
 ## 08/12/2026 — Store de módulos na Administração
 
 - A Administração ganhou a Store CapitalFlow, com catálogo dos módulos oficiais, contagem de perfis ativos e atalho para o controle real por usuário.

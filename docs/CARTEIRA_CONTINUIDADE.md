@@ -1,5 +1,18 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 08/12/2026 — Store e conexões de IA amadurecidas
+
+- `pages/PlatformAdminPage.tsx` agora diferencia módulos nativos ativos para todos (`Minha Carteira`, `Jurídico`, `Simulador` e `Chat e atendimento`), capacidades administráveis por perfil (`Fontes múltiplas`) e futuras extensões da Store. “Ativar” significa liberar acesso a uma função já presente; “Adicionar à Store” fica reservado para ferramentas novas.
+- `features/wallet/pages/WalletIntegrationsPage.tsx` passou a apresentar o fluxo como hub de conexão, começa novos links somente com `read`, descreve consulta/lançamento/dinheiro e mantém aprovação obrigatória para pagamentos e transferências.
+- Nenhuma RPC, migration, RLS, ledger, saldo ou regra de carteira foi alterada. Rollback: reverter os dois arquivos de interface e os registros dos changelogs.
+- Evidências: `npm run lint`; `npm run test:ui-copy`; `npm run test:chat-integration`. Gates completos e revisão independente pendentes nesta etapa; validação visual em dispositivo físico não realizada.
+
+## 08/12/2026 — Datas Manaus, segurança npm e Compromissos compactos
+
+- Datas: 7 arquivos migrados de UTC para `businessDateInManaus`; 10 TODOs de `tests/audit/business-date-consistency.test.ts` promovidos a bloqueios ativos (23/23 pass, 0 TODO). Edge Functions `ai-assistant` e `capitalflow-n8n-tools` exigem deploy no Supabase para refletir em produção.
+- Dependências: `overrides` em `package.json` (`archiver: 8.0.0`, `unzipper: 0.12.5`, `minimatch: 11.0.11`) mantêm `exceljs@4.4.0` com `npm audit --omit=dev` zerado (0 vulnerabilidades) e `statement-spreadsheet.test.ts` 8/8.
+- UX Compromissos: faixa móvel compacta + trava `99% pago` com saldo aberto em `WalletMonthlyDueList.tsx`; botões explícitos `+ Nova dívida` e `+ Nova recorrência`. Gates: `test:quality` exit 0, `test:wallet-visual-next` 77/77, `npm audit --omit=dev` 0 vulnerabilidades. Sem validação física nem alteração de RPC/migration. Rollback: `git revert`.
+
 ## 08/12/2026 — Store de módulos na Administração
 
 - `pages/PlatformAdminPage.tsx` ganhou a aba Store CapitalFlow. O catálogo apresenta os dois registros existentes (`MULTI_SOURCE_FUNDING` e `PERSONAL_WALLET`) e calcula quantos perfis estão ativos a partir da configuração já carregada; a ativação continua usando `platform_admin_set_feature` por perfil.

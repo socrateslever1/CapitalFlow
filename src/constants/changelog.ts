@@ -22,6 +22,26 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.19', codeOnly: true, date: '08/12/2026',
+    title: 'Store e conexões de IA amadurecidas',
+    summary: 'A Store separa módulos ativos, recursos por perfil e futuras extensões; a conexão com IA começa protegida por consulta.',
+    items: [
+      { kind: 'MELHORIA', text: 'Módulos nativos mostram quando já estão ativos para todos e a Store reserva “Adicionar” para ferramentas futuras.' },
+      { kind: 'MELHORIA', text: 'Novos links de IA começam em modo consulta, com explicação de permissões e aprovação obrigatória para ações financeiras.' },
+    ],
+  },
+  {
+    version: '3.7.18', codeOnly: true, date: '08/12/2026',
+    title: 'Estabilização de datas, segurança e Compromissos mais diretos',
+    summary: 'Datas de vencimento e ofertas unificadas no horário de Manaus, dependências de produção sem vulnerabilidades e tela de Compromissos mais compacta.',
+    items: [
+      { kind: 'CORRECAO', text: 'Unificada a data civil (America/Manaus) em filtros, portal, cartões, ferramentas de IA e automações, evitando virada antecipada do dia após as 20h.' },
+      { kind: 'CORRECAO', text: 'Corrigido o percentual pago em Compromissos para nunca exibir 100% enquanto ainda houver valor em aberto.' },
+      { kind: 'MELHORIA', text: 'Adicionados botões diretos "+ Nova dívida" e "+ Nova recorrência" e faixa de resumo compacta no celular em Compromissos.' },
+      { kind: 'MELHORIA', text: 'Atualizadas dependências transitivas de planilhas para zerar vulnerabilidades de produção mantendo a exportação e importação Excel intactas.' },
+    ],
+  },
+  {
     version: '3.7.17', codeOnly: true, date: '08/12/2026',
     title: 'Store de módulos na Administração',
     summary: 'A Administração agora apresenta a Store CapitalFlow e separa módulos ativos de ferramentas em planejamento.',

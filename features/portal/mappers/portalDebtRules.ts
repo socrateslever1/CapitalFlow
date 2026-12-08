@@ -2,6 +2,7 @@ import { Loan, Installment } from '../../../types';
 import { calculateTotalDue, calculateAgreementInstallmentLateFee, isInstallmentPaid, getInstallmentDueLabel } from '../../../domain/finance/calculations';
 import { normalizeLoanForCalc, normalizeInstallmentForCalc } from './portalAdapters';
 import { getDaysDiff, parseDateOnlyUTC } from '../../../utils/dateHelpers';
+import { businessDateInManaus } from '../../../utils/businessDate';
 import { isDev } from '../../../utils/isDev';
 
 export interface PortalDebtSummary {
@@ -59,7 +60,7 @@ const isActivePaymentOffer = (inst: any) => {
     const status = String(inst?.paymentOfferStatus ?? inst?.payment_offer_status ?? '').toUpperCase();
     const validUntil = String(inst?.paymentOfferValidUntil ?? inst?.payment_offer_valid_until ?? '').slice(0, 10);
     const amount = Number(inst?.paymentOfferAmount ?? inst?.payment_offer_amount ?? 0);
-    return status === 'ACTIVE' && validUntil >= new Date().toISOString().slice(0, 10) && amount > 0.05;
+    return status === 'ACTIVE' && validUntil >= businessDateInManaus() && amount > 0.05;
 };
 
 const paymentOfferAmount = (inst: any) =>

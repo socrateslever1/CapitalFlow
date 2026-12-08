@@ -1,7 +1,34 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 07/12/2026 — Limite de cadastro traduzido
+
+- O cadastro e a recuperação de acesso convertem o rate limit do Supabase para mensagem localizada e preservam o tempo informado pelo servidor; não há bypass do bloqueio antiabuso.
+
+## 07/12/2026 — Vencimento de fatura corrigido
+
+- Escopo: corrigir uma fatura pendente para o ciclo `2027-01-01`, vencimento `2027-01-07` e fechamento `2026-12-30`.
+- Dados: somente a parcela pendente foi reposicionada; a parcela paga de dezembro permaneceu intacta. Nenhum valor, pagamento ou saldo foi alterado.
+- Código: o ciclo canônico permanece mensal; migrations `20261207140000_allow_next_month_invoice_due_date.sql` e `20261207150000_restore_invoice_due_month_guard.sql` foram aplicadas, com a guarda final restaurada. O ajuste foi feito movendo a parcela pendente para janeiro.
+
+## 07/12/2026 — Mensagem de login esclarecida
+
+- O texto de credenciais inválidas foi substituído por uma orientação neutra nos três idiomas, sem enumeração de contas; o fluxo Auth e o controle de acesso permanecem inalterados.
+
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
+
+## 07/12/2026 — Redefinição administrativa de senha
+
+## 07/12/2026 — Mínimo de senha administrativa ajustado
+
+- Escopo: alinhar painel e RPC para aceitar senha administrativa a partir de 6 caracteres, mantendo confirmação, máscara, limite máximo de 72 bytes e autorização por `is_platform_super_admin()`.
+- Migration: `20261207130000_relax_admin_password_minimum.sql`, aplicada no Supabase.
+- Sem alteração de dados financeiros, perfis ou permissões; rollback por reversão da migration e do commit correspondente.
+
+- Escopo: corrigir o fluxo de gestão de acesso para que uma nova senha informada por superadministrador altere a senha real do Supabase Auth.
+- Alterações: o painel `PlatformAdminPage` e `hooks/controllers/useAdminController.ts` chamam `platformAdminService.resetUserPassword`; o formulário confirma a nova senha; migration `20261207120000_fix_admin_auth_password_reset.sql` grava bcrypt em `auth.users` com autorização `is_platform_super_admin()`.
+- Segurança: nenhum saldo, ledger, RPC financeiro ou perfil de terceiros foi alterado; senha não é armazenada em texto claro.
+- Evidência: migration aplicada no projeto CapitalFlow; função verificada como `SECURITY DEFINER`, sem execução para `anon`, com execução para `authenticated`; `npx tsc --noEmit`, `npm run test:architecture`, `npm run test:wallet-visual-next` e `npm run test:quality` concluídos com sucesso. `git diff --check` bruto reporta apenas CRLF preexistente nos arquivos Windows; com a política `cr-at-eol`, não há erro semântico de whitespace. Rollback: reverter a migration e o commit correspondente.
 
 ## 07/12/2026 — Navegação da Carteira no conceito A (aba Pagar / Compromissos)
 

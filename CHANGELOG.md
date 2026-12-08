@@ -1,5 +1,29 @@
 # Changelog
 
+## 07/12/2026 — Limite de cadastro traduzido
+
+- O bloqueio temporário antiabuso do Supabase agora aparece em português com o tempo restante, em vez de exibir a mensagem técnica em inglês.
+
+## 07/12/2026 — Vencimento de fatura corrigido
+
+- A fatura pendente foi reposicionada no ciclo de janeiro, com vencimento em 07/01/2027; a parcela já paga e os valores não foram alterados.
+- O ciclo foi corrigido para janeiro, preservando a separação entre competência, vencimento e histórico de pagamentos.
+
+## 07/12/2026 — Mensagem de login esclarecida
+
+- O erro de autenticação deixou de afirmar que usuário ou senha são inválidos; agora informa que não foi possível entrar e orienta conferir os dados, preservando a proteção contra descoberta de contas.
+
+## 07/12/2026 — Mínimo de senha administrativa ajustado
+
+- O painel permite senhas administrativas a partir de 6 caracteres, mantendo confirmação, máscara, limite máximo de 72 bytes e autorização exclusiva do superadministrador.
+- Migration aplicada: `20261207130000_relax_admin_password_minimum.sql`.
+
+## 07/12/2026 — Redefinição de senha pelo administrador corrigida
+
+- O painel de Administração agora chama a RPC dedicada para redefinir a senha real do Supabase Auth, em vez de alterar apenas a credencial legada do perfil; o formulário mascara a senha e exige confirmação.
+- A RPC mantém autorização exclusiva do superadministrador, valida senha de 6 a 72 bytes e grava somente o hash bcrypt em `auth.users`; nenhum dado financeiro foi alterado.
+- Migration aplicada: `20261207120000_fix_admin_auth_password_reset.sql`; rollback: reverter a migration e o commit correspondente.
+
 ## 07/12/2026 — Navegação da Carteira no conceito A
 
 - Melhoria de interface na aba Pagar/Compromissos da Carteira (`/carteira/dividas`), sem alterar cálculos, RPCs, migrations, RLS ou saldos:

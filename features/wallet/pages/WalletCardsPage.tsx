@@ -739,37 +739,53 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
         </div>
         <div className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-span-12">
           {selected && currentInvoice && (
-            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-300">Fatura atual · {selected.nickname}</p>
-                  <p className={`mt-1 break-words text-2xl font-extrabold tabular-nums ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
-                    <PrivateMoney value={formatMoney(currentInvoice.amount)} />
-                  </p>
+            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:px-4 sm:py-3">
+              <div className="lg:flex lg:items-center lg:justify-between lg:gap-5">
+                <div className="flex flex-wrap items-start justify-between gap-3 lg:flex-1 lg:items-center lg:justify-start lg:gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-semibold text-slate-300">Fatura atual · {selected.nickname}</p>
+                      <span className={`hidden h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-semibold lg:inline-flex ${
+                        hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
+                          : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                            : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                              : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                                : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
+                        {hideFinancialValues ? 'Situação protegida'
+                          : currentInvoice.state === 'OVERDUE' ? 'Vencida'
+                            : currentInvoice.state === 'PAID' ? 'Paga'
+                              : currentInvoice.state === 'CLOSED' ? 'Fechada'
+                                : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
+                      </span>
+                    </div>
+                    <p className={`mt-0.5 break-words text-2xl font-extrabold tabular-nums ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
+                      <PrivateMoney value={formatMoney(currentInvoice.amount)} />
+                    </p>
+                  </div>
+                  <span className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2.5 text-[11px] font-semibold lg:hidden ${
+                    hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
+                      : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                        : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                          : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                            : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
+                    {hideFinancialValues ? 'Situação protegida'
+                      : currentInvoice.state === 'OVERDUE' ? 'Vencida'
+                        : currentInvoice.state === 'PAID' ? 'Paga'
+                          : currentInvoice.state === 'CLOSED' ? 'Fechada'
+                            : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
+                  </span>
                 </div>
-                <span className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2.5 text-[11px] font-semibold ${
-                  hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
-                    : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                      : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                        : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-                          : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
-                  {hideFinancialValues ? 'Situação protegida'
-                    : currentInvoice.state === 'OVERDUE' ? 'Vencida'
-                      : currentInvoice.state === 'PAID' ? 'Paga'
-                        : currentInvoice.state === 'CLOSED' ? 'Fechada'
-                          : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
-                </span>
-              </div>
-              <div data-current-invoice-actions className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2 sm:gap-3 sm:p-3">
-                <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 min-[390px]:gap-3">
-                  <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
-                    <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
-                  <div className="min-w-0 min-[390px]:border-l min-[390px]:border-slate-800 min-[390px]:pl-2"><dt className="text-[11px] text-slate-400">Vencimento</dt>
-                    <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
-                </dl>
-                {currentInvoice.amount > 0 && <button type="button"
-                  onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
-                  className="min-h-11 shrink-0 justify-self-end rounded-lg bg-emerald-700 px-2.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">Pagar fatura</button>}
+                <div data-current-invoice-actions className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2 sm:gap-3 sm:p-2.5 lg:mt-0 lg:shrink-0 lg:gap-5 lg:px-3.5 lg:py-2">
+                  <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 min-[390px]:gap-3 lg:gap-5">
+                    <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
+                      <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
+                    <div className="min-w-0 min-[390px]:border-l min-[390px]:border-slate-800 min-[390px]:pl-2 lg:pl-4"><dt className="text-[11px] text-slate-400">Vencimento</dt>
+                      <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
+                  </dl>
+                  {currentInvoice.amount > 0 && <button type="button"
+                    onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
+                    className="min-h-11 shrink-0 justify-self-end rounded-lg bg-emerald-700 px-2.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">Pagar fatura</button>}
+                </div>
               </div>
               {currentInvoice.next && currentInvoice.nextDates && (
                 <p className="mt-2 text-[11px] text-slate-400">
@@ -1156,8 +1172,9 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
           <div className="mt-2 max-h-64 divide-y divide-slate-800 overflow-y-auto">{unlinkedStatementRows.map(row => <article key={row.id} className="flex items-center justify-between gap-3 py-2.5"><div className="flex min-w-0 items-start gap-2"><input type="checkbox" aria-label={`Selecionar ${row.description}`} className="mt-0.5 h-4 w-4 accent-blue-600" checked={selectedStatementRows.has(row.id)} onChange={() => setSelectedStatementRows(current => { const next = new Set(current); if (next.has(row.id)) next.delete(row.id); else next.add(row.id); return next; })} /><div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-200">{row.description}</p><p className="mt-1 text-[10px] text-slate-400">{row.entry_date.split('-').reverse().join('/')} · {row.category} · somente conferência</p></div></div><div className="flex shrink-0 items-center gap-2"><strong className="text-xs text-slate-200"><PrivateMoney value={formatMoney(row.amount)} /></strong><button type="button" onClick={() => setPendingStatementDeletion({ ids: [row.id], count: 1 })} className="min-h-8 rounded border border-rose-500/30 px-2.5 py-1.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/10">Excluir</button></div></article>)}</div>
         </>}
       </section>}
-      {selected && <WalletInsightsSection key={selected.id} scope={{kind:'card',cardId:selected.id}} month={statementMonth}/>}
-      {!requestedCardId && <WalletInsightsSection scope={{ kind: 'cards' }} month={businessDateInManaus().slice(0,7)}/>}
+      {selected
+        ? <WalletInsightsSection key={selected.id} scope={{kind:'card',cardId:selected.id}} month={statementMonth}/>
+        : <WalletInsightsSection scope={{ kind: 'cards' }} month={businessDateInManaus().slice(0,7)}/>}
       {pendingStatementDeletion && <Modal compact title="Excluir item de conferência?" subtitle="Remove somente a linha não vinculada do registro do PDF; a fatura não muda." icon={<AlertTriangle size={17} />} onClose={() => { if (!deletingStatement) setPendingStatementDeletion(null); }}>
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-slate-300">Excluir {pendingStatementDeletion.count} item(ns) selecionado(s) do extrato?</p>

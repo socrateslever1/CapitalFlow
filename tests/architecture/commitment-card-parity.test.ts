@@ -35,13 +35,10 @@ test('dívidas e recorrências compartilham CommitmentCard no conceito A', () =>
   assert.match(payables, /Recorrente · dia \{recurringObligation\.due_day\}/);
   assert.doesNotMatch(payables, /'Saldo devedor'/);
 
-  const nav = page.match(/<nav aria-label="Seções de Compromissos"[\s\S]*?<\/nav>/)?.[0] ?? '';
-  assert.doesNotMatch(nav, /grid-cols-2/);
-  assert.match(nav, /flex flex-nowrap items-center gap-2 overflow-x-auto/);
-  assert.match(nav, /aria-\[current=page\]:bg-blue-600 aria-\[current=page\]:text-white/);
-  assert.match(nav, /walletPayablesTabParams\(searchParams, 'timeline'\)/);
-  assert.match(nav, /aria-current=\{activeTab === 'timeline'/);
-  assert.match(nav, /<Clock3 /);
+  assert.doesNotMatch(page, /<nav aria-label="Seções de Compromissos"/);
+  assert.match(page, /id="secao-dividas"/);
+  assert.match(page, /id="secao-recorrentes"/);
+  assert.match(page, /<Clock3 /);
 });
 
 test('card de dívida renderiza valor rosa, vencimento, status no detalhe e selo de recorrência', () => {

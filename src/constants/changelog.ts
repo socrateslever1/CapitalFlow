@@ -22,6 +22,46 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.12', codeOnly: true, date: '07/12/2026',
+    title: 'Limite de cadastro traduzido',
+    summary: 'O bloqueio temporário do cadastro agora mostra o tempo de espera.',
+    items: [
+      { kind: 'CORRECAO', text: 'Mensagens de rate limit do Supabase são apresentadas no idioma escolhido, sem exibir erro técnico bruto.' },
+    ],
+  },
+  {
+    version: '3.7.11', codeOnly: true, date: '07/12/2026',
+    title: 'Vencimento de fatura corrigido',
+    summary: 'Fatura pendente passa a vencer em janeiro de 2027.',
+    items: [
+      { kind: 'CORRECAO', text: 'O ciclo da fatura pendente foi alinhado ao vencimento de 07/01/2027 sem alterar valores ou pagamentos já registrados.' },
+    ],
+  },
+  {
+    version: '3.7.10', codeOnly: true, date: '07/12/2026',
+    title: 'Mensagem de login esclarecida',
+    summary: 'Falhas de autenticação agora exibem uma orientação neutra e segura.',
+    items: [
+      { kind: 'CORRECAO', text: 'A mensagem não acusa usuário ou senha e não revela se uma conta existe.' },
+    ],
+  },
+  {
+    version: '3.7.9', codeOnly: true, date: '07/12/2026',
+    title: 'Mínimo de senha administrativa ajustado',
+    summary: 'Senhas administrativas agora aceitam no mínimo 6 caracteres com confirmação.',
+    items: [
+      { kind: 'CORRECAO', text: 'O painel e a validação do Supabase Auth usam o mesmo mínimo de 6 caracteres, sem alterar o controle exclusivo do superadministrador.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Redefinição de senha administrativa corrigida',
+    summary: 'O administrador agora redefine a senha real de login do usuário com segurança.',
+    items: [
+      { kind: 'CORRECAO', text: 'A nova senha informada na gestão de usuários é aplicada ao Supabase Auth com hash seguro, fica mascarada no formulário e exige autorização do superadministrador.' },
+    ],
+  },
+  {
     version: '3.7.8', codeOnly: true, date: '07/12/2026',
     title: 'Navegação mais limpa em Compromissos',
     summary: 'Abas em linha única, resumos compactos e cartões padronizados entre Dívidas e Recorrentes.',

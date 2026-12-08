@@ -155,27 +155,20 @@ test('a slower manual fact refresh cannot replace the current card generation', 
   assert.match(cards, /invoiceFactsRequestGeneration\.current \+= 1/);
 });
 
-test('Compromissos exibe a seção ativa em pílulas de linha única e mantém a geração de recorrentes na montagem', () => {
+test('Compromissos unifica vencimentos, dívidas e recorrentes em página única sem sub-abas redundantes', () => {
   const page = read('features/wallet/pages/WalletPayablesPage.tsx');
   const panel = read('components/wallet/WalletPayablesPanel.tsx');
   const recurring = read('components/wallet/RecurringObligationsPanel.tsx');
-  const nav = page.match(/<nav aria-label="Seções de Compromissos"[\s\S]*?<\/nav>/)?.[0] ?? '';
-  assert.doesNotMatch(nav, /grid-cols-2/);
+  assert.doesNotMatch(page, /<nav aria-label="Seções de Compromissos"/);
   assert.doesNotMatch(page, /title="Compromissos"/);
   assert.doesNotMatch(page, /> Novo compromisso<\/button>/);
-  assert.match(nav, /flex flex-nowrap items-center gap-2 overflow-x-auto/);
-  assert.match(nav, /aria-\[current=page\]:bg-blue-600 aria-\[current=page\]:text-white/);
-  assert.match(nav, /walletPayablesTabParams\(searchParams, tab.id\)/);
-  assert.match(nav, /aria-current=\{activeTab === tab.id/);
-  assert.match(nav, /walletPayablesTabParams\(searchParams, 'timeline'\)/);
-  assert.match(nav, /aria-current=\{activeTab === 'timeline'/);
-  assert.match(nav, /<Clock3 /);
+  assert.match(page, /<Clock3 /);
   assert.match(page, /pb-10/);
   assert.doesNotMatch(page, /Faturas, contas a pagar e saídas pendentes do mês\./);
-  assert.match(page, /activeTab === 'vencimentos' && [\s\S]*?<WalletMonthSelector/);
-  assert.match(page, /activeTab === 'dividas' && \(\s*<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
-  assert.match(page, /<RecurringObligationsPanel[^>]+visible=\{activeTab === 'recorrentes'\}/);
-  assert.match(page, /activeTab === 'timeline' && \(/);
+  assert.match(page, /<WalletMonthlyDueList[\s\S]*?<WalletMonthSelector/);
+  assert.match(page, /id="secao-dividas"[\s\S]*?<WalletPayablesPanel highlightedPayableId=\{highlightedPayableId\}/);
+  assert.match(page, /id="secao-recorrentes"[\s\S]*?<RecurringObligationsPanel[^>]+visible/);
+  assert.match(page, /timelineOpen && \(/);
   assert.match(page, /limit: 15/);
   assert.match(page, /const payable = await personalWalletService.createPayable/);
   assert.match(page, /next.set\('divida', payable.id\)/);

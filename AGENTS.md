@@ -36,6 +36,11 @@
 - `docs/CARTEIRA_CONTINUIDADE.md` é histórico técnico complementar: **não substitui** os dois logs. Atualizações apenas de testes/documentação podem ser agrupadas ao registro funcional associado.
 - Se uma alteração ficar sem registro, regularizar retrospectivamente indicando os commits comprovados, sem inventar evidência de testes.
 
+## Mapa do código (Graphify, opcional)
+- O grafo fica em `graphify-out/` (ignorado pelo Git, local a cada máquina/sessão). Para gerar: `uv tool install "graphifyy[sql]"` e, na raiz, `graphify extract . --code-only` (local, sem chave de API). Atualizar: `graphify update .`.
+- Consultar antes de alterar código compartilhado: `graphify explain "NomeDoComponente"` (quem usa e quais testes dependem) e `graphify path "A" "B"`. Opcional: `GRAPHIFY_QUERY_LOG_DISABLE=1`.
+- Não rodar `graphify install`/`graphify hook install` sem alinhar com o dono (alteram configurações e hooks). Não commitar `graphify-out/`. O grafo orienta a busca; a fonte da verdade continua sendo o código e os testes.
+
 ## Entrega
 - Antes do merge, executar `npm run test:quality`, `npm run test:wallet-visual-next` e testes relevantes.
 - Falhas de segurança/dependências são reportadas; não declarar todos os gates aprovados se o Quality Gates estiver vermelho.

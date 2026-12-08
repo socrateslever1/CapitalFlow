@@ -1,0 +1,19 @@
+{
+  "name": "capitalflow-whatsapp-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gateway leve de WhatsApp (multi-instancia, sem Chromium) para ServerDroid/HomeDroid e CapitalFlow.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test gateway-core.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.16",
+    "pino": "9.6.0",
+    "qrcode": "1.5.4"
+  }
+}

@@ -1,5 +1,19 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 08/12/2026 — Store de módulos na Administração
+
+- `pages/PlatformAdminPage.tsx` ganhou a aba Store CapitalFlow. O catálogo apresenta os dois registros existentes (`MULTI_SOURCE_FUNDING` e `PERSONAL_WALLET`) e calcula quantos perfis estão ativos a partir da configuração já carregada; a ativação continua usando `platform_admin_set_feature` por perfil.
+- Jurídico, Simulador, Chat e Nova ferramenta são cartões de planejamento, sem chave persistida, RPC, rota ou botão de ativação. Isso prepara a instalação futura sem publicar uma promessa funcional incompleta.
+- Nenhuma migration, RPC, RLS, ledger, saldo ou regra de carteira foi alterada. Rollback: reverter `pages/PlatformAdminPage.tsx` e as entradas dos dois changelogs.
+- Evidências: `npm run lint`; `npm run test:quality` (concluído sem falhas); `npm run test:wallet-visual-next` (77/77); `npm run test:architecture`; `npm run test:ui-copy`. Revisão independente: aprovada, sem P0/P1; P2 tratado no atalho com módulo em foco. Validação visual em dispositivo físico não realizada.
+
+## 08/12/2026 — Central financeira no Perfil
+
+- A seção Financeiro & Metas passou a apresentar indicadores, gráfico de movimentação recente e progresso das metas usando somente `sources`, `loans.installments` e `loans.ledger` já carregados no cliente. O painel é read-only e identifica que a projeção não substitui o Extrato.
+- Adicionados atalhos para `DASHBOARD`, `DOSSIER`, `REPORTS` e `MY_WALLET` via `onNavigate`; nenhuma RPC, migration, RLS, ledger, saldo ou regra de carteira foi alterada.
+- Evidências: `npm run lint`; `npm run test:financial`; `npm run test:quality` (concluído sem falhas); `npm run test:wallet-visual-next` (77/77). Revisão independente final: aprovada quanto aos critérios funcionais e de segurança, sem bloqueador funcional identificado. `git diff --check` ainda acusa trailing whitespace em linhas novas do `ProfileContainer.tsx` por finais de linha mistos; não foi normalizado para evitar alteração ampla de formatação. Validação visual em dispositivo físico não realizada.
+- Rollback: reverter as alterações em `pages/ProfilePage.tsx`, `containers/ProfileContainer.tsx`, `App.tsx` e os registros desta entrada.
+
 ## 08/12/2026 — WhatsApp gateway removido
 
 - Branch `fix/revert-whatsapp-gateway-20261208`, base `origin/main` (`976de2df`). Revert do commit `878ccd73` por decisão do proprietário (08/12/2026): função nova durante o congelamento de estabilização (nenhuma função nova até a Fase 4 concluir) e cliente Baileys não oficial.
@@ -369,26 +383,4 @@
 
 ---
 
-## 29/11/2026 — Hook pre-commit e padronização de seletores nos fluxos principais
-
-- Criado `.githooks/pre-commit` (`npm run test:architecture`) com `core.hooksPath=.githooks` para bloquear commits fora do padrão automaticamente.
-- Convertidos para `SelectOptionList`: `LoanFormFinancialSection.tsx` (tipo de diária), `ArchiveReasonFields.tsx`, `CardEditModal.tsx`, `CardOpeningFields.tsx`, `WalletCapitalLinks.tsx` e `DashboardControls.tsx`, travados em `tests/architecture/agent-standards-and-origins.test.mjs`.
-- Sem alteração em RPCs, migrations ou ledger. Rollback: `git revert`.
-
-## 29/11/2026 — Novo Aporte rápido + separação de modalidades na Fonte de capital + alinhamento de agentes
-
-- **Novo Aporte (`NewAporteModal.tsx`, `services/contracts.service.ts`):**
-  - Corrigido bug em que `operationDate = todayManaus` era enviado sempre e bloqueava o fallback da assinatura remota de 9 parâmetros. Aportes padrão de hoje agora vão direto em **1 única ida** na assinatura de 9 parâmetros (compatível tanto com o banco atual quanto com a migration aditiva com defaults).
-  - Removido `disabled` silencioso por validação e movido o alerta de erro para o rodapé fixo diretamente acima do botão **Confirmar Aporte**.
-  - Removido `await onSuccess?.()` bloqueando o fechamento: o modal fecha imediatamente após a confirmação no servidor e sincroniza a tela em segundo plano.
-- **Separação de modalidades (`LoanFormFinancialSection.tsx`):**
-  - Seletor **Fonte de capital** agora separa explicitamente em 3 grupos com cabeçalho: **Contas** (vinculadas à Carteira ou bancárias), **Cartões de crédito** (com crédito disponível) e **Fontes de capital independentes** (`Capital padrão` + fontes independentes), com `rightTone` adequado (verde positivo, cinza zero/indisponível, vermelho negativo).
-- **Alinhamento entre agentes (`AGENTS.md`, `CLAUDE.md`, `tests/architecture/agent-standards-and-origins.test.mjs`, `package.json`):**
-  - Criado `CLAUDE.md` apontando para `AGENTS.md` como fonte única de verdade, adicionadas regras de isolamento (`git worktree`) e compatibilidade banco ↔ frontend, arquivado histórico antigo (1.969 linhas) e criado teste de arquitetura no `npm run test:architecture` travando esses padrões.
-- **Rollback:** `git revert` do commit na `main`. Sem alteração em migrations, RPCs ou ledger.
-
-## 29/11/2026 — Redução de tráfego automático no Supabase e ajustes de Push Web/Mobile (`e245c1c`)
-
-- Estabilizados callbacks/refs em `App.tsx`, `hooks/useAppNotifications.ts` e `layout/AppShell.tsx` (fim do loop de reconexão Realtime e consultas contínuas em `notificacoes`/`mensagens_suporte`).
-- Removido polling de 3s (`ClientsPage.tsx`) e 45s (`LegalPage.tsx`), adicionados cooldowns no `focus`/`visibilitychange` (`useAppNotifications.ts`, `PlatformAdminMfa.tsx`, `useWalletAccess.ts`) e pausa com aba oculta em suporte/portal.
-- Ajustado push Web Mobile e APK Android (`useNetworkSync.ts`, `pushSubscription.service.ts`, `notification.service.ts`, `HeaderBar.tsx`). Limitação conhecida no APK: lembretes locais via `@capacitor/local-notifications`; push remoto com APK fechado exigiria FCM futuro.
+> Blocos de 29/11/2026 sobre o hook pre-commit, conversão de seletores, Novo Aporte, separação de modalidades e redução de tráfego foram arquivados em `docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md` para manter este arquivo abaixo de 400 linhas.

@@ -22,6 +22,23 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.17', codeOnly: true, date: '08/12/2026',
+    title: 'Store de módulos na Administração',
+    summary: 'A Administração agora apresenta a Store CapitalFlow e separa módulos ativos de ferramentas em planejamento.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Catálogo com Fontes múltiplas e Minha Carteira, contagem de perfis ativos e atalho para ativar ou desativar cada recurso por usuário.' },
+      { kind: 'MELHORIA', text: 'Jurídico, Simulador, Chat e novas ferramentas aparecem como planejados até que registro, backend e autorização estejam prontos.' },
+    ],
+  },
+  {
+    version: '3.7.16', codeOnly: true, date: '08/12/2026',
+    title: 'Central financeira no Perfil',
+    summary: 'O Perfil agora conecta configurações, posição financeira, tendências e atalhos para os módulos relacionados.',
+    items: [
+      { kind: 'MELHORIA', text: 'Financeiro & Metas ganhou indicadores read-only, gráfico de movimentação, progresso de metas e links para Painel, Extrato, Inteligência e Minha Carteira.' },
+    ],
+  },
+  {
     version: '3.7.15', codeOnly: true, date: '08/12/2026',
     title: 'WhatsApp gateway removido',
     summary: 'O gateway de WhatsApp adicionado na madrugada foi revertido por decisão do proprietário.',

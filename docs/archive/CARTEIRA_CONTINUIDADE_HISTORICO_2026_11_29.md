@@ -14,3 +14,9 @@ arquivo ativo abaixo de 400 linhas, conforme a regra do próprio arquivo.
 - `WalletAccountLogo` nas listas de contas e ações de confirmação à direita no mobile.
 - `@capacitor/local-notifications` registrado em `capacitor.config.json` para avisos de vencimento no APK Android.
 - Transferência negativa entre fonte independente e conta da Carteira homologada com PGlite e PostgreSQL 17.6 (migration aplicada em `20261129180217`).
+
+## 29/11/2026 — Blocos adicionais arquivados
+
+- Hook pre-commit com `npm run test:architecture`, conversão de seletores para `SelectOptionList` e o alinhamento entre `AGENTS.md` e `CLAUDE.md` permaneceram registrados no histórico da época.
+- Novo Aporte passou a usar a assinatura remota atual em uma única chamada quando aplicável, com erro no rodapé e fechamento imediato após confirmação; a seleção de fontes passou a separar contas, cartões e fontes independentes.
+- Redução de polling e ajustes de Push Web/Mobile foram registrados no commit `e245c1c`; o APK continua limitado a lembretes locais quando fechado.

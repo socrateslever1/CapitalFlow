@@ -1,5 +1,17 @@
 # Changelog
 
+## 08/12/2026 — Store de módulos na Administração
+
+- A Administração ganhou a Store CapitalFlow, com catálogo dos módulos oficiais, contagem de perfis ativos e atalho para o controle real por usuário.
+- Jurídico, Simulador, Chat e Nova ferramenta foram incluídos como planejamento explícito, aguardando registro de feature, rotas e contratos de backend; não há controles falsos de ativação.
+- Nenhuma RPC, migration, RLS, regra financeira ou dado histórico foi alterado. Rollback: reverter `pages/PlatformAdminPage.tsx` e os registros correspondentes.
+
+## 08/12/2026 — Central financeira no Perfil
+
+- A seção Financeiro & Metas ganhou uma visão read-only com saldo consolidado das fontes, valores a receber, lucro projetado, tendência de entradas/saídas e progresso das metas do perfil.
+- Incluídos atalhos funcionais para Painel Geral, Extrato financeiro, Inteligência e Minha Carteira, usando a navegação existente do app.
+- Nenhuma RPC, migration, regra de fatura, limite, ledger ou dado histórico foi alterado. Rollback: reverter as mudanças em `ProfilePage`, `ProfileContainer` e `App` e os registros correspondentes.
+
 ## 08/12/2026 — WhatsApp gateway removido
 
 - Revert do commit `878ccd73` (feat(automation): add WhatsApp gateway and Claude recommendations), por decisão do proprietário: função nova durante o congelamento de estabilização (nenhuma função nova até a Fase 4 concluir) e cliente Baileys não oficial.

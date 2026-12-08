@@ -20,10 +20,15 @@ export async function consumeIncomingWalletFile(): Promise<File> {
   if (!isWalletNativeInboxAvailable()) throw new Error('Compartilhamento disponível apenas no APK Android.');
   const data = await receiver.consume();
   if (data.base64.length > 14_000_000) throw new Error('Arquivo acima do tamanho permitido.');
-  const binary = atob(data.base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new File([bytes], data.name, { type: data.mimeType });
+  // Decode bounded chunks; avoid holding a second full-size binary string.
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  for (let offset = 0; offset < data.base64.length; offset += 65536) {
+    const binary = atob(data.base64.slice(offset, offset + 65536));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    parts.push(bytes);
+  }
+  return new File(parts, data.name, { type: data.mimeType });
 }
 
 export type WalletDestination = { kind: 'ACCOUNT' | 'CARD'; targetId: string; label: string; reason: string };

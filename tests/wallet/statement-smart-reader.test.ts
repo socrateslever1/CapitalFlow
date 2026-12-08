@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeAiStatementRows, parseStatementOfx, parseSmartFinancialDocument } from '../../utils/statementSmartReader';
+import { normalizeAiStatementRows, parseStatementOfx, parseSmartFinancialDocument, detectStatementImageMime } from '../../utils/statementSmartReader';
 import { formatCardSummaryForClipboard, copyCardDataToClipboard, copyCardFieldToClipboard, copyCardLastFourToClipboard } from '../../utils/cardClipboard';
 import type { PersonalWalletCard } from '../../services/personalWallet.service';
 
@@ -124,6 +124,16 @@ test('Smart Financial Document Dispatcher - despacha OFX automaticamente', async
   assert.equal(res.rows[0].amount, 89.90);
 });
 
+test('OFX merchant categories share transport and food detection', async () => {
+  const content = `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
+    <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261021120000<TRNAMT>-22.50<FITID>food-1<NAME>99Food pedido</STMTTRN>
+    <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261022120000<TRNAMT>-120.00<FITID>bus-1<NAME>EUCATUR PASSAGEM</STMTTRN>
+  </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+  const file = { name: 'categorias.ofx', type: 'application/x-ofx', arrayBuffer: async () => Buffer.from(content) } as unknown as File;
+  const result = await parseStatementOfx(file, 'CARD');
+  assert.deepEqual(result.rows.map(row => row.category), ['Alimenta\u00e7\u00e3o', 'Transporte']);
+});
+
 test('AI statement rows reject missing structure, impossible dates and invalid amounts', () => {
   assert.throws(() => normalizeAiStatementRows(undefined, 'hash'), /sem transações estruturadas/);
   const normalized = normalizeAiStatementRows([
@@ -136,6 +146,13 @@ test('AI statement rows reject missing structure, impossible dates and invalid a
   assert.equal(normalized.rows[0].date, '2026-10-21');
   assert.equal(normalized.rows[0].amount, 12.35);
   assert.equal(normalized.rows[0].selected, false);
+});
+
+test('known local merchant rules override generic AI category labels', () => {
+  const normalized = normalizeAiStatementRows([
+    { date: '2026-10-21', description: '99Food pedido', amount: 22.5, category: 'Outros' },
+  ], 'hash');
+  assert.equal(normalized.rows[0].category, 'Alimenta\u00e7\u00e3o');
 });
 
 test('Card Clipboard Utility - formata e permite copiar dados do cartão para uso na carteira', async () => {
@@ -191,4 +208,35 @@ test('Card Clipboard Utility - formata e permite copiar dados do cartão para us
   } finally {
     // Cleanup
   }
+});
+
+test('account image rows fail closed on unknown direction, conflicting signs and fractional cents', () => {
+  const item = { date: '2026-10-21', description: 'Movimentação fictícia' };
+  const result = normalizeAiStatementRows([
+    { ...item, amount: 100, direction: 'INCOME' },
+    { ...item, amount: -25.12, direction: 'EXPENSE' },
+    { ...item, amount: 10, direction: 'UNKNOWN' },
+    { ...item, amount: -12, direction: 'INCOME' },
+    { ...item, amount: 5.123, direction: 'INCOME' },
+    { ...item, amount: '20', direction: 'INCOME' },
+  ], 'hash', true);
+  assert.equal(result.skipped, 4);
+  assert.deepEqual(result.rows.map(row => [row.amount, row.selected, row.confidence]), [[100, false, 'REVIEW'], [-25.12, false, 'REVIEW']]);
+});
+test('image dispatch blocks without explicit account consent and keeps card restrictions', async () => {
+  const file = new File(['synthetic'], 'synthetic.png', { type: 'image/png' });
+  await assert.rejects(parseSmartFinancialDocument(file, 'ACCOUNT'), /Autorize/);
+  await assert.rejects(parseSmartFinancialDocument(file, 'CARD', { cloudConsent: true }), /desativada/);
+});
+
+test('image MIME is checked from bytes rather than filename or declared type', () => {
+  assert.equal(detectStatementImageMime(Uint8Array.from([137,80,78,71,13,10,26,10])), 'image/png');
+  assert.equal(detectStatementImageMime(Uint8Array.from([255,216,255])), 'image/jpeg');
+  assert.equal(detectStatementImageMime(Uint8Array.from([82,73,70,70,0,0,0,0,87,69,66,80])), 'image/webp');
+  assert.equal(detectStatementImageMime(new TextEncoder().encode('<html>')), null);
+  assert.equal(detectStatementImageMime(new Uint8Array()), null);
+});
+test('unsupported or oversized image is rejected before any provider call', async () => {
+  await assert.rejects(parseSmartFinancialDocument(new File(['not an image'], 'fake.png', {type:'image/png'}), 'ACCOUNT', {cloudConsent:true}), /Imagem inválida/);
+  await assert.rejects(parseSmartFinancialDocument(new File([new Uint8Array(5*1024*1024+1)], 'large.png', {type:'image/png'}), 'ACCOUNT', {cloudConsent:true}), /5 MB/);
 });

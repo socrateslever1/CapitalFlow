@@ -4,6 +4,7 @@ import type { PersonalWalletAccount } from '../../../services/personalWallet.ser
 import { personalWalletService } from '../../../services/personalWallet.service';
 import type { CapitalSource } from '../../../types';
 import { getCapitalLinkState, getAccountCapitalSourceChoices } from '../domain/capitalLink';
+import { SelectOptionList } from '../../../components/ui/SelectOptionList';
 
 type Props = {
   accounts: PersonalWalletAccount[];
@@ -17,9 +18,10 @@ export const WalletCapitalLinks: React.FC<Props> = ({
 }) => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
+  const [pendingLink, setPendingLink] = useState<{ account: PersonalWalletAccount; nextSourceId: string | null } | null>(null);
   const lock = useRef(false);
 
-  const link = async (account: PersonalWalletAccount, rawSourceId: string) => {
+  const requestLink = (account: PersonalWalletAccount, rawSourceId: string) => {
     if (!canManage || lock.current) return;
     const nextSourceId = rawSourceId || null;
     const currentSourceId = account.capital_source_id || null;
@@ -32,9 +34,14 @@ export const WalletCapitalLinks: React.FC<Props> = ({
       setNotice({ error: true, message: 'Esta fonte não pode ser vinculada: ' + (choice?.reason || 'fonte indisponível') + '.' });
       return;
     }
-    if (!window.confirm(nextSourceId
-      ? 'Vincular esta conta à fonte selecionada? As movimentações futuras seguirão a integração financeira existente. Os saldos atuais precisam ser iguais.'
-      : 'Desvincular a fonte desta conta? As movimentações anteriores não serão modificadas.')) return;
+    setNotice(null);
+    setPendingLink({ account, nextSourceId });
+  };
+
+  const confirmLink = async () => {
+    if (!pendingLink || !canManage || lock.current) return;
+    const { account, nextSourceId } = pendingLink;
+    setPendingLink(null);
     lock.current = true;
     setSavingId(account.id);
     setNotice(null);
@@ -82,22 +89,39 @@ export const WalletCapitalLinks: React.FC<Props> = ({
                 </p>
                 {canManage && (
                   <div className="relative">
-                    <label htmlFor={`capital-link-${account.id}`} className="sr-only">Fonte vinculada à conta {account.nickname}</label>
-                    <select
-                      id={`capital-link-${account.id}`}
+                    <SelectOptionList
+                      ariaLabel={`Fonte vinculada à conta ${account.nickname}`}
                       value={account.capital_source_id || ''}
                       disabled={savingId !== null}
-                      onChange={event => { void link(account, event.target.value); }}
-                      className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-blue-400 disabled:opacity-60"
-                    >
-                      <option value="">Manter independente (sem vínculo)</option>
-                      {options.map(({ source, selectable, reason }) => (
-                        <option key={source.id} value={source.id} disabled={!selectable}>
-                          {source.name}{reason ? ' · ' + reason : ''}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'Manter independente', subtitle: 'Sem vínculo com fonte' },
+                        ...options.map(({ source, selectable, reason }) => ({
+                          value: source.id,
+                          label: source.name,
+                          subtitle: reason || undefined,
+                          disabled: !selectable,
+                        })),
+                      ]}
+                      onChange={value => { requestLink(account, value); }}
+                    />
                     {savingId === account.id && <Loader2 size={15} className="absolute right-9 top-3 animate-spin text-blue-300" />}
+                    {pendingLink?.account.id === account.id && (
+                      <div role="alertdialog" aria-label="Confirmar alteração de vínculo com fonte" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-500/40 bg-slate-950 p-3 text-xs text-slate-200">
+                        <span className="min-w-0 flex-1">
+                          {pendingLink.nextSourceId
+                            ? 'Vincular esta conta à fonte selecionada? As movimentações futuras seguirão a integração financeira existente. Os saldos atuais precisam ser iguais.'
+                            : 'Desvincular a fonte desta conta? As movimentações anteriores não serão modificadas.'}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => setPendingLink(null)} className="min-h-9 rounded-lg border border-slate-700 px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-800">
+                            Cancelar
+                          </button>
+                          <button type="button" onClick={() => { void confirmLink(); }} className="min-h-9 rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white hover:bg-blue-500">
+                            {pendingLink.nextSourceId ? 'Confirmar vínculo' : 'Confirmar desvínculo'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </li>

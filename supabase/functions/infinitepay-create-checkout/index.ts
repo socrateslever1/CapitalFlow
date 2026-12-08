@@ -178,17 +178,19 @@ serve(async (req) => {
 
     if (!isAuthorized && !isInternalServiceCall) {
       const token = getBearerToken(req);
-      if (!token) return json(req, { ok: false, error: "Unauthorized" }, 401);
+      if (!token) {
+        return json(req, {
+          ok: false,
+          error: "Sessão expirada. Atualize a página e tente novamente.",
+          code: "UNAUTHORIZED",
+        }, 401);
+      }
 
-      const supabaseUser = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      });
-
-      const { data: authData, error: authErr } = await supabaseUser.auth.getUser();
+      const { data: authData, error: authErr } = await supabaseAdmin.auth.getUser(token);
       if (authErr || !authData?.user?.id) {
         return json(req, {
           ok: false,
-          error: "Unauthorized: invalid token",
+          error: "Sessão expirada ou inválida. Atualize a página e tente novamente.",
           code: "UNAUTHORIZED",
         });
       }
@@ -319,20 +321,20 @@ serve(async (req) => {
 
     const amountAdjusted = Math.abs(chargeAmount - requestedAmount) > 0.05;
 
-    const { data: config } = await supabaseAdmin
+    const { data: config, error: configError } = await supabaseAdmin
       .from("perfis_config_infinitepay")
       .select("infinitepay_handle")
       .eq("profile_id", targetProfileId)
       .maybeSingle();
 
-    const handle = String(
-      config?.infinitepay_handle || GLOBAL_INFINITEPAY_HANDLE || "",
-    ).trim().replace(/^[@$]+/, "");
+    if (configError) return json(req, { ok: false, error: "Não foi possível verificar a configuração InfinitePay.", code: "CONFIG_UNAVAILABLE" }, 503);
+    // Empty persisted tag = explicit disconnect. Missing legacy rows keep their existing behavior.
+    const handle = String(config ? config.infinitepay_handle : GLOBAL_INFINITEPAY_HANDLE).trim().replace(/^[@$]+/, "");
 
     if (!handle) {
       return json(req, {
         ok: false,
-        error: "InfinitePay nao configurado para este perfil.",
+        error: config ? "InfinitePay desconectada para este perfil." : "InfinitePay não configurada para este perfil.",
         code: "HANDLE_NOT_CONFIGURED",
       });
     }

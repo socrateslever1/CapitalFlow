@@ -9,8 +9,9 @@ export const canMoveCapitalSource = (
   const state = source as CapitalSource & { archived_at?: string | null };
   return !state.archived_at
     && !['CARD', 'MISTO'].includes(source.type)
+    // Saldo zero ou negativo continua sendo uma posição contábil válida.
+    // A operação não é um autorizador de crédito; apenas registra o resultado.
     && Number.isFinite(Number(source.balance))
-    && Number(source.balance) > 0
     && !accounts.some(account =>
       !account.archived_at && account.capital_source_id === source.id);
 };
@@ -28,10 +29,9 @@ export const validateCapitalMovement = (
   account: PersonalWalletAccount | undefined,
   accounts: readonly PersonalWalletAccount[],
 ): string | null => {
-  if (!source || !canMoveCapitalSource(source, accounts)) return 'Escolha uma fonte com saldo transferível.';
+  if (!source || !canMoveCapitalSource(source, accounts)) return 'Escolha uma fonte válida e não espelhada.';
   if (!account || account.archived_at) return 'Escolha uma conta ativa da Minha Carteira.';
   if (account.capital_source_id === source.id) return 'Conta e fonte são o mesmo saldo. Não é possível duplicá-lo.';
   if (!Number.isFinite(amount) || amount <= 0 || amount !== Math.round(amount * 100) / 100) return 'Informe um valor válido em reais e centavos.';
-  if (Math.round(amount * 100) > Math.round(Number(source.balance) * 100)) return 'O valor excede o saldo da fonte.';
   return null;
 };

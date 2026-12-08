@@ -9,6 +9,7 @@ import { ApplePageBackBar } from './ApplePageBackBar';
 import { isAppleMobile } from '../utils/appleMobile';
 import { BottomNav } from './BottomNav';
 import { MasterMascot } from '../components/ai/MasterMascot';
+import { FLUX_ASSISTANT_ENABLED } from '../src/constants/featureFlags';
 import { bindBankNotificationsProfile } from '../features/wallet/bankNotificationsBridge';
 import { UserProfile, Client, AppTab } from '../types';
 import { supabase } from '../lib/supabase';
@@ -16,6 +17,8 @@ import { notificationService } from '../services/notification.service';
 import { InAppNotification } from '../hooks/useAppNotifications';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TermsAcceptanceModal } from '../features/auth/TermsAcceptanceModal';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
+import { PullToRefreshIndicator } from '../components/system/PullToRefreshIndicator';
 import { hasUserAcceptedCurrentTerms, recordTermsAcceptance } from '../services/terms.service';
 import {
   useReminders,
@@ -40,6 +43,7 @@ interface AppShellProps {
   onOpenSupport?: () => void;
   navOrder: string[];
   desktopNavOrder: string[];
+  saveDesktopNavOrder?: (order: AppTab[]) => Promise<void>;
   mobileNavOrder: AppTab[];
   saveMobileNavOrder: (order: AppTab[]) => Promise<void>;
   onGoBack?: () => void;
@@ -54,10 +58,11 @@ interface AppShellProps {
   activeModal?: any;
   onCloseSupport?: () => void;
   clients?: Client[];
+  onRefresh?: () => Promise<void> | void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
-  children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, mobileNavOrder, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, addNotification, onCloseSupport, clients
+  children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, addNotification, onCloseSupport, clients, onRefresh
 }) => {
   const remindersState = useReminders(activeUser?.id);
   const [termsPending, setTermsPending] = useState(false);
@@ -91,40 +96,55 @@ export const AppShell: React.FC<AppShellProps> = ({
   const walletModuleRoute = activeTab === 'MY_WALLET' || location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
   const totalUnread = unreadSupport;
   const isSupportOpen = activeModal?.type === 'SUPPORT_CHAT';
+  const { pullDistance, isRefreshing, isReady } = usePullToRefresh({
+    scrollContainerRef: mainRef,
+    onRefresh,
+    enabled: Boolean(onRefresh) && !activeModal && !isSupportOpen,
+  });
+
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
+  const onOpenSupportRef = useRef(onOpenSupport);
+  onOpenSupportRef.current = onOpenSupport;
 
   useEffect(() => {
-    if (!activeUser || activeUser.id === 'DEMO') return;
+    if (!activeUser?.id || activeUser.id === 'DEMO') return;
+    const userId = activeUser.id;
 
     const fetchUnread = async () => {
         const { count } = await supabase
             .from('mensagens_suporte')
             .select('*', { count: 'exact', head: true })
-            .eq('profile_id', activeUser.id)
+            .eq('profile_id', userId)
             .eq('read', false)
-            .neq('sender_user_id', activeUser.id);
+            .neq('sender_user_id', userId);
         setUnreadSupport(count || 0);
     };
 
     fetchUnread();
 
-    const channel = supabase.channel('support-notifications-main')
+    // Cada montagem precisa de um tópico próprio: em React Strict Mode o cleanup
+    // do canal anterior é assíncrono e o Supabase rejeita callbacks adicionados
+    // a um tópico que ainda está inscrito.
+    const channelName = `support-notifications-main-${userId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const channel = supabase.channel(channelName)
         .on('postgres_changes', {
             event: 'INSERT',
             schema: 'public',
             table: 'mensagens_suporte',
-            filter: `profile_id=eq.${activeUser.id}`
+            filter: `profile_id=eq.${userId}`
         }, (payload) => {
-            if (payload.new.sender_user_id !== activeUser.id) {
+            if (payload.new.sender_user_id !== userId) {
                 const supportMessage = payload.new.content || payload.new.text || "Cliente enviou uma midia.";
                 notificationService.notify(
                     "Nova Mensagem de Suporte",
                     payload.new.content || payload.new.text || "Cliente enviou uma mídia.",
                     () => {
                         window.focus();
-                        onOpenSupport?.();
+                        onOpenSupportRef.current?.();
                     }
                 );
-                addNotification?.({
+                addNotificationRef.current?.({
                     title: "Nova Mensagem de Suporte",
                     message: supportMessage,
                     type: 'info',
@@ -139,12 +159,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             event: 'UPDATE',
             schema: 'public',
             table: 'mensagens_suporte',
-            filter: `profile_id=eq.${activeUser.id}`
+            filter: `profile_id=eq.${userId}`
         }, () => fetchUnread())
         .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [activeUser?.id, addNotification, onOpenSupport]);
+  }, [activeUser?.id]);
 
   // Highlight logic based on URL query parameters
   useEffect(() => {
@@ -226,6 +246,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         isStealthMode={isStealthMode}
         toggleStealthMode={toggleStealthMode}
         navOrder={desktopNavOrder}
+        saveNavOrder={saveDesktopNavOrder}
         notifications={notifications}
         removeNotification={removeNotification}
         clearAllNotifications={clearAllNotifications}
@@ -234,10 +255,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         addNotification={addNotification}
       />
 
-      <MasterMascot activeUser={activeUser} notifications={notifications} />
+      {FLUX_ASSISTANT_ENABLED && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
-      <main ref={mainRef} className="flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain pb-36 md:pb-12">
+      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
+        <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} isReady={isReady} />
         <div className="w-full max-w-[1500px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
           {children}
         </div>

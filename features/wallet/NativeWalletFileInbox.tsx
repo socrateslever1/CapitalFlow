@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FileText, X } from 'lucide-react';
 import { useWalletSnapshot } from './hooks/useWalletSnapshot';
 import { consumeIncomingWalletFile, hasIncomingWalletFile, suggestWalletDestination,
   type WalletDestination } from './walletFileInboxBridge';
 import type { PersonalWalletAccount, PersonalWalletCard } from '../../services/personalWallet.service';
+import { getCardCreditPosition } from '../../components/wallet/invoiceStatementDomain';
+import { SelectOptionList } from '../../components/ui/SelectOptionList';
+import { WalletAccountLogo, WalletCardLogo } from '../../components/wallet/WalletAccountLogo';
 
 const FlatStatementReader = React.lazy(() => import('../../components/wallet/FlatSmartStatementReader')
   .then(module => ({ default: module.FlatSmartStatementReader })));
@@ -41,8 +45,12 @@ const WalletFileReview: React.FC<{ file: File; onClose: () => void }> = ({ file,
   const cards = (data?.cards || []).filter(card => card.status !== 'CANCELED');
   const available = kind === 'CARD' ? cards : accounts;
   const selected = available.find(item => item.id === selection);
+  const selectedCard = kind === 'CARD' ? selected as PersonalWalletCard | undefined : undefined;
+  const selectedCreditPosition = useMemo(() => selectedCard && data
+    ? getCardCreditPosition(selectedCard, data.expenses, data.installments) : null,
+    [selectedCard, data]);
   const selectedName = selected?.nickname || '';
-  return <div role="dialog" aria-modal="true" aria-label="Conferir documento bancário recebido"
+  return createPortal(<div role="dialog" aria-modal="true" aria-label="Conferir documento bancário recebido"
     className="fixed inset-0 z-[2200] flex items-center justify-center bg-slate-950/90 p-2 backdrop-blur-sm sm:p-5">
     <section className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 text-white">
       <header className="flex shrink-0 items-center gap-3 border-b border-slate-800 p-4">
@@ -66,21 +74,24 @@ const WalletFileReview: React.FC<{ file: File; onClose: () => void }> = ({ file,
           {!suggested && <p className="mb-3 text-xs leading-relaxed text-amber-200">
             O arquivo não identifica uma conta ou cartão de forma inequívoca. Selecione o destino correto.
           </p>}
-          <label className="block text-xs font-medium text-slate-300">Tipo de documento
-            <select value={kind} onChange={event => {
-              setKind(event.target.value as 'CARD' | 'ACCOUNT'); setSelection('');
-            }} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-white">
-              <option value="CARD">Fatura de cartão de crédito</option>
-              <option value="ACCOUNT">Extrato de conta bancária</option>
-            </select>
-          </label>
-          <label className="mt-3 block text-xs font-medium text-slate-300">Conta ou cartão de destino
-            <select value={selection} onChange={event => setSelection(event.target.value)}
-              className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-white">
-              <option value="">Selecione para conferir</option>
-              {available.map(item => <option key={item.id} value={item.id}>{item.nickname}</option>)}
-            </select>
-          </label>
+          <div className="block text-xs font-medium text-slate-300">Tipo de documento
+            <div className="cf-seg mt-1" role="group" aria-label="Tipo de documento">
+              {([['CARD', 'Fatura de cartão'], ['ACCOUNT', 'Extrato de conta']] as const).map(([value, label]) => (
+                <button key={value} type="button" data-active={kind === value} aria-pressed={kind === value}
+                  onClick={() => { setKind(value); setSelection(''); }} className="cf-seg-tab flex-1">{label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-3 block text-xs font-medium text-slate-300">Conta ou cartão de destino
+            <div className="mt-1"><SelectOptionList ariaLabel="Conta ou cartão de destino" value={selection} placeholder="Selecione para conferir" onChange={setSelection}
+              options={available.map(item => ({
+                value: item.id,
+                label: item.nickname,
+                icon: kind === 'CARD'
+                  ? <WalletCardLogo card={item as PersonalWalletCard} accounts={data.accounts} />
+                  : <WalletAccountLogo account={item as PersonalWalletAccount} />,
+              }))} /></div>
+          </div>
           <button type="button" disabled={!selected} onClick={() => setReaderOpen(true)}
             className="mt-4 min-h-11 w-full rounded-lg bg-blue-600 px-4 text-sm font-semibold disabled:opacity-40">
             Ler documento e conferir lançamentos
@@ -92,6 +103,11 @@ const WalletFileReview: React.FC<{ file: File; onClose: () => void }> = ({ file,
         {data && readerOpen && selected && <React.Suspense fallback={<p>Preparando leitor...</p>}>
           <FlatStatementReader isFlat key={selected.id} initialFile={file}
             kind={kind} targetId={selected.id} targetName={selectedName}
+            targetCreditLimit={selectedCard ? Number(selectedCard.credit_limit || 0) || null : null}
+            targetEstimatedUsedLimit={selectedCreditPosition?.committedLimit ?? null}
+            targetEstimatedFutureCommitments={selectedCreditPosition?.futureCommitments ?? null}
+            targetEstimatedAvailableLimit={selectedCreditPosition?.freeLimit ?? null}
+            targetEstimateDueMonth={selectedCreditPosition?.dueMonth}
             onClose={() => setReaderOpen(false)} onImported={async () => {
               await refresh();
               window.dispatchEvent(new Event('capitalflow:wallet-updated'));
@@ -99,7 +115,7 @@ const WalletFileReview: React.FC<{ file: File; onClose: () => void }> = ({ file,
         </React.Suspense>}
       </div>
     </section>
-  </div>;
+  </div>, document.body);
 };
 
 export const NativeWalletFileInbox: React.FC = () => {

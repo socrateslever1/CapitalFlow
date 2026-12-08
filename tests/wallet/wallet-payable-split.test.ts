@@ -20,11 +20,15 @@ test('pagamento dividido preserva conta, cartão e juros como fatos separados', 
   assert.match(panel, /splitSources.length<4/);
 });
 
-test('saldo rápido acompanha todas as rotas da Carteira', () => {
+test('saldo rápido acompanha todas as rotas da Carteira abaixo da navegação', () => {
   const module = readFileSync('features/wallet/WalletModule.tsx', 'utf8');
   const dock = readFileSync('features/wallet/components/WalletBalanceDock.tsx', 'utf8');
   assert.match(module, /<WalletBalanceDock \/>/);
   assert.match(dock, /Saldo em contas/);
-  assert.match(dock, /Cartões disponíveis/);
-  assert.match(dock, /sticky/);
+  assert.match(dock, /Crédito disponível/);
+  assert.match(dock, /<AppIcon name="wallet"/);
+  assert.match(module, /<WalletBalanceDock inline \/>/);
+  assert.match(module, /route !== 'visao-geral' && <div className="lg:hidden">\s*<WalletBalanceDock \/>/);
+  assert.doesNotMatch(module, /grid-cols-6/);
+  assert.doesNotMatch(dock, /col-span-2/);
 });

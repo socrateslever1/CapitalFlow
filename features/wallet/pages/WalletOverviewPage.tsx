@@ -1,6 +1,8 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
+import { CHAT_INTEGRATION_ENABLED } from '../../../src/constants/featureFlags';
+import { AppIcon } from '../../../components/icons/AppIcons';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, CalendarClock, ChevronDown,
   Scale, TrendingDown, TrendingUp, AlertCircle,
@@ -11,8 +13,11 @@ import type {
 } from '../../../services/personalWallet.service';
 import { formatMoney } from '../../../utils/formatters';
 import { BankLogo } from '../../../components/wallet/BankLogo';
-import { calculateWalletBalance, describeWalletBalanceFact } from '../../../components/wallet/walletBalanceDomain';
-import { getEffectiveInvoiceCycles, getInvoiceCycleDates } from '../../../components/wallet/invoiceStatementDomain';
+import { CreditorLogo } from '../../../components/wallet/ServiceLogo';
+import { buildWalletInvoiceCommitments, buildWalletMonthProjection, describeWalletMonthHorizon, listWalletMonthItems, walletMonthItemStatusLabel, walletMonthLabel, type WalletMonthItem } from '../domain/walletMonthView';
+import { WalletMonthSelector } from '../components/WalletMonthSelector';
+import { WalletInsightsSection } from '../components/WalletInsightsButton';
+import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 import { getBankVisual, getCreditSummary } from '../../../components/wallet/walletPresentation';
 import { walletRepository, type WalletOverviewSnapshot } from '../services/walletRepository';
 import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
@@ -68,7 +73,7 @@ const sourceAccount = (
 const isOpenPayable = (payable: PersonalWalletPayable) =>
   !['PAID', 'CANCELED'].includes(payable.status) && Number(payable.outstanding_balance) > 0;
 
-const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
+const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selectedMonth: string = today.slice(0, 7)) => {
   const month = today.slice(0, 7);
   const accounts = snapshot.accounts;
   const cards = snapshot.cards.filter(card => card.status !== 'CANCELED');
@@ -77,46 +82,54 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
     getBankVisual(account.institution_key || account.bank_name || account.nickname).key,
   ));
   const credit = getCreditSummary(cards);
-  const spending = getWalletSpendingOverview(snapshot.expenses, month);
-  const exactDueDates = new Map((snapshot.cardInvoiceDates || [])
-    .map(item => [item.card_id + ':' + item.due_month.slice(0, 7), item.due_date] as const));
-  const invoiceList: Commitment[] = cards.flatMap(card =>
-    getEffectiveInvoiceCycles(card.id, snapshot.expenses, snapshot.installments)
-      .filter(cycle => cycle.amount > 0)
-      .flatMap(cycle => {
-        const explicitDate=exactDueDates.get(card.id + ':' + cycle.dueMonth.slice(0, 7));
-        if (!card.due_day && !explicitDate) return [];
-        const { closingDate, dueDate } = getInvoiceCycleDates(
-          cycle.dueMonth, card.closing_day, card.due_day, explicitDate,
-        );
-        const competence = closingDate.slice(5,7) + '/' + closingDate.slice(0,4);
-        return [{
-          id: card.id + ':' + cycle.dueMonth,
-          title: 'Fatura ' + card.nickname + ' · competência ' + competence,
-          institution: card.issuer || card.nickname,
-          dueDate,
-          amount: cycle.amount,
-          accountLabel: sourceAccount(accounts, cards, card.account_id),
-          category: 'CARD' as const,
-        }];
-      }),
-  );
-  // Only the current calendar month's invoices enter the monthly projection.
-  const currentInvoiceTotal = sum(
-    invoiceList.filter(invoice => invoice.dueDate.slice(0, 7) === month),
-    invoice => invoice.amount,
-  );
-  const receivedIds = new Set(snapshot.recurringReceipts
-    .filter(receipt => String(receipt.reference_month).slice(0, 7) === month)
-    .map(receipt => receipt.income_id));
-
-  const balance = calculateWalletBalance({
-    accounts,
-    recurringIncomes: snapshot.recurringIncomes,
-    receivedIncomeIds: receivedIds,
-    openCardInvoices: currentInvoiceTotal,
+  const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || [], {
+    cards: Object.fromEntries(cards.map(card => [card.id, card.nickname])),
+    accounts: Object.fromEntries(accounts.map(account => [account.id, account.nickname])),
+  });
+  const invoiceCommitments = buildWalletInvoiceCommitments({
+    cards, expenses: snapshot.expenses, installments: snapshot.installments,
+    exactDueDates: snapshot.cardInvoiceDates || [],
+  });
+  const invoiceList: Commitment[] = invoiceCommitments.map(invoice => ({
+    id: invoice.id,
+    title: invoice.title,
+    institution: invoice.institution,
+    dueDate: invoice.dueDate,
+    amount: invoice.amount,
+    accountLabel: sourceAccount(accounts, cards, invoice.accountId),
+    category: 'CARD' as const,
+  }));
+  // Mês atual: próximos 30 dias + vencidos. Mês futuro: acumulado até o fim do mês escolhido.
+  // Mês passado: sem previsão (balance null). Mesmos cálculos de saldo, só muda a data limite.
+  const projection = buildWalletMonthProjection({
+    month: selectedMonth, today, accounts,
+    invoices: invoiceCommitments,
     payables: snapshot.payables,
-    month,
+    recurringIncomes: snapshot.recurringIncomes,
+    recurringReceipts: snapshot.recurringReceipts,
+    pendingOperations: snapshot.pendingOperations || [],
+  });
+  // Resumo do topo e indicadores de hoje continuam no horizonte do mês atual.
+  const currentProjection = selectedMonth === month ? projection : buildWalletMonthProjection({
+    month, today, accounts,
+    invoices: invoiceCommitments,
+    payables: snapshot.payables,
+    recurringIncomes: snapshot.recurringIncomes,
+    recurringReceipts: snapshot.recurringReceipts,
+    pendingOperations: snapshot.pendingOperations || [],
+  });
+  const currentInvoiceTotal = sum(currentProjection.invoicesInHorizon, invoice => invoice.amount);
+  const balance = projection.balance;
+  const accountProjections = projection.accountProjections;
+  const monthItems: WalletMonthItem[] = selectedMonth === month ? [] : listWalletMonthItems({
+    month: selectedMonth, today, cards,
+    invoices: invoiceCommitments,
+    invoicePayments: snapshot.invoicePayments || [],
+    exactDueDates: snapshot.cardInvoiceDates || [],
+    payables: snapshot.payables,
+    recurringIncomes: snapshot.recurringIncomes,
+    recurringReceipts: snapshot.recurringReceipts,
+    pendingOperations: snapshot.pendingOperations || [],
   });
 
   const openPayables: Commitment[] = snapshot.payables.filter(isOpenPayable)
@@ -162,62 +175,74 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string) => {
   });
 
   return {
-    accounts, cards, accountBalance, institutionCount: institutionKeys.size,
-    credit, currentInvoiceTotal, balance, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
-    timelineEvents,
+    accounts, cards, invoiceList, bankAvailableReferences: snapshot.bankAvailableReferences || [],
+    cardMovements: { expenses: snapshot.expenses },
+    accountBalance, institutionCount: institutionKeys.size,
+    credit, currentInvoiceTotal, balance, currentBalance: currentProjection.balance!, accountProjections, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
+    timelineEvents, selectedMonth, relation: projection.relation, monthItems,
   };
 };
 
 export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) => {
   const privacyHidden = useFinancialPrivacy();
-  const [snapshot, setSnapshot] = useState<WalletOverviewSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<WalletOverviewSnapshot | null>(() =>
+    typeof walletRepository.peekSyncOverview === 'function' ? walletRepository.peekSyncOverview() : null
+  );
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [today, setToday] = useState(() => businessDateInManaus());
+  const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
   const [quickModal, setQuickModal] = useState<{
     mode: QuickActionMode;
     cardId?: string | null;
     accountId?: string | null;
   } | null>(null);
+  const refreshGeneration = useRef(0);
+  const mountedRef = useRef(true);
   const refresh = useCallback(async () => {
-    const result = await walletRepository.loadOverview({ force: true });
-    setSnapshot(result);
-    setToday(businessDateInManaus());
-    setError('');
+    const generation = ++refreshGeneration.current;
+    try {
+      const result = await walletRepository.loadOverview({ force: true });
+      if (mountedRef.current && generation === refreshGeneration.current) {
+        setSnapshot(result);
+        setToday(businessDateInManaus());
+        setError('');
+      }
+    } catch (reason) {
+      if (mountedRef.current && generation === refreshGeneration.current) {
+        setError('Falha ao atualizar. Os valores apresentados podem estar desatualizados.');
+      }
+      throw reason;
+    }
   }, []);
 
   useEffect(() => {
     let mounted = true;
-    let hasCached = false;
+    mountedRef.current = true;
+    const generation = refreshGeneration.current + 1;
     void walletRepository.peekCachedOverview().then(cached => {
-      if (mounted && cached) {
-        hasCached = true;
+      if (mounted && generation === refreshGeneration.current && cached) {
         setSnapshot(current => current ?? cached);
         setToday(businessDateInManaus());
       }
     });
-    walletRepository.loadOverview()
-      .then(result => { if (mounted) { setSnapshot(result); setToday(businessDateInManaus()); setError(''); } })
-      .catch(reason => {
-        if (mounted && !hasCached) setError(
-          reason instanceof Error ? reason.message : 'Não foi possível carregar a carteira.',
-        );
-      });
-    const onChange = () => {
-      void refresh().catch(() => {
-        if (mounted) setError('Falha ao sincronizar. Os valores podem estar desatualizados.');
-      });
-    };
+    // Revalidar sem substituir um resultado mais novo por uma cópia atrasada.
+    void refresh().catch(() => undefined);
+    const onChange = () => { void refresh().catch(() => undefined); };
     window.addEventListener('capitalflow:wallet-updated', onChange);
+    window.addEventListener('online', onChange);
     return () => {
       mounted = false;
+      mountedRef.current = false;
+      refreshGeneration.current += 1;
       window.removeEventListener('capitalflow:wallet-updated', onChange);
+      window.removeEventListener('online', onChange);
     };
   }, [refresh]);
 
   const overview = useMemo(
-    () => snapshot ? deriveOverview(snapshot, today) : null,
-    [snapshot, today],
+    () => snapshot ? deriveOverview(snapshot, today, selectedMonth) : null,
+    [snapshot, today, selectedMonth],
   );
   const retry = async () => {
     if (refreshing) return;
@@ -243,146 +268,207 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     </section>;
   }
 
-  const { accounts, cards, balance, credit, upcoming } = overview;
-  const deficit = balance.projectedBalance < 0;
+  const { accounts, cards, accountBalance, balance, currentBalance, credit, upcoming, accountProjections, relation, monthItems } = overview;
+  const deficit = Boolean(balance && balance.projectedBalance < 0);
+  const monthTitle = walletMonthLabel(selectedMonth);
+  const horizonEnd = relation === 'FUTURE' && balance ? selectedMonth : null;
+  const statusTone = (item: WalletMonthItem) => item.status === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+    : item.status === 'PAID' || item.status === 'RECEIVED' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+      : 'border-slate-700 bg-slate-950 text-slate-300';
+  const monthItemList = <div className="mt-2 divide-y divide-slate-800">
+    {monthItems.length ? monthItems.map(item => {
+      const incoming = item.kind === 'INCOME' || item.kind === 'PENDING_IN';
+      return <div key={item.id} className="flex items-center justify-between gap-2.5 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
+          <p className="truncate text-[11px] text-slate-400">{dateLabel(item.date)}{item.accountId ? ' · ' + sourceAccount(accounts, cards, item.accountId) : ''}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <strong className={`block text-xs sm:text-sm font-bold tabular-nums ${incoming ? 'text-emerald-300' : 'text-white'}`}>
+            {incoming ? '+ ' : ''}<PrivateMoney value={money(item.amount)} />
+          </strong>
+          <span className={`mt-0.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusTone(item)}`}>
+            {walletMonthItemStatusLabel[item.status]}
+          </span>
+        </div>
+      </div>;
+    }) : <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
+      Nada vence ou entra em {monthTitle.toLowerCase()}.
+    </p>}
+  </div>;
 
   return <section aria-label="Visão geral da carteira"
     className="w-full min-w-0 space-y-4 pb-24 lg:pb-8">
     {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-3 text-xs text-rose-200">{error}</div>}
 
-    <WalletOverviewSummary accounts={accounts} cards={cards} accountBalance={overview.accountBalance}
+    <WalletOverviewSummary accounts={accounts} cards={cards}
+      bankAvailableReferences={overview.bankAvailableReferences}
+      cardMovements={overview.cardMovements}
+      accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
 
-    <WalletSpendingGuide projectedBalance={balance.projectedBalance} creditPercent={credit.percentage}
+    <WalletSpendingGuide projectedBalance={currentBalance.projectedBalance} creditPercent={credit.percentage}
       cardCount={cards.length} pendingCount={upcoming.length}
       overdueCount={overview.overdueCount} overdueInvoiceCount={overview.overdueInvoiceCount}
       dueSoonCount={overview.dueSoonCount}
-      pendingIncome={balance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
+      pendingIncome={currentBalance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
+
+    <div className="grid min-w-0 gap-2.5 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
+      <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
+      <section aria-label="Saldo atual e previsto" className="min-w-0 rounded-xl border border-emerald-500/20 bg-slate-900/90 p-2.5 sm:p-3">
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+              <AppIcon name="bank" size={14} className="text-emerald-300" /> Saldo atual (hoje)
+            </dt>
+            <dd className="mt-0.5 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg">
+              <PrivateMoney value={money(accountBalance)} />
+            </dd>
+          </div>
+          <div className="min-w-0 border-l border-slate-800 pl-3">
+            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+              <TrendingUp size={14} className="text-sky-300" /> Previsto (30 dias)
+            </dt>
+            <dd className={`mt-0.5 break-words text-base font-bold tabular-nums sm:text-lg ${privacyHidden ? 'text-slate-300' : currentBalance.projectedBalance < 0 ? 'text-rose-300' : 'text-sky-300'}`}>
+              <PrivateMoney value={money(currentBalance.projectedBalance)} />
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
 
     {/* 1. SEÇÃO BALANÇO DO MÊS */}
     <article className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-base sm:text-lg font-bold text-white">
-            <Scale size={18} className="text-blue-400"/> Balanço do mês ({today.slice(5, 7)}/{today.slice(0, 4)})
+            <Scale size={18} className="text-blue-400"/> Balanço de {monthTitle.toLowerCase()}
           </h3>
           <p className="mt-1 text-xs sm:text-sm text-slate-300">
-            Saldo atual e previsão do mês. Não confunda receitas esperadas com dinheiro já recebido.
+            {relation === 'PAST'
+              ? 'O que venceu ou entrou neste mês e a situação de hoje.'
+              : 'Saldo atual e previsão do mês. Não confunda receitas esperadas com dinheiro já recebido.'}
           </p>
         </div>
         <span className={'inline-flex h-7 items-center rounded-md border px-2.5 text-[11px] font-semibold ' +
-          (privacyHidden ? 'border-slate-700 bg-slate-950/50 text-slate-300' :
+          (privacyHidden || !balance ? 'border-slate-700 bg-slate-950/50 text-slate-300' :
            deficit ? 'border-rose-500/30 bg-rose-500/10 text-rose-300' :
              'border-emerald-500/30 bg-emerald-500/10 text-emerald-300')}>
-          {privacyHidden ? 'Indicador oculto' : deficit ? 'Déficit no mês' : 'Superávit no mês'}
+          {!balance ? 'Mês encerrado' : privacyHidden ? 'Indicador oculto' : deficit ? 'Falta prevista' : 'Sobra prevista'}
         </span>
       </div>
 
+      {!balance && (() => {
+        const incoming = (item: WalletMonthItem) => item.kind === 'INCOME' || item.kind === 'PENDING_IN';
+        const total = (filter: (item: WalletMonthItem) => boolean) => sum(monthItems.filter(filter), item => item.amount);
+        const received = total(item => incoming(item) && item.status === 'RECEIVED');
+        const paid = total(item => !incoming(item) && item.status === 'PAID');
+        const open = total(item => !incoming(item) && (item.status === 'OPEN' || item.status === 'OVERDUE'));
+        return <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
+          <div className="min-w-0 border-r border-slate-800 p-3 sm:p-4">
+            <dt className="text-xs font-medium text-slate-300">Receitas recebidas</dt>
+            <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg"><PrivateMoney value={money(received)} /></dd>
+          </div>
+          <div className="min-w-0 p-3 sm:border-r sm:border-slate-800 sm:p-4">
+            <dt className="text-xs font-medium text-slate-300">Pago no mês</dt>
+            <dd className="mt-1 break-words text-base font-bold tabular-nums text-slate-100 sm:text-lg"><PrivateMoney value={money(paid)} /></dd>
+          </div>
+          <div className="col-span-2 min-w-0 border-t border-slate-800 p-3 sm:col-span-1 sm:border-t-0 sm:p-4">
+            <dt className="text-xs font-semibold text-white">Ainda em aberto</dt>
+            <dd className={`mt-1 break-words text-lg font-bold tabular-nums ${open > 0 && !privacyHidden ? 'text-rose-300' : 'text-slate-200'}`}><PrivateMoney value={money(open)} /></dd>
+          </div>
+        </dl>;
+      })()}
+      {!balance && <p className="mt-2 text-[11px] text-slate-500">{describeWalletMonthHorizon(selectedMonth, today)}</p>}
       {/* Resumo compacto: valores do domínio sem nova lógica financeira. */}
-      <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
+      {balance && <dl className="mt-4 grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60 sm:grid-cols-3">
         <div className="min-w-0 border-r border-slate-800 p-3 sm:p-4">
-          <dt className="text-xs font-medium text-slate-300">Recursos do mês</dt>
-          <dd className="mt-1 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg"><PrivateMoney value={money(balance.totalResources)} /></dd>
+          <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Recursos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Recursos do mês'}</dt>
+          <dd className="mt-1 break-words text-base font-bold tabular-nums text-sky-300 sm:text-lg"><PrivateMoney value={money(balance.totalResources)} /></dd>
         </div>
         <div className="min-w-0 p-3 sm:border-r sm:border-slate-800 sm:p-4">
-          <dt className="text-xs font-medium text-slate-300">Compromissos do mês</dt>
+          <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Compromissos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Compromissos (próx. 30 dias)'}</dt>
           <dd className="mt-1 break-words text-base font-bold tabular-nums text-rose-300 sm:text-lg"><PrivateMoney value={money(balance.totalLiabilities)} /></dd>
         </div>
         <div className={`col-span-2 min-w-0 border-t border-slate-800 p-3 sm:col-span-1 sm:border-t-0 sm:p-4 ${privacyHidden ? 'bg-slate-950/30' : deficit ? 'bg-rose-950/15' : 'bg-emerald-950/10'}`}>
-          <dt className="text-xs font-semibold text-white">Projeção após compromissos</dt>
+          <dt className="text-xs font-semibold text-white">Sobra prevista após compromissos</dt>
           <dd className={`mt-1 break-words text-lg font-bold tabular-nums ${privacyHidden ? 'text-slate-300' : deficit ? 'text-rose-300' : 'text-emerald-300'}`}><PrivateMoney value={money(balance.projectedBalance)} /></dd>
         </div>
-      </dl>
-      {!privacyHidden && <section aria-label="Composição explicada do balanço"
-        className="mt-4 space-y-3 border-t border-slate-700 pt-4">
-        <h4 className="text-sm font-semibold text-white">Como chegamos à projeção</h4>
-        <p className="text-xs leading-relaxed text-slate-300">
-          Somente o saldo das contas já está disponível. As receitas futuras são previsões;
-          faturas e dívidas entram como compromissos apenas uma vez.
-        </p>
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-6">
-            <h5 className="mb-2 text-xs font-semibold text-emerald-300">Saldo e entradas</h5>
-            <dl className="space-y-2 text-sm tabular-nums">
-              <div className="flex justify-between gap-2"><dt className="text-slate-200">Saldo disponível em contas hoje</dt>
-                <dd className="font-semibold text-white"><PrivateMoney value={money(balance.accountBalance)}/></dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-slate-300">+ Receitas recorrentes ainda não recebidas</dt>
-                <dd className="font-semibold text-white"><PrivateMoney value={money(balance.pendingRecurringIncome)}/></dd></div>
+      </dl>}
+      {accountProjections.length > 0 && <details className="mt-3 rounded-xl border border-slate-800 bg-slate-950/40">
+        <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold text-blue-200">Saldo previsto por conta</summary>
+        <ul className="divide-y divide-slate-800 border-t border-slate-800">
+          {accountProjections.map(item => <li key={item.accountId || 'none'} className="px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="min-w-0 truncate font-semibold text-slate-100">{item.name}</span>
+              <span className={`shrink-0 font-bold tabular-nums ${item.projected < 0 ? 'text-rose-300' : 'text-emerald-300'}`}><PrivateMoney value={money(item.projected)} /></span>
+            </div>
+            <dl className="mt-1 space-y-0.5 text-[11px] text-slate-400">
+              {item.accountId && <div className="flex justify-between gap-2"><dt>Saldo atual</dt><dd className="tabular-nums"><PrivateMoney value={money(item.balance)} /></dd></div>}
+              {item.lines.map(line => <div key={line.label} className="flex justify-between gap-2"><dt>{line.label}</dt>
+                <dd className={`tabular-nums ${line.amount < 0 ? 'text-rose-300/90' : 'text-emerald-300/90'}`}>{line.amount < 0 ? '− ' : '+ '}<PrivateMoney value={money(Math.abs(line.amount))} /></dd></div>)}
             </dl>
-          </div>
-          <div className="min-w-0 lg:col-span-6">
-            <h5 className="mb-2 text-xs font-semibold text-rose-300">Saídas previstas</h5>
-            <dl className="space-y-2 text-sm tabular-nums">
-              <div className="flex justify-between gap-2"><dt className="text-slate-300">− Faturas com vencimento neste mês</dt>
-                <dd className="font-semibold text-white"><PrivateMoney value={money(balance.openCardInvoices)}/></dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-slate-300">− Dívidas e contas pendentes do mês</dt>
-                <dd className="font-semibold text-white"><PrivateMoney value={money(balance.monthPayables)}/></dd></div>
-            </dl>
-          </div>
-        </div>
-        <p className="text-xs leading-relaxed text-slate-300">
-          Resultado: <strong className="text-white"><PrivateMoney value={money(balance.projectedBalance)}/></strong>
-          {' '}de saldo projetado após esses compromissos. Não é lucro de empréstimos, crédito do cartão nem confirmação de recebimento.
-          Compras já incluídas nas faturas não são subtraídas novamente.
+          </li>)}
+        </ul>
+        <p className="border-t border-slate-800 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+          {describeWalletMonthHorizon(selectedMonth, today)} Faturas entram na conta vinculada ao cartão.
         </p>
-      </section>}
-      {privacyHidden && <p className="mt-3 text-xs text-slate-400">
-        Composição do balanço oculta pelo controle de privacidade.
-      </p>}
+      </details>}
     </article>
 
     {/* 2. SEÇÃO COMPROMISSOS PRÓXIMOS */}
-    <article className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-base sm:text-lg font-bold text-white"><CalendarClock size={18} className="text-blue-400"/> Compromissos próximos</h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-300">Até 8 obrigações vencidas ou com vencimento nos próximos 45 dias</p>
-        </div>
-        <button type="button" onClick={() => go('dividas')} className="flex min-h-10 items-center gap-1.5 text-sm font-semibold text-blue-300 transition-colors hover:text-blue-200">
-          <span>Ver contas a pagar</span> <ArrowRight size={16}/>
+    <article className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white"><AppIcon name="calendar" size={20} /> {relation === 'CURRENT' ? 'Compromissos próximos' : 'Vencimentos de ' + monthTitle.toLowerCase()}</h2>
+        <button type="button" onClick={() => go('dividas')} className="flex min-h-9 items-center gap-1 text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200">
+          <span>Ver contas a pagar</span> <ArrowRight size={14}/>
         </button>
       </div>
-      {privacyHidden ? <p className="mt-4 rounded-lg border border-slate-800 bg-slate-950/40 p-3 text-sm text-slate-300">
+      {privacyHidden ? <p className="mt-2.5 rounded-lg border border-slate-800 bg-slate-950/40 p-2.5 text-xs text-slate-300">
         Detalhes e vencimentos ocultos pelo controle de privacidade.
-      </p> : <div className="mt-4 divide-y divide-slate-800">
+      </p> : relation !== 'CURRENT' ? monthItemList : <div className="mt-2 divide-y divide-slate-800">
         {upcoming.length ? upcoming.map(item => {
           const overdue = item.dueDate < today;
+          const subtitle = item.accountLabel && item.accountLabel !== item.institution
+            ? `${item.institution} · ${item.accountLabel}`
+            : item.institution;
           return (
             <div
               key={item.id}
-              className="flex flex-col gap-2 rounded-lg px-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex items-center justify-between gap-2.5 py-2"
             >
-              {/* Lado Esquerdo */}
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-950 text-slate-200">
-                  <BankLogo name={item.institution} alternateName={item.title} size="sm" />
-                </div>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                {item.category === 'PAYABLE'
+                  ? <CreditorLogo name={item.institution} description={item.title} size="sm" />
+                  : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-950 text-slate-200">
+                    <BankLogo name={item.institution} alternateName={item.title} size="sm" />
+                  </div>}
                 <div className="min-w-0">
-                  <p className="truncate text-sm sm:text-base font-semibold text-white">{item.title}</p>
-                  <p className="mt-0.5 truncate text-xs sm:text-sm text-slate-300">{item.institution} · {item.accountLabel}</p>
+                  <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
+                  <p className="truncate text-[11px] text-slate-400">{subtitle}</p>
                 </div>
               </div>
-
-              {/* Centro & Lado Direito */}
-              <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
-                <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              <div className="shrink-0 text-right">
+                <strong className="block text-xs sm:text-sm font-bold text-white tracking-tight tabular-nums">
+                  <PrivateMoney value={money(item.amount)} />
+                </strong>
+                <span className={`mt-0.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                   overdue
                     ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                    : 'border-slate-700 bg-slate-950 text-slate-200'
+                    : 'border-slate-700 bg-slate-950 text-slate-300'
                 }`}>
                   {overdue ? 'Vencido · ' : ''}{dateLabel(item.dueDate)}
                 </span>
-                <strong className="text-right text-base sm:text-lg font-bold text-white tracking-tight tabular-nums">
-                  <PrivateMoney value={money(item.amount)} />
-                </strong>
               </div>
             </div>
           );
-        }) : <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-300">
-          Nenhum compromisso com vencimento informado nos próximos 45 dias.
+        }) : <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
+          Nenhum compromisso previsto nos próximos 45 dias.
         </p>}
       </div>}
     </article>
+
+    <WalletInsightsSection scope={{ kind: 'overview' }} month={selectedMonth}/>
 
     {quickModal?.mode === 'CASH_WALLET' && (
       <CreateAccountModal
@@ -411,6 +497,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
         }}
       />
     )}
+    {CHAT_INTEGRATION_ENABLED && <button type="button" onClick={() => onNavigate('integracoes')}
+      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 text-left text-sm text-slate-200 hover:bg-slate-800/70">
+      <span className="flex items-center gap-2"><AppIcon name="ai" size={20} className="shrink-0" />Lance gastos conversando com o Claude ou o ChatGPT</span>
+      <span className="shrink-0 text-xs font-semibold text-blue-300">Conectar</span>
+    </button>}
   </section>;
 };
 

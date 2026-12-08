@@ -1,20 +1,22 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   QrCode, Copy, Check, MessageSquare, Printer,
   Edit2, AlertCircle, Sparkles, CheckCircle2, Loader2,
   RefreshCw, Zap, ShieldCheck, ArrowRight, ExternalLink
 } from 'lucide-react';
+import { AppIcon } from '../../components/icons/AppIcons';
 import { Loan, Installment, UserProfile, CapitalSource } from '../../types';
 import { Modal } from '../ui/Modal';
 import { formatMoney } from '../../utils/formatters';
 import { formatBRDate } from '../../utils/dateHelpers';
-import { generatePixCopiaECola, buildPixWhatsAppMessage } from '../../utils/pixGenerator';
+import { generatePixCopiaECola, buildPixWhatsAppMessage, detectPixKeyKind, normalizePixKey } from '../../utils/pixGenerator';
 import { buildWhatsAppLink } from '../../utils/whatsapp';
 import { createInfinitePayCheckout } from '../../services/infinitepay.service';
 import { paymentConfigService } from '../../services/paymentConfig.service';
 import { safeUUID } from '../../utils/uuid';
 import { toast } from 'sonner';
+import { escapeHtml, openPrintableDocument } from '../../utils/safeDocument';
 
 export type PixPaymentMode = 'DIRECT' | 'INFINITEPAY';
 
@@ -71,6 +73,7 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
   }, [loan.pixKey, activeUser?.pixKey, source]);
 
   const [pixKey, setPixKey] = useState<string>(defaultPixKey);
+  const [keyTypeOverride, setKeyTypeOverride] = useState<'PHONE' | 'CPF' | null>(null);
   const [isEditingKey, setIsEditingKey] = useState<boolean>(!defaultPixKey);
   const [customAmount, setCustomAmount] = useState<string>(initialAmount.toFixed(2));
   const [copiedCode, setCopiedCode] = useState(false);
@@ -87,16 +90,19 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
   // Carrega a configuração da InfinitePay do perfil
   useEffect(() => {
     const profileId = safeUUID((loan as any).profile_id) || safeUUID(activeUser?.id);
+    let current = true;
+    setInfinitePayHandle('');
     if (profileId) {
       paymentConfigService.getInfinitePayConfig(profileId).then((cfg) => {
-        if (cfg?.infinitepay_handle) {
-          setInfinitePayHandle(cfg.infinitepay_handle);
-        }
-      });
+        if (current) setInfinitePayHandle(cfg?.infinitepay_handle || '');
+      }).catch(() => { if (current) setInfinitePayError('Não foi possível verificar a configuração InfinitePay.'); });
     }
+    return () => { current = false; };
   }, [loan, activeUser]);
 
   // Beneficiário padrão
+  // QR desenhado pelo app (sem script externo) e copiado para o comprovante impresso.
+  const printQrRef = useRef<HTMLDivElement>(null);
   const merchantName = activeUser?.businessName || activeUser?.fullName || activeUser?.name || 'CAPITALFLOW';
   const merchantCity = activeUser?.city || 'BRASIL';
 
@@ -105,12 +111,29 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
     return Number.isFinite(parsed) && parsed > 0 ? parsed : initialAmount;
   }, [customAmount, initialAmount]);
 
+  const isAmbiguous11Digits = useMemo(() => {
+    const trimmed = pixKey.trim();
+    const digits = trimmed.replace(/\D/g, '');
+    return digits.length === 11 && !trimmed.includes('@') && !trimmed.startsWith('+');
+  }, [pixKey]);
+
+  const effectiveKeyKind = useMemo(
+    () => detectPixKeyKind(pixKey, isAmbiguous11Digits ? (keyTypeOverride ?? undefined) : undefined),
+    [pixKey, isAmbiguous11Digits, keyTypeOverride],
+  );
+
+  const normalizedDisplayKey = useMemo(
+    () => normalizePixKey(pixKey, isAmbiguous11Digits ? (keyTypeOverride ?? undefined) : undefined),
+    [pixKey, isAmbiguous11Digits, keyTypeOverride],
+  );
+
   // Gera o código Pix Copia e Cola (Modo Direto)
   const directPixPayload = useMemo(() => {
     if (!pixKey.trim()) return '';
     try {
       return generatePixCopiaECola({
         pixKey: pixKey.trim(),
+        pixKeyType: isAmbiguous11Digits ? (keyTypeOverride ?? undefined) : undefined,
         merchantName,
         merchantCity,
         amount: amountNumber,
@@ -121,7 +144,7 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
       console.warn('[InstallmentPixModal] Erro ao gerar Pix payload:', err);
       return '';
     }
-  }, [pixKey, merchantName, merchantCity, amountNumber, installment.id, installment.number]);
+  }, [pixKey, isAmbiguous11Digits, keyTypeOverride, merchantName, merchantCity, amountNumber, installment.id, installment.number]);
 
   // Vencimento formatado
   const dueDateStr = useMemo(() => {
@@ -273,8 +296,11 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
   };
 
   const handlePrintVoucher = () => {
-    const payloadToPrint = mode === 'DIRECT' ? directPixPayload : (checkoutUrl || '');
-    if (!payloadToPrint) return;
+    const rawPayload = mode === 'DIRECT' ? directPixPayload : (checkoutUrl || '');
+    if (!rawPayload) return;
+    // Texto e QR entram prontos e tratados: o documento impresso não roda código.
+    const payloadToPrint = escapeHtml(rawPayload);
+    const qrSvg = printQrRef.current?.innerHTML || '';
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast.error('Permita pop-ups no navegador para imprimir o comprovante Pix.');
@@ -285,7 +311,7 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Cobrança - ${loan.debtorName}</title>
+        <title>Cobrança - ${escapeHtml(loan.debtorName)}</title>
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; max-width: 480px; margin: 0 auto; }
           .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 16px; margin-bottom: 16px; }
@@ -307,18 +333,18 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
           <div class="subtitle">CapitalFlow • ${mode === 'DIRECT' ? 'Pix Direto' : 'InfinitePay'}</div>
         </div>
         <div class="details">
-          <div class="row"><span class="label">Cliente:</span><span class="val">${loan.debtorName}</span></div>
-          <div class="row"><span class="label">CPF/CNPJ:</span><span class="val">${loan.debtorDocument || '-'}</span></div>
+          <div class="row"><span class="label">Cliente:</span><span class="val">${escapeHtml(loan.debtorName)}</span></div>
+          <div class="row"><span class="label">CPF/CNPJ:</span><span class="val">${escapeHtml(loan.debtorDocument || '-')}</span></div>
           <div class="row"><span class="label">Parcela:</span><span class="val">#${installment.number || 1} de ${loan.installments?.length || 1}</span></div>
-          <div class="row"><span class="label">Vencimento:</span><span class="val">${dueDateStr}</span></div>
-          <div class="row"><span class="label">Beneficiário:</span><span class="val">${merchantName}</span></div>
+          <div class="row"><span class="label">Vencimento:</span><span class="val">${escapeHtml(dueDateStr)}</span></div>
+          <div class="row"><span class="label">Beneficiário:</span><span class="val">${escapeHtml(merchantName)}</span></div>
           <div class="row" style="margin-top: 8px; font-size: 15px; border-top: 1px solid #e2e8f0; padding-top: 6px;">
             <span class="label" style="color: #0f172a; font-weight: 800;">VALOR A PAGAR:</span>
             <span class="val" style="color: #059669; font-weight: 800;">${formatMoney(amountNumber)}</span>
           </div>
         </div>
         <div class="qr-box">
-          <div id="qrcode"></div>
+          <div>${qrSvg}</div>
         </div>
         <div class="code-box">
           <strong>${mode === 'DIRECT' ? 'Pix Copia e Cola:' : 'Link de Pagamento InfinitePay:'}</strong><br/>
@@ -327,21 +353,10 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
         <div class="footer">
           ${mode === 'DIRECT' ? 'Abra o app do seu banco e pague com Pix Copia e Cola ou QR Code.' : 'Acesse o link para pagar com Pix ou Cartão de Crédito pela InfinitePay.'}
         </div>
-        <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-        <script>
-          new QRCode(document.getElementById("qrcode"), {
-            text: "${payloadToPrint}",
-            width: 180,
-            height: 180,
-            correctLevel: QRCode.CorrectLevel.M
-          });
-          window.onload = function() { window.print(); }
-        </script>
       </body>
       </html>
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+    openPrintableDocument(html, { win: printWindow, delayMs: 400 });
   };
 
   if (!isOpen) return null;
@@ -354,20 +369,21 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
       icon={<QrCode className="text-cyan-400" size={20} />}
       compact
     >
+      <div ref={printQrRef} aria-hidden="true" className="hidden">
+        {(mode === 'DIRECT' ? directPixPayload : checkoutUrl) && (
+          <QRCodeSVG value={(mode === 'DIRECT' ? directPixPayload : checkoutUrl) || ''} size={180} level="M" includeMargin={false} />
+        )}
+      </div>
       <div className="space-y-4">
         {/* Abas de Escolha: Pix Direto vs InfinitePay */}
-        <div className="flex items-center rounded-xl bg-slate-900 p-1 border border-slate-800">
+        <div className="cf-seg">
           <button
             type="button"
             onClick={() => setMode('DIRECT')}
-            className={`flex-1 py-2 px-3 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              mode === 'DIRECT'
-                ? 'bg-cyan-600 text-white shadow-md shadow-cyan-950/50'
-                : 'text-slate-400 hover:text-white'
-            }`}
+            data-active={mode === 'DIRECT'} className="cf-seg-tab"
           >
-            <Zap size={13} className={mode === 'DIRECT' ? 'text-cyan-200' : 'text-slate-500'} />
-            <span>Pix Direto (Sem Taxa)</span>
+            <AppIcon name="pix" size={20} muted={!(mode === 'DIRECT')} />
+            <span>Pix direto (sem taxa)</span>
           </button>
           <button
             type="button"
@@ -377,13 +393,9 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
                 void handleGenerateInfinitePay();
               }
             }}
-            className={`flex-1 py-2 px-3 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              mode === 'INFINITEPAY'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/50'
-                : 'text-slate-400 hover:text-white'
-            }`}
+            data-active={mode === 'INFINITEPAY'} className="cf-seg-tab"
           >
-            <Sparkles size={13} className={mode === 'INFINITEPAY' ? 'text-emerald-200' : 'text-slate-500'} />
+            <AppIcon name="payments" size={20} muted={!(mode === 'INFINITEPAY')} />
             <span>InfinitePay (Checkout / Pix)</span>
           </button>
         </div>
@@ -459,19 +471,38 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center justify-between bg-slate-900 px-3 py-2 rounded-lg border border-slate-800">
-                  <span className="font-mono text-xs text-slate-200 truncate pr-2">
-                    {pixKey || 'Nenhuma chave informada'}
-                  </span>
-                  {pixKey && (
-                    <button
-                      type="button"
-                      onClick={handleCopyKey}
-                      className="p-1 hover:bg-slate-800 text-slate-400 hover:text-cyan-400 rounded transition-colors cursor-pointer"
-                      title="Copiar Chave Pix"
-                    >
-                      {copiedKey ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                    </button>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between bg-slate-900 px-3 py-2 rounded-lg border border-slate-800">
+                    <span className="font-mono text-xs text-slate-200 truncate pr-2">
+                      {normalizedDisplayKey || pixKey || 'Nenhuma chave informada'}
+                    </span>
+                    {pixKey && (
+                      <button
+                        type="button"
+                        onClick={handleCopyKey}
+                        className="p-1 hover:bg-slate-800 text-slate-400 hover:text-cyan-400 rounded transition-colors cursor-pointer"
+                        title="Copiar Chave Pix"
+                      >
+                        {copiedKey ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                      </button>
+                    )}
+                  </div>
+                  {isAmbiguous11Digits && (
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                      <span>
+                        Formato no QR Code:{' '}
+                        <strong className="text-cyan-300">
+                          {effectiveKeyKind === 'PHONE' ? 'Celular (+55)' : 'CPF'}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setKeyTypeOverride(effectiveKeyKind === 'PHONE' ? 'CPF' : 'PHONE')}
+                        className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-slate-200 hover:border-cyan-500/60 hover:text-cyan-200 transition-colors"
+                      >
+                        {effectiveKeyKind === 'PHONE' ? 'Usar como CPF' : 'Usar como Celular (+55)'}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}

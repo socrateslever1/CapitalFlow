@@ -1,8 +1,9 @@
 
 import React from 'react';
 import { Modal } from './ui/Modal';
+import { AppIcon } from './icons/AppIcons';
 import { Loan, Client, CapitalSource, UserProfile } from '../types';
-import { X, Camera, History, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { X, Camera, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { formatBRDate } from '../utils/dateHelpers';
 import { useLoanForm } from '../features/loans/hooks/useLoanForm';
 import { LoanFormClientSection } from './forms/LoanFormClientSection';
@@ -17,6 +18,7 @@ interface LoanFormProps {
   clients: Client[];
   sources: CapitalSource[];
   userProfile?: UserProfile | null;
+  onOpenNewAporte?: () => void;
 }
 
 export const LoanForm: React.FC<LoanFormProps> = (props) => {
@@ -29,6 +31,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
     attachments, customDocuments,
     showCamera, videoRef, fileInputRef,
     manualFirstDueDate, setManualFirstDueDate, formNotice, setFormNotice, isDailyModality,
+    capitalAdvance, setCapitalAdvance,
     startCamera, takePhoto, stopCamera,
     handleClientSelect, handlePickContact,
     handleFileUpload, toggleDocVisibility, removeDoc,
@@ -45,20 +48,33 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
     <>
       <Modal onClose={() => { if (showCamera.active) stopCamera(); props.onCancel(); }}
         title={props.initialData ? 'Ajustar Contrato' : 'Novo Contrato'} subtitle="Configuração de Empréstimo"
-        icon={<History size={22} />} size="xl" busy={isSubmitting || isUploading}
+        icon={<AppIcon name={props.initialData ? 'edit' : 'contracts'} size={26} className="cf-icon-header-in" />} size="xl" busy={isSubmitting || isUploading}
         footer={<LoanFormActions formId={formId} isSubmitting={isSubmitting || isUploading} isEditing={!!props.initialData} />}>
             {props.initialData && (
-                <div className="mb-8 bg-blue-600/5 p-4 rounded-lg border border-blue-500/10 flex items-center gap-4">
-                    <div className="p-2.5 bg-blue-600/10 rounded-lg text-blue-400"><History size={18}/></div>
-                    <div>
-                        <p className="text-[10px] font-black uppercase text-blue-500/70 tracking-widest">Auditoria do Registro</p>
-                        <p className="text-xs text-slate-300 font-bold">Iniciado em: {formatBRDate(props.initialData.createdAt || props.initialData.startDate)}</p>
-                        <p className="text-[9px] text-slate-500 font-bold mt-1">
-                          {String(props.initialData.billingCycle || '').toUpperCase() === 'DAILY_FREE'
-                            ? 'Na Diária Livre, o capital pode ser ajustado aqui. Reduções são registradas e reconciliadas sem apagar o principal original.'
-                            : 'Principal original e parcelas já liquidadas são preservados. Alterações de saldo devem seguir o fluxo financeiro da modalidade.'}
-                        </p>
+                <div className="mb-8 bg-blue-600/5 p-4 rounded-lg border border-blue-500/15 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <div className="p-2.5 bg-blue-600/10 rounded-lg text-blue-400 shrink-0"><AppIcon name="details" size={22}/></div>
+                      <div className="min-w-0">
+                          <p className="text-[10px] font-black uppercase text-blue-500/70 tracking-widest">Auditoria do Registro</p>
+                          <p className="text-xs text-slate-300 font-bold">Iniciado em: {formatBRDate(props.initialData.createdAt || props.initialData.startDate)}</p>
+                          <p className="text-[10px] text-slate-400 mt-1">
+                            {String(props.initialData.billingCycle || '').toUpperCase() === 'DAILY_FREE'
+                              ? 'Na Diária Livre, o capital pode ser ajustado aqui. Reduções são registradas e reconciliadas sem apagar o principal original.'
+                              : 'Principal original e parcelas já liquidadas são preservados. Para adicionar novo capital com escolha de conta, cartão e taxas, use o atalho Novo Aporte.'}
+                          </p>
+                      </div>
                     </div>
+                    {props.onOpenNewAporte && (
+                      <button
+                        type="button"
+                        onClick={props.onOpenNewAporte}
+                        disabled={isSubmitting || isUploading}
+                        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-600/20 px-3.5 py-2 text-xs font-semibold text-blue-100 hover:bg-blue-600 hover:text-white transition-colors disabled:opacity-50"
+                      >
+                        <AppIcon name="capital" size={16} />
+                        <span>Novo Aporte</span>
+                      </button>
+                    )}
                 </div>
             )}
 
@@ -89,6 +105,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                 <div className="space-y-6">
                     <LoanFormFinancialSection
                         sources={props.sources}
+                        profileId={props.userProfile?.supervisor_id || props.userProfile?.id || ''}
                         formData={formData}
                         setFormData={setFormData}
                         isDailyModality={isDailyModality}
@@ -97,6 +114,15 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                         manualFirstDueDate={manualFirstDueDate}
                         setManualFirstDueDate={setManualFirstDueDate}
                         isEditing={!!props.initialData}
+                        initialLoan={props.initialData}
+                        capitalAdvance={props.initialData ? {
+                          profileId: props.userProfile?.supervisor_id || props.userProfile?.id || '',
+                          currentPrincipal: Number(props.initialData.principal || 0),
+                          loanSourceId: props.initialData.sourceId,
+                          fundingPaymentMethod: props.initialData.fundingPaymentMethod,
+                          draft: capitalAdvance,
+                          onDraft: setCapitalAdvance,
+                        } : undefined}
                     />
                 </div>
 

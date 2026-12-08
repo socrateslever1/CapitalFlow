@@ -9,13 +9,22 @@ export type WalletAccessState =
   | { status: 'error'; settings: Record<string, unknown>; message: string; retry: () => void };
 
 export const useWalletAccess = (): WalletAccessState => {
-  const [state, setState] = useState<WalletAccessState>({ status: 'loading', settings: {} });
+  const [state, setState] = useState<WalletAccessState>(() => {
+    const syncAccess = typeof walletRepository.peekSyncAccess === 'function'
+      ? walletRepository.peekSyncAccess()
+      : null;
+    return syncAccess?.active
+      ? { status: 'active', settings: syncAccess.settings, userId: syncAccess.userId }
+      : { status: 'loading', settings: {} };
+  });
   const checkRef = useRef<() => Promise<void>>(async () => { });
   const retry = useCallback(() => { void checkRef.current(); }, []);
   useEffect(() => {
     let mounted = true;
     let pending: Promise<void> | null = null;
     let authTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastSuccessAt = 0;
+    const FOCUS_COOLDOWN_MS = 60_000;
     const check = () => {
       if (!mounted) return Promise.resolve();
       if (pending) return pending;
@@ -36,6 +45,7 @@ export const useWalletAccess = (): WalletAccessState => {
           if (!userId) throw authReason;
         }
         const access = await walletRepository.getAccess(userId);
+        lastSuccessAt = Date.now();
         if (mounted) {
           setState(access.active
             ? { status: 'active', settings: access.settings, userId }
@@ -60,7 +70,10 @@ export const useWalletAccess = (): WalletAccessState => {
     };
     checkRef.current = check;
     void check();
-    const onFocus = () => { void check(); };
+    const onFocus = (event?: Event) => {
+      if (event?.type === 'focus' && lastSuccessAt > 0 && Date.now() - lastSuccessAt < FOCUS_COOLDOWN_MS) return;
+      void check();
+    };
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onFocus);
     // Auth callbacks must not re-enter the Supabase authentication lock.

@@ -1,3 +1,4 @@
+import { AppIcon } from '../../../components/icons/AppIcons';
 import React from 'react';
 import {
   CheckCircle2,
@@ -17,11 +18,10 @@ import { RiskProfile } from '../../../domain/finance/riskAnalysis';
 import { formatMoney, formatShortName } from '../../../utils/formatters';
 import { getDueBadgeLabel, getDueBadgeStyle } from './helpers';
 import { translateBillingCycle } from '../../../utils/translationHelpers';
-import { ZERO_BALANCE_THRESHOLD } from '../../../domain/finance/calculations';
+import { rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../../../domain/finance/calculations';
 import { getDisplayedLoanBalance } from '../../../domain/finance/displayedBalance';
 import { isPaymentOfferActive } from '../../../services/paymentOffers.service';
 import { formatBRDate } from '../../../utils/dateHelpers';
-import { getInstallmentScheduleTotal } from '../../../utils/loanStatus';
 
 interface HeaderProps {
   loan: Loan;
@@ -34,7 +34,6 @@ interface HeaderProps {
   iconStyle: string;
   isStealthMode?: boolean;
   isExpanded?: boolean;
-  currentDebt?: number; // Valor total real (Principal + Juros + Multa)
   onToggleExpand?: () => void;
   onNavigate?: (id: string) => void;
   onMarkAsBilled?: (loan: Loan) => void | Promise<void>;
@@ -53,7 +52,6 @@ export const Header: React.FC<HeaderProps> = ({
   iconStyle,
   isStealthMode,
   isExpanded,
-  currentDebt,
   onToggleExpand,
   onNavigate,
   onMarkAsBilled,
@@ -86,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
     if (now - lastClickedRef.current > 3000) {
       setIsLocked(checkIsLocked(effectiveLastBilledAt));
     }
-    
+
     if (!effectiveLastBilledAt) {
       setIsLocked(false);
       setTimeLeft(null);
@@ -117,21 +115,14 @@ export const Header: React.FC<HeaderProps> = ({
 
     return () => clearInterval(timer);
   }, [effectiveLastBilledAt, checkIsLocked]);
-  
-  const scheduleTotal = React.useMemo(
-    () => getInstallmentScheduleTotal(loan.installments),
-    [loan.installments]
-  );
-  const originalContractTotal = loan.billingCycle === 'INSTALLMENT_FIXED' && scheduleTotal > ZERO_BALANCE_THRESHOLD
-    ? scheduleTotal
-    : Math.max(0, Number(loan.totalToReceive ?? loan.principal ?? 0));
 
   const clientAvatarUrl = String(loan.clientAvatarUrl || '').trim();
+  // Saldo em aberto e sua composição usam o mesmo estado reconciliado.
   const amountBreakdown = React.useMemo(() => {
-    const balance = getDisplayedLoanBalance(loan);
+    const balance = getDisplayedLoanBalance(rebuildLoanStateFromLedger(loan));
     const capital = Math.max(0, Number(balance.principalRemaining) || 0);
     const juros = Math.max(0, (Number(balance.interestRemaining) || 0) + (Number(balance.lateFeeRemaining) || 0));
-    const total = Math.max(0, Number(balance.totalRemaining) || capital + juros);
+    const total = Math.max(0, Number(balance.totalRemaining) || 0);
     return { capital, juros, total, shouldShow: total > ZERO_BALANCE_THRESHOLD };
   }, [loan]);
   const activePaymentOffer = (loan.installments || []).find((installment) =>
@@ -141,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({
   // sem alterar a decomposição contábil de capital e juros.
   const displayAmount = activePaymentOffer && loan.installments.length === 1
     ? Math.max(0, Number(activePaymentOffer.paymentOfferAmount || 0))
-    : Math.max(0, Number(currentDebt ?? loan.totalToReceive ?? loan.principal ?? 0));
+    : amountBreakdown.total;
 
   const shortDueDate = nextDueDate ? formatBRDate(nextDueDate).slice(0, 5) : null;
   const dueHeadline = React.useMemo(() => {
@@ -221,9 +212,9 @@ export const Header: React.FC<HeaderProps> = ({
   let RiskBadge = null;
   if (riskProfile && !isFullyFinalized && !isCapitalOnlyRecovery) {
     const { level, flags, isPotentialDefaulter, category, label } = riskProfile;
-    
+
     let config = { icon: ShieldCheck, color: 'text-slate-500', bg: 'bg-slate-500/10', border: 'border-slate-500/20', label: 'Risco Baixo' };
-    
+
     if (isPotentialDefaulter) {
        config = { icon: ShieldX, color: 'text-rose-600', bg: 'bg-rose-600/20', border: 'border-rose-600/40', label };
     } else if (category === 'DOCUMENTAL') {
@@ -242,7 +233,7 @@ export const Header: React.FC<HeaderProps> = ({
 
     if (level !== 'BAIXO' || category !== 'REGULAR' || isPotentialDefaulter) {
       RiskBadge = (
-        <div 
+        <div
           className={`flex min-w-0 max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 ${config.bg} ${config.color} ${config.border}`}
           title={flags.join('\n')}
         >
@@ -283,12 +274,12 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="relative shrink-0">
-            <button 
+            <button
               onClick={(e) => {
                 e.stopPropagation();
                 onNavigate?.(loan.id);
               }}
-              className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 shadow-sm transition-all hover:scale-105 active:scale-95 border border-slate-700/50 ${iconStyle}`}
+              className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 shadow-sm transition-all hover:scale-105 active:scale-95 border border-slate-700/50 ${clientAvatarUrl ? iconStyle : 'bg-slate-900'}`}
               title="Abrir Contrato"
             >
               {clientAvatarUrl ? (
@@ -298,17 +289,8 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full h-full rounded-lg object-cover"
                 />
               ) : (
-                isFullyFinalized ? <CheckCircle2 size={18} /> : isCapitalOnlyRecovery ? <ShieldAlert size={18} /> : (isOverdueByDays || isLate) ? <AlertTriangle size={18} /> : <Calendar size={18} />
+                isFullyFinalized ? <AppIcon name="contractDone" size={26} /> : isCapitalOnlyRecovery ? <AppIcon name="contractCapital" size={26} /> : (isOverdueByDays || isLate) ? <AppIcon name="contractLate" size={26} /> : <AppIcon name="calendar" size={26} />
               )}
-            </button>
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleExpand?.();
-              }}
-              className="absolute -bottom-1 -right-1 bg-slate-900 rounded-lg p-1 border border-slate-700 hover:bg-slate-800 transition-colors z-10 shadow-lg"
-            >
-              {isExpanded ? <ChevronDown size={12} className="text-white rotate-180 transition-transform"/> : <ChevronDown size={12} className="text-white transition-transform"/>}
             </button>
           </div>
 
@@ -316,7 +298,7 @@ export const Header: React.FC<HeaderProps> = ({
             <h3 className="client-name font-black text-white uppercase leading-tight w-full truncate">
               {formatShortName(debtorNameSafe)}
             </h3>
-            
+
             <div className="mt-1 flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-hidden pr-1">
               <div className="min-w-0 overflow-hidden">{primaryBadge?.node}</div>
               {hiddenBadges.length > 0 && (
@@ -331,7 +313,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
         </div>
-        <div className="shrink-0 flex items-start justify-end max-w-[7.5rem] sm:max-w-none">
+        <div className="shrink-0 flex items-start justify-end max-w-[9.5rem] sm:max-w-none">
           {isOverdueByDays && !isFullyFinalized && (
              <div className="animate-in fade-in zoom-in duration-300 flex items-center justify-end gap-1.5 flex-wrap">
                 {(loan.billing_count || 0) > 0 && (
@@ -347,7 +329,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <button 
+                  <button
                     onClick={async (e) => {
                       e.stopPropagation();
                       lastClickedRef.current = Date.now();
@@ -368,58 +350,89 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
              </div>
           )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleExpand?.();
+            }}
+            aria-expanded={Boolean(isExpanded)}
+            aria-label={isExpanded ? 'Recolher detalhes do contrato' : 'Ver detalhes do contrato'}
+            className="ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-900/80 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+          >
+            <ChevronDown size={14} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+          </button>
         </div>
       </div>
 
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t border-slate-800/30 pt-2">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex shrink-0 items-center gap-0.5 rounded-sm border border-slate-800/50 bg-slate-950/30 px-1.5 py-0.5 text-[7px] font-bold uppercase text-slate-500">
-              <Hash size={7} />
-              <span>{loan.id.substring(0, 6)}</span>
-            </div>
-            <div className="flex min-w-0 items-center gap-1 text-slate-400">
-              <Wallet size={10} className="shrink-0 opacity-60" />
-              <span className="truncate text-[8px] font-black uppercase">{amountSummaryLabel}</span>
-            </div>
-          </div>
-        </div>
-        
-        <div className="flex shrink-0 flex-col items-end justify-end">
-          {!isFullyFinalized && (
-            <span className={`mb-0.5 whitespace-nowrap text-[8px] font-black uppercase leading-none sm:text-[9px] ${
-              isOverdueByDays
-                ? 'text-rose-500/80'
-                : isDueSoon
-                  ? 'text-amber-400'
-                  : 'text-slate-400'
-            }`}>
-              {dueHeadline}
-            </span>
-          )}
-          <span className={`whitespace-nowrap text-lg sm:text-xl font-black leading-none text-right transition-all ${
-            (isOverdueByDays || (isLate && !hasActiveAgreement)) 
-              ? 'text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.3)]' 
-              : isFullyFinalized 
-                ? 'text-emerald-400' 
-                : 'text-white'
-          }`}>
-            {formatMoney(displayAmount, isStealthMode)}
-          </span>
-          {isExpanded && amountBreakdown.shouldShow && (
-            <div className="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0 text-[8px] font-black uppercase leading-tight text-slate-500 max-w-[190px]">
-              <span>Cap <b className="text-slate-300">{formatMoney(amountBreakdown.capital, isStealthMode)}</b></span>
-              <span className="text-slate-700">•</span>
-              <span>Encargos <b className={amountBreakdown.juros > ZERO_BALANCE_THRESHOLD ? 'text-rose-400' : 'text-slate-400'}>{formatMoney(amountBreakdown.juros, isStealthMode)}</b></span>
-              {originalContractTotal > ZERO_BALANCE_THRESHOLD && (
-                <>
-                  <span className="text-slate-700">•</span>
-                  <span>Original <b className="text-slate-400">{formatMoney(originalContractTotal, isStealthMode)}</b></span>
-                </>
+      <div className="border-t border-slate-800/30 pt-2 space-y-2">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="flex shrink-0 items-center gap-0.5 rounded-sm border border-slate-800/50 bg-slate-950/30 px-1.5 py-0.5 text-[8px] font-bold uppercase text-slate-400">
+                <Hash size={8} />
+                <span>{loan.id.substring(0, 6)}</span>
+              </div>
+              {!(isExpanded && amountBreakdown.shouldShow) && (
+                <div className="flex min-w-0 items-center gap-1 text-slate-400">
+                  <Wallet size={10} className="shrink-0 opacity-60" />
+                  <span className="text-[8px] font-black uppercase leading-tight">{amountSummaryLabel}</span>
+                </div>
               )}
             </div>
-          )}
+          </div>
+
+          <div className="flex shrink-0 flex-col items-end justify-end">
+            {!isFullyFinalized && (
+              <span className={`mb-0.5 whitespace-nowrap text-[8px] font-black uppercase leading-none sm:text-[9px] ${
+                isOverdueByDays
+                  ? 'text-rose-500/80'
+                  : isDueSoon
+                    ? daysUntilDue <= 1
+                      ? 'font-black text-amber-300 drop-shadow-[0_0_5px_rgba(251,191,36,0.35)]'
+                      : 'text-amber-400'
+                    : 'text-slate-400'
+              }`}>
+                {dueHeadline}
+              </span>
+            )}
+            <span className={`whitespace-nowrap text-lg sm:text-xl font-black leading-none text-right tabular-nums transition-all ${
+              (isOverdueByDays || (isLate && !hasActiveAgreement))
+                ? 'text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.3)]'
+                : isFullyFinalized
+                  ? 'text-emerald-400'
+                  : 'text-white'
+            }`}>
+              {formatMoney(displayAmount, isStealthMode)}
+            </span>
+            {!isFullyFinalized && isExpanded && (
+              <span className="mt-1 text-[9px] font-semibold text-slate-400">{activePaymentOffer && loan.installments.length === 1 ? 'Valor negociado' : 'Saldo em aberto'}</span>
+            )}
+          </div>
         </div>
+
+        {isExpanded && amountBreakdown.shouldShow && (
+          <div className="grid grid-cols-3 gap-2 rounded-lg border border-slate-800/70 bg-slate-950/60 px-2.5 py-2">
+            <div className="min-w-0">
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Capital em aberto</span>
+              <strong className="mt-0.5 block break-words text-[11px] font-bold tabular-nums text-slate-200 sm:text-xs">
+                {formatMoney(amountBreakdown.capital, isStealthMode)}
+              </strong>
+            </div>
+            <div className="min-w-0 text-center">
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Juros e encargos</span>
+              <strong className={`mt-0.5 block break-words text-[11px] font-bold tabular-nums sm:text-xs ${amountBreakdown.juros > ZERO_BALANCE_THRESHOLD ? 'text-rose-400' : 'text-slate-300'}`}>
+                {formatMoney(amountBreakdown.juros, isStealthMode)}
+              </strong>
+            </div>
+            <div className="min-w-0 text-right">
+              <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Saldo em aberto</span>
+              <strong className="mt-0.5 block break-words text-[11px] font-bold tabular-nums text-slate-200 sm:text-xs">
+                {formatMoney(amountBreakdown.total, isStealthMode)}
+              </strong>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

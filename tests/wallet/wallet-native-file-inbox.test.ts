@@ -72,7 +72,7 @@ test('network access failure is recoverable, without authorizing previously unkn
 test('Android bank picker is a constrained select and no longer a native datalist', () => {
   const accounts=readFileSync('components/wallet/CreateAccountModal.tsx','utf8');
   assert(!accounts.includes('<datalist id="create-account-institutions">'));
-  assert(accounts.includes('aria-label="Selecionar instituição bancária"'));
+  assert(accounts.includes('ariaLabel="Selecionar instituição bancária"'));
   assert(accounts.includes('Outro banco ou instituição'));
   assert(accounts.includes('Nome de outro banco'));
 });

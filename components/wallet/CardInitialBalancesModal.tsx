@@ -173,7 +173,7 @@ export const CardInitialBalancesModal: React.FC<CardInitialBalancesModalProps> =
           Informe o limite disponível exibido pelo banco. O limite usado será calculado pela diferença com o limite total.
           A fatura atual é separada: ela não representa necessariamente todo o limite comprometido.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <label className="text-xs text-slate-300">
             Limite total (R$)
             <input required type="text" inputMode="decimal" placeholder="0,00" value={limit}
@@ -228,14 +228,15 @@ export const CardInitialBalancesModal: React.FC<CardInitialBalancesModalProps> =
               value={month} onChange={(e) => { changed(); setMonth(e.target.value); }}
               className={field} />
           </label>
-          <label className="text-xs text-slate-300">
-            Situação da fatura
-            <select value={state} className={field}
-              onChange={(e) => { changed(); setState(e.target.value as 'OPEN' | 'CLOSED'); }}>
-              <option value="OPEN">Aberta</option>
-              <option value="CLOSED">Fechada</option>
-            </select>
-          </label>
+          <div className="text-xs text-slate-300">
+            <span className="block">Situação da fatura</span>
+            <div className="cf-seg mt-1" role="group" aria-label="Situação da fatura">
+              {([['OPEN', 'Aberta'], ['CLOSED', 'Fechada']] as const).map(([value, label]) => (
+                <button key={value} type="button" data-active={state === value} aria-pressed={state === value}
+                  onClick={() => { changed(); setState(value); }} className="cf-seg-tab flex-1">{label}</button>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
           <span>{bankAvailableEntered ? 'Disponível informado pelo banco: ' : 'Disponível estimado para compras: '}</span>

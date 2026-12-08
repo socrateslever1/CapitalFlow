@@ -34,6 +34,49 @@ type StatementRowLike = {
   description: string; amount: number; category: string;
 };
 
+type PayablePaymentLink = { id: string; request_id?: string; payable_id: string; account_id: string | null; reversed_at?: string | null };
+type PayableSourceLink = { payment_id: string; account_operation_id?: string | null; account_id: string | null; source_kind: string };
+export type StatementOrigin = { kind: 'PAYABLE' | 'INVOICE' | 'CONTRACT'; path: string; label: string };
+
+/** Navigate only by persisted identifiers. Ambiguous legacy rows must remain read-only. */
+export function resolveStatementOrigin(
+  entryId: string,
+  operation: Pick<OperationLike, 'request_id' | 'operation_type' | 'from_account_id' | 'contract_id'> | undefined,
+  payables: readonly PayablePaymentLink[],
+  invoices: readonly InvoicePaymentLike[],
+  accountId: string,
+  paymentSources: readonly PayableSourceLink[] = [],
+): StatementOrigin | null {
+  if (operation?.contract_id) return {
+    kind: 'CONTRACT', path: '/contrato/' + encodeURIComponent(operation.contract_id), label: 'Ver contrato individual',
+  };
+  const request = operation?.operation_type === 'PAYMENT' && operation.from_account_id === accountId
+    ? operation.request_id : undefined;
+  const sourcePaymentIds = new Set(request ? paymentSources.filter(source =>
+    source.source_kind === 'ACCOUNT' && source.account_operation_id === entryId && source.account_id === accountId
+  ).map(source => source.payment_id) : []);
+  const debt = request ? payables.filter(p => !p.reversed_at &&
+    ((p.request_id === request && p.account_id === accountId) || sourcePaymentIds.has(p.id))) : [];
+  const invoice = invoices.filter(p => p.account_id === accountId && p.source === 'ACCOUNT' &&
+    (request ? p.request_id === request : !operation && entryId === 'card-payment-' + p.id));
+  if (debt.length + invoice.length !== 1) return null;
+  if (debt.length === 1) return {
+    kind: 'PAYABLE', path: '/carteira/dividas?divida=' + encodeURIComponent(debt[0].payable_id), label: 'Ver dívida individual',
+  };
+  const payment = invoice[0];
+  if (!payment.card_id || !payment.due_month || !/^\d{4}-(0[1-9]|1[0-2])/.test(payment.due_month)) return null;
+  return { kind: 'INVOICE', path: '/carteira/cartoes?card=' + encodeURIComponent(payment.card_id) +
+    '&mes=' + encodeURIComponent(payment.due_month.slice(0, 7)), label: 'Ver fatura e opções de estorno' };
+}
+
+/** Repara descrições legadas em UTF-8 duplamente decodificado sem alterar nomes. */
+export function normalizeWalletStatementDescription(description: string): string {
+  return description
+    .replace(/^EmprÃ©stimo concedido\s*Â·\s*/i, 'Empréstimo · ')
+    .replace(/^Empréstimo concedido\s*[·-]\s*/i, 'Empréstimo · ')
+    .replace(/^Empréstimo\s*·\s*/i, 'Empréstimo · ');
+}
+
 export function buildAccountStatementEntries(input: {
   accountId: string;
   accounts: AccountLike[];
@@ -41,12 +84,20 @@ export function buildAccountStatementEntries(input: {
   expenses: ExpenseLike[];
   invoicePayments: InvoicePaymentLike[];
   statementRows: StatementRowLike[];
+  cardFundedLoanIds?: readonly string[];
 }): AccountStatementEntry[] {
+  const cardFundedLoanIds = new Set(input.cardFundedLoanIds || []);
+  const isCardFundedAccountingEntry = (operation: OperationLike) =>
+    Boolean(operation.contract_id && cardFundedLoanIds.has(operation.contract_id) &&
+      (operation.operation_type === 'LOAN_DISBURSEMENT' ||
+        (operation.operation_type === 'INCOME' && operation.category === 'Auditoria' &&
+         operation.description.toLocaleLowerCase('pt-BR').includes('estorno: empréstimo financiado no cartão'))));
   const operationRequestIds = new Set(
     input.operations.map(operation => operation.request_id).filter(Boolean),
   );
   const operationEntries = input.operations
     .filter(operation => !operation.voided_at && !operation.voids_operation_id &&
+      !isCardFundedAccountingEntry(operation) &&
       (operation.from_account_id === input.accountId || operation.to_account_id === input.accountId))
     .map(operation => {
       const incoming = operation.to_account_id === input.accountId;
@@ -68,7 +119,7 @@ export function buildAccountStatementEntries(input: {
           operation.external_identifier ? `ID ${operation.external_identifier}` : null,
         ].filter(Boolean).join(' · ') || operation.category;
       } else if (operation.operation_type === 'PAYMENT') {
-        tag = 'Pagamento de fatura';
+        tag = operation.category === 'Contas a pagar' ? 'Pagamento de dívida' : 'Pagamento de fatura';
       } else if (operation.operation_type === 'RECEIPT' && operation.charge_id) {
         tag = 'Cobrança recebida';
       } else if (operation.operation_type === 'RECEIPT' && operation.contract_id) {
@@ -76,7 +127,7 @@ export function buildAccountStatementEntries(input: {
         category = operation.category || 'Recebimento de contrato';
       } else if (operation.operation_type === 'LOAN_DISBURSEMENT') {
         tag = 'Empréstimo concedido';
-        category = 'Empréstimo concedido';
+        category = 'Valor emprestado';
       } else if (operation.operation_type === 'LOAN_REPAYMENT') {
         tag = 'Parcela recebida';
         category = operation.category || 'Parcela recebida';
@@ -85,10 +136,17 @@ export function buildAccountStatementEntries(input: {
       } else if (operation.operation_type === 'INCOME' && operation.category === 'Saldo inicial') {
         tag = 'Saldo inicial';
       }
+      const normalizedLabel = operation.contract_id && /^(recebimento de contrato|recebimento do contrato)\s*[·-]\s*/i.test(operation.description)
+        ? operation.description.replace(/^(recebimento de contrato|recebimento do contrato)\s*[·-]\s*/i, 'Recebimento de ')
+        : operation.contract_id && /^empr[eé]stimo concedido\s*[·-]\s*/i.test(operation.description)
+          ? operation.description.replace(/^empr[eé]stimo concedido\s*[·-]\s*/i, 'Empréstimo · ')
+          : operation.operation_type === 'CAPITAL_TRANSFER' && /^transfer[eê]ncia de capital\s*[·-]\s*/i.test(operation.description)
+            ? operation.description.replace(/^transfer[eê]ncia de capital\s*[·-]\s*/i, 'Capital · ')
+            : operation.description;
       return {
         id: operation.id,
         date: operation.operation_date,
-        label: operation.description,
+        label: normalizeWalletStatementDescription(normalizedLabel),
         category,
         tag,
         amount: incoming ? Number(operation.amount) : -Number(operation.amount),
@@ -123,7 +181,7 @@ export function buildAccountStatementEntries(input: {
       date: row.entry_date,
       label: row.description,
       category: row.category,
-      tag: 'Importado de PDF' as const,
+      tag: 'Importado de extrato' as const,
       amount: Number(row.amount),
     }));
   return [...operationEntries, ...legacyExpenses, ...legacyInvoicePayments, ...importedRows]

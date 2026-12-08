@@ -8,13 +8,27 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cada push de produção conserva seu resultado: o APK exige o SHA exato.
+  group: quality-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
+  agent-execution-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise agent PR contract against positive and negative fixtures
+        run: node --test tests/architecture/agent-pr-gate.test.mjs
+      - name: Reject PRs without explicit scope and verification evidence
+        if: github.event_name == 'pull_request'
+        run: node scripts/guards/verify-agent-pr.mjs "$GITHUB_EVENT_PATH"
+
   build-finance-architecture:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -23,9 +37,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - run: |
-          if [ -f package-lock.json ]; then npm ci --progress=false; else npm install --progress=false --no-fund; fi
+          for attempt in 1 2 3; do
+            if npm ci --progress=false --prefer-offline --fetch-timeout=120000 --fetch-retries=2; then exit 0; fi
+            sleep $((attempt * 5))
+          done
+          exit 1
       - name: Verify wallet invoice and cross-file import regression suite
         run: npm run test:wallet-statement-import
       - name: Verify due-date calculations and invoice editing
@@ -34,7 +53,7 @@ jobs:
         run: node --test tests/architecture/wallet-issuer-invoice-atomic.test.mjs
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
-      - run: npm run test:quality
+      # A suíte completa permanece obrigatória no job wallet-functional-regression.
 
   wallet-functional-regression:
     runs-on: ubuntu-latest
@@ -44,8 +63,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install locked dependencies
-        run: npm ci --progress=false
+        run: npm ci --progress=false --prefer-offline --fetch-timeout=120000 --fetch-retries=2
       - name: Run complete quality suite independently of dependency audit
         run: npm run test:quality
 
@@ -57,9 +77,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - run: |
-          if [ -f package-lock.json ]; then npm ci --progress=false; else npm install --progress=false --no-fund; fi
+          for attempt in 1 2 3; do
+            if npm ci --progress=false --prefer-offline --fetch-timeout=120000 --fetch-retries=2; then exit 0; fi
+            sleep $((attempt * 5))
+          done
+          exit 1
       - run: npm run build
       - name: Start preview server
         run: |

@@ -3,6 +3,7 @@ import {
   hasActiveAgreement,
   isAgreementInstallmentPaid,
   isInstallmentPaid,
+  isLoanSettledByStatus,
   ZERO_BALANCE_THRESHOLD,
 } from './calculations';
 import { isValidDate } from '../../utils/dateHelpers';
@@ -16,6 +17,7 @@ export interface BillingNotificationInstallment {
 }
 
 const asFiniteNonnegative = (value: unknown): number | null => {
+  if (value == null || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : null;
 };
@@ -31,7 +33,7 @@ const asFiniteNonnegative = (value: unknown): number | null => {
 export function resolveBillingNotificationInstallments(
   loan: Loan | null | undefined,
 ): BillingNotificationInstallment[] {
-  if (!loan || loan.isArchived) return [];
+  if (!loan || loan.isArchived || isLoanSettledByStatus(loan) || ['ARCHIVED', 'ENCERRADO', 'CANCELADO'].includes(String(loan.status).toUpperCase().trim())) return [];
 
   // O registro pode carregar antes das parcelas do acordo. Nunca reativar
   // avisos do contrato antigo durante esse intervalo.

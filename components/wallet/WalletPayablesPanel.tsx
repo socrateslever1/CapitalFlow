@@ -1,31 +1,111 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
 import React,{useEffect,useMemo,useState,useRef} from 'react';
-import {Building2,CheckCircle2,FileUp,HandCoins,Plus,UserRound,X} from 'lucide-react';
-import {PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable} from '../../services/personalWallet.service';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import type { WalletRecurringObligation } from '../../services/personalWallet.service';
+import {FileUp,Plus,X,Undo2} from 'lucide-react';
+import {CommitmentCard} from './CommitmentCard';
+import {personalWalletService,PersonalWalletAccount,PersonalWalletCard,PersonalWalletPayable,PersonalWalletPayablePayment,PersonalWalletPayablePaymentSource} from '../../services/personalWallet.service';
 import {formatMoney} from '../../utils/formatters';
 import {generateUUID} from '../../utils/generators';
 import {derivePayableStatus,summarizePayables} from './payablesDomain';
-import {WalletMetricStrip} from './WalletMetricStrip';
+import {splitPayablesByRadar,PAYABLE_RADAR_DAYS} from '../../features/wallet/domain/payableRadar';
+import {businessDateInManaus as radarToday} from '../../utils/businessDate';
 import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
+import {SelectOptionList} from '../ui/SelectOptionList';
+import {walletOriginOptions} from './WalletAccountLogo';
+import {Modal,modalPrimaryActionClass} from '../ui/Modal';
+import {CategoryPickerField} from './CategoryIconPicker';
 type Props={
  payables:PersonalWalletPayable[];accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];
- saving:boolean;onCreate?:()=>void;showCreateButton?:boolean;onPay:(input:{
+ recurringObligationsByPayable?:ReadonlyMap<string,WalletRecurringObligation>;
+ recurringTabSearch?:string;
+ payments?:PersonalWalletPayablePayment[]; paymentSources?:PersonalWalletPayablePaymentSource[];
+ onReversePayment?:(paymentId:string)=>Promise<void>;
+ onRevise?:(input: {payableId:string; action:'EDIT'|'CANCEL'; expectedUpdatedAt:string; requestId:string; patch?: {creditor_name:string; description:string; category:string; total_amount:number; due_date:string|null}})=>Promise<void>;
+ highlightedPayableId?:string|null; saving:boolean;onCreate?:()=>void;showCreateButton?:boolean;onPay:(input:{
  payableId:string;accountId:string|null;cardId:string|null;amount:number;receipt:File|null;requestId:string;
  split?: {sources:Array<{kind:'ACCOUNT'|'CARD';id:string;amount:number;interestRate:number}>};
  })=>Promise<void>;
 };
 type PaymentSource={kind:'ACCOUNT'|'CARD';id:string;amount:string;interestRate:string};
-const labels={PENDING:'Pendente',PARTIAL:'Parcial',PAID:'Liquidado',OVERDUE:'Atrasado',CANCELED:'Cancelado'} as const;
-const badge={PENDING:'text-amber-300',PARTIAL:'text-blue-300',PAID:'text-emerald-300',OVERDUE:'text-rose-300',CANCELED:'text-slate-400'} as const;
-export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,saving,onCreate,showCreateButton=true,onPay})=>{
+export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,saving,onCreate,showCreateButton=true,onPay,highlightedPayableId,payments=[],paymentSources=[],onReversePayment,onRevise,recurringObligationsByPayable,recurringTabSearch})=>{
  const hideFinancialValues = useFinancialPrivacy();
  const summary=useMemo(()=>summarizePayables(payables),[payables]);
  const [listMode,setListMode]=useState<'open'|'history'>('open');
  const activePayables=useMemo(()=>payables.filter(p=>!['PAID','CANCELED'].includes(derivePayableStatus(p))),[payables]);
  const historicalPayables=useMemo(()=>payables.filter(p=>['PAID','CANCELED'].includes(derivePayableStatus(p)))
    .sort((a,b)=>String(b.paid_at||b.due_date||'').localeCompare(String(a.paid_at||a.due_date||''))),[payables]);
- const visiblePayables=listMode==='open'?activePayables:historicalPayables;
+ const [showUpcoming,setShowUpcoming]=useState(false);
+ const radarSplit=useMemo(()=>splitPayablesByRadar(activePayables,radarToday()),[activePayables]);
+ const visiblePayables=listMode==='open'?(showUpcoming?[...radarSplit.radar,...radarSplit.upcoming]:radarSplit.radar):historicalPayables;
+ const highlightedRef=useRef<HTMLElement|null>(null);
+ const targetPayable=payables.find(p=>p.id===highlightedPayableId);
+ const targetStatus=targetPayable?derivePayableStatus(targetPayable):null;
+ useEffect(()=>{
+  if(!targetStatus)return;
+  setListMode(['PAID','CANCELED'].includes(targetStatus)?'history':'open');
+  setShowUpcoming(true);
+ },[highlightedPayableId,targetStatus]);
+ useEffect(()=>{
+  if(!highlightedPayableId||!highlightedRef.current)return;
+  const frame=requestAnimationFrame(()=>highlightedRef.current?.scrollIntoView({block:'center',behavior:'auto'}));
+  return()=>cancelAnimationFrame(frame);
+ },[highlightedPayableId,listMode,showUpcoming,targetStatus]);
+ const [historyPayableId,setHistoryPayableId]=useState<string|null>(null);
+ const [reversePaymentId,setReversePaymentId]=useState<string|null>(null);
+ const [historyBusy,setHistoryBusy]=useState(false);
+ const [historyError,setHistoryError]=useState('');
+ const [historySuccess,setHistorySuccess]=useState('');
+ const historyLock=useRef(false);
+ const historyPayable=payables.find(p=>p.id===historyPayableId);
+ const historyPayments=payments.filter(p=>p.payable_id===historyPayableId);
+ const openHistory=(id:string)=>{setHistoryPayableId(id);setReversePaymentId(null);setHistoryError('');setHistorySuccess('');};
+ const confirmReversePayment=async()=>{
+  if(!reversePaymentId||!historyPayable||!onReversePayment||historyLock.current||saving||
+   !historyPayments.some(p=>p.id===reversePaymentId&&!p.reversed_at))return;
+  historyLock.current=true;setHistoryBusy(true);setHistoryError('');setHistorySuccess('');
+  try{await onReversePayment(reversePaymentId);setReversePaymentId(null);setHistorySuccess('Pagamento estornado.');}
+  catch(cause){setHistoryError(cause instanceof Error?cause.message:'Não foi possível confirmar o estorno.');}
+  finally{historyLock.current=false;setHistoryBusy(false);}
+ };
+ const revisionSupported=Boolean(onRevise);
+ const [revisionAvailable,setRevisionAvailable]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  setRevisionAvailable(false);
+  if(revisionSupported){
+   void personalWalletService.payableRevisionAvailable()
+    .then(available=>{if(active)setRevisionAvailable(available);})
+    .catch(()=>{if(active)setRevisionAvailable(false);});
+  }
+  return()=>{active=false;};
+ },[revisionSupported]);
+ const [revision,setRevision]=useState<{payable:PersonalWalletPayable;action:'EDIT'|'CANCEL';requestId:string}|null>(null);
+ const [editForm,setEditForm]=useState({creditor_name:'',description:'',category:'Outros',total_amount:'',due_date:''});
+ const [revisionBusy,setRevisionBusy]=useState(false);
+ const [revisionError,setRevisionError]=useState('');
+ const revisionLock=useRef(false);
+ const beginRevision=(p:PersonalWalletPayable,action:'EDIT'|'CANCEL')=>{
+  if(!onRevise||!revisionAvailable||!p.updated_at)return;
+  setRevision({payable:p,action,requestId:generateUUID()});setRevisionError('');
+  setEditForm({creditor_name:p.creditor_name,description:p.description,category:p.category||'Outros',total_amount:String(p.total_amount),due_date:p.due_date?.slice(0,10)||''});
+ };
+ const closeRevision=()=>{if(!revisionLock.current){setRevision(null);setRevisionError('');}};
+ const submitRevision=async(event:React.FormEvent)=>{
+  event.preventDefault();if(!revision||!onRevise||!revisionAvailable||revisionLock.current||saving)return;
+  revisionLock.current=true;setRevisionBusy(true);setRevisionError('');
+  try{
+   const p=revision.payable;
+   if(!p.updated_at)throw new Error('Atualize a página antes de modificar a dívida.');
+   const patch=revision.action==='EDIT'?{...editForm,total_amount:parseWalletMoney(editForm.total_amount,'valor do compromisso'),due_date:editForm.due_date||null}:undefined;
+   if(patch&&(!Number.isFinite(patch.total_amount)||patch.total_amount<=Number(p.total_amount)-Number(p.outstanding_balance)))throw new Error('O novo total deve ser maior que o valor já pago.');
+   await onRevise({payableId:p.id,action:revision.action,expectedUpdatedAt:p.updated_at,requestId:revision.requestId,patch});
+   setRevision(null);
+  }catch(cause){setRevisionError(cause instanceof Error?cause.message:'Não foi possível confirmar a alteração.');}
+  finally{revisionLock.current=false;setRevisionBusy(false);}
+ };
  const [selected,setSelected]=useState<PersonalWalletPayable|null>(null);
  const [value,setValue]=useState('');
  const [source,setSource]=useState('');
@@ -90,43 +170,116 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   finally{setBusy(false);}
  };
  return <div className="space-y-4">
-  <header className="flex items-center justify-between"><div><h2 className="flex items-center gap-2 text-sm font-bold text-white"><HandCoins size={17} className="text-rose-300"/>Contas a pagar</h2><p className="text-xs text-slate-400">Dívidas, parcelas e obrigações pontuais</p></div>{showCreateButton && <button type="button" onClick={onCreate} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-rose-300"><Plus size={14}/>Nova</button>}</header>
-  <WalletMetricStrip items={[
-    {label:'Passivo aberto',value:formatMoney(summary.total)},
-    {label:'Vencido',value:formatMoney(summary.overdue),tone:summary.overdue>0?'negative':undefined},
-    {label:'Próximos 30 dias',value:formatMoney(summary.next30Days)},
-  ]}/>
+  {showCreateButton && <div className="flex justify-end"><button type="button" onClick={onCreate} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-rose-300"><Plus size={14}/>Nova</button></div>}
+  <div className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-center text-xs text-slate-300 sm:text-sm">
+    <span>Passivo aberto <strong className="font-bold tabular-nums text-white"><PrivateMoney value={formatMoney(summary.total)} /></strong></span>
+    <span aria-hidden="true" className="mx-1.5 text-slate-500">·</span>
+    <span>Vencido <strong className={`font-bold tabular-nums ${summary.overdue > 0 && !hideFinancialValues ? 'text-rose-300' : 'text-white'}`}><PrivateMoney value={formatMoney(summary.overdue)} /></strong></span>
+  </div>
   <div role="group" aria-label="Situação das contas a pagar" className="flex gap-2">
     <button type="button" onClick={()=>setListMode('open')} aria-pressed={listMode==='open'}
       className={'min-h-10 rounded-lg border px-3 text-xs font-semibold '+(listMode==='open'?'border-blue-500 bg-blue-950/40 text-blue-200':'border-slate-700 text-slate-300')}>
-      Em aberto ({activePayables.length})
+      Em aberto ({radarSplit.radar.length})
     </button>
     <button type="button" onClick={()=>setListMode('history')} aria-pressed={listMode==='history'}
       className={'min-h-10 rounded-lg border px-3 text-xs font-semibold '+(listMode==='history'?'border-emerald-500 bg-emerald-950/30 text-emerald-200':'border-slate-700 text-slate-300')}>
       Histórico ({historicalPayables.length})
     </button>
   </div>
+  {highlightedPayableId&&!targetPayable&&<p role="status" className="text-xs text-slate-400">Compromisso não encontrado nesta carteira.</p>}
   {!visiblePayables.length?<p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-300">
-    {listMode==='open'?'Nenhuma conta a pagar em aberto.':'Nenhum compromisso liquidado ou cancelado no histórico.'}
+    {listMode==='open'?(radarSplit.upcoming.length?`Nada vence nos próximos ${PAYABLE_RADAR_DAYS} dias.`:'Nenhuma conta a pagar em aberto.'):'Nenhum compromisso liquidado ou cancelado no histórico.'}
   </p>:<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
-   const status=derivePayableStatus(p);return <article key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-    <div className="flex items-start justify-between gap-2">
-     <div className="flex min-w-0 items-center gap-2">{p.creditor_type==='COMPANY'?<Building2 size={18} className="shrink-0 text-slate-300"/>:<UserRound size={18} className="shrink-0 text-slate-300"/>}<div className="min-w-0"><strong className="block truncate text-sm text-white">{p.creditor_name}</strong><span className="block truncate text-xs text-slate-400">{p.description}</span></div></div>
-     <span className={'text-[10px] font-bold '+badge[status]}>{labels[status]}</span>
-    </div>
-    <div className="mt-3 flex items-end justify-between gap-2"><div>
-      <span className="block text-xs text-slate-400">{status==='PAID'?'Valor quitado':status==='CANCELED'?'Valor cancelado':'Saldo devedor'}</span>
-      <strong className={'text-base '+(status==='PAID'?'text-emerald-300':status==='CANCELED'?'text-slate-400':'text-rose-300')}>
-        <PrivateMoney value={formatMoney(status==='PAID'?p.total_amount:p.outstanding_balance)} />
-      </strong>
-    </div><div className="text-right text-xs text-slate-400">
-      {status==='PAID' ? 'Quitado em '+String(p.paid_at||'').slice(0,10).split('-').reverse().join('/') : <>Total <PrivateMoney value={formatMoney(p.total_amount)} /></>}
-      <br/>Venc. {p.due_date?String(p.due_date).slice(0,10).split('-').reverse().join('/'):'não informado'}
-    </div></div>
-    {listMode==='open'&&!['PAID','CANCELED'].includes(status)&&<button type="button" onClick={()=>start(p)} className="mt-3 w-full rounded-lg bg-emerald-600 py-2.5 text-xs font-bold text-white">Pagar dívida</button>}
-   </article>;
+   const recurringObligation=recurringObligationsByPayable?.get(p.id);
+   const status=derivePayableStatus(p);
+   const showOpenActions=listMode==='open'&&!['PAID','CANCELED'].includes(status);
+   let revisionHelp='';
+   if(!onRevise)revisionHelp='Edição e exclusão indisponíveis nesta tela.';
+   else if(!revisionAvailable)revisionHelp='Edição e exclusão indisponíveis. O suporte do banco ainda não foi confirmado.';
+   else if(!p.updated_at)revisionHelp='Atualize a página para editar ou excluir esta dívida.';
+   const revisionHelpId=revisionHelp?'payable-revision-help-'+p.id:undefined;
+   const revisionDisabled=saving||Boolean(revisionHelp);
+   const dueDetail = <>Venc. {p.due_date?String(p.due_date).slice(0,10).split('-').reverse().join('/'):'não informado'}</>;
+   const detail = status==='PAID'
+    ? <span className="text-emerald-300">Quitado em {String(p.paid_at||'').slice(0,10).split('-').reverse().join('/')}</span>
+    : status==='CANCELED'
+     ? <span className="text-slate-400">Cancelado · {dueDetail}</span>
+     : status==='OVERDUE'
+      ? <span className="text-rose-300">Atrasado · {dueDetail}</span>
+      : status==='PARTIAL'
+       ? <><div className="text-blue-300">Parcial · Total <PrivateMoney value={formatMoney(p.total_amount)} /></div><div>{dueDetail}</div></>
+       : dueDetail;
+   return <CommitmentCard key={p.id} ref={p.id===highlightedPayableId?highlightedRef:undefined} highlighted={p.id===highlightedPayableId}
+    creditor={p.creditor_name} description={p.description} creditorType={p.creditor_type}
+    secondary={recurringObligation && recurringTabSearch && (
+      <Link to={{ search: recurringTabSearch }} className="inline-flex min-h-11 max-w-full items-center rounded-md focus-visible:outline-2 focus-visible:outline-blue-400">
+        <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 underline underline-offset-2">
+          Recorrente · dia {recurringObligation.due_day}
+        </span>
+      </Link>
+    )}
+    amountClass={status==='PAID'?'text-emerald-300':status==='CANCELED'?'text-slate-400':'text-rose-300'}
+    amount={<PrivateMoney value={formatMoney(status==='PAID'?p.total_amount:p.outstanding_balance)} />}
+    detail={detail}
+    edit={showOpenActions?{label:'Editar dívida',title:revisionHelp||'Editar dívida',describedBy:revisionHelpId,disabled:revisionDisabled,onClick:()=>beginRevision(p,'EDIT')}:undefined}
+    remove={showOpenActions?{label:'Excluir dívida',title:revisionHelp||'Excluir dívida',describedBy:revisionHelpId,disabled:revisionDisabled,onClick:()=>beginRevision(p,'CANCEL')}:undefined}
+    history={onReversePayment?{label:'Ver pagamentos',onClick:()=>openHistory(p.id)}:undefined}
+    primary={showOpenActions?{kind:'pay',label:'Pagar dívida',disabled:saving,onClick:()=>start(p)}:undefined}
+    help={showOpenActions&&revisionHelp&&revisionHelpId?{id:revisionHelpId,text:revisionHelp}:undefined}
+   />;
   })}</div>}
-  {selected&&<div role="dialog" aria-modal="true" aria-label="Pagar dívida" className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4">
+  {listMode==='open'&&radarSplit.upcoming.length>0&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)} className="min-h-11 w-full rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
+  {revision && <Modal variant="wallet" compact title={revision.action==='EDIT'?'Editar dívida':'Excluir dívida?'} busy={revisionBusy} onClose={closeRevision}
+    footer={<button form="revise-payable-form" type="submit" disabled={revisionBusy||saving} className={revision.action==='EDIT'?modalPrimaryActionClass:'min-h-11 w-full rounded-lg bg-rose-700 text-sm font-bold text-white disabled:opacity-50'}>{revisionBusy?'Salvando...':revision.action==='EDIT'?'Salvar alterações':'Confirmar exclusão'}</button>}>
+    <form id="revise-payable-form" onSubmit={submitRevision} className="grid gap-3 sm:grid-cols-2">
+     {revision.action==='EDIT'?<>
+      <label className="block text-xs text-slate-300">Credor<input required maxLength={160} value={editForm.creditor_name} onChange={e=>setEditForm(f=>({...f,creditor_name:e.target.value}))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
+      <label className="block text-xs text-slate-300">Descrição<input required maxLength={240} value={editForm.description} onChange={e=>setEditForm(f=>({...f,description:e.target.value}))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
+      <CategoryPickerField className="sm:col-span-2" value={editForm.category} onChange={category=>setEditForm(f=>({...f,category}))}/>
+      <label className="block text-xs text-slate-300">Valor total<FinancialCalculatorInput required value={editForm.total_amount} onCommit={total_amount=>setEditForm(f=>({...f,total_amount}))} fieldLabel="valor total da dívida" className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
+      <label className="block text-xs text-slate-300">Vencimento<input type="date" value={editForm.due_date} onChange={e=>setEditForm(f=>({...f,due_date:e.target.value}))} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>
+      {Number(revision.payable.total_amount)>Number(revision.payable.outstanding_balance)&&<p className="text-xs text-slate-400 sm:col-span-2">Já pago: <PrivateMoney value={formatMoney(Number(revision.payable.total_amount)-Number(revision.payable.outstanding_balance))}/>. O pagamento será preservado.</p>}
+     </>:<div className="sm:col-span-2"><p className="text-sm text-slate-300">A dívida de {revision.payable.creditor_name} sairá dos compromissos em aberto e ficará no histórico como cancelada. Pagamentos existentes precisam ser estornados antes. Nenhum dinheiro será movimentado.</p></div>}
+     {revisionError&&<p role="alert" className="text-xs text-rose-300 sm:col-span-2">{revisionError}</p>}
+    </form>
+  </Modal>}
+  {historyPayable && <Modal variant="wallet" title="Pagamentos da dívida" subtitle={historyPayable.creditor_name} busy={historyBusy}
+    onClose={()=>{if(!historyLock.current){setHistoryPayableId(null);setReversePaymentId(null);}}}>
+    <div className="space-y-3">
+      <p className="text-sm text-slate-200 break-words">{historyPayable.description}</p>
+      <div className="flex justify-between gap-3 rounded-lg bg-slate-950 p-3 text-sm text-slate-300">
+        <span>Saldo devedor</span><strong className="text-white"><PrivateMoney value={formatMoney(historyPayable.outstanding_balance)}/></strong>
+      </div>
+      {historyPayments.length===0 && <p className="text-sm text-slate-400">Nenhum pagamento registrado nesta dívida.</p>}
+      {historyPayments.map(payment=>{
+        const origins=paymentSources.filter(s=>s.payment_id===payment.id);
+        return <div key={payment.id} className="rounded-lg border border-slate-700 p-3 space-y-2">
+          <div className="flex justify-between gap-2 text-sm">
+            <span className="text-slate-300">{String(payment.paid_at).slice(0,10).split('-').reverse().join('/')}</span>
+            <strong className="text-white"><PrivateMoney value={formatMoney(payment.amount)}/></strong>
+          </div>
+          {origins.map(origin=><div key={origin.id} className="flex justify-between gap-2 text-xs text-slate-400">
+            <span>{origin.source_kind==='CARD'?cards.find(c=>c.id===origin.card_id)?.nickname||'Cartão':accounts.find(a=>a.id===origin.account_id)?.nickname||'Conta'}</span>
+            <span><PrivateMoney value={formatMoney(origin.principal_amount)}/>{Number(origin.interest_amount)>0&&<> + <PrivateMoney value={formatMoney(origin.interest_amount)}/> de juros</>}</span>
+          </div>)}
+          {!origins.length && <p className="text-xs text-slate-400">{[accounts.find(a=>a.id===payment.account_id)?.nickname,cards.find(c=>c.id===payment.card_id)?.nickname].filter(Boolean).join(' + ')||'Origem registrada no histórico'}</p>}
+          {payment.reversed_at ? <p className="text-xs text-slate-400">Estornado em {String(payment.reversed_at).slice(0,10).split('-').reverse().join('/')}</p>
+          : reversePaymentId===payment.id ? <div className="space-y-2 rounded-lg border border-rose-700/50 p-2 text-xs text-slate-300">
+             <p>Estornar este pagamento por inteiro? A dívida será reaberta e os valores retornarão às origens, inclusive ao cartão quando possível. Esta ação não solicita devolução bancária.</p>
+             <div className="flex gap-2">
+              <button type="button" disabled={historyBusy} className="min-h-10 flex-1 rounded-lg border border-slate-700" onClick={()=>setReversePaymentId(null)}>Cancelar</button>
+              <button type="button" disabled={historyBusy||saving} className="min-h-10 flex-1 rounded-lg bg-rose-700 text-white font-semibold disabled:opacity-50" onClick={()=>void confirmReversePayment()}>{historyBusy?'Estornando...':'Confirmar estorno'}</button>
+             </div>
+            </div>
+          : historyPayable.status!=='CANCELED' && onReversePayment && <button type="button" disabled={historyBusy||saving} onClick={()=>{setReversePaymentId(payment.id);setHistoryError('');setHistorySuccess('');}}
+            className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-rose-300 disabled:opacity-50"><Undo2 size={14}/> Estornar pagamento</button>}
+        </div>;
+      })}
+      {historyError&&<p role="alert" className="text-xs text-rose-300">{historyError}</p>}
+      {historySuccess&&<p role="status" className="text-xs text-emerald-300">{historySuccess}</p>}
+    </div>
+  </Modal>}
+  {selected&&createPortal(<div role="dialog" aria-modal="true" aria-label="Pagar dívida" className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4">
    <form onSubmit={submit} className="max-h-[calc(100dvh-1rem)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 pb-8 text-white sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
     <header className="flex items-center justify-between"><div><span className="text-xs text-emerald-400">Registrar pagamento</span><h3 className="text-lg font-bold">{selected.creditor_name}</h3></div><button type="button" aria-label="Fechar" onClick={reset}><X size={18}/></button></header>
     <p className="text-xs text-slate-400">Saldo devedor: <PrivateMoney value={formatMoney(selected.outstanding_balance)} /></p>
@@ -139,25 +292,25 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
       </div>
       <div className="space-y-2">
       {splitSources.map((line,index)=>{ const base=parseWalletMoney(line.amount||'0'); const rate=Number(String(line.interestRate||'0').replace(',','.')); const charge=line.kind==='CARD'&&Number.isFinite(rate)?base+base*rate/100:base; return <div key={index} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-        <div className="flex items-center gap-2"><select aria-label={`Tipo da fonte ${index+1}`} value={line.kind} onChange={e=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,kind:e.target.value as 'ACCOUNT'|'CARD',id:'',interestRate:e.target.value==='CARD'?row.interestRate:''}:row))} className="w-28 shrink-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"><option value="ACCOUNT">Conta</option><option value="CARD">Cartão</option></select><select aria-label={`Fonte ${index+1}`} value={line.id} onChange={e=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,id:e.target.value}:row))} className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"><option value="">Escolha a fonte</option>{(line.kind==='ACCOUNT'?accounts:cards.filter(c=>c.status==='ACTIVE')).map(item=><option key={item.id} value={item.id}>{item.nickname}</option>)}</select>{splitSources.length>1&&<button type="button" onClick={()=>setSplitSources(rows=>rows.filter((_,i)=>i!==index))} className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/30" aria-label={`Remover fonte ${index+1}`}>×</button>}</div>
-        <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2"><label className="min-w-0 text-[11px] text-slate-400">Valor<FinancialCalculatorInput value={line.amount} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,amount:next}:row))} fieldLabel="parte do pagamento" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>{line.kind==='CARD'?<label className="min-w-0 text-[11px] text-slate-400">Juros (%)<input value={line.interestRate} onChange={e=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,interestRate:e.target.value}:row))} placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"/></label>:<div className="self-end rounded-lg border border-slate-800 bg-slate-900 p-2 text-xs text-slate-400">Sem juros</div>}</div>
+        <div className="flex items-center gap-2"><div className="cf-seg flex-1" role="group" aria-label={`Tipo da fonte ${index+1}`}>{(['ACCOUNT','CARD'] as const).map(kind=><button key={kind} type="button" data-active={line.kind===kind} aria-pressed={line.kind===kind} onClick={()=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,kind,id:row.kind===kind?row.id:'',interestRate:kind==='CARD'?row.interestRate:''}:row))} className="cf-seg-tab">{kind==='ACCOUNT'?'Conta':'Cartão'}</button>)}</div>{splitSources.length>1&&<button type="button" onClick={()=>setSplitSources(rows=>rows.filter((_,i)=>i!==index))} className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/30" aria-label={`Remover fonte ${index+1}`}>×</button>}</div>
+        <div className="mt-2"><SelectOptionList ariaLabel={`Fonte ${index+1}`} value={line.id} placeholder="Escolha a fonte" onChange={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,id:next}:row))}
+          options={line.kind==='ACCOUNT'?walletOriginOptions({accounts,accountValue:a=>a.id}):walletOriginOptions({accounts:[],cards,accountValue:a=>a.id,cardValue:c=>c.id})}/></div>
+        <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-2 sm:grid-cols-2"><label className="min-w-0 text-[11px] text-slate-400">Valor<FinancialCalculatorInput value={line.amount} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,amount:next}:row))} fieldLabel="parte do pagamento" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>{line.kind==='CARD'?<label className="min-w-0 text-[11px] text-slate-400">Juros (%)<FinancialCalculatorInput rate value={line.interestRate} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,interestRate:next}:row))} fieldLabel="juros do cartão" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"/></label>:<div className="self-end rounded-lg border border-slate-800 bg-slate-900 p-2 text-xs text-slate-400">Sem juros</div>}</div>
         {line.kind==='CARD'&&<div className="mt-2 flex items-center justify-between rounded-lg bg-amber-950/30 px-2 py-1.5 text-xs text-amber-200"><span>Total na fatura</span><strong><PrivateMoney value={formatMoney(charge)} /></strong></div>}
       </div>; })}
       </div>
       {splitSources.length<4&&<button type="button" onClick={()=>setSplitSources(rows=>[...rows,{kind:'ACCOUNT',id:'',amount:'',interestRate:''}])} className="w-full rounded-lg border border-dashed border-slate-700 p-2 text-xs font-semibold text-blue-300">+ Adicionar outra conta/cartão</button>}
     </div>}
-    {!splitMode && <label className="block text-xs text-slate-300">Origem do pagamento
-     <select required={(!splitMode || parseWalletMoney(accountAmount || '0') > 0)} value={splitMode ? accountSource : source} onChange={e=>{splitMode ? setAccountSource(e.target.value) : setSource(e.target.value);request.current=generateUUID();}} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white">
-      <option value="">Selecione conta ou cartão</option>
-      <optgroup label="Contas bancárias">{accounts.map(a=><option key={a.id} value={'account:'+a.id}>{a.nickname} · {hideFinancialValues ? 'R$ ••••' : formatMoney(a.balance)}</option>)}</optgroup>
-      {!splitMode && <optgroup label="Cartões de crédito">{cards.filter(c=>c.status==='ACTIVE').map(c=><option key={c.id} value={'card:'+c.id}>{c.nickname} · disponível {hideFinancialValues ? 'R$ ••••' : formatMoney(Math.max(0,Number(c.credit_limit)-Number(c.used_limit)))}</option>)}</optgroup>}
-     </select>
-    </label>}
+    {!splitMode && <div className="block space-y-1 text-xs text-slate-300"><span className="block">Origem do pagamento</span>
+     <SelectOptionList required ariaLabel="Origem do pagamento" value={source} placeholder="Selecione conta ou cartão"
+      onChange={next=>{setSource(next);request.current=generateUUID();}}
+      options={walletOriginOptions({accounts,cards,accountValue:a=>'account:'+a.id,cardValue:c=>'card:'+c.id})}/>
+    </div>}
     {!splitMode && source.startsWith('card:')&&<p className="rounded-lg border border-amber-600/30 bg-amber-950/20 p-3 text-xs text-amber-200">A parte do pagamento será lançada na fatura do cartão. Ela representa crédito, não uma retirada da conta bancária.</p>}
     <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-700 p-3 text-xs text-slate-300"><FileUp size={16}/><span className="flex-1 truncate">{receipt?.name||'Comprovante (opcional)'}</span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={e=>setReceipt(e.target.files?.[0]||null)}/></label>
     {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
     <button type="submit" disabled={busy||saving} className="w-full rounded-lg bg-emerald-600 p-3 text-sm font-bold text-white disabled:opacity-40">{busy||saving?'Registrando...':'Confirmar pagamento'}</button>
    </form>
-  </div>}
+  </div>,document.body)}
  </div>;
 };

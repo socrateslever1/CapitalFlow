@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Building2, CreditCard, Send } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import {
   PersonalWalletAccount,
   PersonalWalletCard,
@@ -10,6 +11,9 @@ import {
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
 import { Modal } from '../ui/Modal';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletAccountLogo, WalletCardLogo } from './WalletAccountLogo';
+import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { buildOpenInvoiceOptions } from './accountStatementDomain';
 import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { getQuickDateTag, resolveQuickDateShortcuts } from '../../features/wallet/utils/minhasFinancasWalletTools';
@@ -64,6 +68,8 @@ export const AccountMovementModal: React.FC<Props> = ({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [amountError,setAmountError]=useState('');
+  const changeAmount=(next:string)=>{setAmount(next);setAmountError('');};
   const [success, setSuccess] = useState('');
   const requestRef = useRef({ signature: '', id: generateUUID() });
 
@@ -78,13 +84,15 @@ export const AccountMovementModal: React.FC<Props> = ({
   const resetRequest = () => { requestRef.current = { signature: '', id: generateUUID() }; };
   const changeTab = (next: Tab) => {
     if (saving) return;
-    setTab(next); setError(''); setSuccess(''); setAmount(''); setDescription(''); resetRequest();
+    setTab(next); setError(''); setAmountError(''); setSuccess(''); setAmount(''); setDescription(''); resetRequest();
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    if (!validAmount(numericAmount)) { setError('Informe um valor positivo com até duas casas decimais.'); return; }
+    setAmountError(''); setError('');
+    if (!validAmount(numericAmount)) { setAmountError('Informe um valor positivo com até duas casas decimais.'); return; }
+    if (tab === 'INVOICE' && selectedInvoice && numericAmount > selectedInvoice.openAmount) { setAmountError('O valor excede o saldo em aberto da fatura.'); return; }
     setSaving(true); setError(''); setSuccess('');
     try {
       if (tab === 'INTERNAL') {
@@ -110,13 +118,13 @@ export const AccountMovementModal: React.FC<Props> = ({
         setSuccess('Saída externa registrada contabilmente.');
       } else {
         if (!sourceId || !selectedInvoice) throw new Error('Selecione a conta e a fatura em aberto.');
-        if (numericAmount > selectedInvoice.openAmount) throw new Error('O valor excede o saldo em aberto da fatura.');
         const signature = [tab, sourceId, selectedInvoice.cardId, selectedInvoice.dueMonth, numericAmount.toFixed(2)].join(':');
         await personalWalletService.payInvoicePartial(
           selectedInvoice.cardId, selectedInvoice.dueMonth, sourceId, numericAmount, requestIdFor(signature),
         );
         setSuccess('Pagamento da fatura registrado e limite atualizado.');
       }
+      notifyFinancialDataChanged({ wallet: true, capital: true });
       await onSaved();
       resetRequest();
       setAmount(''); setDescription('');
@@ -128,66 +136,79 @@ export const AccountMovementModal: React.FC<Props> = ({
   };
 
   const accountSelect = (label: string, value: string, onChange: (value: string) => void, exclude?: string) => (
-    <label className={labelClass}>{label}
-      <select required className={inputClass} value={value} onChange={event => onChange(event.target.value)}>
-        <option value="">Selecione uma conta</option>
-        {accounts.filter(account => account.id !== exclude).map(account => (
-          <option key={account.id} value={account.id}>{account.nickname} — saldo {formatMoney(Number(account.balance))}</option>
-        ))}
-      </select>
-    </label>
+    <div className={labelClass}>
+      <span className="block">{label}</span>
+      <SelectOptionList
+        ariaLabel={label}
+        value={value}
+        placeholder="Selecione uma conta"
+        triggerIcon={<AppIcon name="bank" size={20} className="shrink-0" />}
+        options={accounts
+          .filter(account => account.id !== exclude)
+          .map(account => ({
+            value: account.id,
+            label: account.nickname,
+            subtitle: 'Saldo disponível',
+            rightValue: formatMoney(Number(account.balance)),
+            icon: <WalletAccountLogo account={account} />,
+          }))}
+        onChange={onChange}
+      />
+    </div>
   );
 
-  return <Modal onClose={onClose} title="Transferir / Movimentar" subtitle="Operações atômicas e rastreáveis" icon={<ArrowLeftRight size={18}/>} size="lg" busy={saving}>
-    <div role="tablist" aria-label="Tipo de movimentação" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
+  return <Modal onClose={onClose} title="Transferir / Movimentar" subtitle="Entre suas contas, para fora ou pagando fatura" icon={<AppIcon name="transfer" size={18}/>} size="lg" busy={saving}>
+    <div role="tablist" aria-label="Tipo de movimentação" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
       {([
-        ['INTERNAL', 'Minhas contas', ArrowLeftRight],
-        ['EXTERNAL', 'Para fora', Send],
-        ['INVOICE', 'Pagar fatura', CreditCard],
-      ] as const).map(([value, label, Icon]) => <button key={value} type="button" role="tab" aria-selected={tab === value}
+        ['INTERNAL', 'Minhas contas', 'transfer'],
+        ['EXTERNAL', 'Para fora', 'pix'],
+        ['INVOICE', 'Pagar fatura', 'walletGreen'],
+      ] as ReadonlyArray<readonly [Tab, string, AppIconName]>).map(([value, label, iconName]) => <button key={value} type="button" role="tab" aria-selected={tab === value}
         onClick={() => changeTab(value)} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold sm:flex-row sm:text-xs ${tab === value ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:bg-slate-800'}`}>
-        <Icon size={15}/>{label}
+        <AppIcon name={iconName} size={18}/>{label}
       </button>)}
     </div>
 
-    <form onSubmit={submit} className="space-y-4">
+    <form id="account-movement-form" onSubmit={submit} className="space-y-4">
       {tab === 'INTERNAL' && <>
-        <p className="rounded-lg border border-cyan-800/50 bg-cyan-950/20 p-3 text-xs text-cyan-200">Uma única operação liga a conta de origem à conta de destino e atualiza ambos os saldos atomicamente.</p>
+        <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">O valor sai de uma conta e entra na outra na mesma operação.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {accountSelect('De qual conta sai?', sourceId, value => { setSourceId(value); if (value === destinationId) setDestinationId(''); }, destinationId)}
           {accountSelect('Para qual conta vai?', destinationId, setDestinationId, sourceId)}
-          <label className={labelClass}>Valor
-            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={setAmount} fieldLabel="valor da transferência" placeholder="0,00"/>
-          </label>
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-300">Data</span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setDate(dateShortcuts.today)}
-                  className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
-                    activeDateTag === 'TODAY'
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
-                  }`}
-                >
-                  Hoje
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDate(dateShortcuts.yesterday)}
-                  className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
-                    activeDateTag === 'YESTERDAY'
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
-                  }`}
-                >
-                  Ontem
-                </button>
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+            <label className={`${labelClass} min-w-0`}>Valor
+              <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da transferência" placeholder="0,00"/>
+            </label>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-300">Data</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setDate(dateShortcuts.today)}
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                      activeDateTag === 'TODAY'
+                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                        : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    Hoje
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDate(dateShortcuts.yesterday)}
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                      activeDateTag === 'YESTERDAY'
+                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                        : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    Ontem
+                  </button>
+                </div>
               </div>
+              <input required type="date" max={today()} className={inputClass} value={date} onChange={event => setDate(event.target.value)}/>
             </div>
-            <input required type="date" max={today()} className={inputClass} value={date} onChange={event => setDate(event.target.value)}/>
           </div>
           <label className={`${labelClass} sm:col-span-2`}>Descrição
             <input required maxLength={240} className={inputClass} value={description} onChange={event => setDescription(event.target.value)} placeholder="Ex.: Reserva para outra conta"/>
@@ -200,7 +221,7 @@ export const AccountMovementModal: React.FC<Props> = ({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">{accountSelect('Conta de origem', sourceId, setSourceId)}</div>
           <label className={labelClass}>Valor
-            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={setAmount} fieldLabel="valor da saída" placeholder="0,00"/>
+            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da saída" placeholder="0,00"/>
           </label>
           <label className={labelClass}>Data e hora
             <input required type="datetime-local" max={localDateTime()} className={inputClass} value={occurredAt} onChange={event => setOccurredAt(event.target.value)}/>
@@ -221,19 +242,28 @@ export const AccountMovementModal: React.FC<Props> = ({
       </>}
 
       {tab === 'INVOICE' && <>
-        <p className="rounded-lg border border-emerald-800/50 bg-emerald-950/20 p-3 text-xs text-emerald-200">O saldo da conta, a fatura, o limite utilizado e o extrato são atualizados na mesma transação.</p>
+        <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">Saldo da conta, fatura, limite e extrato são atualizados juntos.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {accountSelect('Debitar da conta', sourceId, setSourceId)}
-          <label className={labelClass}>Cartão e fatura em aberto
-            <select required className={inputClass} value={invoiceKey} onChange={event => setInvoiceKey(event.target.value)}>
-              <option value="">Selecione uma fatura</option>
-              {invoiceOptions.map(option => <option key={`${option.cardId}:${option.dueMonth}`} value={`${option.cardId}|${option.dueMonth}`}>
-                {option.cardName} — {new Date(`${option.dueMonth}T12:00:00`).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })} — {formatMoney(option.openAmount)}
-              </option>)}
-            </select>
-          </label>
+          <div className={labelClass}>
+            <span className="block">Cartão e fatura em aberto</span>
+            <SelectOptionList
+              ariaLabel="Cartão e fatura em aberto"
+              value={invoiceKey}
+              placeholder="Selecione uma fatura"
+              triggerIcon={<AppIcon name="walletGreen" size={20} className="shrink-0" />}
+              options={invoiceOptions.map(option => ({
+                value: `${option.cardId}|${option.dueMonth}`,
+                label: option.cardName,
+                subtitle: `Fatura ${new Date(`${option.dueMonth}T12:00:00`).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' })}`,
+                rightValue: formatMoney(option.openAmount),
+                icon: (() => { const card = cards.find(item => item.id === option.cardId); return card ? <WalletCardLogo card={card} accounts={accounts} /> : <AppIcon name="walletGreen" size={22} />; })(),
+              }))}
+              onChange={setInvoiceKey}
+            />
+          </div>
           <label className={`${labelClass} sm:col-span-2`}>Valor a abater
-            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={setAmount} fieldLabel="valor da fatura" placeholder="0,00"/>
+            <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da fatura" placeholder="0,00"/>
           </label>
         </div>
         {!invoiceOptions.length && <p role="status" className="text-xs text-slate-400">Nenhuma fatura pendente foi encontrada.</p>}
@@ -241,10 +271,12 @@ export const AccountMovementModal: React.FC<Props> = ({
 
       {error && <p role="alert" className="rounded-lg border border-rose-700/50 bg-rose-950/20 p-3 text-xs text-rose-200">{error}</p>}
       {success && <p role="status" className="rounded-lg border border-emerald-700/50 bg-emerald-950/20 p-3 text-xs text-emerald-200">{success}</p>}
-      <button type="submit" disabled={saving || !accounts.length || (tab === 'INVOICE' && !invoiceOptions.length)}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50">
-        <Building2 size={17}/>{saving ? 'Processando...' : tab === 'INTERNAL' ? 'Efetuar Transferência Interna' : tab === 'EXTERNAL' ? 'Registrar Saída PIX/TED' : 'Liquidar com Saldo em Conta'}
-      </button>
+      <div data-account-confirm-actions className="flex justify-end">
+        <button type="submit" disabled={saving || !accounts.length || (tab === 'INVOICE' && !invoiceOptions.length)}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:opacity-50">
+          <Check size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
+        </button>
+      </div>
     </form>
   </Modal>;
 };

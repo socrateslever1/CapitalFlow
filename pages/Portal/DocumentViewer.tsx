@@ -1,5 +1,6 @@
 // pages/Portal/DocumentViewer.tsx
 import React, { useEffect, useState } from 'react';
+import { sanitizePrintableDocument } from '../../utils/safeDocument';
 import { SystemBackButton } from '../../components/ui/SystemBackButton';
 import { legalDocumentService } from '../../services/legalDocument.service';
 import { DocumentRenderer } from '../../components/DocumentRenderer';
@@ -164,7 +165,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
               }
               const printWin = window.open('', '_blank');
               if (!printWin) return;
-              printWin.document.write(html);
+              printWin.document.write(sanitizePrintableDocument(html));
               printWin.document.close();
               printWin.focus();
               setTimeout(() => { printWin.print(); }, 500);

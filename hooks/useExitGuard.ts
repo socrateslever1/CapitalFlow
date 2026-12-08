@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import type { NavigateFunction } from 'react-router-dom';
 import { requestDialogBack } from '../utils/dialogNavigation';
+import { requestCardBack } from '../utils/cardBackNavigation';
 import { getRouteBackFallback, resolveBackTarget } from '../utils/nativeBackNavigation';
 
 interface BackNavigationOptions {
@@ -71,6 +72,10 @@ export const useExitGuard = (
       ui?.setShowNavHub?.(false);
       return;
     }
+    // Inline cards are not browser history entries. Close a visible card
+    // before leaving its page; hidden retained dashboard cards never consume Back.
+    if (requestCardBack()) return;
+
     if (target === 'route') {
       const index = Number(window.history.state?.idx ?? 0);
       // The wallet is a real set of React Router routes, not one fake tab.

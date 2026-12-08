@@ -4,12 +4,14 @@ import { Loan, CapitalSource } from '../types';
 import { loanEngine, isLegallyActionable } from '../domain/loanEngine';
 import { getDaysDiff } from '../utils/dateHelpers';
 import { notificationService } from '../services/notification.service';
+import { nativeRemindersService } from '../services/nativeReminders.service';
 import { notificationCenterService } from '../services/notificationCenter.service';
 import { resolveBillingNotificationInstallments, currentManausDateISO } from '../domain/finance/billingNotificationSchedule';
 import { playNotificationSound } from '../utils/notificationSound';
 import { formatMoney } from '../utils/formatters';
 import { formatBRDate } from '../utils/dateHelpers';
 import { repairMojibake } from '../utils/textEncoding';
+import { notificationEventKey, isWalletInvoiceNotification, isCurrentInvoiceNotification, notificationReadKey, isNotificationRead, pruneNotificationReads, NOTIFICATION_READ_HISTORY_MS } from '../utils/notificationLifecycle';
 
 export interface InAppNotification {
   id: string;
@@ -111,29 +113,85 @@ export const useAppNotifications = ({
   const queueRef = useRef<(Omit<InAppNotification, 'id' | 'createdAt'> & Partial<Pick<InAppNotification, 'id' | 'createdAt' | 'dbId'>>)[]>([]);
   const queueTimer = useRef<any>(null);
   const isQueueRunning = useRef(false);
-  const [dismissedMap, setDismissedMap] = useState<Record<string, number>>(() => {
+  // Receipts are scoped to a profile, including while an insert is still in flight.
+  const readReceiptsRef = useRef(new Map<string, Record<string, number>>());
+  const notificationProfileId = activeUser ? String(activeUser.id) : null;
+  const activeNotificationProfile = useRef(notificationProfileId);
+  activeNotificationProfile.current = notificationProfileId;
+  const readHydrationRef = useRef<{ profileId: string; promise: Promise<void> } | null>(null);
+  const getReceipts = (profileId: string | null) => {
+    if (!profileId) return {};
+    const cached = readReceiptsRef.current.get(profileId);
+    if (cached) return cached;
+    let entries: Record<string, number> = {};
     try {
-      return JSON.parse(localStorage.getItem('cm_dismissed_notifications') || '{}');
-    } catch {
-      return {};
-    }
-  });
-
-  const isDismissed = (type?: string, id?: string) => {
-    if (!type || !id) return false;
-    const key = `${type}_${id}`;
-    const dismissedAt = dismissedMap[key];
-    if (!dismissedAt) return false;
-    
-    const now = Date.now();
-    return (now - dismissedAt) < READ_SUPPRESSION_MS;
+      entries = pruneNotificationReads(JSON.parse(localStorage.getItem('cm_notification_reads_v2:' + profileId) || '{}'));
+    } catch { /* Local storage is optional. */ }
+    readReceiptsRef.current.set(profileId, entries);
+    return entries;
   };
+  const rememberRead = (profileId: string | null, items: Array<Partial<InAppNotification> & { read_at?: string | null }>) => {
+    if (!profileId) return;
+    const entries = { ...getReceipts(profileId) };
+    for (const item of items) {
+      const key = notificationReadKey(item);
+      const at = item.read_at ? Date.parse(item.read_at) : Date.now();
+      if (key && Number.isFinite(at)) entries[key] = Math.max(entries[key] || 0, at);
+      if (item.dbId && Number.isFinite(at)) entries['id:' + item.dbId] = Math.max(entries['id:' + item.dbId] || 0, at);
+    }
+    const next = pruneNotificationReads(entries);
+    readReceiptsRef.current.set(profileId, next);
+    try { localStorage.setItem('cm_notification_reads_v2:' + profileId, JSON.stringify(next)); } catch { /* Keep receipt in memory. */ }
+  };
+  const wasRead = (item: Partial<InAppNotification>, profileId = activeNotificationProfile.current) =>
+    isNotificationRead(getReceipts(profileId), item);
+  const persistRead = (profileId: string | null, item: Partial<InAppNotification>) => {
+    if (!profileId || profileId === 'DEMO') return;
+    const id = item.dbId || item.id;
+    const eventKey = notificationEventKey(item);
+    if (eventKey) {
+      void nativeRemindersService.dismissEvent(profileId, eventKey);
+      void notificationCenterService.markEventAsRead(profileId, item).catch(() => undefined);
+    }
+    if (id) void notificationCenterService.markAsRead(id).catch(() => undefined);
+  };
+  const acceptUnread = (item: InAppNotification, profileId = activeNotificationProfile.current) => {
+    if (isStaleLoadedNotification(item)) return false;
+    if (!wasRead(item, profileId)) return true;
+    // The invoice RPC can recreate an already acknowledged event. Never
+    // resurrect it in the bell; acknowledge the recreated row as well.
+    if (profileId && profileId !== 'DEMO' && item.dbId) {
+      void notificationCenterService.markAsRead(item.dbId).catch(() => undefined);
+    }
+    return false;
+  };
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  const onDataChangedRef = useRef(onDataChanged);
+  onDataChangedRef.current = onDataChanged;
+  const setActiveTabRef = useRef(setActiveTab);
+  setActiveTabRef.current = setActiveTab;
+  const setSelectedLoanIdRef = useRef(setSelectedLoanId);
+  setSelectedLoanIdRef.current = setSelectedLoanId;
+  const lastWalletLifecycleSyncAt = useRef<Map<string, number>>(new Map());
+  const WALLET_LIFECYCLE_SYNC_COOLDOWN_MS = 5 * 60_000;
+  const walletSyncRevision = useRef(0);
+
+  const isDismissed = (type?: string, id?: string, metadata?: InAppNotification['metadata']) =>
+    wasRead({ item_type: type, item_id: id, metadata });
 
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   useEffect(() => {
     notificationsRef.current = notifications;
   }, [notifications]);
-  const notificationProfileId = activeUser ? activeUser.id : null;
+  const scanInFlight = useRef(new Set<string>());
+  useEffect(() => {
+    setNotifications([]);
+    notificationsRef.current = [];
+    queueRef.current = [];
+    if (queueTimer.current) clearTimeout(queueTimer.current);
+    isQueueRunning.current = false;
+  }, [notificationProfileId]);
 
   const todayISO = () => currentManausDateISO();
 
@@ -141,31 +199,60 @@ export const useAppNotifications = ({
     if (
       item.item_type === 'carteira' ||
       item.title.toLowerCase().includes('saldo crítico') ||
-      item.title.toLowerCase().includes('saldo critico')
+      item.title.toLowerCase().includes('saldo critico') ||
+      item.title === 'Ação jurídica pendente' ||
+      item.title === 'Acao juridica pendente'
     ) {
       return true;
     }
     const metadata = item.metadata || {};
+    if (isWalletInvoiceNotification(item)) return !isCurrentInvoiceNotification(item, todayISO());
+    const targetLoanId = metadata.loan_id || (item.item_type === 'documento' ? item.item_id : null);
+    if (targetLoanId && (item.item_type === 'parcela' || item.item_type === 'documento')) {
+      const loan = loansRef.current.find((candidate) => candidate.id === targetLoanId);
+      if (loan) {
+        const rawStatus = String(loan.status || '').toUpperCase();
+        if (
+          (loan as any).isArchived ||
+          rawStatus === 'PAID' ||
+          rawStatus === 'QUITADO' ||
+          rawStatus === 'ENCERRADO' ||
+          !isLegallyActionable(loan) ||
+          loanEngine.computeLoanStatus(loan) === 'PAID'
+        ) {
+          return true;
+        }
+      }
+    }
     if (metadata.notification_rule === BILLING_NOTIFICATION_RULE) {
       if (metadata.milestone_date !== todayISO()) return true;
       const loan = loansRef.current.find((candidate) => candidate.id === metadata.loan_id);
-      if (!loan) return false; // Dados do contrato ainda podem estar carregando.
+      if (!loan) return true; // Não exibir sem confirmação; não apagar o histórico.
       return !resolveBillingNotificationInstallments(loan).some((inst) =>
         inst.id === metadata.installment_id && inst.dueDate === metadata.due_date
       );
     }
 
     if (!LEGACY_RECURRING_TITLES.has(item.title)) return false;
-    const createdDate = item.createdAt ? new Date(item.createdAt).toISOString().split('T')[0] : null;
+    const createdDate = item.createdAt ? currentManausDateISO(new Date(item.createdAt)) : null;
     return createdDate !== todayISO();
   };
 
-  const mapDbNotification = useCallback((row: any): InAppNotification => ({
+  const refreshBillingText = (item: InAppNotification): InAppNotification => {
+    if (item.metadata?.notification_rule !== BILLING_NOTIFICATION_RULE) return item;
+    const loan = loansRef.current.find(candidate => candidate.id === item.metadata.loan_id);
+    const inst = resolveBillingNotificationInstallments(loan).find(candidate => candidate.id === item.metadata.installment_id && candidate.dueDate === item.metadata.due_date);
+    const milestone = Object.values(BILLING_MILESTONES).find(candidate => candidate.key === item.metadata.milestone);
+    if (!loan || !inst || !milestone) return item;
+    return { ...item, message: milestone.buildMessage(loan.debtorName || 'Cliente', inst.dueDate, ` Valor em aberto: ${formatMoney(inst.openAmount)}.`), metadata: { ...item.metadata, open_amount: inst.openAmount } };
+  };
+
+  const mapDbNotification = useCallback((row: any): InAppNotification => refreshBillingText({
     id: row.id,
     dbId: row.id,
     title: repairMojibake(row.titulo || 'CapitalFlow'),
     message: repairMojibake(row.mensagem || ''),
-    type: typeByItem[String(row.item_type || '')] || 'info',
+    type: row.metadata?.notification_rule === 'wallet_invoice_reminder' && row.metadata?.kind === 'DUE' && Number(row.metadata?.days) <= 1 ? 'warning' : row.metadata?.notification_rule === BILLING_NOTIFICATION_RULE && row.metadata?.milestone === 'overdue_15' ? 'error' : row.metadata?.notification_rule === BILLING_NOTIFICATION_RULE && row.metadata?.milestone === 'overdue' ? 'warning' : typeByItem[String(row.item_type || '')] || 'info',
     createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
     action_url: row.action_url || undefined,
     item_type: row.item_type || undefined,
@@ -173,8 +260,8 @@ export const useAppNotifications = ({
     metadata: row.metadata || undefined,
   }), []);
 
-  const buildFingerprint = (notif: Pick<InAppNotification, 'title' | 'message' | 'item_type' | 'item_id'>) =>
-    [notif.item_type || 'none', notif.item_id || 'none', notif.title, notif.message].join('::');
+  const buildFingerprint = (notif: Pick<InAppNotification, 'title' | 'message' | 'item_type' | 'item_id' | 'metadata'>) =>
+    (isWalletInvoiceNotification(notif) || notif.metadata?.notification_rule === BILLING_NOTIFICATION_RULE ? notificationEventKey(notif) : null) || [notif.item_type || 'none', notif.item_id || 'none', notif.title, notif.message].join('::');
 
   const flushQueue = useCallback(() => {
     if (isQueueRunning.current) return;
@@ -187,6 +274,11 @@ export const useAppNotifications = ({
         return;
       }
 
+      if (wasRead(next) || isStaleLoadedNotification(next as InAppNotification)) {
+        if (next.dbId && wasRead(next)) void notificationCenterService.markAsRead(next.dbId).catch(() => undefined);
+        queueTimer.current = setTimeout(step, 0);
+        return;
+      }
       const fingerprint = buildFingerprint(next);
       const existsInState = notificationsRef.current.some(
         (n) => buildFingerprint(n) === fingerprint
@@ -194,14 +286,9 @@ export const useAppNotifications = ({
 
       if (!existsInState) {
         const createdAt = next.createdAt || Date.now();
-        setNotifications((prev) => [
-          {
-            ...next,
-            id: next.id || `${createdAt}-${Math.random().toString(36).slice(2, 9)}`,
-            createdAt,
-          },
-          ...prev,
-        ].slice(0, MAX_VISIBLE_NOTIFICATIONS));
+        const entry = refreshBillingText({ ...next, id: next.id || `${createdAt}-${Math.random().toString(36).slice(2, 9)}`, createdAt });
+        notificationsRef.current = [entry, ...notificationsRef.current].slice(0, MAX_VISIBLE_NOTIFICATIONS);
+        setNotifications(prev => wasRead(entry) || prev.some(item => buildFingerprint(item) === fingerprint) ? prev : [entry, ...prev].slice(0, MAX_VISIBLE_NOTIFICATIONS));
         playNotificationSound();
       }
 
@@ -212,7 +299,7 @@ export const useAppNotifications = ({
   }, []);
 
   const addNotification = useCallback((notif: Omit<InAppNotification, 'id' | 'createdAt'>) => {
-    if (isDismissed(notif.item_type, notif.item_id)) return;
+    if (isDismissed(notif.item_type, notif.item_id, notif.metadata)) return;
     const fingerprint = buildFingerprint(notif);
 
     const duplicateInState = notificationsRef.current.some((n) => {
@@ -237,62 +324,66 @@ export const useAppNotifications = ({
         metadata: notif.metadata || null,
       }).then((dbId) => {
         if (!dbId) return;
+        if (wasRead({ ...notif, id: clientId }, notificationProfileId)) {
+          void notificationCenterService.markAsRead(dbId).catch(() => undefined);
+          return;
+        }
+        if (activeNotificationProfile.current !== notificationProfileId) return;
+        queueRef.current = queueRef.current.map(item => item.id === clientId ? { ...item, dbId } : item);
         setNotifications((prev) => prev.map((item) => (
           item.id === clientId ? { ...item, dbId } : item
         )));
       });
     }
-  }, [notificationProfileId, dismissedMap, flushQueue]);
+  }, [notificationProfileId, flushQueue]);
+
+  const addNotificationRef = useRef(addNotification);
+  addNotificationRef.current = addNotification;
 
   const clearAllNotifications = useCallback(() => {
-    setNotifications(prev => {
-      const newMap = { ...dismissedMap };
-      const now = Date.now();
-      
-      prev.forEach((target) => {
-        if (target.item_type && target.item_id) {
-          const key = `${target.item_type}_${target.item_id}`;
-          newMap[key] = now;
-        }
-        const targetDbId = target.dbId || (target.id && target.id.length === 36 ? target.id : null);
-        if (targetDbId) {
-          void notificationCenterService.markAsRead(targetDbId);
-        }
-      });
-      
-      setDismissedMap(newMap);
-      localStorage.setItem('cm_dismissed_notifications', JSON.stringify(newMap));
-      
-      if (notificationProfileId && notificationProfileId !== 'DEMO') {
-        void notificationCenterService.markAllAsRead(notificationProfileId);
-      }
-      
-      return [];
-    });
-  }, [dismissedMap, notificationProfileId]);
+    const profile = activeNotificationProfile.current;
+    const targets = [...notificationsRef.current, ...queueRef.current];
+    rememberRead(profile, targets);
+    queueRef.current = [];
+    notificationsRef.current = [];
+    setNotifications([]);
+    for (const target of targets) persistRead(profile, target);
+    if (profile && profile !== 'DEMO') void notificationCenterService.markAllAsRead(profile).catch(() => undefined);
+  }, []);
 
   const removeNotification = useCallback((id: string) => {
-    setNotifications(prev => {
-      const target = prev.find(n => n.id === id);
-      if (target?.item_type && target?.item_id) {
-        const key = `${target.item_type}_${target.item_id}`;
-        const newMap = { ...dismissedMap, [key]: Date.now() };
-        setDismissedMap(newMap);
-        localStorage.setItem('cm_dismissed_notifications', JSON.stringify(newMap));
+    const profile = activeNotificationProfile.current;
+    const target = notificationsRef.current.find(item => item.id === id) || queueRef.current.find(item => item.id === id);
+    if (!target) return;
+    const key = notificationReadKey(target);
+    const sameEvent = (item: Partial<InAppNotification>) => item.id === id || (key !== null && notificationReadKey(item) === key);
+    rememberRead(profile, [target]);
+    queueRef.current = queueRef.current.filter(item => !sameEvent(item));
+    notificationsRef.current = notificationsRef.current.filter(item => !sameEvent(item));
+    setNotifications(prev => prev.filter(item => !sameEvent(item)));
+    persistRead(profile, target);
+  }, []);
 
-        if (notificationProfileId && notificationProfileId !== 'DEMO') {
-          void notificationCenterService.markItemAsRead(notificationProfileId, target.item_type, target.item_id);
-        }
-      }
-
-      const targetDbId = target?.dbId || (id && id.length === 36 ? id : null);
-      if (targetDbId) {
-        void notificationCenterService.markAsRead(targetDbId);
-      }
-
-      return prev.filter(n => n.id !== id);
-    });
-  }, [dismissedMap, notificationProfileId]);
+  useEffect(() => {
+    const onNativeRead = (event: Event) => {
+      const detail = (event as CustomEvent<{ profileId?: string; eventKey?: string }>).detail;
+      const profile = activeNotificationProfile.current;
+      if (!profile || detail?.profileId !== profile || !detail.eventKey) return;
+      const key = detail.eventKey;
+      // Persist first, then acknowledge the exact row when it is available.
+      const receipts = { ...getReceipts(profile), [key]: Date.now() };
+      readReceiptsRef.current.set(profile, pruneNotificationReads(receipts));
+      try { localStorage.setItem('cm_notification_reads_v2:' + profile, JSON.stringify(receipts)); } catch { /* optional */ }
+      const matches = [...notificationsRef.current, ...queueRef.current].filter(item => notificationEventKey(item) === key);
+      for (const target of matches) persistRead(profile, target);
+      queueRef.current = queueRef.current.filter(item => notificationEventKey(item) !== key);
+      notificationsRef.current = notificationsRef.current.filter(item => notificationEventKey(item) !== key);
+      setNotifications(prev => prev.filter(item => notificationEventKey(item) !== key));
+      void nativeRemindersService.dismissEvent(profile, key);
+    };
+    window.addEventListener('capitalflow:notification-read', onNativeRead);
+    return () => window.removeEventListener('capitalflow:notification-read', onNativeRead);
+  }, []);
 
   const resetNotifiedCaches = () => {
     notifiedDueLoans.current = new Set();
@@ -308,47 +399,33 @@ export const useAppNotifications = ({
     if (!notificationProfileId || disabled || notificationProfileId === 'DEMO') return;
 
     let cancelled = false;
-    notificationCenterService.listUnread(notificationProfileId).then((rows) => {
+    const since = new Date(Date.now() - NOTIFICATION_READ_HISTORY_MS).toISOString();
+    const receipts = notificationCenterService.listRecentlyRead(notificationProfileId, since).then(rows => {
       if (cancelled) return;
-      
-      // Filter out notifications that were dismissed within 48h
-      const mapped = rows.map(mapDbNotification).filter(item => {
-        if (isStaleLoadedNotification(item)) return false;
-        if (!item.item_type || !item.item_id) return true;
-        const key = `${item.item_type}_${item.item_id}`;
-        const dismissedAt = dismissedMap[key];
-        if (!dismissedAt) return true;
-        return (Date.now() - dismissedAt) >= READ_SUPPRESSION_MS;
-      });
-
-      setNotifications((prev) => {
-        const next = [...mapped, ...prev];
+      rememberRead(notificationProfileId, rows.filter(row => row.read_at && !row.metadata?.auto_resolved).map(row => ({ ...mapDbNotification(row), read_at: row.read_at })));
+      queueRef.current = queueRef.current.filter(item => !wasRead(item, notificationProfileId));
+      setNotifications(prev => prev.filter(item => !wasRead(item, notificationProfileId)));
+    }).catch(() => undefined);
+    const hydration = Promise.all([receipts, notificationCenterService.listUnread(notificationProfileId)]).then(([, rows]) => {
+      if (cancelled || activeNotificationProfile.current !== notificationProfileId) return;
+      const mapped = rows.map(mapDbNotification).filter(item => acceptUnread(item, notificationProfileId));
+      const merge = (prev: InAppNotification[]) => {
+        const next = [...mapped, ...prev].filter(item => !wasRead(item, notificationProfileId) && !isStaleLoadedNotification(item));
         const seen = new Set<string>();
-        return next.filter((item) => {
+        return next.filter(item => {
           const key = buildFingerprint(item);
           if (seen.has(key)) return false;
           seen.add(key);
           return true;
         }).slice(0, MAX_VISIBLE_NOTIFICATIONS);
-      });
-    });
-
-    const since = new Date(Date.now() - READ_SUPPRESSION_MS).toISOString();
-    notificationCenterService.listRecentlyRead(notificationProfileId, since).then((rows) => {
-      if (cancelled || !rows.length) return;
-      setDismissedMap((prev) => {
-        const next = { ...prev };
-        rows.forEach((row: any) => {
-          if (!row.item_type || !row.item_id || !row.read_at) return;
-          next[`${row.item_type}_${row.item_id}`] = new Date(row.read_at).getTime();
-        });
-        localStorage.setItem('cm_dismissed_notifications', JSON.stringify(next));
-        return next;
-      });
-    });
+      };
+      notificationsRef.current = merge(notificationsRef.current);
+      setNotifications(merge);
+    }).catch(() => undefined);
+    readHydrationRef.current = { profileId: notificationProfileId, promise: hydration };
 
     const channel = supabase
-      .channel(`notification-center-${notificationProfileId}`)
+      .channel(`notification-center-${notificationProfileId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         {
@@ -359,55 +436,106 @@ export const useAppNotifications = ({
         },
         (payload) => {
           const mapped = mapDbNotification(payload.new);
-          if (isStaleLoadedNotification(mapped)) return;
-          if (isDismissed(mapped.item_type, mapped.item_id)) return;
+          if (cancelled || activeNotificationProfile.current !== notificationProfileId) return;
+          if (payload.new.read_at || !acceptUnread(mapped, notificationProfileId)) return;
           queueRef.current.push(mapped);
           flushQueue();
           if (mapped.item_type === 'pagamento' && mapped.metadata?.urgent) {
-            showToast('Pagamento recebido pelo portal.', 'success');
-            onDataChanged?.();
+            showToastRef.current('Pagamento recebido pelo portal.', 'success');
+            onDataChangedRef.current?.();
           }
           if (mapped.item_type === 'cliente' && mapped.metadata?.registration_status === 'PENDING_REVIEW') {
-            showToast('Novo cadastro aguardando análise.', 'info');
-            onDataChanged?.();
+            showToastRef.current('Novo cadastro aguardando análise.', 'info');
+            onDataChangedRef.current?.();
           }
           if (mapped.item_type === 'admin_signup') {
-            showToast(mapped.message || 'Novo usuário acabou de se cadastrar no sistema.', 'info');
+            showToastRef.current(mapped.message || 'Novo usuário acabou de se cadastrar no sistema.', 'info');
             notificationService.notify(mapped.title, mapped.message);
           }
         }
       )
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notificacoes', filter: `profile_id=eq.${notificationProfileId}` }, (payload) => {
+        if (cancelled || activeNotificationProfile.current !== notificationProfileId) return;
+        const mapped = mapDbNotification(payload.new);
+        const key = buildFingerprint(mapped);
+        if (payload.new.read_at || !acceptUnread(mapped, notificationProfileId)) {
+          const acknowledged = Boolean(payload.new.read_at && !payload.new.metadata?.auto_resolved);
+          if (acknowledged) {
+            rememberRead(notificationProfileId, [{ ...mapped, read_at: payload.new.read_at }]);
+            const eventKey = notificationEventKey(mapped);
+            if (eventKey) void nativeRemindersService.dismissEvent(notificationProfileId, eventKey);
+          } else if (payload.new.metadata?.auto_resolved === 'expired_or_settled') {
+            const eventKey = notificationEventKey(mapped);
+            if (eventKey) void nativeRemindersService.dismissEvent(notificationProfileId, eventKey);
+          }
+          const same = (item: Partial<InAppNotification>) => item.dbId === mapped.dbId || item.id === mapped.id || (acknowledged && notificationReadKey(item) === notificationReadKey(mapped));
+          queueRef.current = queueRef.current.filter(item => !same(item));
+          notificationsRef.current = notificationsRef.current.filter(item => !same(item));
+          setNotifications(prev => prev.filter(item => !same(item)));
+        } else {
+          setNotifications(prev => prev.map(item => item.dbId === mapped.dbId || item.id === mapped.id || buildFingerprint(item) === key ? mapped : item));
+        }
+      })
       .subscribe();
 
     return () => {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [notificationProfileId, disabled, flushQueue, mapDbNotification, dismissedMap, showToast, onDataChanged]);
+  }, [notificationProfileId, disabled, flushQueue, mapDbNotification]);
 
-  // Revoga alertas locais de parcelas originais quando o contrato passa a seguir acordo.
+  // Revoga alertas locais quando o contrato é quitado/arquivado ou passa a seguir acordo.
   useEffect(() => {
-    if (!loans.length) return;
     const activeLoans = new Map(loans.map((loan) => [loan.id, loan]));
     setNotifications((previous) => {
       const valid = previous.filter((item) => {
+        if (item.title === 'Ação jurídica pendente' || item.title === 'Acao juridica pendente') {
+          const targetDbId = item.dbId || (item.id && item.id.length === 36 ? item.id : null);
+          if (targetDbId) void notificationCenterService.markAsRead(targetDbId);
+          return false;
+        }
+        const targetLoanId = item.metadata?.loan_id || (item.item_type === 'documento' ? item.item_id : null);
+        if (targetLoanId) {
+          const loan = activeLoans.get(targetLoanId);
+          if (loan) {
+            const rawStatus = String(loan.status || '').toUpperCase();
+            const isSettledOrClosed =
+              Boolean((loan as any).isArchived) ||
+              rawStatus === 'PAID' ||
+              rawStatus === 'QUITADO' ||
+              rawStatus === 'ENCERRADO' ||
+              !isLegallyActionable(loan) ||
+              loanEngine.computeLoanStatus(loan) === 'PAID';
+            if (isSettledOrClosed && (item.item_type === 'parcela' || item.item_type === 'documento')) {
+              const targetDbId = item.dbId || (item.id && item.id.length === 36 ? item.id : null);
+              if (targetDbId) void notificationCenterService.markAsRead(targetDbId);
+              return false;
+            }
+          }
+        }
         if (item.metadata?.notification_rule !== BILLING_NOTIFICATION_RULE) return true;
         const loan = activeLoans.get(item.metadata?.loan_id);
-        if (!loan) return true;
-        return resolveBillingNotificationInstallments(loan).some((inst) =>
+        if (!loan) return false;
+        const stillOpen = resolveBillingNotificationInstallments(loan).some((inst) =>
           inst.id === item.metadata?.installment_id && inst.dueDate === item.metadata?.due_date
         );
+        if (!stillOpen) {
+          const targetDbId = item.dbId || (item.id && item.id.length === 36 ? item.id : null);
+          if (targetDbId) void notificationCenterService.markAsRead(targetDbId);
+        }
+        return stillOpen;
       });
-      return valid.length === previous.length ? previous : valid;
+      return valid.map(refreshBillingText);
     });
+    queueRef.current = queueRef.current.filter(item => !isStaleLoadedNotification(item as InAppNotification));
   }, [loans]);
 
   // 1. Monitoramento em Tempo Real (Eventos Críticos de Negócio)
   useEffect(() => {
-    if (!activeUser || !notificationProfileId || disabled) return;
+    if (!notificationProfileId || notificationProfileId === 'DEMO' || disabled) return;
 
     const channel = supabase
-      .channel(`global-urgent-alerts-${notificationProfileId}`)
+      .channel(`global-urgent-alerts-${notificationProfileId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         {
@@ -421,8 +549,8 @@ export const useAppNotifications = ({
           if (status === 'PENDENTE') {
             if (isDismissed('pagamento', payload.new.id)) return;
             const onClick = () => {
-                setActiveTab('CONTRACT_DETAILS');
-                setSelectedLoanId(payload.new.loan_id);
+                setActiveTabRef.current('CONTRACT_DETAILS');
+                setSelectedLoanIdRef.current(payload.new.loan_id);
             };
             const amount = Number(payload.new.amount || payload.new.valor || 0);
             const message = amount > 0
@@ -431,9 +559,10 @@ export const useAppNotifications = ({
             notificationService.notify(
               'Pagamento aguardando conferência',
               message,
-              onClick
+              onClick,
+              `/contrato/${encodeURIComponent(payload.new.loan_id)}?tab=extrato&highlight=${encodeURIComponent(payload.new.id)}`
             );
-            addNotification({
+            addNotificationRef.current({
                 title: 'Pagamento aguardando conferência',
                 message,
                 type: 'success',
@@ -441,8 +570,8 @@ export const useAppNotifications = ({
                 item_id: payload.new.id,
                 metadata: { loan_id: payload.new.loan_id }
             });
-            showToast('Novo pagamento aguardando conferência.', 'success');
-            onDataChanged?.();
+            showToastRef.current('Novo pagamento aguardando conferência.', 'success');
+            onDataChangedRef.current?.();
           }
         }
       )
@@ -459,14 +588,14 @@ export const useAppNotifications = ({
           if (payload.new.direction !== 'CLIENT_TO_OPERATOR') return;
           if (isDismissed('portal_file', payload.new.id)) return;
           const onClick = () => {
-              setActiveTab('CONTRACT_DETAILS');
-              setSelectedLoanId(payload.new.loan_id);
+              setActiveTabRef.current('CONTRACT_DETAILS');
+              setSelectedLoanIdRef.current(payload.new.loan_id);
           };
           const message = payload.new.category === 'PAYMENT_PROOF'
             ? 'Cliente enviou um comprovante pelo portal. Revise antes de dar baixa.'
             : 'Cliente enviou um arquivo pelo portal. Revise no contrato.';
-          notificationService.notify('Arquivo recebido pelo portal', message, onClick);
-          addNotification({
+          notificationService.notify('Arquivo recebido pelo portal', message, onClick, `/contrato/${encodeURIComponent(payload.new.loan_id)}?tab=arquivos&highlight=${encodeURIComponent(payload.new.id)}`);
+          addNotificationRef.current({
               title: 'Arquivo recebido pelo portal',
               message,
               type: 'warning',
@@ -474,7 +603,7 @@ export const useAppNotifications = ({
               item_id: payload.new.id,
               metadata: { loan_id: payload.new.loan_id, portal_file_id: payload.new.id }
           });
-          onDataChanged?.();
+          onDataChangedRef.current?.();
         }
       )
       .on(
@@ -489,12 +618,12 @@ export const useAppNotifications = ({
           if (payload.new.sender_type !== 'CLIENT' && payload.new.sender !== 'CLIENT') return;
           if (isDismissed('suporte', payload.new.id)) return;
           const onClick = () => {
-              setActiveTab('CONTRACT_DETAILS');
-              setSelectedLoanId(payload.new.loan_id);
+              setActiveTabRef.current('CONTRACT_DETAILS');
+              setSelectedLoanIdRef.current(payload.new.loan_id);
           };
           const message = 'Cliente enviou uma mensagem pelo portal. Abra o atendimento para responder.';
-          notificationService.notify('Mensagem do cliente', message, onClick);
-          addNotification({
+          notificationService.notify('Mensagem do cliente', message, onClick, `/contrato/${encodeURIComponent(payload.new.loan_id)}?tab=atendimento&highlight=${encodeURIComponent(payload.new.id)}`);
+          addNotificationRef.current({
               title: 'Mensagem do cliente',
               message,
               type: 'info',
@@ -502,46 +631,7 @@ export const useAppNotifications = ({
               item_id: payload.new.id,
               metadata: { loan_id: payload.new.loan_id }
           });
-          onDataChanged?.();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'parcelas',
-          filter: `profile_id=eq.${notificationProfileId}`,
-        },
-        (payload) => {
-          const loan = loansRef.current.find((l) => l.id === payload.new.loan_id);
-          if (
-            loan &&
-            loanEngine.computeLoanStatus(loan) === 'OVERDUE' &&
-            !loan.activeAgreement &&
-            !isDismissed('documento', loan.id)
-          ) {
-            const onClick = () => {
-                setActiveTab('LEGAL');
-                setSelectedLoanId(loan.id);
-            };
-            const dueDate = payload.new.data_vencimento || payload.new.due_date || payload.new.dueDate;
-            const dueText = dueDate ? ` Vencimento: ${formatBRDate(dueDate)}.` : '';
-            const message = `${loan.debtorName} está em atraso e ainda não tem confissão de dívida assinada.${dueText}`;
-            notificationService.notify(
-              'Ação jurídica pendente',
-              message,
-              onClick
-            );
-            addNotification({
-                title: 'Ação jurídica pendente',
-                message,
-                type: 'warning',
-                item_type: 'documento',
-                item_id: loan.id,
-                metadata: { loan_id: loan.id }
-            });
-          }
+          onDataChangedRef.current?.();
         }
       )
       .subscribe();
@@ -549,16 +639,23 @@ export const useAppNotifications = ({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [activeUser, notificationProfileId, disabled, setActiveTab, setSelectedLoanId, showToast, onDataChanged, addNotification]);
+  }, [notificationProfileId, disabled]);
 
   // 2. Monitoramento Periódico (Vencimentos e Saldo)
   const runScan = async () => {
-    if (disabled || !activeUser) return;
+    if (disabled || !activeUser || !notificationProfileId || activeNotificationProfile.current !== notificationProfileId) return;
+    const scanProfile = String(notificationProfileId);
+    if (scanInFlight.current.has(scanProfile)) return;
+    scanInFlight.current.add(scanProfile);
+    try {
+    const hydration = readHydrationRef.current;
+    if (hydration?.profileId === scanProfile) await hydration.promise;
+    if (activeNotificationProfile.current !== scanProfile) return;
+    setNotifications(prev => prev.filter(item => !wasRead(item, scanProfile) && !isStaleLoadedNotification(item)));
 
-    if (!permissionAsked.current) {
-      permissionAsked.current = true;
-      notificationService.requestPermission();
-    }
+    // Permissão de notificação só deve ser solicitada em gesto explícito do usuário (ex.: botão no sino),
+    // evitando bloqueios automáticos no iOS Safari PWA e Chrome mobile.
+    permissionAsked.current = true;
 
     // A) Regua de cobranca: D-2, D0, D+1 e D+15.
     // Consultar a referência atual evita usar cronograma obsoleto após renegociação.
@@ -580,8 +677,10 @@ export const useAppNotifications = ({
             const notificationItemId = inst.id;
             const runtimeKey = `${inst.id}:${milestone.key}:${milestoneDate}`;
             if (notifiedDueLoans.current.has(runtimeKey)) return;
-            if (isDismissed('parcela', notificationItemId)) return;
+            if (isDismissed('parcela', notificationItemId, { notification_rule: BILLING_NOTIFICATION_RULE, installment_id: inst.id, milestone: milestone.key, milestone_date: milestoneDate })) return;
             notifiedDueLoans.current.add(runtimeKey);
+            const eventKey = notificationEventKey({ item_type: 'parcela', item_id: notificationItemId, metadata: { notification_rule: BILLING_NOTIFICATION_RULE, installment_id: inst.id, milestone: milestone.key, milestone_date: milestoneDate } });
+            if ([...notificationsRef.current, ...queueRef.current].some(item => notificationEventKey(item) === eventKey)) return;
             const onClick = () => {
                 setActiveTab('CONTRACT_DETAILS');
                 setSelectedLoanId(loan.id);
@@ -592,7 +691,9 @@ export const useAppNotifications = ({
             notificationService.notify(
               milestone.title,
               message,
-              onClick
+              onClick,
+              `/contrato/${encodeURIComponent(loan.id)}?tab=parcelas&highlight=${encodeURIComponent(inst.id)}`,
+              { profileId: scanProfile, eventKey: eventKey || undefined }
             );
             addNotification({
                 title: milestone.title,
@@ -605,15 +706,38 @@ export const useAppNotifications = ({
                   installment_id: inst.id,
                   agreement_id: inst.agreementId || null,
                   schedule_source: inst.source,
+                  open_amount: inst.openAmount,
                   due_date: inst.dueDate,
                   milestone: milestone.key,
                   milestone_date: milestoneDate,
                   notification_rule: BILLING_NOTIFICATION_RULE,
+                  client_name: loan.debtorName || null,
+                  avatar_url: loan.clientAvatarUrl || null,
                 }
             });
           }
         });
       });
+    }
+
+    // A central consulta o saldo em aberto e o ciclo no servidor, sem inferir pelo cache local,
+    // respeitando cooldown de 5 min para evitar rajadas em troca de aba ou foco.
+    if (scanProfile !== 'DEMO') {
+      const lastSync = lastWalletLifecycleSyncAt.current.get(scanProfile) || 0;
+      if (Date.now() - lastSync >= WALLET_LIFECYCLE_SYNC_COOLDOWN_MS) {
+        lastWalletLifecycleSyncAt.current.set(scanProfile, Date.now());
+        try {
+          const revision = walletSyncRevision.current;
+          const rows = await notificationCenterService.syncWalletLifecycle(scanProfile);
+          if (activeNotificationProfile.current !== scanProfile || revision !== walletSyncRevision.current) return;
+          const mapped = rows.map(mapDbNotification).filter(item => acceptUnread(item, scanProfile));
+          queueRef.current = queueRef.current.filter(item => !isWalletInvoiceNotification(item));
+          setNotifications(prev => [...mapped, ...prev.filter(item => !isWalletInvoiceNotification(item) && !wasRead(item, scanProfile) && !isStaleLoadedNotification(item))].slice(0, MAX_VISIBLE_NOTIFICATIONS));
+        } catch (error) {
+          console.warn('[NotificationCenter] Falha ao sincronizar alertas de fatura:', error);
+          // Sem confirmação do servidor, não fabricar novos avisos de vencimento.
+        }
+      }
     }
 
     // B) Jurídico: Vencidos sem assinatura (Notificação de Cobrança)
@@ -642,7 +766,8 @@ export const useAppNotifications = ({
           notificationService.notify(
             'Ação jurídica pendente',
             message,
-            onClick
+            onClick,
+            `/contrato/${encodeURIComponent(loan.id)}?tab=juridico`
           );
           addNotification({
               title: 'Ação jurídica pendente',
@@ -655,8 +780,36 @@ export const useAppNotifications = ({
         }
       });
     }
+    } finally { scanInFlight.current.delete(scanProfile); }
   };
 
+  // Payment mutations already publish this event. Reconcile now, not five minutes later.
+  useEffect(() => {
+    if (!notificationProfileId || notificationProfileId === 'DEMO' || disabled) return;
+    let cancelled = false;
+    const onWalletUpdated = () => {
+      const profile = notificationProfileId;
+      const revision = ++walletSyncRevision.current;
+      lastWalletLifecycleSyncAt.current.delete(profile);
+      const obsolete = (item: Partial<InAppNotification>) => isWalletInvoiceNotification(item);
+      queueRef.current = queueRef.current.filter(item => !obsolete(item));
+      notificationsRef.current = notificationsRef.current.filter(item => !obsolete(item));
+      setNotifications(previous => previous.filter(item => !obsolete(item)));
+      void notificationCenterService.syncWalletLifecycle(profile).then(rows => {
+        if (cancelled || activeNotificationProfile.current !== profile || revision !== walletSyncRevision.current) return;
+        const mapped = rows.map(mapDbNotification).filter(item => acceptUnread(item, profile));
+        lastWalletLifecycleSyncAt.current.set(profile, Date.now());
+        queueRef.current = queueRef.current.filter(item => !obsolete(item));
+        notificationsRef.current = [...mapped, ...notificationsRef.current.filter(item => !obsolete(item))].slice(0, MAX_VISIBLE_NOTIFICATIONS);
+        setNotifications(previous => [...mapped, ...previous.filter(item => !obsolete(item))].slice(0, MAX_VISIBLE_NOTIFICATIONS));
+      }).catch(error => console.warn('[NotificationCenter] Falha ao revalidar faturas:', error));
+    };
+    window.addEventListener('capitalflow:wallet-updated', onWalletUpdated);
+    return () => { cancelled = true; window.removeEventListener('capitalflow:wallet-updated', onWalletUpdated); };
+  }, [notificationProfileId, disabled, mapDbNotification]);
+
+  const runScanRef = useRef(runScan);
+  useEffect(() => { runScanRef.current = runScan; });
   useEffect(() => {
     if (!activeUser || disabled) return;
 
@@ -667,14 +820,26 @@ export const useAppNotifications = ({
       permissionAsked.current = false;
     }
 
-    const delay = setTimeout(runScan, 5000);
-    checkTimer.current = setInterval(runScan, 600000);
-
+    let lastScanTriggerAt = 0;
+    const scan = (force = false) => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (!force && now - lastScanTriggerAt < 15_000) return;
+      lastScanTriggerAt = now;
+      void runScanRef.current();
+    };
+    const onResume = () => scan(false);
+    const delay = setTimeout(() => scan(true), 1000);
+    checkTimer.current = setInterval(() => scan(true), 5 * 60_000);
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('focus', onResume);
     return () => {
       clearTimeout(delay);
       if (checkTimer.current) clearInterval(checkTimer.current);
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('focus', onResume);
     };
-  }, [activeUser, disabled, loans.length]);
+  }, [notificationProfileId, disabled, loans.length]);
 
   useEffect(() => {
     return () => {

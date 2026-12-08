@@ -32,7 +32,9 @@ export const usePortalUnread = (
 
         fetchUnread();
 
-        const interval = window.setInterval(fetchUnread, 10000);
+        const interval = window.setInterval(() => {
+            if (!document.hidden) void fetchUnread();
+        }, 30_000);
 
         return () => clearInterval(interval);
     }, [loanId, isChatOpen, portalToken, portalCode]);

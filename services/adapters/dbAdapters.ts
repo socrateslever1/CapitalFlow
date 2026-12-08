@@ -120,6 +120,7 @@ export const mapLoanFromDB = (l: any, clientsData: any[] = []): Loan => {
       paidInterest: asNumber(p.paid_interest),
       paidLateFee: asNumber(p.paid_late_fee),
       paidTotal: asNumber(p.paid_total),
+      lastPaymentDate: safeDateOnlyString(p.last_payment_date) || null,
       status: normalizedInstallmentStatus,
       paidDate: safeDateOnlyString(p.paid_date),
       paymentOfferStatus: asString(p.payment_offer_status) as Loan['installments'][number]['paymentOfferStatus'],

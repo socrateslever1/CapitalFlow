@@ -5,7 +5,7 @@
  */
 export const ptBR = {
   'language.label': 'Idioma',
-  'language.description': 'Idioma dos menus e das mensagens do sistema. Valores, datas e moeda seguem o padrão brasileiro.',
+  'language.description': 'A interface está disponível somente em Português (Brasil). Valores, datas e moeda seguem o padrão brasileiro.',
   'language.saved': 'Idioma alterado para português.',
   'language.partial': 'As traduções estão sendo ampliadas aos poucos; telas ainda não traduzidas continuam em português.',
 
@@ -90,6 +90,7 @@ export const ptBR = {
   'auth.invite.fullName': 'Nome Completo',
   'auth.invite.document': 'CPF',
   'auth.invite.pin': 'Crie um PIN de 4 dígitos',
+  'auth.invite.strongPassword': 'Use uma senha de pelo menos 12 caracteres.',
   'auth.invite.activate': 'Ativar e Entrar',
   'auth.invite.invalid': 'Convite inválido ou expirado.',
   'auth.invite.invalidEmail': 'Digite um e-mail válido para ativar o convidado, sem aspas ou espaços ocultos.',
@@ -109,11 +110,12 @@ export const ptBR = {
   'auth.err.authServer': 'Falha ao validar acesso com o servidor de autenticação. Tente novamente em instantes.',
   'auth.err.dataServer': 'O servidor de dados está demorando para responder. Verifique sua conexão ou tente recarregar a página.',
   'auth.err.connection': 'Falha de conexão com os servidores. Verifique sua internet ou VPN.',
-  'auth.err.invalidCredentials': 'Usuário ou senha inválidos.',
+  'auth.err.invalidCredentials': 'Não foi possível entrar. Verifique o e-mail e a senha.',
   'auth.err.emailNotConfirmed': 'E-mail não confirmado.',
   'auth.err.sessionExpired': 'Sessão expirada. Faça login novamente.',
   'auth.err.sessionConflict': 'Conflito de sessão detectado. O sistema está se recuperando automaticamente...',
   'auth.err.unknown': 'Erro desconhecido no login.',
+  'auth.rateLimitWait': 'Por segurança, aguarde {seconds} segundos antes de tentar novamente.',
   'auth.noActiveProfile': 'Nenhum perfil ativo.',
   'auth.profileEmailMissing': 'E-mail do perfil não encontrado. Faça login novamente.',
 } as const;

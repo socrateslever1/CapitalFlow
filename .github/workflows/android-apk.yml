@@ -9,6 +9,11 @@ on:
       - 'index.css'
       - 'brand.css'
       - 'features/**'
+      - 'domain/**'
+      - 'constants/**'
+      - 'config/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/quality-gates.yml'
       - 'containers/**'
       - 'contexts/**'
       - 'hooks/**'
@@ -41,6 +46,11 @@ on:
       - 'index.css'
       - 'brand.css'
       - 'features/**'
+      - 'domain/**'
+      - 'constants/**'
+      - 'config/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/quality-gates.yml'
       - 'containers/**'
       - 'contexts/**'
       - 'hooks/**'
@@ -79,13 +89,19 @@ concurrency:
 jobs:
   android-debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Install Node 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # Produção só compila depois da aprovação completa do mesmo SHA.
+      - name: Require complete Quality Gates for the exact source commit
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/android/release-safety.mjs quality "$GITHUB_REPOSITORY" "$GITHUB_SHA"
       - name: Configure Java 21
         uses: actions/setup-java@v4
         with:
@@ -103,6 +119,7 @@ jobs:
       - name: Install Capacitor Android toolchain
         run: npm install --no-save --package-lock=false --no-audit --no-fund @capacitor/core@8.6.0 @capacitor/cli@8.6.0 @capacitor/android@8.6.0 @capacitor/app@8.1.2
       - name: Validate architecture and financial invariants
+        if: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
         run: npm run test:quality
       - name: Audit production dependencies before Android distribution
         run: npm audit --omit=dev --audit-level=high
@@ -131,6 +148,8 @@ jobs:
           node -e "const fs=require('node:fs'); const p='android/app/src/main/assets/capacitor.plugins.json'; console.log('Native plugins:',fs.readFileSync(p,'utf8'));"
           # Verify Capacitor includes the native App plugin that handles hardware back.
           node -e "const plugins=require('./android/app/src/main/assets/capacitor.plugins.json'); if(!Array.isArray(plugins)||!plugins.some(p=>p.pkg==='@capacitor/app')) { console.error('Capacitor App plugin not registered on Android'); process.exit(1); }"
+          # Avisos de vencimento agendados no celular dependem deste plugin.
+          node -e "const plugins=require('./android/app/src/main/assets/capacitor.plugins.json'); if(!Array.isArray(plugins)||!plugins.some(p=>p.pkg==='@capacitor/local-notifications')) { console.error('Capacitor LocalNotifications plugin not registered on Android'); process.exit(1); }"
           test -s android/app/src/main/assets/public/index.html
           test -s android/app/src/main/assets/public/manifest.json
       - name: Install native Android navigation and system-bar policy
@@ -184,6 +203,8 @@ jobs:
           test -s android/app/src/main/res/mipmap-anydpi-v26/cf_launcher.xml
           test -s android/app/src/main/res/drawable-xxxhdpi/cf_launcher_foreground.png
           test -s android/app/src/main/res/drawable-xxxhdpi/cf_launcher_monochrome.png
+          test -s android/app/src/main/res/drawable-xxxhdpi/cf_splash_mark.png
+          grep -q '@drawable/cf_splash_mark' android/app/src/main/res/values/styles.xml
           "$RUNNER_TEMP/capitalflow-icon-venv/bin/python" - <<'PY'
           from PIL import Image
           from pathlib import Path
@@ -266,12 +287,6 @@ jobs:
             echo '::warning::Assinatura de producao nao configurada neste ensaio. O APK debug nao e uma release publica.'
           fi
 
-      - name: Require complete Quality Gates for the exact source commit
-        if: ${{ steps.signing.outputs.enabled == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/android/release-safety.mjs quality "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-
       - name: Set monotonic versionCode for Android release
         if: ${{ steps.signing.outputs.enabled == 'true' }}
         shell: bash
@@ -338,6 +353,16 @@ jobs:
             sha256sum CapitalFlow-Android.apk > CapitalFlow-Android.apk.sha256
           )
           echo 'APK signed with the owner-managed keystore and verified by apksigner.'
+
+      - name: Preserve exact signed APK for device smoke tests
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: CapitalFlow-Android-signed
+          path: |
+            ${{ runner.temp }}/capitalflow-signed/CapitalFlow-Android.apk
+            ${{ runner.temp }}/capitalflow-signed/CapitalFlow-Android.apk.sha256
+          if-no-files-found: error
 
       - name: Publish update-compatible APK with immutable signing identity
         if: ${{ steps.signing.outputs.enabled == 'true' }}

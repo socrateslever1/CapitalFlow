@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { sanitizePrintableDocument } from '../../../utils/safeDocument';
 import { ShieldCheck, Download, CheckCircle2, FileCheck, Landmark } from 'lucide-react';
 import { SystemBackButton } from '../../../components/ui/SystemBackButton';
 import { Loan, UserProfile } from '../../../types';
@@ -34,7 +35,7 @@ export const TermoQuitacaoView: React.FC<TermoQuitacaoViewProps> = ({ loans, act
         });
 
         const win = window.open('', '_blank');
-        win?.document.write(html);
+        win?.document.write(sanitizePrintableDocument(html));
         win?.document.close();
         setTimeout(() => win?.print(), 500);
         showToast("Termo de Quitação gerado!");

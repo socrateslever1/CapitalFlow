@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { openPrintableDocument } from '../../utils/safeDocument';
 import { FileText, Image as ImageIcon, MessageCircle, Share2 } from 'lucide-react';
 import { Loan, Installment } from '../../types';
 import { Modal } from '../ui/Modal';
@@ -334,10 +335,9 @@ export const ReceiptModal = ({
             </head>
             <body>
                 <div class="print-actions">
-                    <button onclick="window.print()">Imprimir ou salvar em PDF</button>
+                    <button type="button" data-cf-print>Imprimir ou salvar em PDF</button>
                 </div>
                 ${receiptBodyHtml}
-                <script>setTimeout(() => window.print(), 300);</script>
             </body>
         </html>
     `;
@@ -348,9 +348,7 @@ export const ReceiptModal = ({
             setSendStatus('Permita pop-ups para imprimir ou salvar o comprovante.');
             return;
         }
-        win.document.open();
-        win.document.write(printDocumentHtml());
-        win.document.close();
+        openPrintableDocument(printDocumentHtml(), { win, delayMs: 300 });
         setSendStatus('Não foi possível gerar o arquivo. Abri a impressão para salvar em PDF.');
     };
 

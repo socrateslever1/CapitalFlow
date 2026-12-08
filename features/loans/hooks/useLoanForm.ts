@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Loan, Client, CapitalSource, UserProfile, LoanDocument } from '../../../types';
 import { supabase } from '../../../lib/supabase';
 import { generateUUID } from '../../../utils/generators';
-import { maskDocument, maskPhone, normalizeBrazilianPhone } from '../../../utils/formatters';
+import { maskDocument, maskPhone, normalizeBrazilianPhone, parseCurrency } from '../../../utils/formatters';
 import { safeFileFirst } from '../utils/formHelpers';
 import { toStorageReference } from '../../../utils/storageUrl';
 import { isTestSource } from '../../../utils/testSource';
 import { validateLoanForm } from '../domain/loanForm.validators';
 import { mapFormToLoan } from '../domain/loanForm.mapper';
 import { normalizeOptionalCardFunding } from '../domain/optionalCardFunding';
+import { usesSingleCardSource } from '../domain/cardFundingSource';
 import { formatContractSaveError } from '../domain/contractSaveError';
 import { addDaysUTC, addMonthsUTC, toISODateOnlyUTC } from '../../../utils/dateHelpers';
 import { calculateAdditionalCapital, isPrincipalReduction } from '../../../domain/finance/capitalAdvance';
+import { EMPTY_CAPITAL_ADVANCE_DRAFT, validateAdvanceOrigin, type CapitalAdvanceDraft } from '../../../domain/finance/capitalAdvanceOrigins';
+import { DEFAULT_FUNDING_ORIGIN, projectedAvailability } from '../../../domain/finance/contractFundingOrigin';
 import { deriveFundingValues, FundingCalculationMode } from '../../../domain/finance/installmentFunding';
 
 interface UseLoanFormProps {
@@ -34,10 +37,15 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
   const [showCamera, setShowCamera] = useState<{ active: boolean; type: 'guarantee' | 'document' }>({ active: false, type: 'guarantee' });
   const [manualFirstDueDate, setManualFirstDueDate] = useState('');
   const [formNotice, setFormNotice] = useState<{ type: 'error' | 'info' | 'success'; message: string } | null>(null);
+  // Origem e custo do aporte feito ao aumentar o capital na edição; fora de formData para não contar como outra alteração.
+  const [capitalAdvance, setCapitalAdvance] = useState<CapitalAdvanceDraft>(EMPTY_CAPITAL_ADVANCE_DRAFT);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submissionInFlightRef = useRef(false);
+  // Outro contrato na mesma janela: a origem sugerida e o custo do aporte anterior não valem mais.
+  useEffect(() => { setCapitalAdvance(EMPTY_CAPITAL_ADVANCE_DRAFT); }, [initialData?.id]);
   const pendingNewLoanIdRef = useRef<string | null>(null);
+  const originalEditRef = useRef<{ form: Record<string, unknown>; dueDate: string; attachments: string; documents: string } | null>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -49,7 +57,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
           ? Number((initialData as any).fundingInstallmentValue || 0)
           : Number((initialData as any).fundingTotalPayable || 0);
       const derivedFunding = deriveFundingValues(Number(initialData.principal || 0), fundingCount, fundingMode, fundingSourceValue);
-      setFormData({
+      const loadedForm = {
         clientId: initialData.clientId || '',
         debtorName: initialData.debtorName || '',
         debtorPhone: initialData.debtorPhone || '',
@@ -71,29 +79,42 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
         fundingCalculationMode: fundingMode,
         fundingOperatorAbsorbsInterest: (initialData as any).fundingOperatorAbsorbsInterest === true,
         fundingPaymentMethod: (initialData as any).fundingPaymentMethod || 'CREDIT_CARD',
+        cardOriginInstallmentMode: Number((initialData as any).cardPurchaseInstallmentsCount || (initialData as any).policiesSnapshot?.cardPurchaseInstallmentsCount || 1) > 1 ? 'INSTALLMENTS' : 'SINGLE',
+        cardPurchaseInstallmentsCount: String((initialData as any).cardPurchaseInstallmentsCount || (initialData as any).policiesSnapshot?.cardPurchaseInstallmentsCount || '1'),
         fundingFeePercent: String((initialData as any).fundingFeePercent ?? ''),
         fundingProvider: String((initialData as any).fundingProvider ?? ''),
+        cardPurchaseAlreadyCharged: initialData.policiesSnapshot?.cardPurchaseAlreadyCharged === true,
+        cardPurchaseChargeDate: String(initialData.policiesSnapshot?.cardPurchaseChargeDate || ''),
+        cardPurchaseChargedAmount: String(initialData.policiesSnapshot?.cardPurchaseChargedAmount || ''),
+        cardPurchaseBankReference: String(initialData.policiesSnapshot?.cardPurchaseBankReference || ''),
         collectionDaysMode: initialData.collectionDaysMode || (initialData.skipWeekends ? 'SKIP_WEEKEND' : 'ALL_DAYS'),
         interestFreeInstallment: initialData.interestFreeInstallment === true || initialData.policiesSnapshot?.interestFreeInstallment === true,
-      });
+      };
+      setFormData(loadedForm);
       setAttachments(Array.isArray((initialData as any).attachments) ? (initialData as any).attachments : []);
       setCustomDocuments(Array.isArray((initialData as any).documents) ? (initialData as any).documents : []);
       const firstDue = [...(initialData.installments || [])].sort((a, b) => Number(a.number || 0) - Number(b.number || 0))[0]?.dueDate;
       const loanDate = String(initialData.startDate || '').slice(0, 10);
-      setManualFirstDueDate(firstDue ? String(firstDue).slice(0, 10) : toISODateOnlyUTC(addDaysUTC(loanDate, 30)));
+      const loadedDueDate = firstDue ? String(firstDue).slice(0, 10) : toISODateOnlyUTC(addDaysUTC(loanDate, 30));
+      setManualFirstDueDate(loadedDueDate);
+      originalEditRef.current = { form: loadedForm, dueDate: loadedDueDate, attachments: JSON.stringify(Array.isArray((initialData as any).attachments) ? (initialData as any).attachments : []), documents: JSON.stringify(Array.isArray((initialData as any).documents) ? (initialData as any).documents : []) };
     } else {
+      originalEditRef.current = null;
       const today = toISODateOnlyUTC(new Date());
       setFormData({
         clientId: '', debtorName: '', debtorPhone: '', debtorDocument: '', debtorAddress: '',
-        sourceId: sources[0]?.id || '', principal: '', interestRate: '', finePercent: '2', dailyInterestPercent: '1',
-        fundingAllocations: [{ sourceId: sources[0]?.id || '', amount: '' }],
-        startDate: today, billingCycle: 'MONTHLY', fundingTotalPayable: '', fundingInstallmentsCount: '10',
+        sourceId: '', principal: '', interestRate: '', finePercent: '2', dailyInterestPercent: '1',
+        fundingOrigin: DEFAULT_FUNDING_ORIGIN,
+        fundingAllocations: [{ sourceId: '', amount: '' }],
+        startDate: today, billingCycle: 'MONTHLY', fundingTotalPayable: '', fundingInstallmentsCount: '1',
         fundingMonthlyRate: '', fundingInstallmentValue: '', customerMarginPercent: '30', fundingCalculationMode: 'TOTAL', fundingOperatorAbsorbsInterest: false,
-        fundingFeePercent: '', fundingProvider: '', fundingPaymentMethod: 'CREDIT_CARD', collectionDaysMode: 'ALL_DAYS', interestFreeInstallment: false
+        fundingFeePercent: '', fundingProvider: '', fundingPaymentMethod: 'BANK_ACCOUNT_DEBIT',
+        cardPurchaseAlreadyCharged: false, cardPurchaseChargeDate: '', cardPurchaseChargedAmount: '', cardPurchaseBankReference: '',
+        cardOriginInstallmentMode: 'SINGLE', cardPurchaseInstallmentsCount: '1', collectionDaysMode: 'ALL_DAYS', interestFreeInstallment: false
       });
       setManualFirstDueDate(toISODateOnlyUTC(addDaysUTC(today, 30)));
     }
-  }, [initialData, sources]);
+  }, [initialData]);
 
   const isDailyModality = ['DAILY_FREE', 'DAILY_FIXED_TERM'].includes(formData.billingCycle);
 
@@ -220,14 +241,87 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setFormNotice(null);
     const requestedPrincipal = Number(String(formData.principal || '').replace(',', '.')) || 0;
     const currentPrincipal = Number(initialData?.principal || 0);
+    if (initialData && (!Number.isFinite(requestedPrincipal) || requestedPrincipal <= 0 || Math.abs(requestedPrincipal * 100 - Math.round(requestedPrincipal * 100)) > 0.000001)) {
+      setFormNotice({ type: 'error', message: 'Informe um capital maior que zero, com até duas casas decimais.' });
+      return;
+    }
     const principalReduction = !!initialData && isPrincipalReduction(requestedPrincipal, currentPrincipal);
 
-    if (principalReduction) {
-      const diff = Math.round((currentPrincipal - requestedPrincipal) * 100) / 100;
-      const confirmed = window.confirm(
-        `CONFIRMAÇÃO DE ABATIMENTO DE CAPITAL:\n\nVocê está reduzindo o capital de R$ ${currentPrincipal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} para R$ ${requestedPrincipal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.\n\nA diferença de R$ ${diff.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} será registrada como ABATIMENTO DE CAPITAL e retornará para a fonte.\n\nDeseja confirmar este abatimento?`
-      );
+    const principalIncrease = !!initialData && calculateAdditionalCapital(requestedPrincipal, currentPrincipal) > 0;
+    if (initialData && (principalIncrease || principalReduction)) {
+      const original = originalEditRef.current;
+      const keys = new Set([...Object.keys(formData), ...Object.keys(original?.form || {})]);
+      const otherChanges = !original || [...keys].some(key => key !== 'principal' && JSON.stringify(formData[key]) !== JSON.stringify(original.form[key]))
+        || original.dueDate !== manualFirstDueDate || original.attachments !== JSON.stringify(attachments)
+        || original.documents !== JSON.stringify(customDocuments) || documentPhotos.length > 0 || fixedDuration !== '30';
+      if (otherChanges) {
+        setFormNotice({ type: 'error', message: 'Ajuste somente o capital nesta operação. Salve alterações de cliente, vencimento, taxa ou documentos separadamente.' });
+        return;
+      }
+      if ((initialData.fundingAllocations?.length || 0) > 1) {
+        setFormNotice({ type: 'error', message: 'Contratos com várias fontes precisam de conciliação antes do ajuste de capital.' });
+        return;
+      }
+      const delta = Math.round((requestedPrincipal - currentPrincipal) * 100) / 100;
+      const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      if (delta > 0) {
+        // Aumento de capital = novo aporte: origem escolhida na janela e custo do cartão no mesmo lançamento.
+        const origin = capitalAdvance.origin;
+        const cardTotal = origin?.kind === 'CARD' && capitalAdvance.total.trim() ? parseCurrency(capitalAdvance.total) : delta;
+        const problem = validateAdvanceOrigin(origin ?? undefined, delta, cardTotal);
+        if (problem || !origin) {
+          setFormNotice({ type: 'error', message: problem || 'Selecione a origem do aporte.' });
+          return;
+        }
+        const confirmedAdvance = window.confirm('Novo aporte de ' + money(delta) + '.'
+          + '\n\nNo contrato: ' + money(currentPrincipal) + ' → ' + money(requestedPrincipal)
+          + (origin.kind === 'CARD' ? '\nNo cartão ' + origin.label + ': ' + money(cardTotal)
+            + (cardTotal > delta ? ' (custo ' + money(Math.round((cardTotal - delta) * 100) / 100) + ')' : '')
+            : '\nOrigem: ' + origin.label)
+          + '\n\nConfirma o aporte?');
+        if (!confirmedAdvance) return;
+        submissionInFlightRef.current = true;
+        setIsSubmitting(true);
+        try {
+          await onAdd({ ...initialData, principal: requestedPrincipal,
+            capitalAdvance: { originKind: origin.kind, originId: origin.origin_id, cardTotal: origin.kind === 'CARD' ? cardTotal : undefined } } as Loan);
+        } catch (err: unknown) {
+          console.error('Erro ao registrar aporte:', err);
+          setFormNotice({ type: 'error', message: formatContractSaveError(err, true) });
+        } finally {
+          submissionInFlightRef.current = false;
+          setIsSubmitting(false);
+        }
+        return;
+      }
+      const source = sources.find(item => item.id === initialData.sourceId);
+      if (!source) {
+        setFormNotice({ type: 'error', message: 'A fonte de capital selecionada não está disponível.' });
+        return;
+      }
+      const projected = Math.round((Number(source.balance) - delta) * 100) / 100;
+      const action = delta > 0
+        ? 'Novo aporte de ' + money(delta) + '.'
+        : 'Correção de capital de ' + money(-delta) + '. O valor volta à fonte, sem registrar recebimento do cliente.';
+      const confirmed = window.confirm(action + '\n\nCapital: ' + money(currentPrincipal) + ' → ' + money(requestedPrincipal)
+        + '\nSaldo da fonte após ajuste: ' + money(projected)
+        + (projected < 0 ? '\nA fonte ficará com saldo negativo.' : '') + '\n\nConfirma o ajuste?');
       if (!confirmed) return;
+      submissionInFlightRef.current = true;
+      setIsSubmitting(true);
+      try {
+        const payload = { ...initialData, principal: requestedPrincipal,
+          fundingAllocations: [{ sourceId: initialData.sourceId, amount: requestedPrincipal }],
+          capitalEditAllowNegative: projected < 0 };
+        await onAdd(payload);
+      } catch (err: unknown) {
+        console.error('Erro ao ajustar capital:', err);
+        setFormNotice({ type: 'error', message: formatContractSaveError(err, true) });
+      } finally {
+        submissionInFlightRef.current = false;
+        setIsSubmitting(false);
+      }
+      return;
     }
 
     const { isValid, error } = validateLoanForm(formData, sources, !!initialData);
@@ -237,11 +331,29 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
         return;
     }
 
+    if (!initialData && (formData.fundingOrigin?.kind === 'ACCOUNT' || formData.fundingOrigin?.kind === 'CARD')) {
+        // Aviso contábil, nunca bloqueio: o CapitalFlow registra a operação informada; saldos e limites podem ficar negativos.
+        const available = Number(formData.fundingOrigin.available);
+        const outflow = formData.fundingOrigin.kind === 'CARD'
+            ? (parseCurrency(String(formData.fundingTotalPayable || '')) || requestedPrincipal) : requestedPrincipal;
+        const projected = projectedAvailability(Number.isFinite(available) ? available : null, outflow);
+        if (projected != null && projected < 0) {
+            const money = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (!window.confirm(`AVISO CONTÁBIL:\n\nApós esta emissão, ${formData.fundingOrigin.kind === 'CARD' ? 'a disponibilidade do cartão' : 'o saldo da conta'} ficará em R$ ${money(projected)}.\n\nO CapitalFlow registra a operação informada; nada será compensado por outra origem.\n\nDeseja continuar?`)) return;
+        }
+    }
+
     if (formData.sourceId && !initialData) {
-        const selectedSource = sources.find(s => s.id === formData.sourceId);
-        if (selectedSource && !isTestSource(selectedSource) && parseFloat(formData.principal) > selectedSource.balance) {
-            const diff = parseFloat(formData.principal) - selectedSource.balance;
-            if(!window.confirm(`AVISO CONTÁBIL:\n\nO valor do empréstimo (R$ ${parseFloat(formData.principal).toLocaleString()}) é maior que o saldo na carteira ${selectedSource.name} (R$ ${selectedSource.balance.toLocaleString()}).\n\nIsso deixará a carteira NEGATIVA em R$ -${diff.toLocaleString()}.\n\nDeseja confirmar esta saída de caixa?`)) return;
+        const selectedSource = sources.find(source => source.id === formData.sourceId);
+        const cardFunded = usesSingleCardSource(
+            selectedSource?.type,
+            formData.fundingPaymentMethod,
+            formData.fundingAllocations?.length || 0,
+        );
+        if (selectedSource && !cardFunded && !isTestSource(selectedSource) && requestedPrincipal > selectedSource.balance) {
+            const money = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const deficit = requestedPrincipal - selectedSource.balance;
+            if (!window.confirm(`AVISO CONTÁBIL:\n\nO valor do empréstimo (R$ ${money(requestedPrincipal)}) é maior que o saldo na fonte ${selectedSource.name} (R$ ${money(selectedSource.balance)}).\n\nIsso deixará a fonte com saldo negativo de R$ -${money(deficit)}.\n\nDeseja confirmar esta saída de caixa?`)) return;
         }
     }
 
@@ -249,7 +361,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setIsSubmitting(true);
     try {
         const selectedFundingSource = sources.find(source => source.id === formData.sourceId);
-        const normalizedForm = normalizeOptionalCardFunding(formData, selectedFundingSource?.type, !!initialData);
+        const normalizedForm = normalizeOptionalCardFunding(formData, formData.fundingOrigin?.kind === 'CARD' ? 'CARD' : selectedFundingSource?.type, !!initialData);
         const loanPayload = mapFormToLoan(
             normalizedForm,
             fixedDuration,
@@ -267,13 +379,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
             else pendingNewLoanIdRef.current = loanPayload.id;
         }
 
-        const principalIncrease = !!initialData && calculateAdditionalCapital(requestedPrincipal, currentPrincipal) > 0;
         const hasActiveAgreement = !!initialData && ['EM_ACORDO', 'IN_AGREEMENT'].includes(String(initialData.status || '').toUpperCase());
-
-        if (hasActiveAgreement && (principalIncrease || principalReduction)) {
-            setFormNotice({ type: 'error', message: 'Este contrato possui um acordo ativo. Para alterar o capital, encerre ou ajuste o acordo primeiro.' });
-            return;
-        }
 
         if (hasActiveAgreement && initialData && requestedPrincipal >= currentPrincipal - 0.005) {
             loanPayload.principal = initialData.principal;
@@ -281,10 +387,6 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
             loanPayload.startDate = initialData.startDate;
             loanPayload.totalToReceive = initialData.totalToReceive;
             loanPayload.installments = [];
-        } else if ((principalIncrease || principalReduction) && initialData) {
-            loanPayload.principal = requestedPrincipal;
-            loanPayload.totalToReceive = initialData.totalToReceive;
-            loanPayload.installments = initialData.installments;
         } else if (loanPayload.installments?.length && manualFirstDueDate) {
             if (formData.billingCycle === 'INSTALLMENT_FIXED') {
                 loanPayload.installments = loanPayload.installments.map((inst, index) => ({
@@ -299,7 +401,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
         await onAdd(loanPayload);
     } catch (err: any) {
         console.error("Erro interno no formulário:", err);
-        setFormNotice({ type: 'error', message: formatContractSaveError(err) });
+        setFormNotice({ type: 'error', message: formatContractSaveError(err, !!initialData) });
     } finally {
         submissionInFlightRef.current = false;
         setIsSubmitting(false);
@@ -315,6 +417,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     manualFirstDueDate, setManualFirstDueDate,
     formNotice, setFormNotice,
     isDailyModality,
+    capitalAdvance, setCapitalAdvance,
     startCamera, takePhoto, stopCamera,
     handleClientSelect, handlePickContact,
     handleFileUpload, toggleDocVisibility, removeDoc,

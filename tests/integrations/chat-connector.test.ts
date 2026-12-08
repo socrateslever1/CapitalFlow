@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import { TOOLS, handleRpc, extractToken, openApiDocument, readJsonBounded, type ToolCaller } from '../../supabase/functions/capitalflow-mcp/protocol';
+
+const TOKEN = 'cfk_' + 'a1'.repeat(32);
+const echo: ToolCaller = async (name, args) => ({ ok: true, chamada: name, args });
+
+test('MCP: initialize negocia a versão e anuncia só ferramentas', async () => {
+  const reply = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }, echo) as any;
+  assert.equal(reply.result.protocolVersion, '2025-03-26');
+  assert.deepEqual(Object.keys(reply.result.capabilities), ['tools']);
+  assert.match(reply.result.instructions, /aprovar no app CapitalFlow/);
+  const fallback = await handleRpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } }, echo) as any;
+  assert.equal(fallback.result.protocolVersion, '2025-06-18');
+});
+
+test('MCP: notificações não geram resposta e métodos desconhecidos viram erro', async () => {
+  assert.equal(await handleRpc({ jsonrpc: '2.0', method: 'notifications/initialized' }, echo), null);
+  assert.equal(await handleRpc({ jsonrpc: '2.0', id: 3, method: 'ping' }, echo) !== null, true);
+  const unknown = await handleRpc({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, echo) as any;
+  assert.equal(unknown.error.code, -32601);
+  const bad = await handleRpc({ id: 5 }, echo) as any;
+  assert.equal(bad.error.code, -32600);
+});
+
+test('MCP: tools/list traz as 11 ferramentas com esquema e marcação de somente leitura', async () => {
+  const reply = await handleRpc({ jsonrpc: '2.0', id: 6, method: 'tools/list' }, echo) as any;
+  const tools = reply.result.tools as any[];
+  assert.equal(tools.length, 11);
+  assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name).sort(),
+    ['listar_cartoes', 'listar_contas', 'listar_contas_a_pagar', 'resumo_carteira', 'ultimos_lancamentos']);
+  for (const tool of tools) {
+    assert.equal(tool.inputSchema.type, 'object');
+    assert.equal(tool.annotations.destructiveHint, false);
+    assert.match(tool.description, /[áàãâéêíóôõúç]|[a-z]/);
+  }
+  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta']) {
+    assert.match(TOOLS.find(t => t.name === name)!.description, /aprovar no app CapitalFlow/);
+    assert.equal(TOOLS.find(t => t.name === name)!.needsApproval, true);
+  }
+});
+
+test('MCP: tools/call repassa nome e argumentos e marca erro quando a ferramenta falha', async () => {
+  const ok = await handleRpc({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'registrar_despesa', arguments: { descricao: 'Mercado', valor: 10 } } }, echo) as any;
+  assert.equal(ok.result.structuredContent.chamada, 'registrar_despesa');
+  assert.equal(ok.result.isError, undefined);
+  const failing: ToolCaller = async () => ({ ok: false, erro: 'Saldo insuficiente na conta de origem.' });
+  const bad = await handleRpc({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'transferir', arguments: {} } }, failing) as any;
+  assert.equal(bad.result.isError, true);
+  assert.match(bad.result.content[0].text, /Saldo insuficiente/);
+  const unknown = await handleRpc({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'apagar_tudo', arguments: {} } }, echo) as any;
+  assert.equal(unknown.error.code, -32602);
+});
+
+test('link pessoal: vem do caminho ou do cabeçalho Bearer, e só no formato cfk_ + 64 hex', () => {
+  assert.equal(extractToken(`/functions/v1/capitalflow-mcp/${TOKEN}`, null), TOKEN);
+  assert.equal(extractToken(`/functions/v1/capitalflow-mcp/tools/listar_contas`, `Bearer ${TOKEN}`), TOKEN);
+  assert.equal(extractToken('/functions/v1/capitalflow-mcp', null), null);
+  assert.equal(extractToken('/capitalflow-mcp/cfk_curto', null), null);
+  assert.equal(extractToken('/capitalflow-mcp', 'Bearer nao-e-link'), null);
+  assert.equal(extractToken('/capitalflow-mcp', `Basic ${TOKEN}`), null);
+});
+
+test('OpenAPI para GPTs: uma rota POST por ferramenta, autenticação Bearer e ações com efeito marcadas', () => {
+  const doc = openApiDocument('https://exemplo.test/functions/v1/capitalflow-mcp') as any;
+  assert.equal(doc.openapi, '3.1.0');
+  assert.deepEqual(Object.keys(doc.paths).sort(), TOOLS.map(t => `/tools/${t.name}`).sort());
+  assert.equal(doc.components.securitySchemes.bearerAuth.scheme, 'bearer');
+  assert.equal(doc.paths['/tools/listar_contas'].post['x-openai-isConsequential'], false);
+  assert.equal(doc.paths['/tools/registrar_despesa'].post['x-openai-isConsequential'], true);
+  assert.equal(doc.paths['/tools/pagar_fatura'].post.operationId, 'pagar_fatura');
+});
+
+test('função de borda: sem segredo no código, limite de corpo, JWT desligado só nela e acesso via service role', () => {
+  const source = fs.readFileSync('supabase/functions/capitalflow-mcp/index.ts', 'utf8');
+  const config = fs.readFileSync('supabase/config.toml', 'utf8');
+  assert.match(source, /MAX_BODY_BYTES = 16 \* 1024/);
+  assert.match(source, /rpc\("integration_call"/);
+  assert.doesNotMatch(source, /console\.(log|info|error)/);                       // nunca registrar link nem argumentos
+  assert.match(config, /\[functions\.capitalflow-mcp\]\s*[^\[]*verify_jwt = false/);
+  assert.equal((config.match(/verify_jwt = false/g) || []).length, 1);
+});
+
+test('tela: rota própria, entrada pelo Perfil, textos sem termos técnicos e sem mexer no menu rápido', () => {
+  const routes = fs.readFileSync('features/wallet/routes.tsx', 'utf8');
+  const profile = fs.readFileSync('pages/ProfilePage.tsx', 'utf8');
+  const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
+  const fab = fs.readFileSync('features/wallet/components/WalletExpenseFab.tsx', 'utf8');
+  assert.match(routes, /'integracoes'/);
+  assert.match(profile, /<ChatIntegrationEntry \/>/);
+  assert.equal((fab.match(/role="menuitem"/g) || []).length, 6);      // o menu rápido da Carteira continua com 6 ações
+  assert.doesNotMatch(page, /\bMCP\b|\bOAuth\b|\bJSON\b/);
+  assert.match(page, /chatIntegrationService\.decide\(item\.id, true\)/);
+  assert.doesNotMatch(page, /localStorage|sessionStorage/);           // o segredo nunca fica guardado no navegador
+});
+
+test('liberação: a entrada e a rota só aparecem com a chave ligada, depois do banco e da função publicados', () => {
+  const flags = fs.readFileSync('src/constants/featureFlags.ts', 'utf8');
+  const entry = fs.readFileSync('components/settings/ChatIntegrationEntry.tsx', 'utf8');
+  const routes = fs.readFileSync('features/wallet/routes.tsx', 'utf8');
+  assert.match(flags, /export const CHAT_INTEGRATION_ENABLED = (true|false);/);
+  assert.match(entry, /if \(!CHAT_INTEGRATION_ENABLED\) return null;/);
+  assert.match(routes, /segment === 'integracoes' && CHAT_INTEGRATION_ENABLED/);
+});
+
+test('regra de segurança: o chat age só sobre o dono do link, nunca sobre outro usuário', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql', 'utf8');
+  const call = sql.slice(sql.indexOf('create or replace function public.integration_call'), sql.indexOf('-- Aprovar ou recusar'));
+  // Nenhuma ferramenta recebe usuário, perfil ou dono como argumento: a identidade vem só do link.
+  for (const tool of TOOLS) {
+    const props = Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
+    assert.deepEqual(props.filter(name => /user|usuario|owner|dono|perfil|profile/i.test(name)), [], tool.name);
+  }
+  // As funções públicas (as únicas alcançáveis de fora) também não aceitam usuário como argumento;
+  // só as internas do esquema private recebem o dono, já resolvido pelo link ou pela sessão.
+  const publicSignatures = [...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)];
+  assert.equal(publicSignatures.length, 4);
+  for (const [, name, args] of publicSignatures) assert.doesNotMatch(args, /user|owner|profile/i, name);
+  // Toda leitura dentro de integration_call filtra pelo dono do link.
+  const reads = [...call.matchAll(/from public\.personal_wallet_\w+/g)];
+  assert.ok(reads.length >= 8);
+  for (const read of reads) {
+    // Cada leitura é seguida, na mesma consulta, do filtro pelo dono do link.
+    assert.match(call.slice(read.index, read.index + 260), /owner_user_id = v_tok\.owner_user_id/, call.slice(read.index, read.index + 80));
+  }
+  // A identidade das escritas é a do dono do link, fixada antes de executar.
+  assert.match(sql, /set_config\('request\.jwt\.claim\.sub', v_tok\.owner_user_id::text, true\)/);
+  assert.match(sql, /set_config\('request\.jwt\.claim\.sub', p_owner::text, true\)/);
+  // A aprovação só vale para o dono da solicitação, com a sessão dele.
+  assert.match(sql, /where id = p_pending and owner_user_id = v_user for update/);
+  assert.match(sql, /revoke all on function public\.integration_call\(text, text, jsonb\) from public, anon, authenticated/);
+});
+
+test('escopo: o chat só alcança a Carteira pessoal, nunca contratos, clientes, fontes de capital ou perfis', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql', 'utf8');
+  const runtime = sql.slice(sql.indexOf('create or replace function private.integration_execute'), sql.indexOf('-- Aprovar ou recusar'));
+  const tables = new Set([...runtime.matchAll(/(?:from|into|update) public\.(\w+)/g)].map(m => m[1]));
+  const allowedTables = new Set(['integration_audit', 'integration_pending_actions', 'integration_tokens']);
+  for (const table of tables) assert.ok(allowedTables.has(table) || table.startsWith('personal_wallet_'), `tabela fora da Carteira: ${table}`);
+  const functions = new Set([...runtime.matchAll(/public\.(\w+)\(/g)].map(m => m[1]));
+  for (const fn of functions) assert.ok(fn === 'can_access_personal_wallet' || fn.startsWith('personal_wallet_') || fn.startsWith('integration_'), `função fora da Carteira: ${fn}`);
+  assert.doesNotMatch(runtime, /\b(?:from|into|update|join)\s+(?:public\.)?(?:contratos|parcelas|clientes|fontes|transacoes|perfis|acordos\w*)\b/);
+  // O link não é chave do Supabase: tem formato próprio e só o hash fica no banco.
+  assert.match(sql, /'cfk_' \|\| replace\(gen_random_uuid\(\)::text/);
+  assert.match(sql, /token_hash text not null unique/);
+});
+
+test('MCP: notificações, ids inválidos e argumentos não-objeto nunca executam ferramentas', async () => {
+  let calls = 0;
+  const spy: ToolCaller = async () => { calls++; return { ok: true }; };
+  for (const tool of TOOLS) {
+    const params = { name: tool.name, arguments: {} };
+    assert.equal(await handleRpc({ jsonrpc: '2.0', method: 'tools/call', params }, spy), null);
+    for (const id of [null, {}, [], true]) {
+      const response = await handleRpc({ jsonrpc: '2.0', id, method: 'tools/call', params }, spy) as any;
+      assert.equal(response.error.code, -32600);
+    }
+    for (const args of [[], null, 1, 'invalid']) {
+      const response = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool.name, arguments: args } }, spy) as any;
+      assert.equal(response.error.code, -32602);
+    }
+  }
+  assert.equal(calls, 0);
+  const valid = await handleRpc({ jsonrpc: '2.0', id: 0, method: 'tools/call', params: { name: 'listar_contas' } }, spy) as any;
+  assert.equal(valid.id, 0);
+  assert.equal(valid.result.structuredContent.ok, true);
+  assert.equal(calls, 1);
+});
+
+test('MCP: limite por bytes reais, inclusive UTF-8 e corpo em fluxo; JSON inválido bloqueado', async () => {
+  const payload = JSON.stringify({ texto: 'á' });
+  const bytes = new TextEncoder().encode(payload).length;
+  const make = (body: string, headers?: Record<string,string>) => new Request('https://example.test', { method: 'POST', body, headers });
+  assert.deepEqual(await readJsonBounded(make(payload), bytes), { ok: true, value: { texto: 'á' } });
+  assert.deepEqual(await readJsonBounded(make(payload), bytes - 1), { ok: false });
+  assert.deepEqual(await readJsonBounded(make(payload, { 'content-length': '1' }), bytes - 1), { ok: false });
+  assert.deepEqual(await readJsonBounded(make('{'), 64), { ok: false });
+  assert.deepEqual(await readJsonBounded(make('{}', { 'content-length': '65' }), 64), { ok: false });
+  const stream = new ReadableStream<Uint8Array>({ start(controller) {
+    controller.enqueue(new Uint8Array(8));
+    controller.enqueue(new Uint8Array(8));
+    controller.close();
+  }});
+  const fake = { headers: new Headers(), body: stream } as unknown as Request;
+  assert.deepEqual(await readJsonBounded(fake, 10), { ok: false });
+});

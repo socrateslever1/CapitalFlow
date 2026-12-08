@@ -3,6 +3,11 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { WalletSnapshotCache } from '../../features/wallet/services/walletSnapshotCache';
 import { signWalletImagePaths } from '../../features/wallet/services/walletImageSigning';
+import {
+  clearWalletLoadingMetrics,
+  getWalletLoadingSummary,
+  recordWalletLoadSample,
+} from '../../features/wallet/services/walletLoadingMetrics';
 
 test('route changes within TTL reuse one user-scoped snapshot', async () => {
   const cache = new WalletSnapshotCache<{ balance: number }>(25_000);
@@ -41,7 +46,7 @@ test('concurrent loads deduplicate requests; invalidated older requests cannot p
   cache.invalidate();
   const second = await cache.load('a', async () => ({ balance: 200 }));
   releaseOld({ balance: 100 });
-  assert.equal((await first).balance, 100);
+  assert.equal((await first).balance, 200, 'invalidated callers must also receive the newer balance');
   assert.equal(second.balance, 200);
   assert.equal((await cache.load('a', async () => ({ balance: -1 }))).balance, 200);
   assert.equal(calls, 1);
@@ -80,4 +85,45 @@ test('overview has no redundant heading; initial page load uses short cache and 
   assert(service.includes('createSignedUrls(paths, 3600)'));
   assert(!service.includes('createSignedUrl(card.image_path, 3600)'));
   assert(!service.includes('createSignedUrl(account.image_path, 3600)'));
+  assert(repository.includes('recordWalletLoadSample'));
+});
+
+test('walletLoadingMetrics records latency, cache hit rate and caps sample history', () => {
+  clearWalletLoadingMetrics();
+  assert.equal(getWalletLoadingSummary(), null);
+  recordWalletLoadSample({ target: 'overview', source: 'network', durationMs: 240 });
+  recordWalletLoadSample({ target: 'overview', source: 'memory', durationMs: 4 });
+  recordWalletLoadSample({ target: 'snapshot', source: 'offline', durationMs: 16 });
+  const summary = getWalletLoadingSummary();
+  assert.ok(summary);
+  assert.equal(summary.count, 3);
+  assert.equal(summary.maxMs, 240);
+  assert.equal(summary.lastMs, 16);
+  assert.equal(summary.lastSource, 'offline');
+  assert.equal(summary.cacheHitRatePercent, 67);
+  for (let i = 0; i < 40; i += 1) {
+    recordWalletLoadSample({ target: 'overview', source: 'memory', durationMs: 2 });
+  }
+  assert.equal(getWalletLoadingSummary()?.count, 30);
+  clearWalletLoadingMetrics();
+  assert.equal(getWalletLoadingSummary(), null);
+});
+
+
+test('superseded snapshot cannot be returned after a user switch', async () => {
+  const cache = new WalletSnapshotCache<number>();
+  let release!: (value: number) => void;
+  let wasCurrent: (() => boolean) | undefined;
+  const old = cache.load('user-a', current => {
+    wasCurrent = current;
+    return new Promise<number>(resolve => { release = resolve; });
+  });
+  await Promise.resolve();
+  assert.equal(wasCurrent?.(), true);
+  await cache.load('user-b', async () => 20);
+  assert.equal(wasCurrent?.(), false);
+  const rejected = assert.rejects(old, /sincronização mais recente/);
+  release(10);
+  await rejected;
+  assert.equal(cache.peek('user-b'), 20);
 });

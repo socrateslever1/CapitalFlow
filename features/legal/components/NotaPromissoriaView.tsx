@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { sanitizePrintableDocument } from '../../../utils/safeDocument';
 import { Printer, Landmark, Scale, Calendar } from 'lucide-react';
 import { SystemBackButton } from '../../../components/ui/SystemBackButton';
 import { Loan, UserProfile } from '../../../types';
@@ -38,7 +39,7 @@ export const NotaPromissoriaView: React.FC<NotaPromissoriaViewProps> = ({ loans,
         });
 
         const win = window.open('', '_blank');
-        win?.document.write(html);
+        win?.document.write(sanitizePrintableDocument(html));
         win?.document.close();
         setTimeout(() => win?.print(), 500);
     };

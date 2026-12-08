@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AppIcon } from '../icons/AppIcons';
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { LateFeeWaiverOptions } from './payment/LateFeeWaiverOptions';
 import { Loader2, MessageSquare, DollarSign, Calendar, CalendarClock, AlertCircle, Banknote, CheckCircle2, TrendingUp, AlertTriangle, Clock, Receipt, ShieldCheck } from 'lucide-react';
@@ -16,8 +17,10 @@ import { useModal } from '../../contexts/ModalContext';
 import { InstallmentPixCopyBox } from './payment/InstallmentPixCopyBox';
 import type { PersonalWalletAccount } from '../../services/personalWallet.service';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
-import { platformAdminService } from '../../services/platformAdmin.service';
 import { filterOperationalSources } from '../../utils/testSource';
+import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../wallet/ReceiptDestinationSelector';
+import { SelectOptionList } from '../ui/SelectOptionList';
+import { WalletOptionGlyph } from '../wallet/WalletAccountLogo';
 
 interface PaymentManagerModalProps {
     data: {loan: Loan, inst: Installment, calculations: any} | null;
@@ -51,7 +54,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     const { activeUser: modalActiveUser, sources: modalSources } = useModal();
     const [lateFeeForgiven, setLateFeeForgiven] = useState(0);
     const {
-        manualDateStr, setManualDateStr,
+        manualDateStr, setManualDateStr, manualDateEdited,
         realPaymentDateStr, setRealPaymentDateStr,
         subMode, setSubMode,
         forgivenessMode, setForgivenessMode,
@@ -89,40 +92,24 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     useEffect(() => {
         let active = true;
         setWalletAccountsLoaded(false);
-        setIsWalletReceiptAdmin(false);
+        setIsWalletReceiptAdmin(true);
         setReceiptDestinationAccountId('');
         setReceiptDestinationSourceId('');
         setWalletAccountLoadError('');
         if (!data?.loan?.id) return () => { active = false; };
-        void platformAdminService.isSuperAdmin()
-            .then(async (allowed) => {
+        void walletRepository.loadOverview()
+            .then((snapshot) => {
                 if (!active) return;
-                if (!allowed) {
-                    setWalletAccounts([]);
-                    setIsWalletReceiptAdmin(false);
-                    setWalletAccountsLoaded(true);
-                    return;
-                }
-                setIsWalletReceiptAdmin(true);
-                try {
-                    const snapshot = await walletRepository.loadOverview();
-                    if (!active) return;
-                    setWalletAccounts(snapshot.accounts.filter(account => !account.archived_at));
-                } catch {
-                    if (active) {
-                        setWalletAccounts([]);
-                        setWalletAccountLoadError('Contas indisponíveis. O recebimento padrão continua disponível.');
-                    }
-                } finally {
-                    if (active) setWalletAccountsLoaded(true);
-                }
+                setWalletAccounts(snapshot.accounts.filter(account => !account.archived_at));
             })
             .catch(() => {
-                if (!active) return;
-                setWalletAccounts([]);
-                setIsWalletReceiptAdmin(false);
-                setWalletAccountLoadError('Não foi possível verificar o acesso às contas pessoais.');
-                setWalletAccountsLoaded(true);
+                if (active) {
+                    setWalletAccounts([]);
+                    setWalletAccountLoadError('Contas indisponíveis. O recebimento padrão continua disponível.');
+                }
+            })
+            .finally(() => {
+                if (active) setWalletAccountsLoaded(true);
             });
         return () => { active = false; };
     }, [data?.loan?.id]);
@@ -166,7 +153,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
         : baseDecision;
     const effectiveOperation = automaticDecision.operationType;
     const effectiveManualDate = effectiveOperation === 'RENEW_KEEP_PENDING' || effectiveOperation === 'CAPITALIZE_RENEWAL' || effectiveOperation === 'DISCOUNT_RENEWAL'
-        ? (manualDateStr ? parseDateOnlyUTC(manualDateStr) : null)
+        ? (manualDateStr && (manualDateEdited || effectiveOperation !== 'RENEW_KEEP_PENDING' || !['MONTHLY', 'GIRO', 'REVOLVING'].includes(String(resolvedBillingCycle))) ? parseDateOnlyUTC(manualDateStr) : null)
         : null;
     const effectiveForgivenessMode: ForgivenessMode = lateFeeForgiven > 0.05 && forgivenessMode === 'NONE'
         ? 'FINE_AND_MORA'
@@ -262,7 +249,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     };
 
     return (
-        <Modal onClose={onClose} title="Recebimento" subtitle={loan.debtorName} icon={<DollarSign size={22} />} size="xl" busy={isProcessing} animateClose
+        <Modal onClose={onClose} title="Recebimento" subtitle={loan.debtorName} icon={<AppIcon name="receive" size={22} />} size="xl" busy={isProcessing} animateClose
           footer={<div className="flex gap-2">
             <button type="button" aria-label="Abrir mensagem" onClick={() => onOpenMessage(loan)} disabled={isProcessing} className="min-h-11 shrink-0 rounded-lg border border-slate-700 px-3 text-slate-400"><MessageSquare size={18} /></button>
             <button type="button" onClick={handleConfirmWrapper} disabled={isProcessing || isPreviewing || !avAmount || safeParse(avAmount) <= 0} className={modalPrimaryActionClass}>
@@ -298,41 +285,37 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
                                 <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-800 flex items-center justify-between group focus-within:border-blue-500 transition-colors"><div><label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Data do Recebimento (Auditoria)</label><input type="date" value={realPaymentDateStr} onChange={e => setRealPaymentDateStr(e.target.value)} onClick={(e) => { try { (e.target as any).showPicker(); } catch(e){} }} className="bg-transparent text-white font-bold text-sm outline-none w-full cursor-pointer [color-scheme:dark]"/></div><Calendar size={20} className="text-slate-500 group-focus-within:text-blue-500 transition-colors"/></div>
 
                                 <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 block mb-2">Meio de pagamento</label>
-                                    <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as FinancialPaymentMethod)} className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm font-bold text-white outline-none focus:border-blue-500">
-                                        <option value="PIX">PIX</option><option value="CASH">Dinheiro</option><option value="BANK_TRANSFER">Transferência</option><option value="CREDIT_CARD">Cartão</option><option value="BOLETO">Boleto</option><option value="OTHER">Outro</option>
-                                    </select>
+                                    <span className="text-[10px] font-black uppercase text-slate-500 block mb-2">Meio de pagamento</span>
+                                    <SelectOptionList ariaLabel="Meio de pagamento" value={paymentMethod} disabled={isProcessing}
+                                        onChange={(value) => setPaymentMethod(value as FinancialPaymentMethod)}
+                                        options={[
+                                            { value: 'PIX', label: 'PIX', icon: <WalletOptionGlyph name="pix" /> },
+                                            { value: 'CASH', label: 'Dinheiro', icon: <WalletOptionGlyph name="banknote" /> },
+                                            { value: 'BANK_TRANSFER', label: 'Transferência', icon: <WalletOptionGlyph name="transfer" /> },
+                                            { value: 'CREDIT_CARD', label: 'Cartão', icon: <WalletOptionGlyph name="wallet" /> },
+                                            { value: 'BOLETO', label: 'Boleto', icon: <WalletOptionGlyph name="scroll" /> },
+                                            { value: 'OTHER', label: 'Outro', icon: <WalletOptionGlyph name="details" /> },
+                                        ]} />
                                 </div>
 
-                                {destinationSources.length > 0 && (
-                                    <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                                        <label htmlFor="receipt-destination-source" className="mb-2 block text-sm font-semibold text-slate-100">Fonte de destino para recebimento (opcional)</label>
-                                        <select id="receipt-destination-source" value={receiptDestinationSourceId}
-                                            onChange={event => setReceiptDestinationSourceId(event.target.value)}
-                                            disabled={isProcessing}
-                                            aria-describedby="receipt-source-help"
-                                            className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60">
-                                            <option value="">Padrão · retorno às fontes originais</option>
-                                            {destinationSources.map(source => <option key={source.id} value={source.id}>Reinvestir em: {source.name} · {formatMoney(source.balance)}{source.id === loan.sourceId ? ' (fonte do contrato)' : ''}</option>)}
-                                        </select>
-                                        <p id="receipt-source-help" className="mt-2 text-xs leading-relaxed text-slate-300">Sem escolha, mantém o padrão (capital na fonte do contrato e lucro separado). Ao escolher uma fonte, Capital + Lucro/Encargos vão juntos para reinvestimento, preservando a auditoria separada.</p>
-                                    </div>
-                                )}
+                                <ReceiptSourceDestinationList
+                                    label="Fonte de destino para recebimento (opcional)"
+                                    value={receiptDestinationSourceId}
+                                    onChange={setReceiptDestinationSourceId}
+                                    sources={destinationSources}
+                                    contractSourceId={loan.sourceId}
+                                    disabled={isProcessing}
+                                />
 
                                 {isWalletReceiptAdmin && (
-                                    <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                                        <label htmlFor="receipt-wallet-account" className="mb-2 block text-sm font-semibold text-slate-100">Conta que recebeu o pagamento (opcional)</label>
-                                        <select id="receipt-wallet-account" value={receiptDestinationAccountId}
-                                            onChange={event => setReceiptDestinationAccountId(event.target.value)}
-                                            disabled={!walletAccountsLoaded || isProcessing}
-                                            aria-describedby="receipt-wallet-help"
-                                            className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-60">
-                                            <option value="">Padrão · devolver às fontes originais</option>
-                                            {walletAccounts.map(account => <option key={account.id} value={account.id}>{account.nickname} · {formatMoney(account.balance)}{account.capital_source_id ? ' · vinculada ao Capital' : ''}</option>)}
-                                        </select>
-                                        <p id="receipt-wallet-help" className="mt-2 text-xs leading-relaxed text-slate-300">Com conta escolhida, o valor integral entra nela. Capital, juros e encargos ficam separados na auditoria. Sem escolha, permanece a distribuição original.</p>
-                                        {walletAccountLoadError && <p role="status" className="mt-2 text-xs text-amber-300">{walletAccountLoadError}</p>}
-                                    </div>
+                                    <ReceiptAccountDestinationList
+                                        label="Conta que recebeu o pagamento (opcional)"
+                                        value={receiptDestinationAccountId}
+                                        onChange={setReceiptDestinationAccountId}
+                                        accounts={walletAccounts}
+                                        disabled={!walletAccountsLoaded || isProcessing}
+                                        errorMessage={walletAccountLoadError}
+                                    />
                                 )}
 
                                 <InstallmentPixCopyBox
@@ -346,7 +329,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
                                 />
 
                                 {previewError && <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-bold text-rose-300">{previewError}</p>}
-                                {backendPreview && <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-slate-200"><p className="font-black uppercase text-emerald-300">Confira o resultado</p><p className="mt-2">Valor recebido: {formatMoney(backendPreview.amount_received)} · Capital abatido: {formatMoney(backendPreview.principal_paid)} · Encargos recebidos: {formatMoney(backendPreview.interest_paid + backendPreview.late_fee_paid)}</p>{(backendPreview.principal_forgiven + backendPreview.interest_forgiven + backendPreview.late_fee_forgiven) > 0.05 && <p className="mt-1 font-bold text-rose-200">Desconto aplicado: {formatMoney(backendPreview.principal_forgiven + backendPreview.interest_forgiven + backendPreview.late_fee_forgiven)}</p>}<p className="mt-1">Saldo restante: {formatMoney(Number((backendPreview.after as any)?.total || 0))}</p></div>}
+                                {backendPreview && <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-slate-200"><p className="font-black uppercase text-emerald-300">Confira o resultado</p><p className="mt-2">Valor recebido: {formatMoney(backendPreview.amount_received)} · Capital abatido: {formatMoney(backendPreview.principal_paid)} · Encargos recebidos: {formatMoney(backendPreview.interest_paid + backendPreview.late_fee_paid)}</p>{(backendPreview.principal_forgiven + backendPreview.interest_forgiven + backendPreview.late_fee_forgiven) > 0.05 && <p className="mt-1 font-bold text-rose-200">Desconto aplicado: {formatMoney(backendPreview.principal_forgiven + backendPreview.interest_forgiven + backendPreview.late_fee_forgiven)}</p>}<p className="mt-1">Saldo restante: {formatMoney(Number(backendPreview.after?.total || 0))}</p>{backendPreview.after?.automatic_cycle_renewal === true && <p className="mt-2 font-bold text-emerald-300">Novo vencimento: {String(backendPreview.after.due_date).split('-').reverse().join('/')} · Encargos pendentes: {formatMoney(Number(backendPreview.after.late_fee || 0))}</p>}</div>}
 
                                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                                     {(resolvedBillingCycle === 'DAILY_FREE' || resolvedBillingCycle === 'DAILY_FIXED_TERM') ? (
@@ -376,7 +359,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
                                                  <button onClick={toggleInterestAutoFill} className={`w-full px-3 py-2 rounded-lg text-[10px] font-black uppercase border transition-all ${autoFillMode === 'INTEREST' ? 'bg-orange-600 border-orange-500 text-white' : 'border-orange-900/50 bg-orange-900/20 text-orange-400'}`}>
                                                     {effectiveLateFeeDue > 0.05 ? 'Juros + atraso' : 'Somente juros'}
                                                 </button>
-                                                {safeParse(avAmount) > 0 && <div className="mt-6 bg-slate-950/50 border border-slate-800/50 p-5 rounded-lg space-y-4"><p className="text-[10px] font-black text-blue-400 uppercase tracking-widest">Impacto do Recebimento</p><p className="text-sm text-slate-200 font-bold leading-relaxed">{(() => { const val = safeParse(avAmount); const totalDue = payableTotal; const interestDue = payableInterestDue; if (isCapitalOnlyRecovery) return val >= debtBreakdown.principal - 0.05 ? 'Quitação sem juros.' : `Abate ${formatMoney(val)} diretamente do capital.`; if (val >= totalDue - 0.05) return 'Quitação total: o contrato será encerrado.'; if (val >= interestDue - 0.05) { const amort = val - interestDue; return amort > 0.05 ? `Quita os encargos e abate ${formatMoney(amort)} do capital.` : 'Quita os encargos do período.'; } return `Pagamento parcial: ainda restam ${formatMoney(Math.max(0, interestDue - val))} em juros/encargos.`; })()}</p></div>}
+                                                {safeParse(avAmount) > 0 && <div className="mt-6 bg-slate-950/50 border border-slate-800/50 p-5 rounded-lg space-y-4"><p className="text-[10px] font-black text-blue-400 uppercase tracking-widest">Impacto do Recebimento</p><p className="text-sm text-slate-200 font-bold leading-relaxed">{(() => { const val = safeParse(avAmount); const totalDue = payableTotal; const interestDue = payableInterestDue; if (isCapitalOnlyRecovery) return val >= debtBreakdown.principal - 0.05 ? 'Quitação sem juros.' : `Abate ${formatMoney(val)} diretamente do capital.`; if (val >= totalDue - 0.05) return 'Quitação total: o contrato será encerrado.'; if (['MONTHLY', 'GIRO', 'REVOLVING'].includes(String(resolvedBillingCycle)) && debtBreakdown.interest > 0 && val >= debtBreakdown.interest - 0.005 && val < interestDue - 0.005) return `Juros do ciclo quitados: renovação automática. Encargos restantes: ${formatMoney(Math.max(0, interestDue - val))}.`; if (val >= interestDue - 0.05) { const amort = val - interestDue; return amort > 0.05 ? `Quita os encargos e abate ${formatMoney(amort)} do capital.` : 'Quita os encargos do período.'; } return `Pagamento parcial: ainda restam ${formatMoney(Math.max(0, interestDue - val))} em juros/encargos.`; })()}</p></div>}
                                             </div>
                                         </div>
                                     )}

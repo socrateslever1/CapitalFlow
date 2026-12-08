@@ -16,7 +16,11 @@ export const LoanModalsWrapper = () => {
                 initialData={activeModal.payload}
                 clients={clients} 
                 sources={sources} 
-                userProfile={activeUser} 
+                userProfile={activeUser}
+                onOpenNewAporte={activeModal.payload && !activeModal.payload.isArchived && !activeModal.payload.activeAgreement ? () => {
+                    ui.setNewAporteModalLoan(activeModal.payload);
+                    ui.openModal('NEW_APORTE');
+                } : undefined} 
             />
         );
     }

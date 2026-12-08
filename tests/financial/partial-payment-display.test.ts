@@ -70,5 +70,54 @@ test('contract and installments use the same reconciled display function, not an
   assert.match(header,/getDisplayedLoanBalance/);
   assert.match(hook,/getDisplayedLoanBalance/);
   assert.match(grid,/getDisplayedInstallmentDebt/);
-  assert.match(card,/Saldo registrado após o último recebimento/);
+  assert.doesNotMatch(card,/Saldo registrado após o último recebimento|Já recebido:|Capital ainda devido:|Encargos ainda registrados:/);
+});
+
+test('mensal renovado: pagamentos de ciclos anteriores não escondem multa e mora do atraso atual', () => {
+  // Parcela reaproveitada após duas renovações (valores fictícios): pago antes do vencimento atual.
+  const i = inst({
+    dueDate: '2026-11-11', amount: 1300, principalRemaining: 1000, interestRemaining: 300, lateFeeAccrued: 0,
+    paidTotal: 691, paidPrincipal: 0, paidInterest: 600, paidLateFee: 91, lastPaymentDate: '2026-10-13',
+    status: 'LATE' as Installment['status'],
+  });
+  const l = loan([i], { principal: 1000 });
+  assert.equal(isRecordedPartialMonthlyInstallment(l, i), false);
+  const { debt, recorded } = getDisplayedInstallmentDebt(l, i);
+  assert.equal(recorded, false);
+  assert.ok(debt.lateFee > 0, 'multa e mora do atraso atual aparecem');
+  assert.ok(getDisplayedLoanBalance(l).lateFeeRemaining > 0);
+});
+
+test('recebimento parcial feito depois do vencimento atual continua usando o saldo salvo', () => {
+  const i = inst({ lastPaymentDate: '2026-03-20' });
+  assert.equal(isRecordedPartialMonthlyInstallment(loan([i]), i), true);
+});
+
+test('renovação com multa guardada: antes do novo vencimento a tela mostra a multa que o servidor cobra', () => {
+  // Vencimento futuro; multa não paga preservada pela renovação (valores fictícios).
+  const i = inst({
+    dueDate: '2099-12-10', amount: 1300, principalRemaining: 1000, interestRemaining: 300, lateFeeAccrued: 45.5,
+    paidTotal: 300, paidPrincipal: 0, paidInterest: 300, paidLateFee: 0, lastPaymentDate: '2099-11-10',
+    status: 'PENDING' as Installment['status'],
+  });
+  const l = loan([i], { principal: 1000 });
+  const { debt, recorded } = getDisplayedInstallmentDebt(l, i);
+  assert.equal(recorded, false);
+  assert.deepEqual([debt.lateFee, debt.total, debt.finePart, debt.moraPart], [45.5, 1345.5, 0, 0]);
+  assert.equal(getDisplayedLoanBalance(l).lateFeeRemaining, 45.5);
+});
+
+test('renovação com multa guardada maior que o cálculo pelo vencimento: vale a maior, como no servidor', () => {
+  const i = inst({
+    dueDate: '2026-11-11', amount: 1300, principalRemaining: 1000, interestRemaining: 300, lateFeeAccrued: 99999,
+    paidTotal: 300, paidPrincipal: 0, paidInterest: 300, paidLateFee: 0, lastPaymentDate: '2026-10-13',
+    status: 'LATE' as Installment['status'],
+  });
+  const l = loan([i], { principal: 1000 });
+  const { debt } = getDisplayedInstallmentDebt(l, i);
+  assert.equal(debt.lateFee, 99999);
+  assert.equal(getDisplayedLoanBalance(l).lateFeeRemaining, 99999);
+  // E quando o cálculo pelo vencimento é maior, ele prevalece (caso do contrato relatado).
+  const j = { ...i, lateFeeAccrued: 0 };
+  assert.ok(getDisplayedInstallmentDebt(loan([j], { principal: 1000 }), j).debt.lateFee > 0);
 });

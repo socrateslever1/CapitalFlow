@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { getRouteBackFallback, resolveBackTarget } from '../../utils/nativeBackNavigation';
+import { createCardBackRegistry } from '../../utils/cardBackNavigation';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -113,7 +114,10 @@ test('status/navigation bars and cutouts use native dynamic WindowInsets without
   assert.match(activity, /WindowInsetsCompat\.Type\.displayCutout\(\)/);
   assert.match(activity, /view\.setPadding\(/);
   assert.match(activity, /initialTop \+ bars\.top/);
-  assert.match(activity, /initialBottom \+ bars\.bottom/);
+  // Com o teclado aberto o recuo da barra de navegação sai (senão sobra uma faixa vazia acima do teclado).
+  assert.match(activity, /windowInsets\.isVisible\(WindowInsetsCompat\.Type\.ime\(\)\)/);
+  assert.match(activity, /final int bottomBars = imeVisible \? 0 : bars\.bottom;/);
+  assert.match(activity, /initialBottom \+ bottomBars/);
   assert.match(activity, /initialLeft \+ bars\.left/);
   assert.match(activity, /initialRight \+ bars\.right/);
   assert.match(activity, /new WindowInsetsCompat\.Builder\(windowInsets\)/);
@@ -122,4 +126,70 @@ test('status/navigation bars and cutouts use native dynamic WindowInsets without
   assert.doesNotMatch(activity, /WindowInsetsCompat\.CONSUMED/, 'do not swallow IME/keyboard updates');
   assert.match(css, /body\[data-capacitor-android="true"\]\s*\{\s*padding:\s*0/);
   assert.match(html, /viewport-fit=cover/);
+});
+
+test('expanded card consumes back exactly once; next back reaches the home exit guard', () => {
+  const registry = createCardBackRegistry();
+  const calls: string[] = [];
+  const dispose = registry.register(() => { calls.push('collapse'); return true; }, 1);
+  assert.equal(registry.request(), true);
+  assert.deepEqual(calls, ['collapse']);
+  dispose();
+  assert.equal(registry.request(), false);
+  assert.equal(resolveBackTarget({hasModal:false,hubOpen:false,pathname:'/',activeTab:'DASHBOARD'}), 'exit-dialog');
+});
+
+test('nested group back order is action panel, child contract, then group even if parent registered last', () => {
+  const registry = createCardBackRegistry();
+  const calls: string[] = [];
+  const child = registry.register(() => { calls.push('child'); return true; }, 1);
+  const parent = registry.register(() => { calls.push('group'); return true; });
+  const panel = registry.register(() => { calls.push('panel'); return true; }, 2);
+  assert.equal(registry.request(), true); panel();
+  assert.equal(registry.request(), true); child();
+  assert.equal(registry.request(), true); parent();
+  assert.deepEqual(calls, ['panel','child','group']);
+  assert.equal(registry.request(), false);
+});
+
+test('hidden retained dashboard cards and disposed handlers never intercept navigation', () => {
+  const registry = createCardBackRegistry();
+  const hidden = registry.register(() => false, 2);
+  let count = 0;
+  const visible = registry.register(() => { count++; return true; }, 1);
+  assert.equal(registry.request(), true);
+  visible(); visible();
+  assert.equal(registry.request(), false);
+  hidden();
+  assert.equal(count, 1);
+});
+
+test('real cards reuse collapse behavior and global guard checks cards before route, tab and exit', () => {
+  const guard = read('hooks/useExitGuard.ts');
+  const card = read('components/cards/LoanCard.tsx');
+  const group = read('components/cards/ClientGroupCard.tsx');
+  const hook = read('components/cards/hooks/useExpandedCardBack.ts');
+  const position = guard.indexOf('if (requestCardBack()) return;');
+  assert.ok(position > guard.indexOf("if (target === 'hub')"));
+  for (const next of ["if (target === 'route')", "if (target === 'tab')", 'setShowExitConfirm(true)']) {
+    assert.ok(position < guard.indexOf(next));
+  }
+  assert.match(card, /useExpandedCardBack\(isExpanded, cardRef, handleToggleExpand, 1\)/);
+  assert.match(group, /useExpandedCardBack\(canCloseGroup && hasActionPanel, cardRef, closeActionPanels, 2\)/);
+  assert.match(group, /group\.isStandalone && group\.loans\.length === 1/);
+  assert.match(hook, /getClientRects\(\)\.length === 0/);
+  assert.match(hook, /isConnected/);
+});
+
+test('most recent card wins equal priority; disposing twice is harmless', () => {
+  const registry = createCardBackRegistry();
+  const calls: string[] = [];
+  const first = registry.register(() => { calls.push('first'); return true; });
+  const second = registry.register(() => { calls.push('second'); return true; });
+  assert.equal(registry.request(), true);
+  second(); second();
+  assert.equal(registry.request(), true);
+  first();
+  assert.equal(registry.request(), false);
+  assert.deepEqual(calls, ['second','first']);
 });

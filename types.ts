@@ -74,6 +74,11 @@ export interface LoanPolicy {
   collectionDaysMode?: CollectionDaysMode;
   interestFreeInstallment?: boolean;
   fundingPaymentMethod?: 'CREDIT_CARD' | 'BANK_ACCOUNT_DEBIT';
+  cardPurchaseInstallmentsCount?: number;
+  cardPurchaseAlreadyCharged?: boolean;
+  cardPurchaseChargeDate?: string;
+  cardPurchaseChargedAmount?: string;
+  cardPurchaseBankReference?: string;
 }
 
 /* =====================================================
@@ -233,6 +238,8 @@ export interface Installment {
   paidPrincipal: number;
   paidInterest: number;
   paidLateFee: number;
+  /** Data do último recebimento nesta parcela (contrato mensal renovado reaproveita a parcela). */
+  lastPaymentDate?: string | null;
   renewalCount?: number;
   paidDate?: string;
   avApplied?: number;
@@ -326,6 +333,8 @@ export interface Loan {
   pixKey?: string;
   guaranteeDescription?: string;
   sourceId: string;
+  /** Origem financeira escolhida na emissão (Capital padrão, fonte, conta ou cartão). Ausente em contratos legados. */
+  fundingOrigin?: import('./domain/finance/contractFundingOrigin').ContractFundingOrigin;
   fundingAllocations?: Array<{ sourceId: string; amount: number; percentage?: number }>;
   preferredPaymentMethod: PaymentMethod;
   principal: number;
@@ -374,6 +383,7 @@ export interface Loan {
   customerTotalPayable?: number;
   fundingOperatorAbsorbsInterest?: boolean;
   fundingPaymentMethod?: 'CREDIT_CARD' | 'BANK_ACCOUNT_DEBIT';
+  cardPurchaseInstallmentsCount?: number;
   portalToken?: string;
   portalShortcode?: string;
   contato_whatsapp?: string;

@@ -55,3 +55,21 @@ test('Android signed release tolerates transient GitHub errors but refuses misma
   assert(flow.includes('node scripts/android/release-safety.mjs compare'));
   assert(flow.includes('new_cert'));
 });
+
+test('production APK waits for the exact main quality run without duplicating the full suite', () => {
+  const quality = readFileSync('.github/workflows/quality-gates.yml', 'utf8');
+  const android = readFileSync('.github/workflows/android-apk.yml', 'utf8');
+  const safety = readFileSync('scripts/android/release-safety.mjs', 'utf8');
+  assert(quality.includes("github.ref == 'refs/heads/main' && github.run_id || github.ref"));
+  assert(quality.includes("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}"));
+  assert.equal((quality.match(/run: npm run test:quality/g) || []).length, 1);
+  const approval = android.indexOf('      - name: Require complete Quality Gates for the exact source commit');
+  const nativeBuild = android.indexOf('      - name: Assemble Android debug APK');
+  assert(approval > 0 && approval < nativeBuild);
+  assert(android.includes("if: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}"));
+  assert(android.includes("cancel-in-progress: false"));
+  assert(android.includes("'domain/**'"));
+  assert(android.includes("'.github/workflows/quality-gates.yml'"));
+  assert(safety.includes('--commit'));
+  assert(safety.includes('30 * 60_000'));
+});

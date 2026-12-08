@@ -4,6 +4,7 @@ import { calculateUsedFromAvailable } from '../../../components/wallet/cardOpeni
 import { formatWalletMoneyInput, parseWalletMoney } from '../utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../utils/liveBrazilianMoneyInput';
 import { businessDateInManaus } from '../../../utils/businessDate';
+import { SelectOptionList } from '../../../components/ui/SelectOptionList';
 
 export type CardOpeningFormValues = {
   used: string;
@@ -215,7 +216,7 @@ export const CardOpeningFields: React.FC<Props> = ({
           <p className="text-xs text-slate-400">
             Informe o limite disponível mostrado pelo banco para calcular o usado. A fatura atual é independente do limite comprometido.
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-slate-300">
               Fatura atual (R$)
               <input
@@ -305,22 +306,23 @@ export const CardOpeningFields: React.FC<Props> = ({
                 className={field}
               />
             </label>
-            <label className="text-xs text-slate-300">
-              Situação da fatura
-              <select
+            <div className="space-y-1 text-xs text-slate-300">
+              <span>Situação da fatura</span>
+              <SelectOptionList
+                ariaLabel="Situação da fatura"
                 value={value.invoiceState || 'OPEN'}
-                onChange={(e) =>
+                options={[
+                  { value: 'OPEN', label: 'Aberta' },
+                  { value: 'CLOSED', label: 'Fechada' },
+                ]}
+                onChange={(selected) =>
                   onChange({
                     ...value,
-                    invoiceState: e.target.value as 'OPEN' | 'CLOSED',
+                    invoiceState: selected as 'OPEN' | 'CLOSED',
                   })
                 }
-                className={field}
-              >
-                <option value="OPEN">Aberta</option>
-                <option value="CLOSED">Fechada</option>
-              </select>
-            </label>
+              />
+            </div>
             <label className="text-xs text-slate-300">
               Mês de pagamento (vencimento)
               <input

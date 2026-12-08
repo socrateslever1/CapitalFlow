@@ -92,5 +92,5 @@ test('financial UI does not mark optional card cost as required', () => {
   assert.doesNotMatch(section, /required=\{!isEditing && selectedSource\?\.type === 'CARD'\}/);
   assert.doesNotMatch(fields, /required=\{required\}/);
   assert.match(fields, /Custo da operação \(R\$\) · opcional/);
-  assert.match(submit, /normalizeOptionalCardFunding\(formData, selectedFundingSource\?\.type, !!initialData\)/);
+  assert.match(submit, /normalizeOptionalCardFunding\(formData, formData\.fundingOrigin\?\.kind === 'CARD' \? 'CARD' : selectedFundingSource\?\.type, !!initialData\)/);
 });

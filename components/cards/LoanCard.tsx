@@ -12,6 +12,7 @@ import { Footer } from './LoanCardComposition/Footer';
 import { Ledger } from './LoanCardComposition/Ledger';
 import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
+import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
 // Re-exporta a interface para manter compatibilidade
 export type { LoanCardProps };
@@ -40,7 +41,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
 
   const {
     isLate, hasActiveAgreement, isFullyFinalized, iconStyle,
-    orderedInstallments, totalDebt, activeAgreement, fixedTermStats,
+    orderedInstallments, activeAgreement, fixedTermStats,
     isPaid, isZeroBalance, showProgress, strategy, isDailyFree, isFixedTerm,
     nextDueDate, daysUntilDue, riskProfile
   } = computed;
@@ -65,6 +66,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
   else if (isCapitalOnlyRecovery) borderLeftColor = "border-l-rose-600";
   else if (hasActiveAgreement) borderLeftColor = "border-l-indigo-500";
   else if (isLate) borderLeftColor = "border-l-rose-500 cf-overdue-card-pulse";
+  else if (daysUntilDue <= 1) borderLeftColor = "border-l-amber-400 cf-due-soon-card-pulse";
   else if (daysUntilDue <= 3) borderLeftColor = "border-l-amber-500";
   else borderLeftColor = "border-l-blue-500";
 
@@ -104,6 +106,9 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
     }
   };
 
+  // Use the existing collapse action, including its scroll anchor and group fallback.
+  useExpandedCardBack(isExpanded, cardRef, handleToggleExpand, 1);
+
   const handleNavigate = (e?: React.MouseEvent | React.KeyboardEvent | string) => {
     if (typeof e === 'object' && e?.stopPropagation) {
       e.stopPropagation();
@@ -140,7 +145,6 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           iconStyle={iconStyle}
           isStealthMode={isStealthMode}
           isExpanded={isExpanded}
-          currentDebt={totalDebt}
           onToggleExpand={handleToggleExpand}
           onNavigate={handleNavigate}
           onMarkAsBilled={props.onMarkAsBilled}

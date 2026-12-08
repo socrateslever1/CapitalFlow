@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WalletFileInboxPlugin.class);
         registerPlugin(CapitalFlowApkInstallerPlugin.class);
         registerPlugin(WalletBankNotificationsPlugin.class);
+        registerPlugin(WalletQuickAccessPlugin.class);
         super.onCreate(savedInstanceState);
 
         configureSystemBarInsets();
@@ -41,6 +42,7 @@ public class MainActivity extends BridgeActivity {
         setIntent(intent);
         if (getBridge() != null) {
             getBridge().triggerWindowJSEvent("capitalflow:file-arrived");
+            getBridge().triggerWindowJSEvent("capitalflow:quick-access");
         }
     }
 
@@ -69,12 +71,16 @@ public class MainActivity extends BridgeActivity {
             final int insetTypes = WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout();
             final Insets bars = windowInsets.getInsets(insetTypes);
+            // Com o teclado aberto ele já cobre a barra de navegação: manter esse recuo inferior
+            // deixava uma faixa vazia entre o formulário e o teclado.
+            final boolean imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
+            final int bottomBars = imeVisible ? 0 : bars.bottom;
 
             view.setPadding(
                     initialLeft + bars.left,
                     initialTop + bars.top,
                     initialRight + bars.right,
-                    initialBottom + bars.bottom
+                    initialBottom + bottomBars
             );
 
             return new WindowInsetsCompat.Builder(windowInsets)

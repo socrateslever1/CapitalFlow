@@ -1,0 +1,1138 @@
+export type ChangelogEntryKind = 'NOVIDADE' | 'MELHORIA' | 'CORRECAO';
+
+export interface ChangelogItem {
+  kind: ChangelogEntryKind;
+  text: string;
+}
+
+export interface ChangelogRelease {
+  version: string;
+  /** Commit de alteração de código; não representa, por si só, uma release assinada. */
+  commit?: string;
+  codeOnly?: boolean;
+  date: string;
+  title: string;
+  summary: string;
+  items: ChangelogItem[];
+}
+
+/**
+ * Registro oficial de atualizações exibido na área de Perfil.
+ * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
+ */
+export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '3.7.15', codeOnly: true, date: '08/12/2026',
+    title: 'WhatsApp gateway removido',
+    summary: 'O gateway de WhatsApp adicionado na madrugada foi revertido por decisão do proprietário.',
+    items: [
+      { kind: 'CORRECAO', text: 'Removidos o gateway de WhatsApp e a skill de recomendações de automação: função nova durante o congelamento e cliente não oficial.' },
+    ],
+  },
+  {
+    version: '3.7.14', codeOnly: true, date: '08/12/2026',
+    title: 'Mensagem de acesso mais segura',
+    summary: 'O login não revela se um e-mail está cadastrado.',
+    items: [
+      { kind: 'CORRECAO', text: 'E-mails inexistentes, senhas incorretas e e-mails não confirmados recebem a mesma orientação neutra.' },
+    ],
+  },
+  {
+    version: '3.7.12', codeOnly: true, date: '07/12/2026',
+    title: 'Limite de cadastro traduzido',
+    summary: 'O bloqueio temporário do cadastro agora mostra o tempo de espera.',
+    items: [
+      { kind: 'CORRECAO', text: 'Mensagens de rate limit do Supabase são apresentadas no idioma escolhido, sem exibir erro técnico bruto.' },
+    ],
+  },
+  {
+    version: '3.7.11', codeOnly: true, date: '07/12/2026',
+    title: 'Vencimento de fatura corrigido',
+    summary: 'Fatura pendente passa a vencer em janeiro de 2027.',
+    items: [
+      { kind: 'CORRECAO', text: 'O ciclo da fatura pendente foi alinhado ao vencimento de 07/01/2027 sem alterar valores ou pagamentos já registrados.' },
+    ],
+  },
+  {
+    version: '3.7.10', codeOnly: true, date: '07/12/2026',
+    title: 'Mensagem de login esclarecida',
+    summary: 'Falhas de autenticação agora exibem uma orientação neutra e segura.',
+    items: [
+      { kind: 'CORRECAO', text: 'A mensagem não acusa usuário ou senha e não revela se uma conta existe.' },
+    ],
+  },
+  {
+    version: '3.7.9', codeOnly: true, date: '07/12/2026',
+    title: 'Mínimo de senha administrativa ajustado',
+    summary: 'Senhas administrativas agora aceitam no mínimo 6 caracteres com confirmação.',
+    items: [
+      { kind: 'CORRECAO', text: 'O painel e a validação do Supabase Auth usam o mesmo mínimo de 6 caracteres, sem alterar o controle exclusivo do superadministrador.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Redefinição de senha administrativa corrigida',
+    summary: 'O administrador agora redefine a senha real de login do usuário com segurança.',
+    items: [
+      { kind: 'CORRECAO', text: 'A nova senha informada na gestão de usuários é aplicada ao Supabase Auth com hash seguro, fica mascarada no formulário e exige autorização do superadministrador.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Navegação mais limpa em Compromissos',
+    summary: 'Abas em linha única, resumos compactos e cartões padronizados entre Dívidas e Recorrentes.',
+    items: [
+      { kind: 'MELHORIA', text: 'Vencimentos, Dívidas e Recorrentes agora ficam em uma única linha de pílulas, com acesso rápido ao histórico pelo ícone de relógio.' },
+      { kind: 'MELHORIA', text: 'Cartões de dívidas e recorrências compartilham o mesmo visual compacto, com valor e vencimento à direita e ações rápidas no rodapé.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Recorrências identificadas em Dívidas',
+    summary: 'As contas geradas por recorrência mostram no card o dia do modelo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Toque no selo Recorrente para abrir a aba Recorrentes. O pagamento continua na aba Dívidas.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Edição mais fácil em Compromissos',
+    summary: 'Edite ou abra a confirmação de exclusão direto no cartão da recorrência.',
+    items: [
+      { kind: 'MELHORIA', text: 'Editar, Excluir e Gerenciar aparecem juntos no cartão da recorrência.' },
+      { kind: 'MELHORIA', text: 'A edição de dívidas segue a organização dos demais formulários de Compromissos.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Compromissos organizados por abas',
+    summary: 'Acesse Vencimentos, Dívidas, Recorrentes e Linha do tempo pelo menu de Compromissos.',
+    items: [
+      { kind: 'MELHORIA', text: 'A Carteira explica onde aparecem as contas geradas por uma recorrência.' },
+      { kind: 'CORRECAO', text: 'Editar e Excluir continuam visíveis e explicam quando estão indisponíveis.' },
+      { kind: 'CORRECAO', text: 'Recorrências encerradas em meses anteriores saem do resumo mensal ativo.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Contas a pagar mais compactas',
+    summary: 'Corrija valores e vencimentos e retire dívidas incorretas dos compromissos ativos.',
+    items: [{ kind: 'MELHORIA', text: 'Editar, excluir, histórico e pagar ficam juntos quando o banco suporta as novas ações. Pagamentos anteriores são preservados.' }, { kind: 'CORRECAO', text: 'A verificação de suporte não interrompe a visualização dos compromissos quando o aparelho está sem internet.' }],
+  },
+  { version: '3.7.8', codeOnly: true, date: '07/12/2026', title: 'Formulários mais claros e integrações protegidas', summary: 'Confira erros diretamente no campo e gerencie suas conexões.', items: [{ kind: 'CORRECAO', text: 'Campos inválidos de cobranças, transferências, despesas, receitas e faturas são destacados e explicados no local. A cobrança e a conexão com assistentes ganham proteções adicionais.' }] },
+  {
+    version: '3.7.8', codeOnly: true, date: '07/12/2026',
+    title: 'Integrações da conta mais simples',
+    summary: 'Gerencie a InfinitePay e encontre as configurações da conta com facilidade.',
+    items: [{ kind: 'MELHORIA', text: 'A conexão InfinitePay ganha gerenciamento e desconexão. WhatsApp e CRM ficam em revisão.' }],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '06/12/2026',
+    title: 'Movimente sua conta com mais facilidade',
+    summary: 'As ações vêm primeiro; toque nos títulos para revelar explicações.',
+    items: [{ kind: 'MELHORIA', text: 'Importar fica junto das outras ações. Imagens da conta podem ser analisadas com autorização e conferência de receitas e despesas.' }],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '06/12/2026',
+    title: 'Proteção adicional na conexão com assistentes',
+    summary: 'Solicitações inválidas são rejeitadas antes de alcançar a Carteira.',
+    items: [{ kind: 'CORRECAO', text: 'A conexão com assistentes valida solicitações e limita o volume de mensagens sem alterar as permissões de cada link.' }],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '06/12/2026',
+    title: 'Aprovações sem repetição indevida',
+    summary: 'Solicitações repetidas pelo assistente não criam outra aprovação.',
+    items: [{ kind: 'CORRECAO', text: 'A conexão também respeita o bloqueio da Carteira pelo administrador.' }],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '05/12/2026',
+    title: 'Gerencie as movimentações pelo extrato',
+    summary: 'Consulte a origem, edite lançamentos manuais e estorne transferências ou pagamentos de dívidas com segurança.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Toque no lançamento para consultar seus detalhes ou acessar a dívida, fatura ou contrato correspondente.' },
+      { kind: 'NOVIDADE', text: 'Estorne transferências e pagamentos de dívidas, inclusive quando pagos por mais de uma conta ou cartão. O histórico é preservado.' },
+      { kind: 'MELHORIA', text: 'Em cada dívida, consulte os pagamentos e as origens, inclusive os pagamentos estornados.' },
+      { kind: 'CORRECAO', text: 'Pagamentos de dívidas não são mais identificados como pagamentos de fatura.' },
+    ],
+  },
+  {
+    version: '3.7.8', codeOnly: true, date: '04/12/2026',
+    title: 'Trilha das compras por categoria',
+    summary: 'Toque em uma categoria de gasto para ver cada compra que compõe o valor.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Categorias da visão geral, do relatório, da fatura e da conta abrem a lista de compras com data, origem, parcela e valor.' },
+    ],
+  },
+  {
+    version: '3.7.7', codeOnly: true, date: '04/12/2026',
+    title: 'Ícone para cliente sem foto',
+    summary: 'Quando o cliente não tem foto, aparece um ícone de pessoa no lugar das iniciais.',
+    items: [
+      { kind: 'MELHORIA', text: 'Notificações, lista e detalhe de clientes e chat de suporte usam o ícone de pessoa quando não há foto.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '04/12/2026',
+    title: 'Detalhe da conta alinhado à Carteira',
+    summary: 'A tela de uma conta agora usa a mesma largura das outras páginas da Carteira.',
+    items: [
+      { kind: 'CORRECAO', text: 'O detalhe da conta deixou de ficar estreito e centralizado; agora acompanha o contêiner padrão da Carteira.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '04/12/2026',
+    title: 'Conecte o CapitalFlow ao Claude e ao ChatGPT',
+    summary: 'Lance gastos e consulte a Carteira conversando, com links que você controla.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Em Perfil, Interface, Claude e ChatGPT: crie um link pessoal e conecte o assistente para consultar e lançar despesas e receitas.' },
+      { kind: 'NOVIDADE', text: 'Pagar fatura, transferir e pagar conta só acontecem depois da sua aprovação no app.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Total do contrato calculado certo',
+    summary: 'O cartão do contrato agora mostra o total que já foi recebido mais o que falta.',
+    items: [
+      { kind: 'CORRECAO', text: 'O rótulo "Valor original" virou "Total do contrato" e o valor passou a somar o que já foi pago com o saldo em aberto.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Entrada, cartões e contratos mais certos',
+    summary: 'O site volta a abrir na tela de entrada e o deslize de cartões passa por todos.',
+    items: [
+      { kind: 'CORRECAO', text: 'O site deixou de abrir direto na conta de demonstração: a demonstração vale só para a aba em que foi aberta.' },
+      { kind: 'CORRECAO', text: 'Ao deslizar os cartões, agora passa por todos, e não só pelos dois primeiros.' },
+      { kind: 'CORRECAO', text: 'No cartão do contrato, o botão de expandir não cobre mais o ícone.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Correções de permissões e trilha jurídica',
+    summary: 'Despesas de cartão sem identificador voltam a funcionar e a trilha jurídica volta a ser registrada.',
+    items: [
+      { kind: 'CORRECAO', text: 'Lançar despesa de cartão pelo ajuste de fatura e pelo lançamento rápido deixou de dar erro de permissão.' },
+      { kind: 'CORRECAO', text: 'O registro de auditoria dos documentos jurídicos voltou a ser gravado e aparece no relatório.' },
+      { kind: 'CORRECAO', text: 'O botão de desfazer unificação de contratos foi ocultado, pois a função não existe no banco.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Pagamento de conta a pagar volta a funcionar',
+    summary: 'Pagar uma dívida com o saldo de uma conta deixou de dar erro de permissão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Pagar uma conta a pagar usando o saldo de uma conta voltou a funcionar (dava erro de permissão).' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '03/12/2026',
+    title: 'Resumos inteligentes da Carteira',
+    summary: 'Cinco resumos para contas, cartões e Visão geral, com histórico e categorias interativas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Compare períodos, confira gastos por categoria e consulte os lançamentos do resumo.' },
+      { kind: 'MELHORIA', text: 'Veja entradas, saídas, compromissos, limites e recorrências cadastradas sem duplicar gastos.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Voltar fecha o cartão aberto',
+    summary: 'O retorno respeita os cartões expandidos antes de sair da tela ou do aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao voltar, o cartão de contrato é recolhido sem perder a posição da lista.' },
+      { kind: 'CORRECAO', text: 'Grupos de contratos e seus painéis fecham uma camada por vez.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Integração e estabilidade no Android',
+    summary: 'Avisos, sincronização, atualização e importação mais consistentes no aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Os avisos respeitam o perfil ativo e os marcos de cobrança do acordo vigente.' },
+      { kind: 'MELHORIA', text: 'A consulta de novas versões tem tempo limite e evita requisições duplicadas.' },
+      { kind: 'MELHORIA', text: 'O diagnóstico inclui a revisão do aplicativo e a importação evita leituras simultâneas.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Menos notificações repetidas',
+    summary: 'Avisos lidos deixam de reaparecer no sino durante o mesmo evento.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao abrir ou dispensar um aviso, a leitura é registrada e duplicatas são descartadas.' },
+      { kind: 'MELHORIA', text: 'Novos vencimentos e marcos de atraso continuam gerando alertas próprios.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '02/12/2026',
+    title: 'Nova apresentação da marca CapitalFlow',
+    summary: 'Marca redesenhada, ícones e tela de abertura consistentes no navegador e no Android.',
+    items: [
+      { kind: 'CORRECAO', text: 'A abertura nativa utiliza uma versão própria do símbolo, centralizada na área segura.' },
+      { kind: 'MELHORIA', text: 'Os ícones do aplicativo e a abertura utilizam a mesma identidade e mostram o build instalado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, commit: 'de4ff6f2', date: '02/12/2026',
+    title: 'Notificações que abrem o compromisso certo',
+    summary: 'Os novos avisos apontam para a conta, fatura ou contrato que motivou o alerta.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao tocar no aviso de uma conta a pagar, o app destaca o compromisso correspondente.' },
+      { kind: 'CORRECAO', text: 'Os alertas de cartão e de parcela passam a apontar para o cartão ou contrato específico.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, commit: '426ae989', date: '02/12/2026',
+    title: 'Publicação de atualizações Android',
+    summary: 'Correção do processo de testes e compilação das atualizações do aplicativo.',
+    items: [
+      { kind: 'CORRECAO', text: 'Novas alterações não cancelam os testes necessários à publicação do aplicativo.' },
+      { kind: 'MELHORIA', text: 'A compilação aguarda a aprovação dos testes e mantém a assinatura permanente do instalador.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Lembretes concentrados no sino',
+    summary: 'A Visão geral ficou mais limpa e o balanço passou a destacar cada natureza com sua própria cor.',
+    items: [
+      { kind: 'MELHORIA', text: 'Lembretes de faturas e contas não são duplicados na tela; Recursos, Compromissos e Sobra permanecem alinhados.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones do saldo ampliados',
+    summary: 'Os ícones de banco e crédito acompanham melhor os valores no desktop.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ícones ampliados com escala responsiva para não aumentar excessivamente o mobile.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones e títulos do saldo alinhados',
+    summary: 'Contas e crédito usam colunas simétricas, tipografia igual e ícones maiores.',
+    items: [
+      { kind: 'MELHORIA', text: 'Os ícones entram suavemente ao trocar de tela; o movimento é desativado com redução de movimento.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Rótulo de crédito simplificado',
+    summary: 'Cartões disponíveis agora aparecem como Crédito disponível, sem terminologia técnica.',
+    items: [
+      { kind: 'CORRECAO', text: 'Conta e crédito usam a mesma tipografia; o crédito recebeu destaque azul, sem rosa.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Rótulo de cartões mais legível',
+    summary: 'O texto de cartões disponíveis ficou menor e mais contrastado.',
+    items: [
+      { kind: 'CORRECAO', text: 'O rótulo auxiliar ganhou contraste para facilitar a leitura sem aumentar o peso visual.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Estabilidade e integração do aplicativo Android',
+    summary: 'Corrigidos links gerados pelo aplicativo Android, segurança de dependências e proteções nativas.',
+    items: [
+      { kind: 'CORRECAO', text: 'Links de cobrança PIX e recuperação de senha enviados pelo aplicativo Android agora usam o endereço público oficial.' },
+      { kind: 'CORRECAO', text: 'O aplicativo Android em produção não ativa mais comportamento de desenvolvimento local e ganhou proteção extra em plugins nativos.' },
+      { kind: 'CORRECAO', text: 'Atualizadas dependências de produção com correções de segurança para destravar a geração do APK.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Tratamento visual pareado do saldo',
+    summary: 'Contas e cartões usam a mesma linguagem visual, com cores e animações próprias.',
+    items: [
+      { kind: 'MELHORIA', text: 'Saldo em contas usa ciano/verde; cartões disponíveis usam violeta e permanecem com peso secundário.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Dock de saldo simplificado',
+    summary: 'O resumo ficou mais limpo, com saldo principal destacado e cartão em segundo plano.',
+    items: [
+      { kind: 'CORRECAO', text: 'Removidos efeitos e contêineres pesados; a animação ficou restrita a um acento fino no saldo.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Pulso visual do saldo web',
+    summary: 'O ícone do saldo principal ganhou uma animação luminosa discreta no desktop.',
+    items: [
+      { kind: 'MELHORIA', text: 'O pulso reforça a presença do saldo sem animar a disponibilidade de cartões ou interferir no mobile.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Hierarquia visual do saldo',
+    summary: 'O saldo das contas ganhou destaque e os cartões disponíveis ficaram em segundo plano.',
+    items: [
+      { kind: 'MELHORIA', text: 'Ícones de banco e Carteira e pesos visuais diferentes separam saldo efetivo de disponibilidade de crédito.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Cartão preferido na primeira posição',
+    summary: 'O cartão escolhido aparece primeiro na fileira e recebe o selo Padrão.',
+    items: [
+      { kind: 'CORRECAO', text: 'A preferência deixou de ser apenas interna: a ordem visual agora acompanha o cartão escolhido.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Cartão padrão e controles mais claros',
+    summary: 'O cartão mais usado aparece primeiro e a escolha do usuário fica salva por perfil.',
+    items: [
+      { kind: 'MELHORIA', text: 'Clique, setas e seleção vertical atualizam o cartão preferido; links diretos continuam respeitados.' },
+      { kind: 'MELHORIA', text: 'Ações do cartão ficaram agrupadas e o pagamento de fatura usa destaque verde.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Simetria do resumo da Visão geral',
+    summary: 'Contas e Cartões ficam alinhados pela mesma altura em telas web largas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Os links inferiores dos dois painéis terminam na mesma linha no desktop; o mobile mantém altura natural.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícone padrão e destaque no saldo',
+    summary: 'O saldo da Carteira ganhou o ícone padrão e um destaque visual discreto.',
+    items: [
+      { kind: 'MELHORIA', text: 'O destaque facilita localizar o resumo sem alterar o comportamento em telas menores.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Saldo também visível na Visão geral',
+    summary: 'O resumo de saldo aparece na navegação da Carteira em telas web largas.',
+    items: [
+      { kind: 'MELHORIA', text: 'A Visão geral usa o espaço livre à direita das abas; o mobile permanece sem esse resumo extra.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Saldo integrado à navegação da Carteira',
+    summary: 'Em telas largas, o saldo ocupa o espaço livre à direita das abas sem apertar o layout mobile.',
+    items: [
+      { kind: 'MELHORIA', text: 'O resumo de saldo fica dentro da barra de navegação no desktop e permanece abaixo dela em telas menores.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Resumo da Carteira mais compacto',
+    summary: 'Mês, saldo atual e previsão ocupam menos altura e têm identificação visual própria.',
+    items: [
+      { kind: 'MELHORIA', text: 'Ícones de calendário, carteira e tendência ajudam a distinguir cada informação sem alterar os valores.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Contas e extrato adaptáveis',
+    summary: 'No desktop, contas e extrato aproveitam a largura disponível quando há movimentações; o estado vazio continua simples.',
+    items: [
+      { kind: 'MELHORIA', text: 'Contas ficam à esquerda e o extrato à direita somente quando existem lançamentos.' },
+      { kind: 'MELHORIA', text: 'O mobile mantém o layout empilhado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Resumo de contas mais limpo',
+    summary: 'A tela de Contas ficou mais direta, sem texto auxiliar abaixo dos valores.',
+    items: [
+      { kind: 'CORRECAO', text: 'Removida a explicação adicional do saldo e da previsão, sem alterar os cálculos.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Dashboard separado por dispositivo',
+    summary: 'Contratos e Balanço ficam juntos em tablet e lado a lado no PC; a troca de abas permanece no celular.',
+    items: [
+      { kind: 'CORRECAO', text: 'A opção Contratos / Balanço foi restrita ao celular e não aparece mais sobre o dashboard de tablet ou computador.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Logo atual na abertura',
+    summary: 'A inicialização agora mostra a marca atual do CapitalFlow.',
+    items: [
+      { kind: 'CORRECAO', text: 'Logo de abertura, login e cabeçalho padronizada com a marca atual, preservando a animação de inicialização.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones certos nos próximos compromissos',
+    summary: 'Internet, Microsoft e outras contas mostram o ícone do serviço, e mais categorias têm ícone próprio.',
+    items: [
+      { kind: 'CORRECAO', text: 'Na visão geral, contas como Internet (I_mais) e Assinatura (Microsoft) mostram o ícone do serviço em vez de uma letra.' },
+      { kind: 'MELHORIA', text: 'Categorias como Auditoria, Despesas, Outras receitas e Recebimento têm ícone próprio, e janelas de cadastro da Carteira usam os ícones do app.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Pilha de cartões rola e aparece por cima',
+    summary: 'A seleção rápida de cartões deixou de ficar atrás do cabeçalho e agora rola.',
+    items: [
+      { kind: 'CORRECAO', text: 'A seleção rápida de cartões passou a aparecer acima do cabeçalho e permite rolar até o último cartão.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '01/12/2026',
+    title: 'Ícones de BV, BMG e serviços',
+    summary: 'Bancos BV e BMG e serviços como Netflix e Microsoft ganharam ícone.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Os bancos BV e BMG agora têm logotipo.' },
+      { kind: 'NOVIDADE', text: 'Contas a pagar e recorrências mostram o ícone do serviço (Netflix, Spotify, Microsoft e outros) pelo nome do credor.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, commit: 'a8bca6a9', date: '30/11/2026',
+    title: 'Sincronização dos saldos da Carteira',
+    summary: 'Melhorias na confirmação de reajustes e na atualização dos dados da Carteira.',
+    items: [
+      { kind: 'CORRECAO', text: 'Reajustes confirmados deixam de aguardar o carregamento completo da Carteira.' },
+      { kind: 'CORRECAO', text: 'Uma resposta antiga não deve substituir os valores já atualizados.' },
+      { kind: 'MELHORIA', text: 'Falhas temporárias de conexão preservam os dados já carregados, e o app reduz atualizações repetidas.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Teclado não atrapalha mais os formulários',
+    summary: 'O campo em que você digita fica visível e some a faixa vazia acima do teclado.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao abrir o teclado, o campo em edição é levado para a área visível em todos os formulários.' },
+      { kind: 'CORRECAO', text: 'No Android, deixou de aparecer uma faixa vazia entre o formulário e o teclado.' },
+      { kind: 'CORRECAO', text: 'Ao abrir o teclado, as janelas e folhas de edição ficam na área visível em vez de subirem para fora da tela.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Textos em português e menos restos antigos',
+    summary: 'Observações de importação em português, sem fontes que não existem mais e com ícones próprios.',
+    items: [
+      { kind: 'CORRECAO', text: 'As observações geradas ao importar fatura em PDF agora ficam em português, inclusive as já gravadas.' },
+      { kind: 'CORRECAO', text: 'A tela da conta deixou de mostrar aviso de fonte de capital que já não existe.' },
+      { kind: 'MELHORIA', text: 'Categorias como Salário, Pensão, Investimentos, Cartão de crédito e Saldo inicial têm ícone próprio.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Tela de transferência no padrão do app',
+    summary: 'Transferir / Movimentar ganhou os ícones e o visual do restante da Carteira.',
+    items: [
+      { kind: 'MELHORIA', text: 'A tela Transferir / Movimentar usa os ícones do app e o logo do banco nas faturas, com textos mais simples.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Recorrências sob controle e radar de contas',
+    summary: 'Edite, pause, encerre, arquive e exclua recorrências; contas avisam 10 dias antes.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Despesas recorrentes agora podem ser editadas, pausadas, encerradas, arquivadas ou excluídas, e um vencimento específico pode ser removido.' },
+      { kind: 'NOVIDADE', text: 'Contas a pagar avisam quando entram no radar, 10 dias antes do vencimento, e os próximos meses ficam recolhidos até você abrir.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Recorrência não nasce em atraso',
+    summary: 'Despesa recorrente com dia já passado pergunta se começa no próximo mês.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao cadastrar uma despesa recorrente cujo dia deste mês já passou, o app pergunta: começar no próximo mês (padrão) ou lançar o vencimento em atraso.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Contas com mais saldo primeiro',
+    summary: 'A visão geral lista primeiro as contas com mais dinheiro.',
+    items: [
+      { kind: 'CORRECAO', text: 'Na visão geral da Carteira, as contas com maior saldo aparecem primeiro, e as zeradas deixam de ocupar o lugar de contas com fundos.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Flux desativado por enquanto',
+    summary: 'O assistente Flux deixou de aparecer no app até ficar preciso.',
+    items: [
+      { kind: 'MELHORIA', text: 'O assistente Flux foi desativado temporariamente: o botão e os balões não aparecem mais.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Seleção rápida de cartões',
+    summary: 'Arraste o cartão para baixo para escolher outro cartão na pilha vertical.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Na Carteira, arrastar o cartão para baixo abre os cartões empilhados na vertical para trocar de cartão com um toque.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Mais categorias e ícones na Carteira',
+    summary: 'O seletor de categorias de despesa ganhou 22 opções novas, cada uma com ícone próprio.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Novas categorias de despesa com ícone: Supermercado, Combustível, Farmácia, Vestuário, Beleza, Viagem, Pets, Filhos, Presentes, Academia, Seguros, Jogos e outras.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Carteira poupa conexão em segundo plano',
+    summary: 'A atualização em tempo real da Carteira pausa quando o app fica em segundo plano.',
+    items: [
+      { kind: 'MELHORIA', text: 'Com o app em segundo plano a Carteira para de escutar alterações e, ao voltar, atualiza os dados.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Fatura Itaú em PDF volta a ser lida',
+    summary: 'A importação encontra as compras da fatura do Itaú.',
+    items: [
+      { kind: 'CORRECAO', text: 'Faturas do Itaú em PDF agora têm as compras do mês reconhecidas; parcelas de faturas futuras não entram na importação.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Contas e cartões financiam contratos direto',
+    summary: 'Novo contrato por conta, cartão, fonte ou Capital padrão, sem fonte intermediária.',
+    items: [
+      { kind: 'NOVIDADE', text: 'No novo contrato, contas e cartões da Minha Carteira agora podem ser escolhidos como origem do dinheiro, sem precisar de fonte de capital vinculada.' },
+      { kind: 'MELHORIA', text: 'Saldo da conta ou disponibilidade do cartão negativos são aceitos: o app avisa antes de confirmar, mas não bloqueia.' },
+      { kind: 'CORRECAO', text: 'Excluir um contrato devolve o valor para a conta ou o cartão de onde ele saiu.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '30/11/2026',
+    title: 'Novo contrato volta a ser emitido',
+    summary: 'Corrigida uma falha que impedia a emissão de contratos novos.',
+    items: [
+      { kind: 'CORRECAO', text: 'Corrigida a falha que impedia emitir contratos novos depois da emissão atômica: o contrato, as parcelas e a saída do capital agora são gravados juntos.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Saldos e origens no novo contrato',
+    summary: 'Contas e cartões reais aparecem separados das fontes, com seus próprios saldos.',
+    items: [
+      { kind: 'CORRECAO', text: 'Novos contratos começam no Capital padrão, sem selecionar uma fonte automaticamente.' },
+      { kind: 'CORRECAO', text: 'Os saldos de contas são consultados na Carteira. A emissão direta ainda não está disponível.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Fatura paga não gera mais aviso de fechamento',
+    summary: 'Avisos de fechamento de fatura agora respeitam se o ciclo já foi quitado.',
+    items: [
+      { kind: 'CORRECAO', text: 'Faturas já pagas ou zeradas não agendam nem disparam mais alertas de "Fatura vai fechar" ou "Fatura fecha hoje".' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Aportes diretos pela Carteira',
+    summary: 'Contas e cartões podem registrar aportes diretamente, inclusive quando a disponibilidade fica negativa.',
+    items: [
+      { kind: 'MELHORIA', text: 'A conta ou cartão escolhido não cria uma nova fonte de capital espelho.' },
+      { kind: 'MELHORIA', text: 'A disponibilidade líquida negativa do cartão permanece visível no seletor.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Contratos e capital no padrão novo',
+    summary: 'Pagamento de parcela, fontes, resgate, renegociação e acordo usam as listas e botões do CapitalFlow.',
+    items: [
+      { kind: 'MELHORIA', text: 'Meio de pagamento da parcela com ícone de cada forma.' },
+      { kind: 'MELHORIA', text: 'Tipo da fonte, destino do resgate e conta da Carteira com ícones e logo do banco.' },
+      { kind: 'MELHORIA', text: 'Periodicidade e juros da renegociação e frequência do acordo viraram botões lado a lado.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Capital padrão para novos empréstimos',
+    summary: 'Agora é possível emitir um empréstimo sem cadastrar uma fonte antes; o servidor registra o Capital padrão por perfil.',
+    items: [
+      { kind: 'NOVIDADE', text: 'O seletor oferece Capital padrão, criado automaticamente apenas quando a operação realmente precisa dele.' },
+      { kind: 'CORRECAO', text: 'A emissão valida a operação inteira em uma transação idempotente; cartão continua exigindo uma origem explícita.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Carteira inteira no padrão novo',
+    summary: 'As listas e escolhas das janelas da Carteira agora seguem o mesmo visual, com logo de banco e ícones.',
+    items: [
+      { kind: 'MELHORIA', text: 'Criar conta, editar conta, contas a pagar, recorrentes, cartões e importação de extrato sem listas do sistema: seletor padrão com logo de cada banco.' },
+      { kind: 'MELHORIA', text: 'Escolhas de dois valores (despesa ou dívida, pessoa ou empresa, fatura aberta ou fechada) viraram botões lado a lado.' },
+      { kind: 'MELHORIA', text: 'Categoria de cada linha do extrato importado aparece com o ícone da categoria.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Confirmação de Novo Aporte corrigida',
+    summary: 'Confirmar Aporte volta a funcionar com a data de hoje e exibe qualquer aviso diretamente acima do botão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Aportes feitos na data de hoje agora funcionam normalmente com a assinatura atual do servidor.' },
+      { kind: 'MELHORIA', text: 'Erros de validação ou do servidor no Novo Aporte agora aparecem visíveis logo acima do botão Confirmar Aporte.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Aportes compatíveis com a versão do servidor',
+    summary: 'Aportes antigos continuam funcionando quando o servidor ainda não possui a assinatura estendida.',
+    items: [
+      { kind: 'CORRECAO', text: 'Opções novas de data, parcelamento e taxa não são mais ignoradas silenciosamente quando a versão do servidor ainda não as suporta.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Transferências com saldo negativo',
+    summary: 'A transferência interna registra fontes zeradas ou negativas sem confundir saldo contábil com crédito bancário.',
+    items: [
+      { kind: 'CORRECAO', text: 'Saldo insuficiente agora é um aviso não bloqueante; a fonte pode ficar negativa e a operação permanece auditável.' },
+      { kind: 'MELHORIA', text: 'A seleção de transferência continua disponível quando o total positivo das fontes é zero.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Contas com logo do banco nas listas',
+    summary: 'O pagamento de fatura e outras janelas da Carteira mostram o logo de cada conta ao escolher a origem ou o destino.',
+    items: [
+      { kind: 'MELHORIA', text: 'Pagamento de fatura no padrão novo: logo de cada conta, ícone no registro manual e escolha do saldo restante com ícones.' },
+      { kind: 'MELHORIA', text: 'Logo do banco também em receita rápida, transferência entre fontes, movimentação de conta e conta vinculada do cartão.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Ações da Carteira mais acessíveis',
+    summary: 'Confirmações à direita e botão de pagamento da fatura junto das datas.',
+    items: [{ kind: 'MELHORIA', text: 'Botões de confirmação mais curtos e posicionados para uso com uma mão.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Correção da compilação do Android',
+    summary: 'Ajustado o registro dos avisos de vencimento no aplicativo Android.',
+    items: [{ kind: 'CORRECAO', text: 'Corrigida a configuração que impedia a geração do instalador com notificações locais.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Menos consumo de rede e push ajustado no celular',
+    summary: 'Eliminadas consultas automáticas repetidas no servidor e corrigido o envio de alertas no navegador mobile e no app Android.',
+    items: [
+      { kind: 'CORRECAO', text: 'Corrigido loop de reconexão em tempo real e consultas repetidas de notificações, suporte e documentos de clientes.' },
+      { kind: 'MELHORIA', text: 'Reduzidas revalidações automáticas ao alternar abas ou janelas e pausadas atualizações em segundo plano.' },
+      { kind: 'CORRECAO', text: 'Notificações push no navegador mobile agora usam identificador único por alerta e o teste de push no app Android dispara aviso nativo.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Emissao de contrato mais segura',
+    summary: 'Emissão atômica em validação local; publicação pendente.',
+    items: [{ kind: 'CORRECAO', text: 'A emissao de contrato novo usa uma operacao idempotente e transacional, evitando contrato salvo sem parcelas ou sem o registro financeiro correspondente.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Sincronização dos cartões',
+    summary: 'Os cartões revalidam referências bancárias ao retornar ao aplicativo.',
+    items: [{ kind: 'CORRECAO', text: 'A Carteira atualiza referências dos cartões via Realtime e mantém o cálculo projetado ao trocar de cartão.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Formulário de contrato renovado',
+    summary: 'Modalidade, forma de lançamento e juros com ícones próprios e texto mais legível.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Novo Aporte agora tem atalho dentro de Ajustar Contrato e suporta data retroativa, parcelamento na fatura do cartão (2x a 48x) e opção de repassar a taxa do cartão ao cliente.' },
+      { kind: 'CORRECAO', text: 'Corrigido o gerador de Pix direto (QR Code e Copia e Cola) para chaves de celular de 11 dígitos, agora formatadas corretamente no padrão +55 aceito pelos bancos.' },
+      { kind: 'MELHORIA', text: 'No cadastro de contrato, o cliente agora é escolhido ou digitado em um único campo, as datas ficam alinhadas e os botões de modalidade têm contraste nítido.' },
+      { kind: 'MELHORIA', text: 'Novo contrato e Ajustar contrato: escolha de modalidade, cartão ou débito e juros em % ou R$ no mesmo padrão das abas da Carteira, com ícones próprios.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Aporte na edição do contrato',
+    summary: 'Ao aumentar o capital em Ajustar Contrato, escolha a origem e some o custo do cartão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ao aumentar o capital em Ajustar Contrato, você escolhe a origem do aporte (conta, cartão ou fonte) e, no cartão, o custo é somado: o contrato recebe o valor e o cartão a compra com a taxa.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '28/11/2026',
+    title: 'Novo aporte integrado à Carteira',
+    summary: 'Escolha contas, cartões e fontes de capital com os valores corretos.',
+    items: [{ kind: 'CORRECAO', text: 'O aporte distingue saldo em conta, limite do cartão e saldo de capital, sem debitar duas vezes.' }, { kind: 'MELHORIA', text: 'Origens agrupadas com logotipos, valores negativos destacados e previsão após o aporte.' }],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '29/11/2026',
+    title: 'Documentos impressos protegidos',
+    summary: 'Nome e endereço do cliente aparecem só como texto nos documentos, recibos e cobranças.',
+    items: [
+      { kind: 'CORRECAO', text: 'Segurança: documentos jurídicos, recibos e cobranças Pix impressos não executam mais código digitado no nome ou endereço do cliente.' },
+      { kind: 'MELHORIA', text: 'O cadastro pelo link público recusa símbolos como < e > no nome e no endereço.' },
+    ],
+  },
+  {
+    version: '3.7.6', codeOnly: true, date: '28/11/2026',
+    title: 'Proteção de credenciais e verificação em duas etapas',
+    summary: 'Credenciais antigas protegidas e autenticação reforçada para administração da plataforma.',
+    items: [{ kind: 'CORRECAO', text: 'Senhas e códigos antigos deixam de ser exibidos nos dados dos perfis.' }, { kind: 'MELHORIA', text: 'O administrador da plataforma pode configurar um aplicativo autenticador, sem afetar os demais usuários.' }],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Reforço de login',
+    summary: 'Proteção das rotas antigas e manutenção da validação de e-mail.',
+    items: [{ kind: 'CORRECAO', text: 'Rotas antigas de autenticação foram restringidas e a validação de e-mail foi reorganizada sem alterar seu comportamento.' }],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Proteção de contas e acesso',
+    summary: 'Isolamento reforçado entre contas e proteção contra tentativas repetidas de login.',
+    items: [{ kind: 'CORRECAO', text: 'Permissões administrativas são limitadas ao nível autorizado, e o login legado possui limite de tentativas.' }, { kind: 'MELHORIA', text: 'Proteções adicionais na versão Web e mensagens de senha traduzidas.' }],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Proteção de acesso',
+    summary: 'Reforço de autorização, identidade e convites.',
+    items: [{ kind: 'CORRECAO', text: 'Proteção adicional contra alterações indevidas de perfis, convites e operações financeiras.' }],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Faturas fechadas',
+    summary: 'Aviso de fechamento concluído e lembretes apenas perto do vencimento.',
+    items: [
+      { kind: 'MELHORIA', text: 'No dia do fechamento, o aviso informa que a fatura está fechada pelo ciclo cadastrado. Depois, só volta a lembrar perto do vencimento se houver saldo a pagar.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Alertas atualizados',
+    summary: 'Avisos de faturas e cobranças acompanham a data e evitam duplicidades.',
+    items: [
+      { kind: 'CORRECAO', text: 'Alertas de faturas são atualizados conforme o dia e deixam de aparecer quando expiram ou quando a fatura é quitada.' },
+      { kind: 'CORRECAO', text: 'O mesmo evento não gera registros repetidos, e dispensar um aviso de cobrança não silencia o próximo marco.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Valores e taxas mais legíveis',
+    summary: 'Campos financeiros com símbolos integrados e melhor distribuição do espaço.',
+    items: [
+      { kind: 'MELHORIA', text: 'Juros exibem 30% ou 30,5% junto ao número, com campo mais amplo e digitação decimal.' },
+      { kind: 'MELHORIA', text: 'Capital exibe R$ junto ao valor confirmado, preservando a digitação por centavos e a calculadora.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '28/11/2026',
+    title: 'Ajuste seguro de capital',
+    summary: 'Edição de capital com saldo negativo permitido e registro financeiro seguro.',
+    items: [
+      { kind: 'CORRECAO', text: 'Ajustes de capital podem deixar a fonte negativa após confirmação, sem bloquear a operação indevidamente.' },
+      { kind: 'CORRECAO', text: 'Aumentos e reduções de capital são gravados em uma única operação, com juros do ciclo recalculados quando aplicável e mensagens claras de erro.' },
+    ],
+  },
+  {
+    version: '3.7.6',
+    codeOnly: true,
+    date: '27/11/2026',
+    title: 'Carteira completa e visual novo',
+    summary: 'Pendentes, previsto por conta, aviso de fatura no celular, exclusão definitiva, unificação com juros e ícones novos no app.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Carteira: escolha o mês e veja a previsão de saldo, faturas, contas e receitas daquele mês. Meses passados mostram o que foi pago e o que ficou em aberto.' },
+      { kind: 'NOVIDADE', text: 'Contas mostram o saldo de hoje e o previsto, separados.' },
+      { kind: 'MELHORIA', text: 'Cartões: a fatura atual aparece em destaque, com situação, fechamento, vencimento e a próxima fatura.' },
+      { kind: 'MELHORIA', text: 'Na fatura do cartão, os gastos por categoria aparecem em lista legível, sem texto cortado no celular.' },
+      { kind: 'CORRECAO', text: 'Em Cartões, Próximas faturas passa a incluir as parcelas futuras informadas na abertura do cartão, fechando com o limite utilizado.' },
+      { kind: 'CORRECAO', text: 'Juros, multa e demais taxas aceitam decimais como 25,5% sem deslocar a vírgula como nos valores em reais.' },
+      { kind: 'MELHORIA', text: 'Botões e janelas com resposta mais suave ao toque e ícones próprios no formulário de contrato, respeitando a opção de reduzir movimento.' },
+      { kind: 'MELHORIA', text: 'Em Suas contas, a conta com mais dinheiro aparece primeiro.' },
+      { kind: 'MELHORIA', text: 'Botões Receita, Receber, Despesa, Pagar e Transferir da conta com fundo mais leve, no padrão da Carteira.' },
+      { kind: 'MELHORIA', text: 'Campos curtos nos formulários (agência e dígito, conta e operação, datas, valores, taxas, vencimentos e horários) agora ficam lado a lado em vez de ocupar a tela inteira.' },
+      { kind: 'CORRECAO', text: 'Corrigido o texto cortado no botão de escolher logotipo/imagem ao editar uma conta na Carteira.' },
+      { kind: 'CORRECAO', text: 'Editar conta mostra o cartão já cadastrado e o limite real dele, sem perguntar de novo se a conta tem cartão.' },
+      { kind: 'NOVIDADE', text: 'Na versão Web, organize a posição das abas direto na barra superior clicando no botão de grade e arrastando os botões (no celular, segue direto na barra inferior).' },
+      { kind: 'MELHORIA', text: 'Removida a lista antiga de menus no Perfil; a organização das abas agora acontece direto nos botões da barra.' },
+      { kind: 'MELHORIA', text: 'No Perfil, os campos Cidade e Estado (UF) agora ficam lado a lado também no celular.' },
+      { kind: 'MELHORIA', text: 'Ícones dos botões e das abas animam de forma bem visível ao tocar, abrir ou passar o mouse.' },
+      { kind: 'CORRECAO', text: 'O ícone do topo do Atendimento agora é o mesmo da aba Chat, no padrão das outras páginas.' },
+      { kind: 'CORRECAO', text: 'Atendimento: abas Ativos e Clientes, Gerenciar conversas e botões do topo no mesmo padrão da Carteira.' },
+      { kind: 'MELHORIA', text: 'Seletores do Painel, Simulador, Pix, cobrança diária e documentos jurídicos no mesmo padrão das abas da Carteira, com letra normal e ícones próprios.' },
+      { kind: 'NOVIDADE', text: 'Em Editar cartão, escolha se quer receber no celular o aviso de fatura desse cartão.' },
+      { kind: 'NOVIDADE', text: 'Notificação no celular, todo dia às 8h, quando a fatura vai fechar ou vencer, sem mostrar valores.' },
+      { kind: 'NOVIDADE', text: 'Na unificação, escolha "Somar contratos e manter os juros": o principal é somado e os juros continuam todo mês.' },
+      { kind: 'NOVIDADE', text: 'No extrato da fatura, toque em Selecionar para excluir vários lançamentos de uma vez.' },
+      { kind: 'NOVIDADE', text: 'Registre entradas e saídas pendentes na conta e efetive quando acontecerem, inteiras ou em parte. Pendente não mexe no saldo.' },
+      { kind: 'NOVIDADE', text: 'Veja o saldo previsto de cada conta até o fim do mês, na Visão geral.' },
+      { kind: 'NOVIDADE', text: 'O sino avisa quando a fatura de um cartão vai fechar ou vencer nos próximos 3 dias.' },
+      { kind: 'CORRECAO', text: 'Veredito do Auditor IA usa os mesmos números do Balanço e da Saúde da Carteira, e avisa quando o risco está concentrado.' },
+      { kind: 'CORRECAO', text: 'O gráfico Evolução volta a mostrar as Saídas dos empréstimos novos.' },
+      { kind: 'CORRECAO', text: 'Carteira: Compromissos agora somam o que vence nos próximos 30 dias, incluindo faturas do início do mês seguinte.' },
+      { kind: 'CORRECAO', text: 'Cliente sem contrato em aberto mostra "Sem histórico" em vez de um risco antigo.' },
+      { kind: 'MELHORIA', text: 'Cores do gráfico de status iguais às dos filtros, e os botões flutuantes não cobrem mais o fim da página.' },
+      { kind: 'MELHORIA', text: 'Alertas com todos os ícones no mesmo quadro (foto, iniciais, logo do banco) e botões do topo iguais.' },
+      { kind: 'MELHORIA', text: 'Barra de baixo com botões e ícones maiores, no mesmo padrão da Carteira.' },
+      { kind: 'MELHORIA', text: 'Fontes de Capital com o logo do banco, faixa de cor e nomes no mesmo padrão das contas da Carteira.' },
+      { kind: 'MELHORIA', text: 'Nomes compridos em botões pequenos (como categorias) passam devagar para ler inteiro.' },
+      { kind: 'MELHORIA', text: 'Ícones da barra inferior, da Carteira e dos cabeçalhos ganham movimento ao trocar de tela. Na Carteira, o indicador desliza até a aba ativa.' },
+      { kind: 'MELHORIA', text: 'Os anéis de gastos preenchem até o percentual de cada categoria quando entram na área visível.' },
+      { kind: 'MELHORIA', text: 'Os atalhos para movimentar a conta ficam em três colunas no celular.' },
+      { kind: 'MELHORIA', text: 'Categorias com ícones na Carteira. Em Movimentar conta, toque em Receita para registrar uma entrada ou cadastrar uma receita mensal.' },
+      { kind: 'MELHORIA', text: 'Em Movimentar conta, marque Pago todo mês no formulário de Despesa para cadastrar uma recorrência.' },
+      { kind: 'MELHORIA', text: 'No lançamento no cartão, a Data da Compra agora fica dentro do bloco Fatura do cartão, junto com o ciclo e os campos de parcelas lado a lado.' },
+      { kind: 'MELHORIA', text: 'Saúde financeira, Contas, Cartões, Compromissos, Relatório e ações rápidas da Carteira atualizados para os ícones próprios.' },
+      { kind: 'MELHORIA', text: 'Botões do topo de Clientes (Link de Inscrição, Excluir Vários e Novo Cliente) em altura uniforme, sem quebrar linha e com ícones próprios.' },
+      { kind: 'MELHORIA', text: 'Receita, Receber, Despesa, Pagar e Transferir ganharam ícones próprios, e o extrato mostra o ícone da categoria.' },
+      { kind: 'MELHORIA', text: 'Melhor contraste dos ícones nas abas Contratos/Balanço, nos filtros do painel (Todos, Pagos, etc.) e nas abas ativas do topo.' },
+      { kind: 'MELHORIA', text: 'Removido o botão redundante de atualizar no cabeçalho do Extrato Financeiro, já coberto pelo gesto de puxar para atualizar.' },
+      { kind: 'MELHORIA', text: 'Ícones próprios no menu, nas ações do contrato e da parcela, no painel, no jurídico, no simulador e no atendimento.' },
+      { kind: 'MELHORIA', text: 'Ícones desenhados para cada área do app, no menu, nos cabeçalhos, nos filtros de contratos e no perfil.' },
+      { kind: 'MELHORIA', text: 'A frente do cartão mostra Limite, Gasto e Restante lado a lado.' },
+      { kind: 'MELHORIA', text: 'Escolha uma de 12 cores prontas para o cartão ou uma cor personalizada.' },
+      { kind: 'MELHORIA', text: 'No celular, os atalhos da conta ocupam menos espaço.' },
+      { kind: 'MELHORIA', text: 'Geral, Cartões, Contas e Pagar ganharam ícones próprios e coloridos.' },
+      { kind: 'MELHORIA', text: 'Importar fatura e a linha do tempo usam o fechamento e o vencimento configurados em cada cartão.' },
+      { kind: 'MELHORIA', text: 'Saldo inicial virou um botão simples, sem texto técnico.' },
+      { kind: 'MELHORIA', text: 'Logos de bancos maiores e centralizados nas contas e nos cartões; o C6 e o Nubank ficam visíveis no fundo escuro.' },
+      { kind: 'MELHORIA', text: 'Notificações mostram o logo do banco, a foto do cliente e uma cor para cada tipo de aviso.' },
+      { kind: 'MELHORIA', text: 'O lançamento pendente agora tem botão próprio nas ações da conta; a lista só aparece quando há pendências.' },
+      { kind: 'MELHORIA', text: 'Nome, CPF e dados bancários do titular saíram da tela principal e ficam em Editar conta.' },
+      { kind: 'MELHORIA', text: 'Excluir uma compra do cartão, uma parcela ou uma movimentação da conta apaga o registro, sem deixar lançamento cancelado.' },
+      { kind: 'MELHORIA', text: 'O que já foi pago ou está ligado a outro registro continua protegido e é desfeito pelo estorno próprio.' },
+      { kind: 'CORRECAO', text: 'O aviso de fatura não aparece mais repetido.' },
+    ],
+  },
+  {
+    version: '3.5.3',
+    codeOnly: true,
+    date: '26/11/2026',
+    title: 'Cartões, contas e importação',
+    summary: 'Ciclo do cartão mais flexível, conta e cartão no mesmo cadastro, planilhas na importação e ajustes de tela.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Importe extratos e faturas em CSV ou Excel (.xlsx), com leitura no próprio aparelho.' },
+      { kind: 'NOVIDADE', text: 'Marque uma compra como fora do limite: ela continua na fatura, mas não consome o limite do cartão.' },
+      { kind: 'NOVIDADE', text: 'Reabra uma fatura paga: o pagamento volta para a conta e as compras voltam a ficar pendentes, sem apagar o histórico.' },
+      { kind: 'NOVIDADE', text: 'A Visão geral avisa quando a fatura de um cartão fecha nos próximos 3 dias.' },
+      { kind: 'NOVIDADE', text: 'Escolha se a fatura fecha em um dia fixo ou alguns dias antes do vencimento.' },
+      { kind: 'NOVIDADE', text: 'Vencimento em fim de semana ou feriado nacional pode passar para o próximo dia útil.' },
+      { kind: 'NOVIDADE', text: 'Informe o fechamento real de uma fatura específica, sem mudar o cartão.' },
+      { kind: 'MELHORIA', text: 'Quando o PDF tem senha, o campo para digitar aparece em destaque no lugar do erro.' },
+      { kind: 'MELHORIA', text: 'No cadastro do cartão, escolha logo: sem conta, conta que já tem ou criar a conta junto.' },
+      { kind: 'MELHORIA', text: 'No cadastro da conta, o cartão criado junto já aceita dia do fechamento, vencimento e bandeira.' },
+      { kind: 'MELHORIA', text: 'Mudar fechamento ou vencimento do cartão vale da fatura aberta em diante; faturas anteriores continuam como estavam.' },
+      { kind: 'CORRECAO', text: 'A opção de somar contratos agora informa corretamente que o saldo fica congelado, sem novos juros.' },
+      { kind: 'CORRECAO', text: 'A janela de registrar recebimento ocupa a tela toda no celular, sem ficar deslocada.' },
+      { kind: 'CORRECAO', text: 'O extrato recente do contrato não trava mais a rolagem da página e mostra os últimos lançamentos com opção de ver todos.' },
+      { kind: 'CORRECAO', text: 'O extrato não mostra mais nomes técnicos em inglês e exibe valores no formato brasileiro.' },
+      { kind: 'CORRECAO', text: 'O resumo Capital, Encargos e Valor original aparece alinhado em uma linha.' },
+      { kind: 'CORRECAO', text: 'Contratos com mais de uma fonte de capital voltam a registrar a saída de cada fonte; no cartão, a compra usa a data do empréstimo.' },
+      { kind: 'CORRECAO', text: 'Levar o restante da fatura para a próxima ou parcelá-lo voltou a funcionar.' },
+      { kind: 'CORRECAO', text: 'Antecipar parcelas mantém a compra e a numeração original; o desconto aparece como crédito na fatura.' },
+      { kind: 'CORRECAO', text: 'Excluir só uma parcela, ou ela e as seguintes, não recria mais a compra e preserva as parcelas pagas.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '25/11/2026',
+    title: 'Regras da fatura em vigor',
+    summary: 'As correções de fatura, edição de lançamento e data de empréstimo no cartão passaram a valer no servidor.',
+    items: [
+      { kind: 'CORRECAO', text: 'Compras vão para a fatura da data da compra; compra feita no dia do fechamento entra na fatura seguinte.' },
+      { kind: 'CORRECAO', text: 'Trocar só a descrição, a categoria ou a observação de um lançamento não refaz mais as parcelas.' },
+      { kind: 'CORRECAO', text: 'Empréstimos novos pagos no cartão geram a compra com a data do empréstimo.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '25/11/2026',
+    title: 'Cartões lado a lado no computador',
+    summary: 'No computador os cartões aparecem juntos, com medidor de limite; empréstimos pagos no cartão usam a data do empréstimo.',
+    items: [
+      { kind: 'MELHORIA', text: 'No computador, todos os cartões aparecem lado a lado: clique para escolher, use as setas para trocar e veja o verso por botão.' },
+      { kind: 'NOVIDADE', text: 'Cada cartão mostra o gasto, o limite disponível e uma barra com quanto do limite já foi usado.' },
+      { kind: 'MELHORIA', text: 'O cartão ficou mais limpo: proporção real, logotipo discreto e sem informações vazias na frente; titular e validade ficam no verso.' },
+      { kind: 'CORRECAO', text: 'Empréstimo pago no cartão passa a gerar a compra com a data do empréstimo, e não com a data em que foi digitado.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '24/11/2026',
+    title: 'Carteira: faturas e categorias mais claras',
+    summary: 'Ciclos mais fiéis ao banco, categorias visuais e lançamentos rápidos mais claros.',
+    items: [
+      { kind: 'NOVIDADE', text: 'A fatura do cartão mostra os gastos por categoria, com ícone e anel medidor.' },
+      { kind: 'NOVIDADE', text: 'O detalhe da conta mostra as despesas do mês por categoria, com gasto médio por dia.' },
+      { kind: 'MELHORIA', text: 'Na nova despesa, a categoria é escolhida por ícones.' },
+      { kind: 'MELHORIA', text: 'O relatório ganhou um gráfico de rosca por categoria.' },
+      { kind: 'MELHORIA', text: 'A Visão geral mostra as despesas por categoria com ícone e anel medidor.' },
+      { kind: 'CORRECAO', text: 'Despesas pagas pela conta passam a contar no resumo de gastos do mês, que antes mostrava só o cartão.' },
+      { kind: 'MELHORIA', text: 'Importações reconhecem mais categorias, como juros e encargos do cartão, impostos e assinaturas digitais.' },
+      { kind: 'CORRECAO', text: 'Editar a descrição ou a categoria de uma compra parcelada não renumera mais as parcelas.' },
+      { kind: 'CORRECAO', text: 'Compra feita antes do fechamento e lançada depois entra na fatura certa, enquanto ela ainda não venceu nem foi paga.' },
+      { kind: 'CORRECAO', text: 'Compra feita no dia do fechamento passa para a fatura seguinte, como no banco.' },
+      { kind: 'CORRECAO', text: 'Sobras de faturas antigas não ocupam mais o lugar da fatura atual.' },
+      { kind: 'CORRECAO', text: 'A previsão do mês passa a considerar faturas e contas atrasadas ainda não pagas.' },
+      { kind: 'MELHORIA', text: 'O disponível informado pelo banco é atualizado com as compras lançadas depois dele.' },
+      { kind: 'MELHORIA', text: 'A fatura do cartão mostra o valor lançado em destaque, é nomeada pelo mês de vencimento e abre na fatura a pagar.' },
+      { kind: 'MELHORIA', text: 'O disponível do cartão é identificado como tal, e o aviso da fatura só aparece quando há diferença que as compras novas não explicam.' },
+      { kind: 'CORRECAO', text: 'A edição de compra importada reconstrói somente as parcelas restantes, sem criar parcelas acima do total.' },
+      { kind: 'CORRECAO', text: 'A conferência da fatura desconta pagamentos feitos após a referência bancária.' },
+      { kind: 'CORRECAO', text: 'A edição reduz compromissos acima do limite e vencimentos informados respeitam o mês mínimo de abertura.' },
+      { kind: 'CORRECAO', text: 'Tocar em Carteira com um cartão ou conta abertos agora retorna à Visão geral da Carteira, sem sair para o Painel.' },
+      { kind: 'CORRECAO', text: 'Campo de valor bloqueia letras ao digitar ou colar, aceitando somente números e operações válidas.' },
+      { kind: 'MELHORIA', text: 'A categoria da despesa muda automaticamente conforme a descrição (como Google, Uber ou Farmácia), respeitando alterações manuais.' },
+      { kind: 'CORRECAO', text: 'Em fatura fechada ou vencida, a data da compra fica limitada até o fechamento com aviso curto e objetivo.' },
+      { kind: 'MELHORIA', text: 'Busca e resultado/total ficam na mesma linha horizontal no celular e no computador, nas contas e na fatura do cartão.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '23/11/2026',
+    title: 'Resumo mais legível nos cartões de empréstimo',
+    summary: 'Capital, encargos e valor original aparecem em áreas próprias no cartão expandido.',
+    items: [
+      { kind: 'MELHORIA', text: 'O cabeçalho separa os valores do resumo e deixa o principal mais fácil de localizar.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '23/11/2026',
+    title: 'Carregamento mais resiliente no PWA',
+    summary: 'Falhas no cache local não impedem mais abrir páginas online.',
+    items: [
+      { kind: 'CORRECAO', text: 'Páginas carregadas sob demanda continuam abrindo quando o navegador não consegue ler ou gravar um arquivo no cache.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '22/11/2026',
+    title: 'Limite bancário estável na Carteira',
+    summary: 'Evita exibir um limite estimado temporário ao abrir o cartão.',
+    items: [
+      { kind: 'CORRECAO', text: 'Referência bancária já registrada aparece desde o primeiro carregamento do cartão.' },
+      { kind: 'MELHORIA', text: 'Na ausência de referência em cache, a tela informa que está conferindo antes de apresentar estimativas.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '22/11/2026',
+    title: 'Atalhos Android e leitura do estado',
+    summary: 'Toque na notificação abre a Carteira; botões lançam gasto ou entrada.',
+    items: [
+      { kind: 'CORRECAO', text: 'O toque fora dos dois atalhos abre a Visão geral da Carteira, não o formulário de despesa.' },
+      { kind: 'MELHORIA', text: 'A situação do canal é reconsultada ao voltar do Android e informa quando as notificações estiverem bloqueadas.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '22/11/2026',
+    title: 'Destaque de notificações Android',
+    summary: 'Ajuste do destaque e acesso à prioridade definida no aparelho.',
+    items: [
+      { kind: 'CORRECAO', text: 'O destaque da notificação não é mais silenciado artificialmente pelo próprio aplicativo.' },
+      { kind: 'MELHORIA', text: 'O Perfil informa a importância da notificação e abre sua configuração no Android.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    codeOnly: true,
+    date: '22/11/2026',
+    title: 'Valores coerentes e navegação por etapas na Carteira',
+    summary: 'Limites bancários e estimativas identificados corretamente, com Voltar pelo histórico da Carteira.',
+    items: [
+      { kind: 'CORRECAO', text: 'O limite exibido na Visão geral acompanha a referência datada da tela Cartões; sem referência válida, aparece como estimado.' },
+      { kind: 'MELHORIA', text: 'Os totais de cartões identificam quando somam valores informados pelo banco e valores estimados. A Visão geral revalida os dados ao entrar.' },
+      { kind: 'CORRECAO', text: 'Voltar agora percorre cartão, lista de Cartões, Visão geral e Painel. A navegação das contas recebe o mesmo tratamento.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    commit: '3c297100200e947a3580405779a53ce9d4714b02',
+    date: '22/11/2026',
+    title: 'Cartões, empréstimos e atalhos do Android',
+    summary: 'Conciliação de compras já feitas no cartão, informações bancárias mais claras e notificação de lançamento rápido simplificada.',
+    items: [
+      { kind: 'CORRECAO', text: 'Empréstimos financiados por cartão não descontam novamente o capital da fonte. Compras já cobradas podem ser registradas mediante data, valor e identificação bancária.' },
+      { kind: 'MELHORIA', text: 'O limite informado pelo banco tem data e identificação próprias e não é confundido com o limite estimado pelos lançamentos.' },
+      { kind: 'CORRECAO', text: 'Diferenças de fatura passam a descontar créditos e estornos, sem contá-los como novas compras.' },
+      { kind: 'MELHORIA', text: 'Lançamento rápido foi movido para Preferências & Menus. A notificação Android agora tem texto reduzido, ações distintas e destaque opcional silencioso.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    commit: 'dd4cd9b8c76ae05e72697cbffde913402f665bbd',
+    date: '21/11/2026',
+    title: 'Pesquisa, faturas e cartões mais organizados',
+    summary: 'Busca mais abrangente e menos informações repetidas na Carteira, com ajustes para utilização no Android.',
+    items: [
+      { kind: 'MELHORIA', text: 'Extratos permitem buscar valores e datas. Pesquisa de contratos foi ajustada para não ficar encoberta pelo teclado no Android.' },
+      { kind: 'MELHORIA', text: 'Fatura atual em destaque; dados secundários recolhidos em Detalhes e Valores do banco.' },
+      { kind: 'CORRECAO', text: 'Logotipos de bancos e cartões reaproveitados nos seletores e lançamentos; transferências exibem conta de origem e saldo.' },
+      { kind: 'CORRECAO', text: 'Registro manual de despesas com tratamento de espera e sugestões de categoria pela descrição.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    commit: '66972c275',
+    date: '20/11/2026',
+    title: 'Organização e conciliação da Carteira',
+    summary: 'Aprimoramentos de navegação, extratos e tratamento auditável de operações financiadas por cartão.',
+    items: [
+      { kind: 'MELHORIA', text: 'Navegação entre contas, revisão de descrições financeiras e edição com histórico.' },
+      { kind: 'CORRECAO', text: 'Desembolsos financiados por cartão não devem aparecer como gastos de conta bancária.' },
+      { kind: 'CORRECAO', text: 'Mecanismos auditáveis para tratar débitos duplicados relacionados a empréstimos financiados no cartão.' },
+    ],
+  },
+  {
+    version: '3.5.0',
+    date: '19/11/2026',
+    title: 'Minha Carteira liberada para todos e melhorias em faturas',
+    summary: 'A gestão pessoal de contas, cartões e faturas agora está disponível para todos os usuários autenticados, com leitura local de extratos e alertas mais precisos.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Minha Carteira liberada para todos os perfis autenticados, com isolamento individual de contas, cartões, despesas e faturas.' },
+      { kind: 'NOVIDADE', text: 'Nova tela de Histórico de Atualizações no Perfil para acompanhar as novidades de cada versão.' },
+      { kind: 'MELHORIA', text: 'Importação de faturas e extratos em arquivos OFX e PDF com texto 100% local no dispositivo, com busca por descrição, data, valor ou parcela e comparação automática com o total da fatura.' },
+      { kind: 'MELHORIA', text: 'Lançamentos e parcelamentos no cartão passam a usar a fatura aberta atual como padrão, preservando a data original da compra e evitando gravações acidentais em faturas antigas.' },
+      { kind: 'MELHORIA', text: 'Confirmações internas no lugar de janelas nativas do navegador e contraste aprimorado nos ícones de calendário no tema escuro.' },
+      { kind: 'CORRECAO', text: 'Alertas de contratos já quitados ou encerrados não são mais exibidos após a baixa da parcela.' },
+      { kind: 'CORRECAO', text: 'Detector de faturas ampliado para Bradesco, PicPay, Santander, Banco do Brasil, Inter e Caixa, evitando falsos alertas de banco divergente.' },
+    ],
+  },
+  {
+    version: '3.4.0',
+    date: '16/11/2026',
+    title: 'Janelas suspensas, extrato geral das contas e digitação por centavos',
+    summary: 'Navegação mais enxuta no celular e experiência padronizada para digitação de valores monetários em toda a plataforma.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Extrato geral das contas na Carteira com busca rápida e navegação direta para o detalhe da conta.' },
+      { kind: 'MELHORIA', text: 'Ações de contas e importação de faturas passaram a abrir em janelas suspensas adaptadas ao teclado no celular.' },
+      { kind: 'MELHORIA', text: 'Calculadora monetária padronizada com deslocamento automático de centavos em expressões e colagem de valores em reais.' },
+      { kind: 'MELHORIA', text: 'Seleção de conta ou fonte de destino opcional no recebimento de parcelas e saques de lucro.' },
+    ],
+  },
+  {
+    version: '3.3.0',
+    date: '14/11/2026',
+    title: 'Lançamentos fixos embutidos na conta e padronização de datas',
+    summary: 'Receitas e despesas recorrentes agora ficam organizadas dentro de cada conta, com datas de negócio alinhadas ao fuso de Manaus.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Receitas fixas e despesas recorrentes integradas diretamente no detalhe da conta de origem ou destino.' },
+      { kind: 'MELHORIA', text: 'Datas de vencimento de acordos, contas a pagar e régua de cobrança padronizadas no calendário de Manaus.' },
+      { kind: 'MELHORIA', text: 'Nova apresentação na tela de entrada explicando o fluxo completo de gestão de contratos, fontes e carteira.' },
+    ],
+  },
+];

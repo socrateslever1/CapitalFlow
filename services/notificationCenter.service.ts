@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { repairMojibake } from '../utils/textEncoding';
+import { notificationEventKey, isWalletInvoiceNotification } from '../utils/notificationLifecycle';
 
 export type NotificationTone = 'info' | 'warning' | 'error' | 'success';
 
@@ -40,6 +41,14 @@ const invalidateProfileCache = (profileId?: string | null) => {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const notificationCenterService = {
+  async syncWalletLifecycle(profileId: string): Promise<NotificationRow[]> {
+    if (!profileId || profileId === 'DEMO') return [];
+    const { data, error } = await supabase.rpc('sync_wallet_notification_lifecycle', { p_profile_id: profileId });
+    if (error) throw error;
+    invalidateProfileCache(profileId);
+    return (data || []) as NotificationRow[];
+  },
+
   async listUnread(profileId: string) {
     if (!profileId || profileId === 'DEMO') return [];
 
@@ -88,12 +97,12 @@ export const notificationCenterService = {
 
       const { data, error } = await supabase
         .from('notificacoes')
-        .select('id,item_type,item_id,read_at')
+        .select('id,item_type,item_id,read_at,metadata')
         .eq('profile_id', profileId)
         .not('read_at', 'is', null)
         .gte('read_at', sinceIso)
         .order('read_at', { ascending: false })
-        .limit(100);
+        .limit(500);
 
       if (error) {
         console.warn('[NotificationCenter] Falha ao listar notificacoes lidas recentes:', error.message);
@@ -109,6 +118,21 @@ export const notificationCenterService = {
 
     recentReadRequests.set(profileId, request);
     return request;
+  },
+
+  /** Já existe aviso deste item desde a data informada (lido ou não)? Evita repetir entre aparelhos. */
+  async existsForItem(profileId: string, itemType: string, itemId: string, sinceIso: string) {
+    if (!profileId || profileId === 'DEMO' || !UUID_REGEX.test(itemId)) return false;
+    const { data, error } = await supabase
+      .from('notificacoes')
+      .select('id')
+      .eq('profile_id', profileId)
+      .eq('item_type', itemType)
+      .eq('item_id', itemId)
+      .gte('created_at', sinceIso)
+      .limit(1);
+    if (error) return false;
+    return (data || []).length > 0;
   },
 
   async create(input: PersistedNotificationInput) {
@@ -149,6 +173,7 @@ export const notificationCenterService = {
       .from('notificacoes')
       .update({ read_at: new Date().toISOString() })
       .eq('id', notificationId)
+      .is('read_at', null)
       .select('profile_id')
       .maybeSingle();
 
@@ -158,6 +183,28 @@ export const notificationCenterService = {
     }
 
     invalidateProfileCache(data?.profile_id);
+  },
+
+  /** Acknowledge duplicates of this exact event, never a later billing milestone. */
+  async markEventAsRead(profileId: string, item: { item_type?: string; item_id?: string; metadata?: Record<string, unknown> | null }) {
+    if (!profileId || profileId === 'DEMO' || !notificationEventKey(item) || !item.item_type) return;
+    let query = supabase.from('notificacoes').update({ read_at: new Date().toISOString() })
+      .eq('profile_id', profileId).eq('item_type', item.item_type).is('read_at', null);
+    const m = item.metadata;
+    if (isWalletInvoiceNotification(item) && m?.card_id && m.kind && m.date) {
+      query = query.contains('metadata', { notification_rule: 'wallet_invoice_reminder', card_id: m.card_id, kind: m.kind, date: m.date });
+    } else if (item.item_type === 'parcela' && m?.notification_rule === 'billing_milestone' && m.installment_id && m.milestone && m.milestone_date) {
+      query = query.contains('metadata', { notification_rule: 'billing_milestone', installment_id: m.installment_id, milestone: m.milestone, milestone_date: m.milestone_date });
+    } else {
+      if (!item.item_id || !UUID_REGEX.test(item.item_id)) return;
+      query = query.eq('item_id', item.item_id);
+    }
+    const { error } = await query;
+    if (error) {
+      console.warn('[NotificationCenter] Falha ao confirmar leitura do evento:', error.message);
+      return;
+    }
+    invalidateProfileCache(profileId);
   },
 
   async markItemAsRead(profileId: string, itemType: string, itemId: string) {

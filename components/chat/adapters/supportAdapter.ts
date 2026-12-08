@@ -166,7 +166,9 @@ export const createSupportAdapter = (
       };
 
       void poll();
-      const interval = window.setInterval(poll, 5000);
+      const interval = window.setInterval(() => {
+        if (!document.hidden) void poll();
+      }, 15_000);
       return () => {
         disposed = true;
         clearInterval(interval);

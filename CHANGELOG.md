@@ -1,5 +1,9 @@
 # Changelog
 
+## 08/12/2026 — Mensagem de acesso não enumera contas
+
+- O login agora usa a mesma mensagem neutra para e-mail inexistente, senha incorreta e e-mail ainda não confirmado, sem revelar se uma conta foi cadastrada.
+
 ## 07/12/2026 — Limite de cadastro traduzido
 
 - O bloqueio temporário antiabuso do Supabase agora aparece em português com o tempo restante, em vez de exibir a mensagem técnica em inglês.

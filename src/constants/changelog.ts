@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.14', codeOnly: true, date: '08/12/2026',
+    title: 'Mensagem de acesso mais segura',
+    summary: 'O login não revela se um e-mail está cadastrado.',
+    items: [
+      { kind: 'CORRECAO', text: 'E-mails inexistentes, senhas incorretas e e-mails não confirmados recebem a mesma orientação neutra.' },
+    ],
+  },
+  {
     version: '3.7.12', codeOnly: true, date: '07/12/2026',
     title: 'Limite de cadastro traduzido',
     summary: 'O bloqueio temporário do cadastro agora mostra o tempo de espera.',

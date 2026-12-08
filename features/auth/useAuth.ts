@@ -86,7 +86,9 @@ const mapLoginError = (err: any) => {
 
   if (l2.includes('invalid login')) return translate('auth.err.invalidCredentials');
   if (l2.includes('invalid_credentials')) return translate('auth.err.invalidCredentials');
-  if (l2.includes('email not confirmed')) return translate('auth.err.emailNotConfirmed');
+  // Não revelar se o endereço existe: conta inexistente e conta não confirmada
+  // recebem a mesma orientação neutra no fluxo de login.
+  if (l2.includes('email not confirmed')) return translate('auth.err.invalidCredentials');
   if (l2.includes('refresh token not found') || l2.includes('invalid refresh token')) {
     return translate('auth.err.sessionExpired');
   }

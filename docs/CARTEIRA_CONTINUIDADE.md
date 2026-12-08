@@ -1,5 +1,9 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 08/12/2026 — Mensagem de acesso não enumera contas
+
+- O login converte `email not confirmed` para a mesma mensagem neutra usada em credenciais incorretas, evitando revelar se o e-mail existe; teste arquitetural dedicado adicionado.
+
 ## 07/12/2026 — Limite de cadastro traduzido
 
 - O cadastro e a recuperação de acesso convertem o rate limit do Supabase para mensagem localizada e preservam o tempo informado pelo servidor; não há bypass do bloqueio antiabuso.

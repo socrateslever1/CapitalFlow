@@ -36,3 +36,6 @@ dist-ssr
 # Segredos do servidor de cobrança (n8n/WAHA/Redis): nunca versionar.
 automation/server/.env
 **/.env
+
+# Grafo de código local (Graphify)
+graphify-out/

@@ -421,27 +421,26 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
           icon={<AppIcon name="clients" size={28} />}
           title={<>Carteira de <span className="text-blue-500">Clientes</span></>}
           subtitle="Gestão de base ativa"
-          actions={<div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                <button type="button" onClick={createRegistrationLink} disabled={creatingLink} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-3 text-[10px] font-black uppercase tracking-wide text-blue-300 transition-all hover:border-blue-500 disabled:opacity-50" title="Criar link público de inscrição">
+          actions={<div className="grid grid-cols-3 items-stretch gap-1.5 w-full lg:w-auto">
+                <button type="button" onClick={createRegistrationLink} disabled={creatingLink} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-lg border border-slate-700 bg-slate-800 px-1.5 text-[10px] font-black uppercase tracking-wide text-blue-300 transition-all hover:border-blue-500 disabled:opacity-50" title="Criar link público de inscrição">
                     <AppIcon name="portal" size={16} />
-                    <span className="sm:hidden">Link Inscrição</span>
-                    <span className="hidden sm:inline">Novo Link de Inscrição</span>
+                    <span>Link de inscrição</span>
                 </button>
                 {isBulkDeleteMode ? (
-                    <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right">
-                        <button onClick={executeBulkDelete} disabled={selectedClientsToDelete.length === 0} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-rose-600 px-3 text-[10px] font-black uppercase tracking-wide text-white shadow-lg transition-all hover:bg-rose-500 disabled:opacity-50">
+                    <div className="col-span-2 grid grid-cols-2 items-center gap-1.5 animate-in fade-in slide-in-from-right">
+                        <button onClick={executeBulkDelete} disabled={selectedClientsToDelete.length === 0} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-lg bg-rose-600 px-1.5 text-[10px] font-black uppercase tracking-wide text-white shadow-lg transition-all hover:bg-rose-500 disabled:opacity-50">
                             <AppIcon name="trash" size={15} onColor /> Confirmar ({selectedClientsToDelete.length})
                         </button>
-                        <button onClick={toggleBulkDeleteMode} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-800 px-3 text-[10px] font-black uppercase tracking-wide text-white transition-all hover:bg-slate-700">
+                        <button onClick={toggleBulkDeleteMode} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-lg bg-slate-800 px-1.5 text-[10px] font-black uppercase tracking-wide text-white transition-all hover:bg-slate-700">
                             <XCircle size={15}/> Cancelar
                         </button>
                     </div>
                 ) : (
                     <>
-                        <button onClick={toggleBulkDeleteMode} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-3 text-[10px] font-black uppercase tracking-wide text-rose-400 transition-all hover:border-rose-500 hover:bg-rose-900/20">
+                        <button onClick={toggleBulkDeleteMode} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-lg border border-slate-700 bg-slate-800 px-1.5 text-[10px] font-black uppercase tracking-wide text-rose-400 transition-all hover:border-rose-500 hover:bg-rose-900/20">
                             <AppIcon name="trash" size={15} /> Excluir Vários
                         </button>
-                        <button onClick={() => openClientModal()} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 text-[10px] font-black uppercase tracking-wide text-white shadow-lg shadow-blue-600/20 transition-all hover:bg-blue-500">
+                        <button onClick={() => openClientModal()} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 whitespace-normal text-center rounded-lg bg-blue-600 px-1.5 text-[10px] font-black uppercase tracking-wide text-white shadow-lg shadow-blue-600/20 transition-all hover:bg-blue-500">
                             <AppIcon name="userPlus" size={16} onColor /> Novo Cliente
                         </button>
                     </>

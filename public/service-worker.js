@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capitalflow-v18-full-app-precache';
+const CACHE_NAME = 'capitalflow-v19-full-app-precache';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/brand/capitalflow-mark-dark.svg', '/brand/capitalflow-app-icon.svg', '/brand/capitalflow-loader.svg', '/brand/capitalflow-splash.svg'];
 
 const isCacheableAsset = (href) => {
@@ -111,7 +111,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     Promise.all([
       caches.keys().then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+        Promise.all(keys.filter((key) => key.startsWith('capitalflow-') && key !== CACHE_NAME).map((key) => caches.delete(key)))
       ),
       self.clients.claim(),
     ])
@@ -120,9 +120,11 @@ self.addEventListener('activate', (event) => {
 
 const fetchFreshNavigation = async (request) => {
   const response = await fetch(request, { cache: 'no-store' });
-  if (response && response.ok) {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.put('/index.html', response.clone());
+  if (response && response.ok && new URL(request.url).origin === self.location.origin && (response.headers.get('content-type') || '').includes('text/html')) {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put('/index.html', response.clone());
+    } catch { /* A cache failure must not prevent fresh navigation. */ }
   }
   return response;
 };
@@ -147,7 +149,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isDevAsset) return;
 
-  if (isNavigate) {
+  if (isNavigate && isSameOrigin) {
     event.respondWith(
       fetchFreshNavigation(request).catch(async () => {
         return (await caches.match('/index.html')) || fetch(request);

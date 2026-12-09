@@ -118,7 +118,9 @@ export const DonateModalWrapper = () => {
 };
 
 export const FlowWrapper = () => {
-    return null;
+    const { activeUser, loans } = useModal();
+    if (!activeUser) return null;
+    return <FlowModal loans={loans} />;
 };
 
 export const CalculatorWrapper = () => {

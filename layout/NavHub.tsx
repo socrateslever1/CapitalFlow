@@ -167,6 +167,18 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, hubOrder })
               </span>
               <span className="truncate text-sm font-medium">Simulador</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasDragged) onNavigate('FLOW' as AppTab);
+              }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-950/70 text-emerald-400">
+                <AppIcon name="statement" size={18} />
+              </span>
+              <span className="truncate text-sm font-medium">Extrato Financeiro</span>
+            </button>
           </div>
         </div>
       </aside>

@@ -13,6 +13,7 @@ import {
   registerOptimisticWalletMutation,
 } from '../../features/wallet/services/walletOptimisticOverlay';
 import { resolveQuickExpenseDescription } from '../../components/wallet/QuickExpenseModal';
+import { buildRealExtratoData } from '../../features/finance/extrato/hooks/useExtrato';
 
 const ROOT = process.cwd();
 const read = (relPath: string) => fs.readFileSync(path.join(ROOT, relPath), 'utf8');
@@ -108,10 +109,45 @@ test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab s
   assert.doesNotMatch(appShell, /animate-bounce/);
   assert.match(appShell, /fab-action-container fixed/);
   assert.doesNotMatch(walletFab, /from-emerald-600 to-teal-500/);
-  assert.doesNotMatch(navHub, /onNavigate\('FLOW'/);
+  assert.match(navHub, /Extrato Financeiro/);
   assert.doesNotMatch(navHub, /hidden md:flex/);
   assert.match(navHub, /tab !== 'SETTINGS'/);
   assert.doesNotMatch(read('layout/HeaderBar.tsx'), /id="menu-button-container" className="hidden md:flex/);
-  assert.doesNotMatch(read('App.tsx'), /<FlowModal/);
   assert.equal(fs.existsSync(path.join(ROOT, 'features/wallet/components/QuickWalletActionsModal.tsx')), false);
+});
+
+test('Extrato Financeiro (DRE) calcula somente dados reais dos contratos sem valores chumbados', () => {
+  const empty = buildRealExtratoData([], 11, 2026, 'ALL');
+  assert.equal(empty.dre.grossRevenue, 0);
+  assert.equal(empty.dre.principalRecovered, 0);
+  assert.equal(empty.dre.investment, 0);
+  assert.equal(empty.dre.cashFlow, 0);
+  assert.equal(empty.filteredTransactions.length, 0);
+
+  const loans = [
+    {
+      id: 'loan-1',
+      debtorName: 'Cliente Teste',
+      ledger: [
+        { id: 't1', date: '2026-12-02', type: 'NOVO_APORTE', amount: 1000 },
+        { id: 't2', date: '2026-12-10', type: 'PAYMENT', amount: 450, principalDelta: 300, interestDelta: 120, lateFeeDelta: 30 },
+        { id: 't3', date: '2026-11-10', type: 'PAYMENT', amount: 100, principalDelta: 50, interestDelta: 50, lateFeeDelta: 0 },
+      ],
+    },
+  ] as any[];
+
+  const dec = buildRealExtratoData(loans, 11, 2026, 'ALL');
+  assert.equal(dec.dre.investment, 1000);
+  assert.equal(dec.dre.interestReceived, 120);
+  assert.equal(dec.dre.lateFeeReceived, 30);
+  assert.equal(dec.dre.grossRevenue, 150);
+  assert.equal(dec.dre.principalRecovered, 300);
+  assert.equal(dec.dre.cashFlow, -550);
+  assert.equal(dec.filteredTransactions.length, 2);
+  assert.equal(dec.variations.grossRevenue.diff, 100);
+  assert.equal(dec.variations.grossRevenue.percent, 200);
+
+  const onlyAportes = buildRealExtratoData(loans, 11, 2026, 'APORTE');
+  assert.equal(onlyAportes.filteredTransactions.length, 1);
+  assert.equal(onlyAportes.filteredTransactions[0].id, 't1');
 });

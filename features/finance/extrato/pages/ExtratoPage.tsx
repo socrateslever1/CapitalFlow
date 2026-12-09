@@ -11,7 +11,7 @@ import { Loan } from '../../../../types';
 import { useNavigate } from 'react-router-dom';
 import { openDreReportPrint } from '../../../../utils/printHelpers';
 
-export const ExtratoPage = () => {
+export const ExtratoPage = ({ loans = [] }: { loans?: Loan[] }) => {
     const navigate = useNavigate();
     const {
         selectedMonth,
@@ -23,7 +23,7 @@ export const ExtratoPage = () => {
         dre,
         variations,
         clearFilter
-    } = useExtrato();
+    } = useExtrato(loans);
 
     const [isAiOpen, setIsAiOpen] = useState(false);
 

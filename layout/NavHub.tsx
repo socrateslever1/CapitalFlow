@@ -54,7 +54,7 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, hubOrder })
   const getTabMeta = (tab: AppTab) => {
     switch (tab) {
       case 'PROFILE':
-        return { icon: <AppIcon name="profile" size={18} />, label: 'Perfil', color: 'text-blue-400' };
+        return { icon: <AppIcon name="profile" size={18} />, label: 'Perfil e Ajustes', color: 'text-blue-400' };
       case 'DOSSIER':
         return { icon: <AppIcon name="statement" size={18} />, label: 'Extrato', color: 'text-cyan-400' };
       case 'SOURCES':
@@ -85,21 +85,21 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, hubOrder })
   const displayOrder = Array.from(
     new Set<AppTab>([
       'DASHBOARD',
-      ...normalizedHubOrder.filter((tab) => tab !== 'DASHBOARD' && tab !== 'REPORTS'),
+      ...normalizedHubOrder.filter((tab) => tab !== 'DASHBOARD' && tab !== 'REPORTS' && tab !== 'SETTINGS' && tab !== 'FLOW'),
       'REPORTS',
     ]),
   );
 
   return (
     <div
-      className="fixed inset-0 z-[2000] hidden md:flex justify-start bg-slate-950/50 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-[2000] flex justify-start bg-slate-950/55 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Menu principal"
-        className="flex h-full w-full max-w-xs flex-col border-r border-slate-800 bg-slate-900 shadow-2xl animate-in slide-in-from-left duration-200"
+        className="flex h-full w-[min(86vw,320px)] flex-col border-r border-slate-800 bg-slate-900 shadow-2xl animate-in slide-in-from-left duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-800/80 px-4 py-3.5">

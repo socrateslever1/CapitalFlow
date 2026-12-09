@@ -30,6 +30,7 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
       { kind: 'MELHORIA', text: 'Despesas rápidas na Carteira fecham imediatamente com atualização otimista em memória e descrição automática inteligente quando deixada em branco.' },
       { kind: 'MELHORIA', text: 'Avisos de rede e sincronização da Carteira unificados em uma única faixa discreta.' },
       { kind: 'CORRECAO', text: 'Removido o atalho legado do Extrato Geral estático (com números fictícios), mantendo apenas o Extrato financeiro real.' },
+      { kind: 'MELHORIA', text: 'Menu principal liberado também no celular para dar acesso a todos os menus disponíveis na versão web, e atalho Ajustes unificado com Perfil.' },
     ],
   },
   {

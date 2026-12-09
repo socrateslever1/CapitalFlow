@@ -109,6 +109,9 @@ test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab s
   assert.match(appShell, /fab-action-container fixed/);
   assert.doesNotMatch(walletFab, /from-emerald-600 to-teal-500/);
   assert.doesNotMatch(navHub, /onNavigate\('FLOW'/);
+  assert.doesNotMatch(navHub, /hidden md:flex/);
+  assert.match(navHub, /tab !== 'SETTINGS'/);
+  assert.doesNotMatch(read('layout/HeaderBar.tsx'), /id="menu-button-container" className="hidden md:flex/);
   assert.doesNotMatch(read('App.tsx'), /<FlowModal/);
   assert.equal(fs.existsSync(path.join(ROOT, 'features/wallet/components/QuickWalletActionsModal.tsx')), false);
 });

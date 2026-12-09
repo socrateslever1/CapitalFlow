@@ -138,7 +138,7 @@ export const App: React.FC = () => {
   const location = useLocation();
 
   const handleSetActiveTab = useCallback((tab: any) => {
-    const resolvedTab = tab === 'FLOW' ? 'DOSSIER' : tab;
+    const resolvedTab = tab === 'FLOW' ? 'DOSSIER' : tab === 'SETTINGS' ? 'PROFILE' : tab;
     if (resolvedTab === 'MY_WALLET') {
       if (window.location.pathname !== '/carteira/visao-geral' || window.location.search) {
         routerNavigate('/carteira/visao-geral');

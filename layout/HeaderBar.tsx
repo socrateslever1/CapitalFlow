@@ -541,13 +541,15 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div id="header-container" className="max-w-[1500px] mx-auto px-3 sm:px-6 min-h-[3.75rem] sm:min-h-[4.25rem] py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-y-2 sm:gap-y-3">
         <div id="header-main-row" className="flex flex-wrap items-center justify-between w-full gap-2 sm:gap-6">
           <div id="header-left-section" className="flex items-center gap-3 sm:gap-6 order-1">
-            <div id="menu-button-container" className="hidden md:flex items-center">
+            <div id="menu-button-container" className="flex items-center">
               <button
                 id="btn-open-nav"
+                type="button"
+                aria-label="Abrir menu principal"
                 onClick={onOpenNav}
-                className="h-11 w-11 flex items-center justify-center bg-slate-900 hover:bg-blue-600 text-slate-400 hover:text-white rounded-lg transition-all shadow-lg group"
+                className="h-10 w-10 sm:h-11 sm:w-11 flex items-center justify-center bg-slate-900 hover:bg-blue-600 text-slate-300 hover:text-white rounded-lg transition-colors shadow-lg group"
               >
-                <Menu size={22} className="group-hover:scale-110 transition-transform" />
+                <Menu size={20} className="group-hover:scale-105 transition-transform" />
               </button>
             </div>
 

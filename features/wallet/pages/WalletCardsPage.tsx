@@ -740,9 +740,9 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
         </div>
         <div className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-span-12">
           {selected && currentInvoice && (
-            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3">
-              <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-5">
-                <div className="flex min-w-0 items-start gap-2.5">
+            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3.5 sm:p-4">
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+                <div className="flex min-w-0 shrink-0 items-center gap-3">
                   <WalletCardLogo card={selected} accounts={data?.accounts || []}/>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -763,8 +763,8 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     </p>
                   </div>
                 </div>
-                <div data-current-invoice-actions className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
-                  <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 sm:gap-4">
+                <div data-current-invoice-actions className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-slate-800/80 pt-3 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                  <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 sm:flex sm:items-center sm:gap-6">
                     <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
                       <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
                     <div className="min-w-0 border-l border-slate-800 pl-2 sm:pl-3"><dt className="text-[11px] text-slate-400">Vencimento</dt>

@@ -349,7 +349,8 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                     })}
                     className="absolute left-1.5 top-2 h-5 w-5 accent-rose-500" />
                 )}
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <p className={`flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-semibold ${isOverride ? 'text-amber-200' : isCredit ? 'text-emerald-200' : 'text-slate-100'}`}>
                       <span className="min-w-0 break-words">{isOverride && expense.is_opening_summary ? 'Saldo inicial registrado' : isOverride ? 'Ajuste consolidado da fatura' : expense.description}</span>
                       {isCredit && <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Crédito / Estorno</span>}
@@ -359,6 +360,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       <CalendarDays size={12} aria-hidden="true" />{expense.expense_date.split('-').reverse().join('/')}
                       <span aria-hidden="true">·</span><Tag size={12} aria-hidden="true" />{expense.category}
                     </p>
+                  </div>
                 </div>
                 <strong className={`col-start-2 row-start-1 shrink-0 whitespace-nowrap text-sm font-bold tabular-nums ${isOverride ? 'text-amber-200' : isCredit ? 'text-emerald-300' : 'text-rose-300'}`}>
                   <PrivateMoney value={isCredit ? `− ${formatMoney(remainingAmount)}` : formatMoney(remainingAmount)} />
@@ -375,7 +377,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       setAdvanceDiscount('');
                     }}
                       aria-label={`Antecipar parcelas de ${expense.description}`}
-                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 lg:min-h-8">
+                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 lg:min-h-8">
                       <FastForward size={14} aria-hidden="true" /> Antecipar ({futurePending.length})
                     </button>
                   )}
@@ -389,18 +391,18 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       }}
                       aria-pressed={expense.affects_limit === false}
                       title={expense.affects_limit === false ? 'Fora do limite: continua na fatura, mas não consome o limite. Toque para voltar a considerar.' : 'Toque para não considerar no limite do cartão (continua na fatura).'}
-                      className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold hover:bg-slate-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40 lg:min-h-8 ${expense.affects_limit === false ? 'text-amber-300' : 'text-slate-400'}`}>
+                      className={`inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold hover:bg-slate-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40 lg:min-h-8 ${expense.affects_limit === false ? 'text-amber-300' : 'text-slate-400'}`}>
                       {expense.affects_limit === false ? 'Fora do limite' : 'No limite'}
                     </button>
                   )}
                   <button type="button" onClick={() => setEditing(expense)} aria-label={`Editar ${expense.description}`}
-                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs text-blue-300 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 lg:min-h-8">
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs text-blue-300 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 lg:min-h-8">
                     <Pencil size={14} aria-hidden="true" /> Editar
                   </button>
                   <button type="button" disabled={deletingId === expense.id}
                     onClick={() => { setConfirmingDelete(expense); setConfirmingDeleteInstallment(installment); setDeleteScope('ALL'); }}
                     aria-label={`Excluir ${expense.description}`}
-                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs text-rose-300 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-40 lg:min-h-8">
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs text-rose-300 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-40 lg:min-h-8">
                     <Trash2 size={14} aria-hidden="true" /> Excluir
                   </button>
                 </div>}

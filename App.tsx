@@ -148,14 +148,16 @@ export const App: React.FC = () => {
     }
     if (window.location.pathname !== '/' && tab !== 'CONTRACT_DETAILS' && tab !== 'LEGAL') {
       routerNavigate('/');
+    } else if (window.location.pathname === '/' && window.location.search && tab !== 'PROFILE') {
+      routerNavigate('/', { replace: true });
     }
     setActiveTab(tab);
   }, [setActiveTab, routerNavigate]);
 
   const openNavHub = useCallback(() => ui.setShowNavHub(true), [ui.setShowNavHub]);
-  const { goBack: goBackLegacy, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
+  const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
-  const goBack = isAppleMobile() || isNativeAndroid ? goBackPage : goBackLegacy;
+  const goBack = isAppleMobile() || isNativeAndroid ? goBackPage : goBackStack;
 
   // ✅ Prevenção de loop: evita que a página de contrato seja reaberta após fechar manual
   const processedPathRef = useRef('');
@@ -651,6 +653,8 @@ return (
                       hubOrder={visibleHubOrder}
                       saveNavConfig={saveNavConfig}
                       goBack={goBack}
+                      onNavigate={(path) => handleSetActiveTab(path as AppTab)}
+                      isStealthMode={ui.isStealthMode}
                     />
                   </motion.div>
                 )}

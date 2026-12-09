@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AdminDiagnostics } from '../components/system/AdminDiagnostics';
+import { AdminAiReportsPanel } from '../components/system/AdminAiReportsPanel';
 import { localDiagnostics } from '../services/localDiagnostics';
 import {
   Activity,
@@ -454,7 +455,12 @@ export const PlatformAdminPage: React.FC = () => {
       )}
 
       {/* ABA 3: DIAGNÓSTICO DO SISTEMA */}
-      {activeAdminTab === 'DIAGNOSTICS' && <AdminDiagnostics />}
+      {activeAdminTab === 'DIAGNOSTICS' && (
+        <div className="space-y-4">
+          <AdminAiReportsPanel />
+          <AdminDiagnostics />
+        </div>
+      )}
 
       {/* Modal Interno de Confirmação de Bloqueio/Desbloqueio */}
       {blockConfirmProfile && (

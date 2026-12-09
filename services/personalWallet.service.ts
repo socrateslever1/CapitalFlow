@@ -33,6 +33,34 @@ import { CardRegistrationError, type CompleteCardRegistration } from '../feature
 import { signWalletImagePaths } from '../features/wallet/services/walletImageSigning';
 import { loadAllWalletRows } from '../features/wallet/services/walletCompleteRead';
 import { assertWalletOnlineForWrite, guardWalletWrites } from '../features/wallet/services/walletOfflineGuard';
+import { businessDateInManaus } from '../utils/businessDate';
+
+const ISO_DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/**
+ * Normaliza a data de pagamento de uma conta a pagar:
+ * - Hoje (ou ausente) retorna `null` para manter compatibilidade com a assinatura RPC atual.
+ * - Passado retorna `YYYY-MM-DD` para registro retroativo.
+ * - Futuro lança erro (deve seguir pelo fluxo de agendamento).
+ */
+export function resolveRetroactivePaymentDate(
+  paymentDate?: string | null,
+  today: string = businessDateInManaus(),
+): string | null {
+  const trimmed = String(paymentDate || '').trim();
+  if (!trimmed) return null;
+  if (!ISO_DATE_PATTERN.test(trimmed)) {
+    throw new Error('Informe uma data de pagamento válida.');
+  }
+  const parsed = new Date(`${trimmed}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== trimmed) {
+    throw new Error('Informe uma data de pagamento válida.');
+  }
+  if (trimmed > today) {
+    throw new Error('Pagamentos futuros devem ser agendados e não liquidados hoje.');
+  }
+  return trimmed < today ? trimmed : null;
+}
 
 const CARD_IMAGES_BUCKET = 'personal-wallet-cards';
 const ACCOUNT_IMAGES_BUCKET = 'personal-wallet-accounts';
@@ -1650,9 +1678,11 @@ const personalWalletServiceImpl = {
     return data as PersonalWalletPayable;
   },
 
-  async payPayable(input: { payableId: string; accountId: string | null; cardId?: string | null; amount: number; requestId: string; receipt?: File | null; split?: { sources: Array<{ kind: 'ACCOUNT' | 'CARD'; id: string; amount: number; interestRate: number }> } }) {
+  async payPayable(input: { payableId: string; accountId: string | null; cardId?: string | null; amount: number; requestId: string; paymentDate?: string | null; receipt?: File | null; split?: { sources: Array<{ kind: 'ACCOUNT' | 'CARD'; id: string; amount: number; interestRate: number }> } }) {
     const ownerUserId = await this.ownerId();
     if (!Number.isFinite(input.amount) || input.amount <= 0 || Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > 0.000001) throw new Error('Informe um valor positivo com até duas casas decimais.');
+    const retroactiveDate = resolveRetroactivePaymentDate(input.paymentDate);
+    const paymentDateParam = retroactiveDate ? { p_payment_date: retroactiveDate } : {};
     let proofPath: string | null = null;
     if (input.receipt) {
       const allowed: Record<string, string> = { ...CARD_IMAGE_EXTENSIONS, 'application/pdf': 'pdf' };
@@ -1666,10 +1696,13 @@ const personalWalletServiceImpl = {
       const { data, error } = await supabase.rpc('personal_wallet_pay_payable_split', {
         p_payable_id: input.payableId, p_sources: input.split.sources,
         p_request_id: input.requestId, p_proof_path: proofPath,
+        ...paymentDateParam,
       });
       if (error) {
         if (proofPath) await supabase.storage.from(PAYABLE_RECEIPTS_BUCKET).remove([proofPath]);
-        throw new Error(error.message);
+        throw new Error(error.code === 'PGRST202' && retroactiveDate
+          ? 'Pagamento com data retroativa aguarda atualização do banco de dados.'
+          : error.message);
       }
       return data as { outstanding_balance: number; idempotent: boolean; card_charge_amount?: number };
     }
@@ -1677,15 +1710,19 @@ const personalWalletServiceImpl = {
     const { data, error } = input.cardId
       ? await supabase.rpc('personal_wallet_pay_payable_from_card', {
         p_payable_id: input.payableId, p_card_id: input.cardId, p_amount: input.amount,
-        p_request_id: input.requestId, p_proof_path: proofPath
+        p_request_id: input.requestId, p_proof_path: proofPath,
+        ...paymentDateParam,
       })
       : await supabase.rpc('personal_wallet_pay_payable', {
         p_payable_id: input.payableId, p_amount: input.amount,
-        p_account_id: input.accountId, p_proof_path: proofPath, p_request_id: input.requestId
+        p_account_id: input.accountId, p_proof_path: proofPath, p_request_id: input.requestId,
+        ...paymentDateParam,
       });
     if (error) {
       if (proofPath) await supabase.storage.from(PAYABLE_RECEIPTS_BUCKET).remove([proofPath]);
-      throw new Error(error.message);
+      throw new Error(error.code === 'PGRST202' && retroactiveDate
+        ? 'Pagamento com data retroativa aguarda atualização do banco de dados.'
+        : error.message);
     }
     return data as { outstanding_balance: number; idempotent: boolean };
   },

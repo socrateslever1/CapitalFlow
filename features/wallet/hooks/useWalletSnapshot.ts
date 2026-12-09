@@ -60,5 +60,8 @@ export function useWalletSnapshot() {
       window.removeEventListener('online', onChange);
     };
   }, [refresh]);
-  return { data, loading, error, refresh };
+  const patchData = useCallback((updater: (current: WalletSnapshot) => WalletSnapshot) => {
+    setData(current => (current ? updater(current) : current));
+  }, []);
+  return { data, loading, error, refresh, patchData };
 }

@@ -33,7 +33,7 @@ const emptyPayableForm = {
 
 export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onNavigate: (path: string) => void }> = ({ activeUser, onNavigate }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data, loading, error, refresh } = useWalletSnapshot();
+  const { data, loading, error, refresh, patchData } = useWalletSnapshot();
   const [creating, setCreating] = useState(false);
   const [createChooserOpen, setCreateChooserOpen] = useState(false);
   const [recurringCreateRequest, setRecurringCreateRequest] = useState<number | undefined>();
@@ -265,11 +265,54 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
               catch { setNotice('Estorno confirmado. Atualize a página para consultar os valores atualizados.'); }
             } finally { setSaving(false); }
           }}
+          onSchedulePayable={async input => {
+            setSaving(true); setNotice('');
+            try {
+              await personalWalletService.createPendingOperation({
+                accountId: input.accountId,
+                direction: 'OUT',
+                amount: input.amount,
+                description: input.description,
+                category: input.category,
+                expectedDate: input.expectedDate,
+                requestId: input.requestId,
+              });
+              notifyFinancialDataChanged({ wallet: true });
+              try {
+                await refresh();
+              } catch {
+                setNotice('Pagamento agendado. Atualize a página para consultar os valores atualizados.');
+              }
+            } catch (cause) {
+              setNotice(cause instanceof Error ? cause.message : 'Não foi possível agendar o pagamento.');
+              throw cause;
+            } finally { setSaving(false); }
+          }}
           onPay={async input => {
             setSaving(true); setNotice('');
             try {
               await personalWalletService.payPayable(input);
-              await refresh();
+              const paidIso = input.paymentDate || businessDateInManaus();
+              // Atualização imediata pós-confirmação da RPC: remove o atraso visual entre o fechamento do modal e o recarregamento completo.
+              patchData(current => ({
+                ...current,
+                payables: current.payables.map(item => {
+                  if (item.id !== input.payableId) return item;
+                  const nextBalance = Math.max(0, Math.round((Number(item.outstanding_balance) - Number(input.amount)) * 100) / 100);
+                  return {
+                    ...item,
+                    outstanding_balance: nextBalance,
+                    status: nextBalance <= 0.009 ? 'PAID' : 'PARTIAL',
+                    paid_at: nextBalance <= 0.009 ? paidIso : item.paid_at,
+                  };
+                }),
+              }));
+              notifyFinancialDataChanged({ wallet: true });
+              try {
+                await refresh();
+              } catch {
+                setNotice('Pagamento confirmado. Atualize a página para consultar os valores atualizados.');
+              }
             } catch (cause) {
               setNotice(cause instanceof Error ? cause.message : 'Pagamento não realizado.');
               throw cause;

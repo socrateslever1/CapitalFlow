@@ -20,10 +20,12 @@ interface ProfileContainerProps {
   hubOrder: AppTab[];
   saveNavConfig: (nav: AppTab[], hub: AppTab[]) => Promise<void>;
   goBack?: () => void;
+  onNavigate?: (path: string) => void;
+  isStealthMode?: boolean;
 }
 
 const ProfileContainer: React.FC<ProfileContainerProps> = ({
-  activeUser, clients, loans, sources, ui, profileCtrl, handleLogout, showToast, profileEditForm, setProfileEditForm, fileCtrl, navOrder, hubOrder, saveNavConfig, goBack
+  activeUser, clients, loans, sources, ui, profileCtrl, handleLogout, showToast, profileEditForm, setProfileEditForm, fileCtrl, navOrder, hubOrder, saveNavConfig, goBack, onNavigate, isStealthMode
 }) => {
   return (
     <ProfilePage 
@@ -49,6 +51,8 @@ const ProfileContainer: React.FC<ProfileContainerProps> = ({
         hubOrder={hubOrder}
         saveNavConfig={saveNavConfig}
         goBack={goBack}
+        onNavigate={onNavigate}
+        isStealthMode={isStealthMode}
     />
   );
 };

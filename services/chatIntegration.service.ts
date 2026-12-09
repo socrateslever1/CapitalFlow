@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-export type IntegrationScope = 'read' | 'write' | 'money';
+export type IntegrationScope = 'read' | 'write' | 'money' | 'money_direct' | 'report_admin';
 export type IntegrationToken = {
   id: string; name: string; token_prefix: string; scopes: IntegrationScope[];
   created_at: string; expires_at: string; last_used_at: string | null; revoked_at: string | null;
@@ -10,6 +10,20 @@ export type IntegrationPending = {
   result_message: string | null; created_at: string; expires_at: string; decided_at: string | null;
 };
 export type IntegrationAuditEntry = { id: number; tool: string; ok: boolean; message: string | null; created_at: string };
+export type IntegrationAdminReportStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'DISMISSED';
+export type IntegrationAdminReport = {
+  id: string;
+  owner_user_id: string;
+  category: 'INCONSISTENCIA_FINANCEIRA' | 'ERRO_SISTEMA' | 'BUG_INTERFACE' | 'SUGESTAO';
+  severity: 'BAIXA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+  title: string;
+  description: string;
+  context_json: Record<string, unknown>;
+  status: IntegrationAdminReportStatus;
+  admin_notes: string | null;
+  created_at: string;
+  resolved_at: string | null;
+};
 
 const FUNCTION_NAME = 'capitalflow-mcp';
 
@@ -26,7 +40,12 @@ export const openApiUrl = (): string => {
 export const chatIntegrationService = {
   async createToken(name: string, scopes: IntegrationScope[]): Promise<{ id: string; secret: string; prefix: string }> {
     const { data, error } = await supabase.rpc('create_integration_token', { p_name: name, p_scopes: scopes });
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (/permissoes invalidas|scopes_check/i.test(error.message) && (scopes.includes('money_direct') || scopes.includes('report_admin'))) {
+        throw new Error('As novas permissões de execução direta e reporte ao administrador aguardam a atualização do banco de dados.');
+      }
+      throw new Error(error.message);
+    }
     return data as { id: string; secret: string; prefix: string };
   },
   async revokeToken(id: string) {
@@ -56,15 +75,61 @@ export const chatIntegrationService = {
     if (error) throw new Error(error.message);
     return (data || []) as IntegrationAuditEntry[];
   },
+  async listAdminReports(limit = 40): Promise<IntegrationAdminReport[]> {
+    const { data, error } = await supabase.from('integration_admin_reports')
+      .select('id,owner_user_id,category,severity,title,description,context_json,status,admin_notes,created_at,resolved_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) {
+      if (error.code === '42P01' || /does not exist|relation/i.test(error.message)) return [];
+      throw new Error(error.message);
+    }
+    return (data || []) as IntegrationAdminReport[];
+  },
+  async updateAdminReport(reportId: string, status: IntegrationAdminReportStatus, adminNotes?: string | null) {
+    const { data, error } = await supabase.rpc('admin_update_integration_report', {
+      p_report_id: reportId,
+      p_status: status,
+      p_admin_notes: adminNotes ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return data as { id: string; status: IntegrationAdminReportStatus; resolved_at: string | null };
+  },
 };
 
 export const toolLabel = (tool: string): string => ({
-  registrar_despesa: 'Registrar despesa', registrar_receita: 'Registrar receita', desfazer_lancamento: 'Desfazer lançamento',
-  pagar_fatura: 'Pagar fatura', transferir: 'Transferir', pagar_conta: 'Pagar conta a pagar',
-  listar_contas: 'Consultar contas', listar_cartoes: 'Consultar cartões', listar_contas_a_pagar: 'Consultar contas a pagar',
-  resumo_carteira: 'Resumo da Carteira', ultimos_lancamentos: 'Últimos lançamentos',
+  registrar_despesa: 'Registrar despesa',
+  registrar_receita: 'Registrar receita',
+  criar_conta_a_pagar: 'Criar conta a pagar',
+  editar_conta_a_pagar: 'Editar conta a pagar',
+  agendar_pagamento: 'Agendar pagamento',
+  importar_lancamentos_fatura: 'Importar fatura',
+  desfazer_lancamento: 'Desfazer lançamento',
+  criar_cliente: 'Criar cliente',
+  atualizar_cliente: 'Atualizar cliente',
+  criar_contrato: 'Criar contrato',
+  pagar_fatura: 'Pagar fatura',
+  transferir: 'Transferir',
+  pagar_conta: 'Pagar conta a pagar',
+  registrar_recebimento: 'Registrar recebimento',
+  registrar_ocorrencia_admin: 'Reportar ocorrência ao Admin',
+  listar_contas: 'Consultar contas',
+  listar_cartoes: 'Consultar cartões',
+  listar_contas_a_pagar: 'Consultar contas a pagar',
+  listar_recorrencias: 'Consultar recorrências',
+  listar_pendentes: 'Consultar agendamentos',
+  listar_clientes: 'Consultar clientes',
+  listar_fontes_capital: 'Consultar fontes de capital',
+  listar_contratos: 'Consultar contratos',
+  detalhar_contrato: 'Detalhar contrato',
+  resumo_carteira: 'Resumo da Carteira',
+  ultimos_lancamentos: 'Últimos lançamentos',
 } as Record<string, string>)[tool.replace(/ \(aprovada\)$/, '')] || tool;
 
 export const SCOPE_LABEL: Record<IntegrationScope, string> = {
-  read: 'Consultar', write: 'Lançar despesas e receitas', money: 'Pagar e transferir (com sua aprovação)',
+  read: 'Consultar conta pessoal',
+  write: 'Criar e lançar (Carteira, Clientes e Contratos)',
+  money: 'Pagar e receber (com aprovação no app)',
+  money_direct: 'Pagar, transferir e receber direto pelo chat',
+  report_admin: 'Reportar erros e inconsistências ao Admin',
 };

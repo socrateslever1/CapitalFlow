@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.7";
 import { extractToken, handleRpc, openApiDocument, TOOLS, isRecord, readJsonBounded } from "./protocol.ts";
 
-const MAX_BODY_BYTES = 16 * 1024;
+const MAX_BODY_BYTES = 128 * 1024;
 const FUNCTION_NAME = "capitalflow-mcp";
 const cors = {
   "Access-Control-Allow-Origin": "*",

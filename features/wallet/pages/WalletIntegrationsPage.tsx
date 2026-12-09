@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Check, Copy, Eye, LockKeyhole, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Activity, ArrowLeft, Check, Copy, Eye, LockKeyhole, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { WalletPageFrame } from '../components/WalletPageFrame';
@@ -15,12 +16,15 @@ const PENDING_STATUS: Record<IntegrationPending['status'], string> = {
   PENDING: 'Aguardando você', APPROVED: 'Aprovada', REJECTED: 'Recusada', EXPIRED: 'Vencida', FAILED: 'Não concluída',
 };
 const SCOPE_HELP: Record<IntegrationScope, string> = {
-  read: 'Consultar saldos, cartões, contas e compromissos.',
-  write: 'Lançar despesas e receitas quando você pedir.',
-  money: 'Solicitar pagamentos e transferências. Sempre aguardará sua aprovação.',
+  read: 'Consultar Carteira, clientes, contratos, fontes de capital e extrato da sua conta.',
+  write: 'Criar e editar despesas, receitas, dívidas, clientes, contratos e importar faturas.',
+  money: 'Solicitar pagamentos, transferências e recebimentos com aprovação manual aqui no app.',
+  money_direct: 'Executar pagamentos, transferências e recebimentos direto pelo chat, sem aprovação manual.',
+  report_admin: 'Registrar erros e inconsistências detectadas para análise do administrador.',
 };
 
 export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void }> = () => {
+  const routerNavigate = useNavigate();
   const [tokens, setTokens] = useState<IntegrationToken[]>([]);
   const [pending, setPending] = useState<IntegrationPending[]>([]);
   const [audit, setAudit] = useState<IntegrationAuditEntry[]>([]);
@@ -30,7 +34,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const [notice, setNotice] = useState('');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [scopes, setScopes] = useState<IntegrationScope[]>(['read']);
+  const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money_direct', 'report_admin']);
   const [created, setCreated] = useState<{ secret: string } | null>(null);
   const [copied, setCopied] = useState('');
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
@@ -66,14 +70,30 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const toggleScope = (scope: IntegrationScope) => setScopes(current => {
     if (scope === 'read') return current;                       // consultar é sempre necessário
     const next = current.includes(scope) ? current.filter(item => item !== scope) : [...current, scope];
-    return (scope === 'money' && !current.includes('write') && next.includes('money')) ? [...next, 'write'] : next;
+    if ((scope === 'money' || scope === 'money_direct') && next.includes(scope) && !next.includes('write')) {
+      return [...next, 'write'];
+    }
+    return next;
   });
 
   const waiting = pending.filter(item => item.status === 'PENDING' && new Date(item.expires_at).getTime() > Date.now());
   const activeTokens = tokens.filter(token => !token.revoked_at && new Date(token.expires_at).getTime() > Date.now());
 
-  return <WalletPageFrame title="Conectar ao Claude e ao ChatGPT" loading={loading} error={error} notice={notice} noticeTone="info"
-    description="Lance e consulte suas finanças conversando. Cada link é pessoal, pode ser revogado e tudo que mexe em dinheiro espera a sua aprovação aqui.">
+  const handleGoBack = () => {
+    const idx = Number(window.history.state?.idx ?? 0);
+    if (idx > 0) routerNavigate(-1);
+    else routerNavigate('/');
+  };
+
+  return <WalletPageFrame title="Conectar assistentes de IA" loading={loading} error={error} notice={notice} noticeTone="info"
+    description="Use Claude, ChatGPT, Gemini ou Muse na sua conta pessoal. A IA opera Carteira, clientes, contratos e faturas conforme as permissões abaixo, sem nunca alterar o programa."
+    actions={
+      <button type="button" onClick={handleGoBack}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+        <ArrowLeft size={14} aria-hidden="true" />
+        <span>Voltar</span>
+      </button>
+    }>
     {waiting.length > 0 && <section aria-label="Aprovações pendentes" className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
       <h3 className="text-sm font-bold text-amber-200">Aguardando a sua aprovação</h3>
       {waiting.map(item => <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
@@ -92,8 +112,8 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       <div className="flex items-start gap-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-500/15 text-blue-300"><Sparkles size={19} /></div>
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-white">Um assistente conectado, sob seu controle</h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">O CapitalFlow compartilha somente a Carteira autorizada. A conexão começa em modo consulta; você decide quando liberar lançamentos e cada ação que move dinheiro.</p>
+          <h3 className="text-sm font-bold text-white">Controle total da sua conta pessoal, com trilha de auditoria</h3>
+          <p className="mt-1 text-xs leading-relaxed text-slate-300">Cada conexão acessa apenas a sua conta pessoal e nunca altera o programa. Você escolhe se pagamentos exigem aprovação aqui ou rodam direto pelo chat, e a IA também pode reportar erros ao administrador.</p>
         </div>
       </div>
       <div className="mt-4 grid gap-3 border-t border-blue-500/15 pt-3 sm:grid-cols-3">
@@ -106,7 +126,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     <section aria-label="Links pessoais" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
       <div className="flex items-center justify-between gap-2">
         <div><h3 className="flex items-center gap-2 text-sm font-bold text-white"><AppIcon name="ai" size={20} />Conexões ativas</h3><p className="mt-1 text-[11px] text-slate-500">{activeTokens.length} de 10 conexões em uso</p></div>
-        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read']); setCreating(true); }}
+        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read', 'write', 'money_direct', 'report_admin']); setCreating(true); }}
           className="min-h-11 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50">Novo link</button>
       </div>
       {tokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Você ainda não criou nenhum link.</p>
@@ -134,7 +154,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     <section aria-label="Como conectar" className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300">
       <h3 className="text-sm font-bold text-white">Como conectar</h3>
       <p>Crie um link, copie o endereço e cole no conector do Claude ou do ChatGPT. Só isso.</p>
-      <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">O link só enxerga a sua Carteira (contas, cartões, despesas e contas a pagar), nunca seus contratos e clientes. Pagamentos e transferências esperam a sua aprovação aqui.</p>
+      <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">A conexão opera somente dentro da sua conta pessoal (Carteira, clientes, contratos, faturas e comprovantes), registra cada ação na auditoria e nunca altera o programa.</p>
       <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
         <summary className="cursor-pointer font-semibold text-slate-100">Passo a passo e GPT personalizado</summary>
         <div className="mt-2 space-y-2">
@@ -164,10 +184,10 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
         <label className="block text-xs font-semibold text-slate-300">Nome
           <input required maxLength={80} className={field} value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Claude no celular" /></label>
         <fieldset className="space-y-1.5"><legend className="text-xs font-semibold text-slate-300">Permissões desta conexão</legend>
-          {(['read', 'write', 'money'] as IntegrationScope[]).map(scope => <label key={scope} className={`flex min-h-14 items-start gap-3 rounded-xl border px-3 py-2.5 text-sm ${scopes.includes(scope) ? 'border-blue-500/60 bg-blue-500/10 text-white' : 'border-slate-700 text-slate-300'}`}>
+          {(['read', 'write', 'money_direct', 'money', 'report_admin'] as IntegrationScope[]).map(scope => <label key={scope} className={`flex min-h-12 items-start gap-3 rounded-xl border px-3 py-2 text-sm ${scopes.includes(scope) ? 'border-blue-500/60 bg-blue-500/10 text-white' : 'border-slate-700 text-slate-300'}`}>
             <input type="checkbox" className="mt-1 accent-blue-500" checked={scopes.includes(scope)} disabled={scope === 'read'} onChange={() => toggleScope(scope)} /><span><strong className="block text-xs">{SCOPE_LABEL[scope]}</strong><span className="text-[11px] text-slate-400">{SCOPE_HELP[scope]}</span></span></label>)}
         </fieldset>
-        <p className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-950/15 p-2.5 text-[11px] leading-relaxed text-emerald-200"><LockKeyhole size={14} className="shrink-0" /> Despesas e receitas podem ser lançadas quando liberadas; pagamentos e transferências nunca são executados sem sua aprovação.</p>
+        <p className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-950/15 p-2.5 text-[11px] leading-relaxed text-emerald-200"><LockKeyhole size={14} className="shrink-0" /> A IA atua apenas dentro da sua conta pessoal, com auditoria completa, e nunca altera o programa.</p>
       </form>
     </Modal>}
 

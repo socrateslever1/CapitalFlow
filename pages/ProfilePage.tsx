@@ -1,5 +1,6 @@
 import { AppIcon } from '../components/icons/AppIcons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Camera,
@@ -28,10 +29,15 @@ import {
   Clock,
   Layers,
   Settings,
+  ArrowUpRight,
+  BarChart3,
+  CalendarRange,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
 
 import type { AppTab, Loan, UserProfile, Client, CapitalSource } from '../types';
-import { maskDocument, maskPhone } from '../utils/formatters';
+import { formatMoney, maskDocument, maskPhone } from '../utils/formatters';
 import { SYSTEM_VERSION } from '../src/constants/version';
 import { PageHeader } from '../components/ui/PageHeader';
 import { exportLoansToExcel, exportLoansToCSV } from '../utils/loanExport';
@@ -48,6 +54,11 @@ import { LanguageSelector } from '../components/settings/LanguageSelector';
 import { AndroidQuickAccessSettings } from '../components/settings/AndroidQuickAccessSettings';
 import { ChatIntegrationEntry } from '../components/settings/ChatIntegrationEntry';
 import { useI18n } from '../i18n/useI18n';
+import { NativeTrendChart } from '../components/dashboard/NativeDashboardCharts';
+import { filterOperationalSources, isTestSource } from '../utils/testSource';
+import { readLoanFundingCost } from '../domain/finance/fundingCost';
+import { parseDateOnlyUTC } from '../utils/dateHelpers';
+import { getInstallmentOpenAmount } from '../utils/loanStatus';
 
 interface ProfilePageProps {
   activeUser: UserProfile;
@@ -73,7 +84,38 @@ interface ProfilePageProps {
   hubOrder: AppTab[];
   saveNavConfig: (nav: AppTab[], hub: AppTab[]) => Promise<void>;
   goBack?: () => void;
+  onNavigate?: (path: string) => void;
+  isStealthMode?: boolean;
 }
+
+type ProfileSection =
+  | 'GENERAL'
+  | 'FINANCE'
+  | 'PAYMENTS'
+  | 'DATA'
+  | 'INTERFACE'
+  | 'SECURITY'
+  | 'CHANGELOG';
+
+const SECTION_TO_PARAM: Record<ProfileSection, string> = {
+  GENERAL: 'geral',
+  FINANCE: 'financeiro',
+  PAYMENTS: 'integracoes',
+  DATA: 'dados',
+  INTERFACE: 'preferencias',
+  SECURITY: 'seguranca',
+  CHANGELOG: 'atualizacoes',
+};
+
+const PARAM_TO_SECTION: Record<string, ProfileSection> = {
+  geral: 'GENERAL',
+  financeiro: 'FINANCE',
+  integracoes: 'PAYMENTS',
+  dados: 'DATA',
+  preferencias: 'INTERFACE',
+  seguranca: 'SECURITY',
+  atualizacoes: 'CHANGELOG',
+};
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   handleLogout,
@@ -95,16 +137,77 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   hubOrder,
   saveNavConfig,
   goBack,
+  onNavigate,
+  isStealthMode = false,
 }) => {
   const { backupRestoreRef, auditLogs } = useProfilePageLogic(loans);
   const i18n = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const routerNavigate = useNavigate();
 
-  const [activeSection, setActiveSection] = useState<
-    'GENERAL' | 'FINANCE' | 'PAYMENTS' | 'EXPORT' | 'DATA' | 'INTERFACE' | 'SECURITY' | 'CHANGELOG' | 'SYSTEM' | 'DANGER'
-  >('GENERAL');
+  const sectionFromUrl = PARAM_TO_SECTION[String(searchParams.get('secao') || '').toLowerCase()] || 'GENERAL';
+  const [activeSection, setActiveSectionState] = useState<ProfileSection>(sectionFromUrl);
+  const [sectionHistory, setSectionHistory] = useState<ProfileSection[]>([]);
+
+  useEffect(() => {
+    setActiveSectionState(sectionFromUrl);
+  }, [sectionFromUrl]);
+
+  const setActiveSection = (next: ProfileSection) => {
+    if (next === activeSection) return;
+    setSectionHistory((prev) => [...prev, activeSection]);
+    setActiveSectionState(next);
+    const params = new URLSearchParams(searchParams);
+    if (next === 'GENERAL') params.delete('secao');
+    else params.set('secao', SECTION_TO_PARAM[next]);
+    setSearchParams(params);
+  };
+
+  useEffect(() => {
+    const onBack = (event: Event) => {
+      if (sectionHistory.length > 0) {
+        event.preventDefault();
+        setSectionHistory((prev) => prev.slice(0, -1));
+        routerNavigate(-1);
+      } else if (activeSection !== 'GENERAL') {
+        event.preventDefault();
+        const params = new URLSearchParams(searchParams);
+        params.delete('secao');
+        setSearchParams(params, { replace: true });
+        setActiveSectionState('GENERAL');
+      }
+    };
+    window.addEventListener('capitalflow:back', onBack);
+    return () => window.removeEventListener('capitalflow:back', onBack);
+  }, [sectionHistory.length, activeSection, routerNavigate, searchParams, setSearchParams]);
 
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+
+  const financeSnapshot = React.useMemo(() => {
+    const testSourceIds = new Set(sources.filter(isTestSource).map((source) => String(source.id)));
+    const activeLoans = loans.filter((loan) => !loan.isArchived && !testSourceIds.has(String((loan as any).sourceId || (loan as any).source_id || '')));
+    const operationalSources = filterOperationalSources(sources).filter((source) => !['CARD', 'MISTO'].includes(String(source.type).toUpperCase()));
+    const sourceBalance = operationalSources.reduce((sum, source) => sum + (Number(source.balance) || 0), 0);
+    const openReceivables = activeLoans.reduce((sum, loan) => sum + (loan.installments || []).reduce((total, installment) => {
+      return total + getInstallmentOpenAmount(installment);
+    }, 0), 0);
+    const projectedProfit = activeLoans.reduce((sum, loan) => sum + ((Number(loan.totalToReceive) || 0) - (Number(loan.principal) || 0) - readLoanFundingCost(loan)), 0);
+    const trendMap = new Map<string, { name: string; Entradas: number; Saidas: number; sortKey: string }>();
+    activeLoans.flatMap((loan) => loan.ledger || []).forEach((entry) => {
+      const date = parseDateOnlyUTC(entry.date);
+      if (Number.isNaN(date.getTime())) return;
+      const sortKey = date.toISOString().slice(0, 7);
+      const name = date.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '');
+      const item = trendMap.get(sortKey) || { name, Entradas: 0, Saidas: 0, sortKey };
+      const amount = Math.abs(Number(entry.amount) || 0);
+      const isOut = ['LOAN_INITIAL', 'LOAN_CREATED', 'LEND_MORE', 'NOVO_APORTE', 'APORTE', 'EXPENSE', 'WITHDRAWAL', 'PROFIT_WITHDRAWAL'].includes(String(entry.type).toUpperCase()) || Number(entry.amount) < 0;
+      item[isOut ? 'Saidas' : 'Entradas'] += amount;
+      trendMap.set(sortKey, item);
+    });
+    const trend = Array.from(trendMap.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(-6).map(({ sortKey: _sortKey, ...item }) => item);
+    return { sourceBalance, openReceivables, projectedProfit, trend };
+  }, [loans, sources]);
 
   const handleExport = async (format: 'EXCEL' | 'CSV') => {
     if (loans.length === 0) {
@@ -142,13 +245,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       />
       <PageHeader iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30"
         icon={<AppIcon name="profile" size={28} />}
-        title={activeSection === 'PAYMENTS' ? <>Integrações <span className="text-blue-500">da conta</span></> : <>Meu <span className="text-blue-500">Perfil</span></>}
-        subtitle={activeSection === 'PAYMENTS' ? 'Gerencie suas conexões e configurações relacionadas.' : 'Configurações da conta, financeiro e segurança'}
+        title={<>Meu <span className="text-blue-500">Perfil</span></>}
+        subtitle="Configurações da conta, integrações, financeiro e segurança"
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
       {/* SIDEBAR */}
-      <div className={activeSection === 'PAYMENTS' ? 'hidden lg:block lg:col-span-3' : 'lg:col-span-3'}>
+      <div className="lg:col-span-3">
         <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
           <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-800/80">
             <div className="flex items-center gap-3 min-w-0">
@@ -293,7 +396,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       {/* CONTEÚDO */}
       <div className="lg:col-span-9 space-y-6 lg:pr-14">
-        <div className={activeSection === 'PAYMENTS' ? 'space-y-4' : 'bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl'}>
+        <div className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl">
           {/* GENERAL */}
           {activeSection === 'GENERAL' && (
             <div className="space-y-6">
@@ -558,10 +661,53 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <DollarSign size={18} className="text-emerald-400 shrink-0" />
                 <div>
                   <h3 className="text-base font-bold text-white">
-                    Configurações Financeiras
+                    Central financeira
                   </h3>
-                  <p className="text-xs text-slate-400">Taxas padrão e metas operacionais do perfil.</p>
+                  <p className="text-xs text-slate-400">Configurações, posição atual e próximos caminhos da operação.</p>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <FinanceMetric label="Saldo operacional" value={financeSnapshot.sourceBalance} isStealthMode={isStealthMode} tone="blue" hint="Fontes operacionais" />
+                <FinanceMetric label="A receber" value={financeSnapshot.openReceivables} isStealthMode={isStealthMode} tone="emerald" hint="Parcelas ainda abertas" />
+                <FinanceMetric label="Lucro projetado" value={financeSnapshot.projectedProfit} isStealthMode={isStealthMode} tone="violet" hint="Contratos ativos" />
+              </div>
+
+              <section className="rounded-xl border border-blue-500/20 bg-blue-950/10 p-4" aria-labelledby="finance-links-title">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h4 id="finance-links-title" className="flex items-center gap-2 text-sm font-bold text-white"><Wallet size={16} className="text-blue-300" /> Visão geral da operação</h4>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">Use os módulos abaixo para investigar valores, acompanhar tendência e abrir projeções detalhadas.</p>
+                  </div>
+                  <button type="button" onClick={() => onNavigate?.('DASHBOARD')} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white transition hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
+                    Abrir painel <ArrowUpRight size={15} />
+                  </button>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <FinanceLink icon={<CalendarRange size={16} />} label="Extrato financeiro" description="Entradas, saídas e recebíveis" onClick={() => onNavigate?.('DOSSIER')} />
+                  <FinanceLink icon={<BarChart3 size={16} />} label="Inteligência" description="Análises e projeções" onClick={() => onNavigate?.('REPORTS')} />
+                  <FinanceLink icon={<Wallet size={16} />} label="Minha Carteira" description="Contas e cartões" onClick={() => onNavigate?.('MY_WALLET')} />
+                </div>
+              </section>
+
+              <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.35fr_1fr]" aria-label="Indicadores financeiros">
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <div><h4 className="text-sm font-bold text-white">Movimentação recente</h4><p className="mt-1 text-xs text-slate-500">Entradas e saídas dos lançamentos carregados.</p></div>
+                    <TrendingUp size={17} className="text-emerald-400" aria-hidden="true" />
+                  </div>
+                  {financeSnapshot.trend.length ? <><NativeTrendChart data={financeSnapshot.trend} height={170} /><FinanceTrendTable data={financeSnapshot.trend} isStealthMode={isStealthMode} /></> : <FinanceEmptyState text="Ainda não há lançamentos suficientes para exibir a tendência." />}
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                  <div className="mb-4 flex items-center justify-between gap-3"><div><h4 className="text-sm font-bold text-white">Projeção de metas</h4><p className="mt-1 text-xs text-slate-500">Comparação informativa com os valores definidos abaixo.</p></div><BarChart3 size={17} className="text-violet-300" aria-hidden="true" /></div>
+                  <GoalProgress label="Capital" current={financeSnapshot.sourceBalance} target={Number(profileEditForm.targetCapital) || 0} isStealthMode={isStealthMode} />
+                  <GoalProgress label="Lucro" current={financeSnapshot.projectedProfit} target={Number(profileEditForm.targetProfit) || 0} isStealthMode={isStealthMode} />
+                  <p className="mt-4 text-[11px] leading-relaxed text-slate-500">A projeção não altera saldos nem substitui o extrato. Os valores vêm dos dados já carregados nesta sessão.</p>
+                </div>
+              </section>
+
+              <div className="border-t border-slate-800/80 pt-5">
+                <h4 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Configurações usadas em novos contratos</h4>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
@@ -806,43 +952,49 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
           )}
 
-          {/* PAYMENTS */}
+          {/* PAYMENTS / INTEGRAÇÕES */}
           {activeSection === 'PAYMENTS' && (
-             <div className="space-y-4">
-                <InfinitePayConfig key={profileEditForm.id} profileId={profileEditForm.id} showToast={showToast} />
-                <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                  <div className="flex items-center gap-3"><Settings size={22} className="text-blue-400" aria-hidden="true"/><h2 className="text-base font-bold text-white">Outras configurações</h2></div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {([
-                      ['GENERAL', 'Dados do perfil', 'Identificação e contato', 'profileData'],
-                      ['SECURITY', 'Perfil e segurança', 'Auditoria e segurança da conta', 'security'],
-                      ['DATA', 'Dados da conta', 'Backup e exportação', 'export'],
-                      ['FINANCE', 'Financeiro e metas', 'Taxas e objetivos', 'goals'],
-                      ['INTERFACE', 'Preferências e menus', 'Idioma, atalhos e assistentes', 'preferences'],
-                      ['CHANGELOG', 'Atualizações', 'Histórico de melhorias', 'updates'],
-                    ] as const).map(([section,label,description,icon]) => <button key={section} type="button" onClick={()=>setActiveSection(section)}
-                      className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-left hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-blue-400">
-                      <AppIcon name={icon} size={21}/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-white">{label}</span><span className="block text-xs text-slate-400">{description}</span></span><ChevronRight size={16} className="shrink-0 text-slate-400" aria-hidden="true"/>
-                    </button>)}
+             <div className="space-y-5">
+                <div className="pb-3 border-b border-slate-800/80">
+                  <h3 className="text-base font-semibold text-white">Integrações da conta</h3>
+                  <p className="mt-0.5 text-xs text-slate-400">Checkout de cobrança, assistentes de IA e canais externos</p>
+                </div>
+                <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950/50">
+                  <InfinitePayConfig key={profileEditForm.id} profileId={profileEditForm.id} showToast={showToast} />
+                  <ChatIntegrationEntry />
+                </div>
+                <section className="space-y-2" aria-label="Recursos em revisão">
+                  <h4 className="text-xs font-medium text-slate-400">Em revisão</h4>
+                  <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800/70 bg-slate-950/30">
+                    {([{label:'WhatsApp',description:'Integração oficial em preparação',state:'Em revisão',icon:MessageCircle},{label:'CRM',description:'Indisponível no momento',state:'Indisponível',icon:Layers}]).map(({label,description,state,icon:Icon})=>(
+                      <div key={label} className="flex min-w-0 items-center justify-between gap-3 px-3.5 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Icon size={16} strokeWidth={1.75} className="shrink-0 text-slate-500" aria-hidden="true" />
+                          <div className="min-w-0">
+                            <span className="block text-sm font-medium text-slate-200">{label}</span>
+                            <span className="block text-xs text-slate-500">{description}</span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-slate-500">{state}</span>
+                      </div>
+                    ))}
                   </div>
                 </section>
-                <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4" aria-label="Recursos em revisão">
-                  <div className="flex items-center gap-3"><Clock size={22} className="text-slate-400" aria-hidden="true"/><h2 className="text-base font-bold text-white">Recursos em revisão</h2></div>
-                  <p className="text-xs text-slate-400">Integrações que ainda precisam de validação.</p>
-                  {([{label:'WhatsApp',description:'Integração em revisão.',state:'Em revisão',icon:MessageCircle},{label:'CRM',description:'Funcionalidade indisponível no momento.',state:'Indisponível',icon:Layers}]).map(({label,description,state,icon:Icon})=><div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-800 bg-slate-800/40 p-3">
-                    <Icon size={22} className="shrink-0 text-slate-400" aria-hidden="true"/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-slate-200">{label}</h3><p className="text-xs text-slate-400">{description}</p></div><span className="shrink-0 rounded-full border border-slate-700 px-2 py-1 text-[10px] font-semibold text-slate-400">{state}</span>
-                  </div>)}
-                </section>
-                <button type="button" onClick={handleLogout} className="lg:hidden flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-800 text-xs font-semibold text-rose-300"><LogOut size={16}/> Sair</button>
              </div>
           )}
 
           {/* INTERFACE */}
           {activeSection === 'INTERFACE' && (
             <div className="space-y-6">
+              <div className="flex items-center gap-2.5 pb-4 border-b border-slate-800/80">
+                <Settings size={18} className="text-blue-400 shrink-0" />
+                <div>
+                  <h3 className="text-base font-bold text-white">Preferências e Menus</h3>
+                  <p className="text-xs text-slate-400">Idioma, atalhos do aparelho e ordem das abas.</p>
+                </div>
+              </div>
               <LanguageSelector />
               <AndroidQuickAccessSettings />
-              <ChatIntegrationEntry />
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">
                   <GripVertical size={16} />
@@ -899,3 +1051,40 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   </div>
   );
 };
+
+function FinanceMetric({ label, value, hint, tone, isStealthMode }: { label: string; value: number; hint: string; tone: 'blue' | 'emerald' | 'violet'; isStealthMode: boolean }) {
+  const toneClass = { blue: 'text-blue-300', emerald: 'text-emerald-300', violet: 'text-violet-300' }[tone];
+  return <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+    <p className={`mt-2 text-xl font-bold tabular-nums ${toneClass}`}>{formatMoney(value, isStealthMode)}</p>
+    <p className="mt-1 text-[11px] text-slate-500">{hint}</p>
+  </div>;
+}
+
+function FinanceLink({ icon, label, description, onClick }: { icon: React.ReactNode; label: string; description: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="flex min-h-16 items-center gap-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-left transition hover:border-blue-500/50 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-800 text-blue-300">{icon}</span>
+    <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-slate-100">{label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{description}</span></span>
+    <ArrowUpRight size={15} className="shrink-0 text-slate-500" aria-hidden="true" />
+  </button>;
+}
+
+function GoalProgress({ label, current, target, isStealthMode }: { label: string; current: number; target: number; isStealthMode: boolean }) {
+  const progress = target > 0 ? Math.min(100, Math.max(0, (current / target) * 100)) : 0;
+  return <div className="mb-4 last:mb-0">
+    <div className="mb-1.5 flex items-center justify-between gap-3 text-xs"><span className="font-semibold text-slate-300">{label}</span><span className="tabular-nums text-slate-500">{target > 0 ? `${Math.round(progress)}%` : 'Sem meta'}</span></div>
+    <div className="h-2 overflow-hidden rounded-full bg-slate-800" role="progressbar" aria-label={`Progresso da meta de ${label}`} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all" style={{ width: `${progress}%` }} /></div>
+    <div className="mt-1 flex justify-between text-[10px] text-slate-500"><span>{formatMoney(current, isStealthMode)}</span><span>{target > 0 ? formatMoney(target, isStealthMode) : 'Defina uma meta'}</span></div>
+  </div>;
+}
+
+function FinanceTrendTable({ data, isStealthMode }: { data: Array<{ name: string; Entradas: number; Saidas: number }>; isStealthMode: boolean }) {
+  return <details className="mt-2 text-xs text-slate-400">
+    <summary className="cursor-pointer text-[11px] font-semibold text-slate-500 underline decoration-slate-700 underline-offset-4">Ver valores do gráfico</summary>
+    <table className="mt-2 w-full text-left"><caption className="sr-only">Valores mensais de entradas e saídas</caption><thead><tr className="text-[10px] uppercase tracking-wide text-slate-600"><th className="py-1 font-semibold">Mês</th><th className="py-1 text-right font-semibold">Entradas</th><th className="py-1 text-right font-semibold">Saídas</th></tr></thead><tbody>{data.map((item) => <tr key={item.name} className="border-t border-slate-800/70"><th scope="row" className="py-1 font-medium text-slate-400">{item.name}</th><td className="py-1 text-right tabular-nums">{formatMoney(item.Entradas, isStealthMode)}</td><td className="py-1 text-right tabular-nums">{formatMoney(item.Saidas, isStealthMode)}</td></tr>)}</tbody></table>
+  </details>;
+}
+
+function FinanceEmptyState({ text }: { text: string }) {
+  return <div className="grid min-h-[170px] place-items-center rounded-lg border border-dashed border-slate-800 px-6 text-center text-xs text-slate-500">{text}</div>;
+}

@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 const read=(path:string)=>readFileSync(path,'utf8');
 test('integration settings preserve profile navigation and do not mount unfinished forms',()=>{
  const page=read('pages/ProfilePage.tsx');
- assert.match(page,/Integrações <span/);
+ assert.match(page,/Integrações da conta<\/h3>/);
  assert.doesNotMatch(page,/Pagamentos Real/);
  assert.doesNotMatch(page,/<WhatsAppConfig/);
- for(const label of ['Dados do perfil','Perfil e segurança','Dados da conta','Financeiro e metas','Preferências e menus','Atualizações','WhatsApp','CRM']) assert.ok(page.includes(label),label);
+ for(const label of ['Dados do Perfil','Segurança & Conta','Dados & Exportação','Financeiro & Metas','Preferências & Menus','Atualizações','WhatsApp','CRM']) assert.ok(page.includes(label),label);
  assert.match(page,/<InfinitePayConfig key=\{profileEditForm.id\}/);
 });
 test('disconnect persists an explicit empty tag and checkout does not revive global fallback',()=>{

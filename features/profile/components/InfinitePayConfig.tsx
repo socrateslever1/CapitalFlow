@@ -51,20 +51,44 @@ export const InfinitePayConfig: React.FC<InfinitePayConfigProps> = ({ profileId,
     try { await navigator.clipboard.writeText(projectWebhookUrl); showToast('Endereço de retorno copiado.', 'info'); }
     catch { showToast('Não foi possível copiar o endereço.', 'error'); }
   };
-  const statusLabel = { loading:'Carregando', error:'Não verificado', unconfigured:'Sem configuração própria', disconnected:'Desconectado', configured:'Configurado' }[status];
-  return <section className="space-y-3 rounded-2xl border border-emerald-700/60 bg-emerald-950/15 p-4">
-    <div className="flex items-center gap-3">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><Link2 size={24} aria-hidden="true"/></div>
-      <div className="min-w-0 flex-1"><SmartReveal title="InfinitePay (Checkout)" className="text-base font-bold text-white">Receba pagamentos por links de Pix ou cartão. A confirmação de pagamento continua sendo processada pelo sistema.</SmartReveal></div>
+  const statusLabel = { loading:'Carregando', error:'Não verificado', unconfigured:'Não configurado', disconnected:'Desconectado', configured:'Configurado' }[status];
+  const dotClass = status === 'configured' ? 'bg-emerald-400' : status === 'error' ? 'bg-rose-400' : 'bg-slate-500';
+  return <div className="px-3.5 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <Link2 size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <SmartReveal title="InfinitePay (Checkout)" className="text-sm font-medium text-slate-100">Receba pagamentos por links de Pix ou cartão. A confirmação de pagamento continua sendo processada pelo sistema.</SmartReveal>
+            <span role="status" className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+              <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden="true" />
+              {statusLabel}
+            </span>
+          </div>
+          <p className="mt-0.5 truncate text-xs text-slate-400">
+            {savedHandle ? <span className="font-mono text-slate-300">${savedHandle}</span> : 'Links de cobrança por Pix ou cartão'}
+          </p>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {status === 'error' ? (
+          <button type="button" onClick={()=>setReload(n=>n+1)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-100 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+            <RefreshCw size={13} /> Tentar novamente
+          </button>
+        ) : (
+          <button type="button" disabled={status==='loading' || busy} onClick={()=>{setHandle(savedHandle);setError('');setDialog('manage');}}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-100 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50">
+            {status==='configured'?'Gerenciar':'Configurar'}
+          </button>
+        )}
+        {(status==='configured'||status==='unconfigured') && (
+          <button type="button" disabled={busy} onClick={()=>{setError('');setDialog('disconnect');}}
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-rose-400 transition-colors hover:bg-rose-950/40 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-50">
+            <Unlink size={13} aria-hidden="true" /> Desconectar
+          </button>
+        )}
+      </div>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-      <span className="min-w-0 break-all text-sm font-semibold text-slate-200">{savedHandle ? '$'+savedHandle : 'InfiniteTag'}</span>
-      <span role="status" className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${status==='configured'?'border-emerald-700 bg-emerald-950 text-emerald-300':'border-slate-700 text-slate-300'}`}>{statusLabel}</span>
-    </div>
-    {status === 'error' ? <button type="button" onClick={()=>setReload(n=>n+1)} className={modalPrimaryActionClass}><RefreshCw size={16}/> Tentar novamente</button> :
-      <button type="button" disabled={status==='loading' || busy} onClick={()=>{setHandle(savedHandle);setError('');setDialog('manage');}}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-500/50 bg-blue-950/30 text-sm font-semibold text-blue-100 hover:bg-blue-950 focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50"><ExternalLink size={17}/>{status==='configured'?'Gerenciar integração':'Configurar integração'}</button>}
-    {(status==='configured'||status==='unconfigured') && <button type="button" disabled={busy} onClick={()=>{setError('');setDialog('disconnect');}} className="flex min-h-11 w-full items-center justify-center gap-2 border-t border-slate-800 pt-2 text-sm font-semibold text-rose-300 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-rose-400"><Unlink size={16}/> Desconectar integração</button>}
     {dialog==='manage' && <Modal compact title="Gerenciar InfinitePay" busy={busy} onClose={close} footer={<button type="submit" form="infinitepay-config-form" disabled={busy} className={modalPrimaryActionClass}><Save size={16}/>{busy?'Salvando...':'Salvar configuração'}</button>}>
       <form id="infinitepay-config-form" className="space-y-3" onSubmit={event=>{event.preventDefault();void persist(false);}}>
         <label className="block text-xs font-semibold text-slate-300">Sua InfiniteTag<input value={handle} onChange={event=>setHandle(event.target.value)} disabled={busy} required maxLength={120} placeholder="sua_infinite_tag" className="mt-1 min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white"/></label>
@@ -78,5 +102,5 @@ export const InfinitePayConfig: React.FC<InfinitePayConfigProps> = ({ profileId,
       <p className="text-sm text-slate-300">Novos links da InfinitePay ficarão desativados para este perfil. Cobranças já emitidas podem continuar válidas e seus pagamentos permanecem registrados. Você poderá configurar novamente a integração.</p>
       {error && <p role="alert" className="mt-3 text-xs text-rose-300">{error}</p>}
     </Modal>}
-  </section>;
+  </div>;
 };

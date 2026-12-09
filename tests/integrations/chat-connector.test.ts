@@ -10,7 +10,7 @@ test('MCP: initialize negocia a versão e anuncia só ferramentas', async () => 
   const reply = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }, echo) as any;
   assert.equal(reply.result.protocolVersion, '2025-03-26');
   assert.deepEqual(Object.keys(reply.result.capabilities), ['tools']);
-  assert.match(reply.result.instructions, /aprovar no app CapitalFlow/);
+  assert.match(reply.result.instructions, /registrar_ocorrencia_admin/);
   const fallback = await handleRpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } }, echo) as any;
   assert.equal(fallback.result.protocolVersion, '2025-06-18');
 });
@@ -24,21 +24,33 @@ test('MCP: notificações não geram resposta e métodos desconhecidos viram err
   assert.equal(bad.error.code, -32600);
 });
 
-test('MCP: tools/list traz as 11 ferramentas com esquema e marcação de somente leitura', async () => {
+test('MCP: tools/list traz as 26 ferramentas da conta pessoal e reporte ao Admin com esquema e marcação de somente leitura', async () => {
   const reply = await handleRpc({ jsonrpc: '2.0', id: 6, method: 'tools/list' }, echo) as any;
   const tools = reply.result.tools as any[];
-  assert.equal(tools.length, 11);
-  assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name).sort(),
-    ['listar_cartoes', 'listar_contas', 'listar_contas_a_pagar', 'resumo_carteira', 'ultimos_lancamentos']);
+  assert.equal(tools.length, 26);
+  assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name).sort(), [
+    'detalhar_contrato',
+    'listar_cartoes',
+    'listar_clientes',
+    'listar_contas',
+    'listar_contas_a_pagar',
+    'listar_contratos',
+    'listar_fontes_capital',
+    'listar_pendentes',
+    'listar_recorrencias',
+    'resumo_carteira',
+    'ultimos_lancamentos',
+  ]);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.equal(tool.annotations.destructiveHint, false);
     assert.match(tool.description, /[áàãâéêíóôõúç]|[a-z]/);
   }
-  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta']) {
-    assert.match(TOOLS.find(t => t.name === name)!.description, /aprovar no app CapitalFlow/);
+  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta', 'registrar_recebimento']) {
     assert.equal(TOOLS.find(t => t.name === name)!.needsApproval, true);
   }
+  assert.ok(TOOLS.some(t => t.name === 'importar_lancamentos_fatura'));
+  assert.ok(TOOLS.some(t => t.name === 'registrar_ocorrencia_admin'));
 });
 
 test('MCP: tools/call repassa nome e argumentos e marca erro quando a ferramenta falha', async () => {
@@ -75,7 +87,7 @@ test('OpenAPI para GPTs: uma rota POST por ferramenta, autenticação Bearer e a
 test('função de borda: sem segredo no código, limite de corpo, JWT desligado só nela e acesso via service role', () => {
   const source = fs.readFileSync('supabase/functions/capitalflow-mcp/index.ts', 'utf8');
   const config = fs.readFileSync('supabase/config.toml', 'utf8');
-  assert.match(source, /MAX_BODY_BYTES = 16 \* 1024/);
+  assert.match(source, /MAX_BODY_BYTES = 128 \* 1024/);
   assert.match(source, /rpc\("integration_call"/);
   assert.doesNotMatch(source, /console\.(log|info|error)/);                       // nunca registrar link nem argumentos
   assert.match(config, /\[functions\.capitalflow-mcp\]\s*[^\[]*verify_jwt = false/);
@@ -132,18 +144,25 @@ test('regra de segurança: o chat age só sobre o dono do link, nunca sobre outr
   assert.match(sql, /revoke all on function public\.integration_call\(text, text, jsonb\) from public, anon, authenticated/);
 });
 
-test('escopo: o chat só alcança a Carteira pessoal, nunca contratos, clientes, fontes de capital ou perfis', () => {
-  const sql = fs.readFileSync('supabase/migrations/20261203000100_chat_integration_tokens_and_tools.sql', 'utf8');
-  const runtime = sql.slice(sql.indexOf('create or replace function private.integration_execute'), sql.indexOf('-- Aprovar ou recusar'));
-  const tables = new Set([...runtime.matchAll(/(?:from|into|update) public\.(\w+)/g)].map(m => m[1]));
-  const allowedTables = new Set(['integration_audit', 'integration_pending_actions', 'integration_tokens']);
-  for (const table of tables) assert.ok(allowedTables.has(table) || table.startsWith('personal_wallet_'), `tabela fora da Carteira: ${table}`);
-  const functions = new Set([...runtime.matchAll(/public\.(\w+)\(/g)].map(m => m[1]));
-  for (const fn of functions) assert.ok(fn === 'can_access_personal_wallet' || fn.startsWith('personal_wallet_') || fn.startsWith('integration_'), `função fora da Carteira: ${fn}`);
-  assert.doesNotMatch(runtime, /\b(?:from|into|update|join)\s+(?:public\.)?(?:contratos|parcelas|clientes|fontes|transacoes|perfis|acordos\w*)\b/);
-  // O link não é chave do Supabase: tem formato próprio e só o hash fica no banco.
-  assert.match(sql, /'cfk_' \|\| replace\(gen_random_uuid\(\)::text/);
-  assert.match(sql, /token_hash text not null unique/);
+test('etapa 3A: acesso completo à conta pessoal com isolamento por dono, sem alterar o programa, e reporte ao Admin', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261208200000_ai_full_personal_account_and_admin_reports.sql', 'utf8');
+  // Escopos incluem execução direta e reporte ao Admin
+  assert.match(sql, /'money_direct', 'report_admin'/);
+  // Tabela de reportes ao Admin com RLS e atualização restrita ao super-admin
+  assert.match(sql, /create table if not exists public\.integration_admin_reports/);
+  assert.match(sql, /public\.is_platform_super_admin\(\)/);
+  assert.match(sql, /create or replace function public\.admin_update_integration_report/);
+  // Nenhuma função pública da Etapa 3A aceita user/owner/profile como argumento
+  const publicSignatures = [...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)];
+  assert.ok(publicSignatures.length >= 3);
+  for (const [, name, args] of publicSignatures) assert.doesNotMatch(args, /user|owner|profile/i, name);
+  // Ferramentas de conta pessoal filtram pelo dono do token e nunca tocam tabelas de programa/sistema
+  const call = sql.slice(sql.indexOf('create or replace function public.integration_call'));
+  assert.match(call, /from public\.clientes[\s\S]{0,200}owner_id = v_tok\.owner_user_id/);
+  assert.match(call, /from public\.contratos[\s\S]{0,200}owner_id = v_tok\.owner_user_id/);
+  assert.match(call, /from public\.fontes[\s\S]{0,200}profile_id = v_tok\.owner_user_id/);
+  assert.doesNotMatch(call, /\b(?:from|into|update|delete\s+from)\s+(?:public\.)?(?:perfis|platform_feature_flags|schema_migrations)\b/i);
+  assert.match(call, /insert into public\.integration_admin_reports/);
 });
 
 test('MCP: notificações, ids inválidos e argumentos não-objeto nunca executam ferramentas', async () => {

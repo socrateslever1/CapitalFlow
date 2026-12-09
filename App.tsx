@@ -42,7 +42,6 @@ const ProfileContainer = lazy(() => import('./containers/ProfileContainer'));
 const LegalContainer = lazy(() => import('./containers/LegalContainer').then(({ LegalContainer }) => ({ default: LegalContainer })));
 const OperatorSupportChat = lazy(() => import('./features/support/OperatorSupportChat'));
 const SimulatorPanel = lazy(() => import('./features/simulator/SimulatorPanel').then(({ SimulatorPanel }) => ({ default: SimulatorPanel })));
-const FlowModal = lazy(() => import('./components/modals/FlowModal').then(({ FlowModal }) => ({ default: FlowModal })));
 const InvitePage = lazy(() => import('./pages/InvitePage').then(({ InvitePage }) => ({ default: InvitePage })));
 const SetupPasswordPage = lazy(() => import('./pages/SetupPasswordPage').then(({ SetupPasswordPage }) => ({ default: SetupPasswordPage })));
 const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })));
@@ -139,19 +138,20 @@ export const App: React.FC = () => {
   const location = useLocation();
 
   const handleSetActiveTab = useCallback((tab: any) => {
-    if (tab === 'MY_WALLET') {
+    const resolvedTab = tab === 'FLOW' ? 'DOSSIER' : tab;
+    if (resolvedTab === 'MY_WALLET') {
       if (window.location.pathname !== '/carteira/visao-geral' || window.location.search) {
         routerNavigate('/carteira/visao-geral');
       }
       setActiveTab('MY_WALLET');
       return;
     }
-    if (window.location.pathname !== '/' && tab !== 'CONTRACT_DETAILS' && tab !== 'LEGAL') {
+    if (window.location.pathname !== '/' && resolvedTab !== 'CONTRACT_DETAILS' && resolvedTab !== 'LEGAL') {
       routerNavigate('/');
-    } else if (window.location.pathname === '/' && window.location.search && tab !== 'PROFILE') {
+    } else if (window.location.pathname === '/' && window.location.search && resolvedTab !== 'PROFILE') {
       routerNavigate('/', { replace: true });
     }
-    setActiveTab(tab);
+    setActiveTab(resolvedTab);
   }, [setActiveTab, routerNavigate]);
 
   const openNavHub = useCallback(() => ui.setShowNavHub(true), [ui.setShowNavHub]);
@@ -891,14 +891,6 @@ return (
                       showToast={showToast}
                       fetchFullData={fetchFullData}
                       isStealthMode={ui.isStealthMode}
-                    />
-                  </motion.div>
-                )}
-
-                {activeTab === 'FLOW' && activeUser && (
-                  <motion.div key="flow-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1, ease: 'linear' }}>
-                    <FlowModal
-                      loans={loans}
                     />
                   </motion.div>
                 )}

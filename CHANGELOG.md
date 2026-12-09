@@ -1,5 +1,11 @@
 # Changelog
 
+## 09/12/2026 — Caixa Livre sem soma de fontes indevidas
+
+- O saldo exibido e a origem usada para receber juros/multas agora reconhecem somente uma fonte marcada como Caixa Livre ou com nome exato `Caixa Livre`; fontes chamadas “Disponível”, “Lucro” ou “Balance” não entram mais por coincidência de texto.
+- Quando houver mais de uma fonte candidata, o cartão usa uma única fonte, igual ao resgate, que debita somente a fonte primária. Fontes arquivadas e de teste também ficam fora.
+- Nenhum saldo, recebimento, transferência, histórico, RPC, migration ou RLS foi alterado. Rollback: reverter `utils/profitBalance.ts`, `services/payments/paymentWallets.ts` e os registros desta alteração.
+
 ## 08/12/2026 — Store e conexões de IA amadurecidas
 
 - A Store passou a diferenciar módulos nativos disponíveis por padrão, controles por perfil ligados ao contrato de acesso e futuras ferramentas que serão adicionadas ao catálogo.

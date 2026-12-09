@@ -9,26 +9,41 @@ export const normalizeSourceName = (value: any) =>
     .trim();
 
 export const isProfitSource = (source: Partial<CapitalSource> | any) => {
-  if (!source || isTestSource(source)) return false;
+  if (!source || source.archived_at || source.archivedAt || isTestSource(source)) return false;
   if (source.is_caixa_livre === true || source.isCaixaLivre === true || source.is_profit_box === true) return true;
-  const name = normalizeSourceName(source.name || source.nome);
-  return name.includes('caixa livre') ||
-    name.includes('lucro') ||
-    name.includes('disponivel') ||
-    name.includes('balance');
+  return normalizeSourceName(source.name || source.nome) === 'caixa livre';
+};
+
+export const resolveProfitSource = (sources: Partial<CapitalSource>[] = []) => {
+  const candidates = Array.isArray(sources) ? sources.filter(isProfitSource) : [];
+  const sourceIdOrder = (left: any, right: any) => {
+    const leftId = String(left?.id || '').toLowerCase();
+    const rightId = String(right?.id || '').toLowerCase();
+    return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
+  };
+  const markedSources = candidates.filter((source: any) =>
+    source?.is_caixa_livre === true || source?.isCaixaLivre === true || source?.is_profit_box === true
+  );
+  const selected = markedSources.length > 0
+    ? markedSources.sort(sourceIdOrder)[0]
+    : candidates.sort(sourceIdOrder)[0];
+  return selected || null;
 };
 
 export const resolveProfitBalance = (sources: Partial<CapitalSource>[] = [], activeUser: any = null) => {
-  const profitSources = Array.isArray(sources) ? sources.filter(isProfitSource) : [];
-  const sourceBalance = profitSources.reduce((acc, source: any) => acc + (Number(source.balance) || 0), 0);
+  // Caixa Livre é uma única posição de lucro realizado. Somar todas as fontes
+  // com nomes parecidos duplica capital operacional e diverge do resgate, que
+  // debita somente a fonte primária.
+  const primarySource = resolveProfitSource(sources);
+  const sourceBalance = Number((primarySource as any)?.balance) || 0;
   const profileBalance = Number(activeUser?.interestBalance ?? activeUser?.interest_balance ?? 0) || 0;
 
   return {
-    balance: profitSources.length > 0 ? sourceBalance : profileBalance,
+    balance: primarySource ? sourceBalance : profileBalance,
     sourceBalance,
     profileBalance,
-    sources: profitSources,
-    primarySource: profitSources[0] || null,
-    mode: profitSources.length > 0 ? 'SOURCE' as const : 'PROFILE' as const,
+    sources: primarySource ? [primarySource] : [],
+    primarySource,
+    mode: primarySource ? 'SOURCE' as const : 'PROFILE' as const,
   };
 };

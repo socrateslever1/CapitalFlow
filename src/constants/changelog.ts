@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.19', codeOnly: true, date: '09/12/2026',
+    title: 'Saldo do Caixa Livre corrigido',
+    summary: 'O cartão e os recebimentos passam a reconhecer uma única fonte canônica de Caixa Livre, sem somar fontes operacionais por coincidência no nome.',
+    items: [
+      { kind: 'CORRECAO', text: 'O saldo usa somente a fonte marcada como Caixa Livre ou nomeada exatamente “Caixa Livre”, evitando incluir capital de fontes chamadas Disponível, Lucro ou Balance.' },
+      { kind: 'CORRECAO', text: 'Fontes arquivadas ou de teste são ignoradas e o valor exibido fica alinhado à fonte única debitada nos resgates.' },
+    ],
+  },
+  {
     version: '3.7.19', codeOnly: true, date: '08/12/2026',
     title: 'Store e conexões de IA amadurecidas',
     summary: 'A Store separa módulos ativos, recursos por perfil e futuras extensões; a conexão com IA começa protegida por consulta.',

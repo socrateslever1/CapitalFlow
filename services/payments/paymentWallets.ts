@@ -2,28 +2,13 @@ import { supabase } from '../../lib/supabase';
 import type { CapitalSource } from '../../types';
 import { ZERO_BALANCE_THRESHOLD } from '../../domain/finance/calculations';
 import { isUUID, safeUUID } from '../../utils/uuid';
-import { normalizeText, roundMoney } from './paymentUtils';
+import { resolveProfitSource } from '../../utils/profitBalance';
+import { roundMoney } from './paymentUtils';
 
 export function resolveCaixaLivreIdFromMemory(sources: CapitalSource[]): string | null {
   if (!Array.isArray(sources) || sources.length === 0) return null;
 
-  const byFlag = (sources as any[]).find(
-    (source) =>
-      source?.is_caixa_livre === true ||
-      source?.isCaixaLivre === true ||
-      source?.is_profit_box === true
-  );
-  if (byFlag?.id && isUUID(byFlag.id)) return byFlag.id;
-
-  const caixaLivre = sources.find((source) => {
-    const name = normalizeText((source as any)?.name ?? (source as any)?.nome);
-    return (
-      name.includes('caixa livre') ||
-      name.includes('lucro') ||
-      name.includes('disponivel') ||
-      name.includes('balance')
-    );
-  });
+  const caixaLivre = resolveProfitSource(sources);
 
   if (caixaLivre?.id && isUUID(caixaLivre.id)) return caixaLivre.id;
   return null;
@@ -32,21 +17,15 @@ export function resolveCaixaLivreIdFromMemory(sources: CapitalSource[]): string 
 export async function resolveCaixaLivreIdFromDB(ownerId: string): Promise<string | null> {
   const { data, error } = await supabase
     .from('fontes')
-    .select('id,nome')
+    .select('id,name,type,archived_at')
     .eq('profile_id', ownerId)
-    .limit(50);
+    .ilike('name', '%caixa livre%')
+    .is('archived_at', null)
+    .order('id', { ascending: true });
 
   if (error || !data) return null;
 
-  const found = data.find((source: any) => {
-    const name = normalizeText(source?.nome);
-    return (
-      name.includes('caixa livre') ||
-      name.includes('lucro') ||
-      name.includes('disponivel') ||
-      name.includes('balance')
-    );
-  });
+  const found = resolveProfitSource(data as any[]);
 
   return found?.id && isUUID(found.id) ? found.id : null;
 }

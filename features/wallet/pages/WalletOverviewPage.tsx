@@ -1,11 +1,10 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
-import { CHAT_INTEGRATION_ENABLED } from '../../../src/constants/featureFlags';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, CalendarClock, ChevronDown,
-  Scale, TrendingDown, TrendingUp, AlertCircle,
+  Scale, TrendingDown, TrendingUp, AlertCircle, CreditCard,
 } from 'lucide-react';
 import type { UserProfile } from '../../../types';
 import type {
@@ -21,7 +20,6 @@ import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 import { getBankVisual, getCreditSummary } from '../../../components/wallet/walletPresentation';
 import { walletRepository, type WalletOverviewSnapshot } from '../services/walletRepository';
 import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
-import { WalletSpendingGuide } from '../components/WalletSpendingGuide';
 import { getWalletSpendingOverview } from '../domain/walletSpendingInsights';
 import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletTimeline';
 import { QuickWalletActionsModal, type QuickActionMode } from '../components/QuickWalletActionsModal';
@@ -275,10 +273,10 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
   const statusTone = (item: WalletMonthItem) => item.status === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
     : item.status === 'PAID' || item.status === 'RECEIVED' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
       : 'border-slate-700 bg-slate-950 text-slate-300';
-  const monthItemList = <div className="mt-2 divide-y divide-slate-800">
-    {monthItems.length ? monthItems.map(item => {
+  const monthItemList = monthItems.length ? <div className="mt-2.5 divide-y divide-slate-800">
+    {monthItems.map(item => {
       const incoming = item.kind === 'INCOME' || item.kind === 'PENDING_IN';
-      return <div key={item.id} className="flex items-center justify-between gap-2.5 py-2">
+      return <div key={item.id} className="flex items-center justify-between gap-2.5 py-2.5">
         <div className="min-w-0">
           <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
           <p className="truncate text-[11px] text-slate-400">{dateLabel(item.date)}{item.accountId ? ' · ' + sourceAccount(accounts, cards, item.accountId) : ''}</p>
@@ -292,10 +290,10 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           </span>
         </div>
       </div>;
-    }) : <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
-      Nada vence ou entra em {monthTitle.toLowerCase()}.
-    </p>}
-  </div>;
+    })}
+  </div> : <p className="mt-2.5 rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
+    Nada vence ou entra em {monthTitle.toLowerCase()}.
+  </p>;
 
   return <section aria-label="Visão geral da carteira"
     className="w-full min-w-0 space-y-4 pb-24 lg:pb-8">
@@ -307,36 +305,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
 
-    <WalletSpendingGuide projectedBalance={currentBalance.projectedBalance} creditPercent={credit.percentage}
-      cardCount={cards.length} pendingCount={upcoming.length}
-      overdueCount={overview.overdueCount} overdueInvoiceCount={overview.overdueInvoiceCount}
-      dueSoonCount={overview.dueSoonCount}
-      pendingIncome={currentBalance.pendingRecurringIncome} spending={overview.spending} onNavigate={onNavigate}/>
-
-    <div className="grid min-w-0 gap-2.5 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
-      <WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} />
-      <section aria-label="Saldo atual e previsto" className="min-w-0 rounded-xl border border-emerald-500/20 bg-slate-900/90 p-2.5 sm:p-3">
-        <dl className="grid grid-cols-2 gap-3">
-          <div className="min-w-0">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
-              <AppIcon name="bank" size={14} className="text-emerald-300" /> Saldo atual (hoje)
-            </dt>
-            <dd className="mt-0.5 break-words text-base font-bold tabular-nums text-emerald-300 sm:text-lg">
-              <PrivateMoney value={money(accountBalance)} />
-            </dd>
-          </div>
-          <div className="min-w-0 border-l border-slate-800 pl-3">
-            <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
-              <TrendingUp size={14} className="text-sky-300" /> Previsto (30 dias)
-            </dt>
-            <dd className={`mt-0.5 break-words text-base font-bold tabular-nums sm:text-lg ${privacyHidden ? 'text-slate-300' : currentBalance.projectedBalance < 0 ? 'text-rose-300' : 'text-sky-300'}`}>
-              <PrivateMoney value={money(currentBalance.projectedBalance)} />
-            </dd>
-          </div>
-        </dl>
-      </section>
-    </div>
-
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
     {/* 1. SEÇÃO BALANÇO DO MÊS */}
     <article className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -357,6 +326,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           {!balance ? 'Mês encerrado' : privacyHidden ? 'Indicador oculto' : deficit ? 'Falta prevista' : 'Sobra prevista'}
         </span>
       </div>
+      <div className="mt-3"><WalletMonthSelector month={selectedMonth} today={today} onChange={setSelectedMonth} /></div>
 
       {!balance && (() => {
         const incoming = (item: WalletMonthItem) => item.kind === 'INCOME' || item.kind === 'PENDING_IN';
@@ -390,7 +360,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           <dt className="text-xs font-medium text-slate-300">{horizonEnd ? 'Compromissos até ' + walletMonthLabel(horizonEnd).toLowerCase() : 'Compromissos (próx. 30 dias)'}</dt>
           <dd className="mt-1 break-words text-base font-bold tabular-nums text-rose-300 sm:text-lg"><PrivateMoney value={money(balance.totalLiabilities)} /></dd>
         </div>
-        <div className={`col-span-2 min-w-0 border-t border-slate-800 p-3 sm:col-span-1 sm:border-t-0 sm:p-4 ${privacyHidden ? 'bg-slate-950/30' : deficit ? 'bg-rose-950/15' : 'bg-emerald-950/10'}`}>
+        <div className={`col-span-2 min-w-0 border-t border-slate-800 p-3 sm:col-span-1 sm:border-t-0 sm:p-4 `}>
           <dt className="text-xs font-semibold text-white">Sobra prevista após compromissos</dt>
           <dd className={`mt-1 break-words text-lg font-bold tabular-nums ${privacyHidden ? 'text-slate-300' : deficit ? 'text-rose-300' : 'text-emerald-300'}`}><PrivateMoney value={money(balance.projectedBalance)} /></dd>
         </div>
@@ -426,8 +396,8 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       </div>
       {privacyHidden ? <p className="mt-2.5 rounded-lg border border-slate-800 bg-slate-950/40 p-2.5 text-xs text-slate-300">
         Detalhes e vencimentos ocultos pelo controle de privacidade.
-      </p> : relation !== 'CURRENT' ? monthItemList : <div className="mt-2 divide-y divide-slate-800">
-        {upcoming.length ? upcoming.map(item => {
+      </p> : relation !== 'CURRENT' ? monthItemList : upcoming.length ? <div className="mt-2.5 divide-y divide-slate-800">
+        {upcoming.map(item => {
           const overdue = item.dueDate < today;
           const subtitle = item.accountLabel && item.accountLabel !== item.institution
             ? `${item.institution} · ${item.accountLabel}`
@@ -435,7 +405,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           return (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-2.5 py-2"
+              className="flex items-center justify-between gap-2.5 py-2.5"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 {item.category === 'PAYABLE'
@@ -462,11 +432,12 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
               </div>
             </div>
           );
-        }) : <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
+        })}
+      </div> : <p className="mt-2.5 rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">
           Nenhum compromisso previsto nos próximos 45 dias.
         </p>}
-      </div>}
     </article>
+    </div>
 
     <WalletInsightsSection scope={{ kind: 'overview' }} month={selectedMonth}/>
 
@@ -497,11 +468,6 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
         }}
       />
     )}
-    {CHAT_INTEGRATION_ENABLED && <button type="button" onClick={() => onNavigate('integracoes')}
-      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 text-left text-sm text-slate-200 hover:bg-slate-800/70">
-      <span className="flex items-center gap-2"><AppIcon name="ai" size={20} className="shrink-0" />Lance gastos conversando com o Claude ou o ChatGPT</span>
-      <span className="shrink-0 text-xs font-semibold text-blue-300">Conectar</span>
-    </button>}
   </section>;
 };
 

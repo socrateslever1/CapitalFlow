@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -32,6 +32,23 @@ export const WalletExpenseFab: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [incomeOpen, setIncomeOpen] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const lastScrollY = useRef(0);
+
+  // Esconde o botão ao rolar para baixo e o mostra ao rolar para cima ou no topo.
+  useEffect(() => {
+    const readY = (target: EventTarget | null) =>
+      target === document || target === null ? window.scrollY : (target as HTMLElement).scrollTop ?? 0;
+    const onScroll = (event: Event) => {
+      const y = readY(event.target);
+      const delta = y - lastScrollY.current;
+      lastScrollY.current = y;
+      if (Math.abs(delta) < 6) return;
+      setVisible(delta < 0 || y < 24);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, []);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -61,7 +78,7 @@ export const WalletExpenseFab: React.FC = () => {
 
   return <>
     {menuOpen && <button type="button" aria-label="Fechar ações rápidas" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 cursor-default bg-slate-950/20 backdrop-blur-[1px]"/>}
-    <div className={`fab-action-container fixed md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col-reverse items-end gap-2 mb-safe ${onCards ? 'bottom-28' : 'bottom-20'}`}>
+    <div className={`fab-action-container fixed md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col-reverse items-end gap-2 mb-safe transition-all duration-200 ${onCards ? 'bottom-28' : 'bottom-20'} ${visible || menuOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-24 opacity-0'}`}>
       <button
         type="button"
         aria-label={menuOpen ? 'Fechar ações rápidas' : 'Abrir ações rápidas'}

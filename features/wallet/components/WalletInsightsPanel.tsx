@@ -18,7 +18,7 @@ const monthName = (month: string, short = false) => new Intl.DateTimeFormat('pt-
   month: short ? 'short' : 'long', year: short ? undefined : 'numeric', timeZone: 'UTC',
 }).format(new Date(month + '-01T12:00:00Z')).replace('.', '');
 const validMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && Number(value.slice(0,4)) >= 1900 && Number(value.slice(0,4)) <= 2100;
-const panelClass = 'min-w-0 rounded-2xl border border-slate-700/70 bg-slate-950/45 p-4 sm:p-5';
+const panelClass = 'min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5';
 const money = (amount: number) => <PrivateMoney value={formatMoney(amount)} />;
 type Metric = { label: string; value: number; icon: typeof Wallet; tone: string };
 const MetricCell = ({ label, value, icon: Icon, tone }: Metric) => <div className="min-w-0 py-2">
@@ -46,8 +46,9 @@ export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsi
   const accounts = useMemo(() => (data?.accounts || []).filter(a => scope.kind !== 'account' || a.id === scope.accountId), [data, scope]);
   const withAccounts = scope.kind === 'overview' || scope.kind === 'accounts' || scope.kind === 'account';
   const withCards = scope.kind === 'overview' || scope.kind === 'cards' || scope.kind === 'card';
-  const showInstitutionAccounts = withAccounts && scope.kind !== 'account';
-  const showInstitutionCards = withCards && scope.kind !== 'card';
+  const overviewMode = scope.kind === 'overview';
+  const showInstitutionAccounts = withAccounts && scope.kind !== 'account' && !overviewMode;
+  const showInstitutionCards = withCards && scope.kind !== 'card' && !overviewMode;
   const positions = useMemo(() => data && withCards ? cards.map(card => {
     const cycles = getEffectiveInvoiceCycles(card.id, data.expenses, data.installments);
     return { card, open: sumMoney(cycles.filter(c => c.dueMonth.slice(0,7) === end).map(c => c.amount)),
@@ -94,70 +95,97 @@ export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsi
   const delta = summary.prior && summary.prior > 0 ? (summary.total / summary.prior - 1) * 100 : null;
   const changeMonth = (month: string) => { if (validMonth(month)) { setEnd(month); setCategory(null); setShowFinance(false); setExpandedRows(false); } };
   const chooseCategory = (name: string) => { setCategory(current => current === name ? null : name); setShowFinance(false); setExpandedRows(false); };
-  return <div className="space-y-5 text-slate-100">
+  return <div className="space-y-4 text-slate-100">
     {error && <p role="alert" className="text-xs text-amber-200">A atualização falhou; exibindo o último conjunto disponível. <button type="button" className="underline" onClick={() => void refresh().catch(() => undefined)}>Atualizar</button></p>}
-    <div className="flex min-w-0 items-center gap-3">
+    {!overviewMode && <div className="flex min-w-0 items-center gap-3">
       {specificCard ? <WalletCardLogo card={specificCard} accounts={data.accounts}/> : specificAccount ? <WalletAccountLogo account={specificAccount}/> :
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-teal-400/10 text-teal-300">{scope.kind === 'cards' ? <CreditCard size={24}/> : scope.kind === 'accounts' ? <Landmark size={24}/> : <ChartNoAxesCombined size={24}/>}</span>}
-      <div className="min-w-0"><h3 className="break-words text-lg font-bold">{specificCard?.nickname || specificAccount?.nickname || (scope.kind === 'cards' ? 'Todos os cartões' : scope.kind === 'accounts' ? 'Todas as contas' : 'Minha Carteira')}</h3>
-      <p className="text-sm text-slate-400">{monthName(summary.months[0])}{span > 1 && ' – ' + monthName(end)}</p></div>
-    </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-slate-300">
-        <CalendarDays size={17} className="shrink-0 text-teal-300"/><span className="sr-only">Mês final do período</span>
-        <input type="month" value={end} min="1900-01" max={end > currentMonth ? end : currentMonth} onChange={e => changeMonth(e.target.value)} className="min-h-11 min-w-0 w-full bg-transparent text-sm text-slate-100 [color-scheme:dark]" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-300">{scope.kind === 'cards' ? <CreditCard size={20}/> : <Landmark size={20}/>}</span>}
+      <div className="min-w-0"><h3 className="break-words text-base font-bold">{specificCard?.nickname || specificAccount?.nickname || (scope.kind === 'cards' ? 'Todos os cartões' : 'Todas as contas')}</h3>
+      <p className="text-xs text-slate-400">{monthName(summary.months[0])}{span > 1 && ' – ' + monthName(end)}</p></div>
+    </div>}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 sm:max-w-xs">
+        <CalendarDays size={16} className="shrink-0 text-slate-400"/><span className="sr-only">Mês final do período</span>
+        <input type="month" value={end} min="1900-01" max={end > currentMonth ? end : currentMonth} onChange={e => changeMonth(e.target.value)} className="min-h-10 min-w-0 w-full bg-transparent text-xs sm:text-sm text-slate-100 [color-scheme:dark]" />
       </label>
-      <div role="group" aria-label="Período" className="flex gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1">
-        {[1,3,6,12].map(n => <button key={n} type="button" aria-pressed={span === n} onClick={() => {setSpan(n);setCategory(null);setShowFinance(false);setExpandedRows(false);}} className={`min-h-9 rounded-md px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-teal-300 ${span === n ? 'bg-teal-400/15 text-teal-200' : 'text-slate-300 hover:bg-slate-800'}`}>{n} {n===1?'mês':'m'}</button>)}
+      <div role="group" aria-label="Período" className="flex gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
+        {[1,3,6,12].map(n => <button key={n} type="button" aria-pressed={span === n} onClick={() => {setSpan(n);setCategory(null);setShowFinance(false);setExpandedRows(false);}} className={`min-h-8 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 ${span === n ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}>{n === 1 ? '1 mês' : `${n} meses`}</button>)}
       </div>
     </div>
-    <section className="overflow-hidden rounded-2xl border border-teal-400/20 bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950/40 p-4 sm:p-6">
+    {!overviewMode && <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-sm font-medium text-slate-300">{withAccounts ? 'Saldo em contas hoje' : 'Saldo da fatura a pagar · mês final'}</p>
-        <p className="mt-1 break-words text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{money(withAccounts ? balance : openInvoices)}</p></div>
-        <Wallet size={28} className="shrink-0 text-teal-300" aria-hidden="true"/>
+        <div className="min-w-0"><p className="text-xs font-medium text-slate-400">{withAccounts ? 'Saldo em contas hoje' : 'Saldo da fatura a pagar · mês final'}</p>
+        <p className="mt-1 break-words text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{money(withAccounts ? balance : openInvoices)}</p></div>
+        <Wallet size={22} className="shrink-0 text-slate-400" aria-hidden="true"/>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-slate-700/70 pt-2 sm:grid-cols-4">{metrics.map(m => <MetricCell key={m.label} {...m}/>)}</dl>
-      {forecast != null && <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-700/70 pt-3 text-sm"><span className="flex items-center gap-2 text-slate-300"><TrendingUp size={17} className="text-teal-300"/> Previsto · próximos 30 dias</span><strong className="tabular-nums text-teal-200">{money(forecast)}</strong></div>}
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-slate-800 pt-2 sm:grid-cols-4">{metrics.map(m => <MetricCell key={m.label} {...m}/>)}</dl>
+      {forecast != null && <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-800 pt-3 text-sm"><span className="flex items-center gap-2 text-slate-300"><TrendingUp size={16} className="text-blue-400"/> Previsto · próximos 30 dias</span><strong className="tabular-nums text-sky-300">{money(forecast)}</strong></div>}
       <p className="mt-3 text-xs leading-relaxed text-slate-400">Saldos e limites são atuais. Fluxos usam as movimentações registradas no período; não representam um extrato bancário completo. {scope.kind === 'account' ? 'Incluem transferências desta conta.' : 'Transferências internas e movimentos de capital não entram no fluxo consolidado.'}</p>
-    </section>
+    </section>}
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <section className={`${panelClass} flex flex-col`}>
-        <div className="flex items-center justify-between gap-3"><div><h4 className="font-bold">{showFlow ? 'Fluxo das contas' : 'Evolução dos gastos'}</h4><p className="mt-1 text-xs text-slate-400">{showFlow?'Entradas e saídas das movimentações registradas':'Compras e despesas identificadas, por mês de referência'}</p></div><ChartNoAxesCombined size={22} className="shrink-0 text-teal-300"/></div>
-        {withAccounts && <div className="mt-3 flex gap-2" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={!showFlow} onClick={()=>setShowFlow(false)} className="min-h-10 rounded-lg border border-slate-700 px-3 text-xs font-semibold aria-pressed:bg-teal-400/15 aria-pressed:text-teal-200">Gastos</button><button type="button" aria-pressed={showFlow} onClick={()=>setShowFlow(true)} className="min-h-10 rounded-lg border border-slate-700 px-3 text-xs font-semibold aria-pressed:bg-teal-400/15 aria-pressed:text-teal-200">Fluxo</button></div>}
-        {hidden ? <p className="my-8 flex-1 text-center text-sm text-slate-400">Gráfico oculto pelo modo privacidade.</p> : showFlow ? <div className="flex min-h-48 flex-1 flex-col"><div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-300"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-emerald-400"/>Entradas</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-rose-400"/>Saídas</span></div><div role="group" aria-label="Histórico do fluxo; selecione um mês" className="mt-3 flex min-h-44 flex-1 items-end gap-1 sm:gap-2">{summary.flowHistory.map(p=><button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.incoming===null?'sem registros':formatMoney(p.incoming)+' de entradas e '+formatMoney(p.outgoing || 0)+' de saídas')} aria-pressed={end===p.month} onClick={()=>{changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-teal-300"><span className="flex min-h-0 w-full flex-1 items-end justify-center gap-0.5">{p.incoming===null?<span className="text-slate-500">—</span>:<><span className="w-[40%] max-w-5 rounded-t-sm bg-emerald-400" style={{height:(p.incoming/flowMax*100)+'%'}}/><span className="w-[40%] max-w-5 rounded-t-sm bg-rose-400" style={{height:((p.outgoing||0)/flowMax*100)+'%'}}/></>}</span><span className="text-[10px] text-slate-300">{monthName(p.month,true).slice(0,3)}</span></button>)}</div></div> : <div role="group" aria-label="Histórico de gastos; selecione um mês" className="mt-5 flex min-h-48 flex-1 items-end gap-1 sm:gap-2">
-          {summary.history.map(p => <button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.amount === null?'sem registros':formatMoney(p.amount))} aria-pressed={end === p.month} onClick={() => {changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md px-0.5 focus-visible:outline-2 focus-visible:outline-teal-300">
-            <span className="relative flex min-h-0 w-full flex-1 items-end justify-center">{p.amount === null ? <span className="mb-1 text-slate-500">—</span> : <span className={`w-full max-w-10 rounded-t-md ${p.month===end?'bg-teal-400':'bg-slate-600 hover:bg-slate-500'}`} style={{height:Math.max(3,p.amount/max*100)+'%'}}/>}</span>
-            <span className={`text-[10px] font-semibold ${p.month===end?'text-teal-200':'text-slate-400'}`}>{monthName(p.month,true).slice(0,3)}{summary.history.length>6?<span className="block">{p.month.slice(2,4)}</span>:null}</span>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-bold text-white">{showFlow ? 'Fluxo das contas' : 'Evolução dos gastos'}</h4>
+            <p className="mt-0.5 text-xs text-slate-400">{showFlow?'Entradas e saídas registradas por mês':'Despesas identificadas por mês'}</p>
+          </div>
+          {withAccounts && <div className="flex gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5" role="group" aria-label="Tipo de gráfico">
+            <button type="button" aria-pressed={!showFlow} onClick={()=>setShowFlow(false)} className={`h-7 rounded-md px-2.5 text-xs font-semibold transition-colors ${!showFlow ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:text-slate-200'}`}>Gastos</button>
+            <button type="button" aria-pressed={showFlow} onClick={()=>setShowFlow(true)} className={`h-7 rounded-md px-2.5 text-xs font-semibold transition-colors ${showFlow ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:text-slate-200'}`}>Fluxo</button>
+          </div>}
+        </div>
+        {hidden ? <p className="my-8 flex-1 text-center text-sm text-slate-400">Gráfico oculto pelo modo privacidade.</p> : showFlow ? <div className="flex min-h-48 flex-1 flex-col"><div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-300"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-emerald-400"/>Entradas</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-rose-400"/>Saídas</span></div><div role="group" aria-label="Histórico do fluxo; selecione um mês" className="mt-3 flex min-h-44 flex-1 items-end gap-1 sm:gap-2">{summary.flowHistory.map(p=><button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.incoming===null?'sem registros':formatMoney(p.incoming)+' de entradas e '+formatMoney(p.outgoing || 0)+' de saídas')} aria-pressed={end===p.month} onClick={()=>{changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-blue-400"><span className="flex min-h-0 w-full flex-1 items-end justify-center gap-0.5">{p.incoming===null?<span className="text-slate-500">—</span>:<><span className="w-[40%] max-w-5 rounded-t-sm bg-emerald-400" style={{height:(p.incoming/flowMax*100)+'%'}}/><span className="w-[40%] max-w-5 rounded-t-sm bg-rose-400" style={{height:((p.outgoing||0)/flowMax*100)+'%'}}/></>}</span><span className="text-[10px] text-slate-300">{monthName(p.month,true).slice(0,3)}</span></button>)}</div></div> : <div role="group" aria-label="Histórico de gastos; selecione um mês" className="mt-5 flex min-h-48 flex-1 items-end gap-1.5 sm:gap-2">
+          {summary.history.map(p => <button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.amount === null?'sem registros':formatMoney(p.amount))} aria-pressed={end === p.month} onClick={() => {changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md px-0.5 focus-visible:outline-2 focus-visible:outline-blue-400">
+            <span className="relative flex min-h-0 w-full flex-1 items-end justify-center">{p.amount === null ? <span className="mb-1 text-slate-600">—</span> : <span className={`w-full max-w-10 rounded-t-md transition-colors ${p.month===end?'bg-blue-500':'bg-slate-700 hover:bg-slate-600'}`} style={{height:Math.max(4,p.amount/max*100)+'%'}}/>}</span>
+            <span className={`text-[10px] font-semibold ${p.month===end?'text-blue-300':'text-slate-400'}`}>{monthName(p.month,true).slice(0,3)}{summary.history.length>6?<span className="block">{p.month.slice(2,4)}</span>:null}</span>
           </button>)}
         </div>}
-        <div className="mt-4 border-t border-slate-800 pt-3"><p className="text-xs text-slate-400">Gastos classificados no período</p><strong className="text-xl tabular-nums">{money(summary.total)}</strong>
-          {!hidden && delta !== null && <p className="mt-1 text-xs text-slate-300">{Math.abs(delta).toLocaleString('pt-BR',{maximumFractionDigits:1})}% {delta>=0?'acima':'abaixo'} do período anterior com registros.</p>}
-          {!hidden && delta === null && <p className="mt-1 text-xs text-slate-400">Histórico anterior insuficiente para comparação.</p>}
+        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-slate-800 pt-3">
+          <div>
+            <p className="text-[11px] text-slate-400">Total no período ({monthName(summary.months[0], true)}{span > 1 ? ` – ${monthName(end, true)}` : ''})</p>
+            <p className="mt-0.5 text-base font-bold tabular-nums text-white">{money(summary.total)}</p>
+          </div>
+          {!hidden && delta !== null && <p className="text-xs text-slate-400">{delta >= 0 ? '+' : '−'}{Math.abs(delta).toLocaleString('pt-BR',{maximumFractionDigits:1})}% vs período anterior</p>}
+          {!hidden && delta === null && <p className="text-xs text-slate-500">Sem histórico anterior</p>}
         </div>
       </section>
       <section className={`${panelClass} flex flex-col`}>
-        <h4 className="font-bold">Distribuição dos gastos</h4><p className="mt-1 text-xs text-slate-400">Toque em uma categoria para conferir os lançamentos.</p>
-        {hidden ? <p className="py-8 text-sm text-slate-400">Distribuição oculta pelo modo privacidade.</p> : distribution.slices.length === 0 ? <p className="py-8 text-sm text-slate-400">Nenhuma despesa identificada no período.</p> : <>
-          <div className="my-3 flex items-center gap-4">
-            {!hidden && <svg viewBox="0 0 112 112" className="h-20 w-20 shrink-0" aria-hidden="true"><circle cx="56" cy="56" r="43" fill="none" stroke="#334155" strokeWidth="13"/>
-              {distribution.slices.map((s,i) => <circle key={s.name} cx="56" cy="56" r="43" fill="none" stroke={getWalletCategoryVisual(s.name).color} strokeWidth="13" pathLength="100" strokeDasharray={`${Math.max(0,s.amount/distribution.total*100-0.7)} 100`} strokeDashoffset={-distribution.slices.slice(0,i).reduce((n,p)=>n+p.amount/distribution.total*100,0)} transform="rotate(-90 56 56)"/>)}
-              <text x="56" y="60" textAnchor="middle" className="fill-slate-100 text-base font-bold">{distribution.slices[0].percentage}%</text></svg>}
-            <div className="min-w-0"><p className="text-xs text-slate-400">Maior categoria</p><p className="break-words font-semibold">{distribution.slices[0].name}</p><p className="text-xl font-bold tabular-nums text-teal-200">{money(distribution.slices[0].amount)}</p></div>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-white">Despesas por categoria</h4>
+            <p className="mt-0.5 text-xs text-slate-400">Toque em uma categoria para ver os lançamentos</p>
           </div>
-          <div className="divide-y divide-slate-800">{(showAllCategories ? distribution.slices : distribution.slices.slice(0, 4)).map(s => <button type="button" key={s.name} aria-pressed={category===s.name&&!showFinance} onClick={()=>chooseCategory(s.name)} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-md py-1.5 text-left hover:bg-slate-800/50 focus-visible:outline-2 focus-visible:outline-teal-300">
-            <CategoryGaugeIcon category={s.name} percentage={hidden?null:s.percentage} size={38}/>
-            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{s.name}</span>{!hidden && <span className="text-xs text-slate-400">{s.percentage}% · {s.count} lançamentos</span>}</span>
-            <span className="shrink-0 text-right text-sm font-semibold tabular-nums">{money(s.amount)}</span><ChevronRight size={14} className="shrink-0 text-slate-400"/>
+          {!hidden && distribution.slices.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{money(summary.total)}</span>}
+        </div>
+        {hidden ? <p className="py-8 text-sm text-slate-400">Distribuição oculta pelo modo privacidade.</p> : distribution.slices.length === 0 ? <p className="py-8 text-sm text-slate-400">Nenhuma despesa identificada no período.</p> : <>
+          {!overviewMode && <div className="my-3 flex items-center gap-4">
+            {!hidden && <svg viewBox="0 0 112 112" className="h-24 w-24 shrink-0" aria-hidden="true"><circle cx="56" cy="56" r="43" fill="none" stroke="#334155" strokeWidth="13"/>
+              {distribution.slices.map((s,i) => <circle key={s.name} cx="56" cy="56" r="43" fill="none" stroke={getWalletCategoryVisual(s.name).color} strokeWidth="13" pathLength="100" strokeDasharray={`${Math.max(0,s.amount/distribution.total*100-0.7)} 100`} strokeDashoffset={-distribution.slices.slice(0,i).reduce((n,p)=>n+p.amount/distribution.total*100,0)} transform="rotate(-90 56 56)"/>)}
+              <text x="56" y="50" textAnchor="middle" fontSize="8" className="fill-slate-400">Total</text><text x="56" y="66" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-slate-100">{formatMoney(summary.total)}</text></svg>}
+            <div className="min-w-0"><p className="text-xs text-slate-400">Maior categoria</p><p className="break-words font-semibold">{distribution.slices[0].name}</p><p className="text-lg font-bold tabular-nums text-blue-300">{money(distribution.slices[0].amount)}</p></div>
+          </div>}
+          <div className="mt-3 divide-y divide-slate-800">{(showAllCategories ? distribution.slices : distribution.slices.slice(0, 5)).map(s => <button type="button" key={s.name} aria-pressed={category===s.name&&!showFinance} onClick={()=>chooseCategory(s.name)} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-md py-2 text-left transition-colors hover:bg-slate-800/50 focus-visible:outline-2 focus-visible:outline-blue-400">
+            {!overviewMode && <CategoryGaugeIcon category={s.name} percentage={hidden?null:s.percentage} size={34}/>}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-sm font-medium text-slate-100">{s.name}</span>
+                <span className="shrink-0 text-sm font-semibold tabular-nums text-white">{money(s.amount)}</span>
+              </span>
+              {!hidden && <span className="mt-1 flex items-center gap-2">
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800"><span className="block h-full rounded-full bg-blue-500/80" style={{width:`${Math.max(2, s.percentage)}%`}}/></span>
+                <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{s.percentage}% · {s.count}</span>
+              </span>}
+            </span>
+            <ChevronRight size={14} className="shrink-0 text-slate-500"/>
           </button>)}</div>
-          {distribution.slices.length > 4 && (
+          {distribution.slices.length > 5 && (
             <button
               type="button"
               aria-expanded={showAllCategories}
               onClick={() => setShowAllCategories(v => !v)}
-              className="mt-auto pt-2.5 flex min-h-10 w-full items-center justify-center rounded-xl border border-slate-800 bg-slate-900/70 py-2 text-xs font-semibold text-teal-200 transition-colors hover:border-slate-700 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-teal-300"
+              className="mt-auto pt-2.5 flex min-h-9 w-full items-center justify-center rounded-lg border border-slate-800 bg-slate-950/70 py-2 text-xs font-semibold text-blue-300 transition-colors hover:border-slate-700 hover:bg-slate-800/80 focus-visible:outline-2 focus-visible:outline-blue-400"
             >
-              {showAllCategories ? 'Mostrar menos categorias' : `Ver mais ${distribution.slices.length - 4} categorias`}
+              {showAllCategories ? 'Mostrar menos categorias' : `Ver mais ${distribution.slices.length - 5} categorias`}
             </button>
           )}
         </>}

@@ -29,7 +29,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <h1 className="page-header-title uppercase text-white">
         {title}
       </h1>
-      <p className="page-header-subtitle uppercase text-slate-500">
+      <p className="page-header-subtitle text-slate-400">
         {subtitle}
       </p>
     </div>

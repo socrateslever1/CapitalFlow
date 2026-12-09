@@ -276,21 +276,21 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
           }}
           aria-invalid={invalid || externalInvalid}
           aria-describedby={[externalDescription,visibleError?errorId:undefined].filter(Boolean).join(' ')||undefined}
-          className={invalidFieldClass(className + ' pr-12',invalid)}
+          className={invalidFieldClass(className + ' pr-12 tabular-nums',invalid)}
         />
         <button type="button" disabled={disabled} aria-label="Operadores de cálculo"
           onPointerDown={e => e.preventDefault()}
           onClick={() => { if (!editing) { setDraft(displayValue()); setEditing(true); } setOperatorsOpen(v => !v); ref.current?.focus(); }}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-xs font-semibold text-slate-500 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
         ><span aria-hidden="true">±</span></button>
       </div>
-      {editing && operatorsOpen && (
-        <div className="mt-1 flex flex-wrap gap-1" aria-label="Operadores matemáticos">
+      {editing && (operatorsOpen || /[+\-×÷*/()%]/.test(draft)) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1" aria-label="Operadores matemáticos">
           {['+', '−', '×', '÷', '%', '(', ')'].map(op => (
             <button key={op} type="button" aria-label={'Inserir ' + op}
               onPointerDown={e => e.preventDefault()}
               onClick={() => insert(op === '−' ? '-' : op)}
-              className="min-h-9 min-w-9 rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-white"
+              className="cf-motion-press min-h-9 min-w-9 rounded-md border border-slate-700/80 bg-slate-800/90 px-2 text-sm font-medium text-white transition-colors hover:border-blue-500/50 hover:bg-slate-700"
             >{op}</button>
           ))}
         </div>

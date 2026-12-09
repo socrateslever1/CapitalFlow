@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '09/12/2026',
+    title: 'Fluidez, limpeza visual e lançamento instantâneo na Carteira',
+    summary: 'Interface mais limpa no padrão CapitalFlow, atalho único de ações rápidas, calculadora sempre à mão e atualização instantânea ao lançar despesas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Ações flutuantes consolidadas em um único botão contextual e cabeçalhos/cards simplificados sem gradientes nem brilhos excessivos.' },
+      { kind: 'MELHORIA', text: 'Despesas rápidas na Carteira fecham imediatamente com atualização otimista em memória e descrição automática inteligente quando deixada em branco.' },
+      { kind: 'MELHORIA', text: 'Avisos de rede e sincronização da Carteira unificados em uma única faixa discreta.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '09/12/2026',
     title: 'Caixa Livre deixa de reutilizar saldo legado',
     summary: 'O cartão e o resgate usam a fonte ativa canônica; o campo legado do perfil deixa de aparecer como dinheiro disponível.',
     items: [

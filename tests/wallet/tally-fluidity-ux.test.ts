@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  applyOptimisticOverlayToOverview,
+  applyOptimisticOverlayToSnapshot,
+  clearOptimisticWalletOverlay,
+  confirmOptimisticWalletMutation,
+  failOptimisticWalletMutation,
+  listPendingWalletMutations,
+  reconcileOptimisticWalletMutations,
+  registerOptimisticWalletMutation,
+} from '../../features/wallet/services/walletOptimisticOverlay';
+import { resolveQuickExpenseDescription } from '../../components/wallet/QuickExpenseModal';
+
+const ROOT = process.cwd();
+const read = (relPath: string) => fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+
+test('overlay otimista aplica delta exato em centavos, faz rollback na falha e limpa no logout', () => {
+  clearOptimisticWalletOverlay();
+
+  const baseSnapshot = {
+    accounts: [{ id: 'acc-1', balance: 100.5 }],
+    cards: [{ id: 'card-1', current_bill: 200, available_limit: 800 }],
+  } as any;
+
+  registerOptimisticWalletMutation({
+    requestId: 'req-1',
+    userId: 'user-a',
+    sessionEpoch: 1,
+    kind: 'ACCOUNT_EXPENSE',
+    amount: 25.25,
+    accountId: 'acc-1',
+    description: 'Almoço',
+  });
+  registerOptimisticWalletMutation({
+    requestId: 'req-2',
+    userId: 'user-a',
+    sessionEpoch: 1,
+    kind: 'CARD_EXPENSE',
+    amount: 49.9,
+    cardId: 'card-1',
+    description: 'Farmácia',
+  });
+
+  const projected = applyOptimisticOverlayToSnapshot(baseSnapshot, 'user-a');
+  assert.equal(projected.accounts[0].balance, 75.25);
+  assert.equal(projected.cards[0].current_bill, 249.9);
+  assert.equal(projected.cards[0].available_limit, 750.1);
+
+  // Isolamento por usuário: user-b nunca enxerga overlay de user-a.
+  const otherUser = applyOptimisticOverlayToSnapshot(baseSnapshot, 'user-b');
+  assert.equal(otherUser.accounts[0].balance, 100.5);
+
+  // Rollback em caso de falha restaura saldo imediatamente.
+  failOptimisticWalletMutation('req-1');
+  const afterRollback = applyOptimisticOverlayToSnapshot(baseSnapshot, 'user-a');
+  assert.equal(afterRollback.accounts[0].balance, 100.5);
+  assert.equal(afterRollback.cards[0].current_bill, 249.9);
+
+  // Confirmação e reconciliação após leitura autoritativa remove o delta confirmado.
+  confirmOptimisticWalletMutation('req-2', 1);
+  reconcileOptimisticWalletMutations('user-a', Date.now() + 10);
+  assert.equal(listPendingWalletMutations('user-a').length, 0);
+
+  // Overview também recebe delta em accounts.
+  registerOptimisticWalletMutation({
+    requestId: 'req-3',
+    userId: 'user-a',
+    sessionEpoch: 1,
+    kind: 'ACCOUNT_EXPENSE',
+    amount: 10,
+    accountId: 'acc-1',
+    description: 'Café',
+  });
+  const projectedOverview = applyOptimisticOverlayToOverview(
+    {
+      accounts: [{ id: 'acc-1', balance: 100 }],
+      cards: [],
+    } as any,
+    'user-a',
+  );
+  assert.equal(projectedOverview.accounts[0].balance, 90);
+
+  clearOptimisticWalletOverlay();
+  assert.equal(listPendingWalletMutations('user-a').length, 0);
+});
+
+test('fallback de descrição em despesa rápida nunca grava "Outros" quando vazio', () => {
+  assert.equal(resolveQuickExpenseDescription('Mercado', 'Alimentação', 'CARD'), 'Mercado');
+  assert.equal(resolveQuickExpenseDescription('   ', 'Alimentação', 'CARD'), 'Alimentação');
+  assert.equal(resolveQuickExpenseDescription('', 'Outros', 'CARD'), 'Despesa no cartão');
+  assert.equal(resolveQuickExpenseDescription('', 'Outros', 'ACCOUNT'), 'Despesa em conta');
+});
+
+test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab sem quebrar contratos', () => {
+  const modal = read('components/ui/Modal.tsx');
+  const statCard = read('components/StatCard.tsx');
+  const appShell = read('layout/AppShell.tsx');
+  const walletFab = read('features/wallet/components/WalletExpenseFab.tsx');
+  const navHub = read('layout/NavHub.tsx');
+
+  assert.doesNotMatch(modal, /bg-clip-text/);
+  assert.doesNotMatch(modal, /from-blue-950\/50/);
+  assert.doesNotMatch(statCard, /blur-\[60px\]/);
+  assert.doesNotMatch(statCard, /text-\$\{colorBase\}/);
+  assert.doesNotMatch(appShell, /animate-bounce/);
+  assert.match(appShell, /fab-action-container fixed/);
+  assert.doesNotMatch(walletFab, /from-emerald-600 to-teal-500/);
+  assert.match(navHub, /Fluxo de Caixa/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'features/wallet/components/QuickWalletActionsModal.tsx')), false);
+});

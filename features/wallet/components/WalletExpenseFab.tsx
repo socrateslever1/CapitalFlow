@@ -85,18 +85,19 @@ export const WalletExpenseFab: React.FC = () => {
         aria-expanded={menuOpen}
         aria-controls="wallet-quick-actions"
         onClick={() => setMenuOpen(value => !value)}
-        className={`flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white shadow-xl transition-all hover:scale-105 active:scale-95 ${menuOpen ? 'rotate-90 bg-slate-700 shadow-black/40' : 'bg-gradient-to-r from-emerald-600 to-teal-500 shadow-emerald-950/40'}`}
+        className={`cf-motion-press flex h-12 w-12 items-center justify-center rounded-full border border-white/15 text-white shadow-lg transition-[transform,background-color] duration-150 ${menuOpen ? 'rotate-90 bg-slate-700' : 'bg-blue-600 hover:bg-blue-500'}`}
       >
         {menuOpen ? <X size={21}/> : <Plus size={22} strokeWidth={2.5}/>}
       </button>
       {menuOpen && <div id="wallet-quick-actions" role="menu" aria-label="Ações rápidas da Carteira"
         className="grid w-[min(19rem,calc(100vw-2rem))] max-h-[min(68dvh,26rem)] grid-cols-2 gap-2 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-2.5 shadow-xl shadow-black/40 animate-in fade-in duration-150">
-        <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setIncomeOpen(true); }}
-          className={menuItemClass + ' col-span-2 border-emerald-700/50 bg-emerald-950/30 text-emerald-100 hover:bg-emerald-950/60'}>
-          <AppIcon name="income" size={18} />Receber valor
-        </button>
-        <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setExpenseOpen(true); }} className={menuItemClass}>
+        <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setExpenseOpen(true); }}
+          className={menuItemClass + ' border-blue-500/40 bg-blue-600/15 text-white hover:bg-blue-600/25'}>
           <AppIcon name="expense" size={18} />Adicionar despesa
+        </button>
+        <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setIncomeOpen(true); }}
+          className={menuItemClass + ' border-emerald-700/50 bg-emerald-950/30 text-emerald-100 hover:bg-emerald-950/60'}>
+          <AppIcon name="income" size={18} />Receber valor
         </button>
         <button role="menuitem" type="button" onClick={() => goToAction('/carteira/cartoes?acao=novo-cartao')} className={menuItemClass}>
           <AppIcon name="wallet" size={18} />Adicionar cartão

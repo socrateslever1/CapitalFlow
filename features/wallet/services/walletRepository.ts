@@ -12,6 +12,17 @@ import {
 } from './walletOfflineStore';
 import { WalletSnapshotCache } from './walletSnapshotCache';
 import { nowMs, recordWalletLoadSample } from './walletLoadingMetrics';
+import {
+  applyOptimisticOverlayToOverview,
+  applyOptimisticOverlayToSnapshot,
+  clearOptimisticWalletOverlay,
+  confirmOptimisticWalletMutation,
+  failOptimisticWalletMutation,
+  listPendingWalletMutations,
+  reconcileOptimisticWalletMutations,
+  registerOptimisticWalletMutation,
+  subscribeWalletOptimisticOverlay,
+} from './walletOptimisticOverlay';
 
 export type WalletSnapshot = Awaited<ReturnType<typeof personalWalletService.load>>;
 export type WalletOverviewSnapshot = Awaited<ReturnType<typeof personalWalletService.loadOverview>>;
@@ -69,6 +80,7 @@ function ensureWalletInitialized(userId: string): Promise<void> {
 function resetSessionCache() {
   ++sessionGeneration;
   ++walletRevision;
+  clearOptimisticWalletOverlay();
   snapshotCache.invalidate();
   overviewCache.invalidate();
   accessCache.clear();
@@ -123,20 +135,54 @@ async function resolveSessionUserId(): Promise<string> {
 }
 
 export const walletRepository = {
+  getSessionGeneration(): number {
+    return sessionGeneration;
+  },
+  getLastResolvedUserId(): string | null {
+    return lastResolvedUserId;
+  },
+  subscribeOptimisticOverlay: subscribeWalletOptimisticOverlay,
+  getPendingMutationsCount(): number {
+    return listPendingWalletMutations(lastResolvedUserId).length;
+  },
+  beginOptimisticExpense(input: {
+    requestId: string;
+    kind: 'ACCOUNT_EXPENSE' | 'CARD_EXPENSE';
+    amount: number;
+    accountId?: string | null;
+    cardId?: string | null;
+    description: string;
+  }): { userId: string; sessionEpoch: number } | null {
+    if (!lastResolvedUserId) return null;
+    const epoch = sessionGeneration;
+    registerOptimisticWalletMutation({
+      ...input,
+      userId: lastResolvedUserId,
+      sessionEpoch: epoch,
+    });
+    return { userId: lastResolvedUserId, sessionEpoch: epoch };
+  },
+  confirmOptimisticExpense(requestId: string, sessionEpoch: number): void {
+    confirmOptimisticWalletMutation(requestId, sessionEpoch);
+  },
+  rollbackOptimisticExpense(requestId: string): void {
+    failOptimisticWalletMutation(requestId);
+  },
   peekSyncAccess(): { userId: string; active: boolean; settings: Record<string, unknown> } | null {
     if (!lastResolvedUserId || !lastVerifiedAccess || lastVerifiedAccess.userId !== lastResolvedUserId) return null;
     return lastVerifiedAccess.active ? lastVerifiedAccess : null;
   },
   peekSyncFull(): WalletSnapshot | null {
     if (!lastResolvedUserId) return null;
-    return snapshotCache.peekLast(lastResolvedUserId);
+    const raw = snapshotCache.peekLast(lastResolvedUserId);
+    return raw ? applyOptimisticOverlayToSnapshot(raw, lastResolvedUserId) : null;
   },
   peekSyncOverview(): WalletOverviewSnapshot | null {
     if (!lastResolvedUserId) return null;
     const overview = overviewCache.peekLast(lastResolvedUserId);
-    if (overview) return overview;
+    if (overview) return applyOptimisticOverlayToOverview(overview, lastResolvedUserId);
     const full = snapshotCache.peekLast(lastResolvedUserId);
-    return full ? deriveOverviewFromSnapshot(full) : null;
+    return full ? applyOptimisticOverlayToOverview(deriveOverviewFromSnapshot(full), lastResolvedUserId) : null;
   },
   async peekCachedFull(): Promise<WalletSnapshot | null> {
     try {
@@ -199,9 +245,11 @@ export const walletRepository = {
       const canWriteOverview = () => canCommit() && mayDeriveOverview
         && overviewReadsInFlight === 0 && overviewReadSequence === overviewSequence;
       try {
+        const readStartedAt = Date.now();
         await ensureWalletInitialized(userId);
         const fullSnapshot = await personalWalletService.load();
         if (canCommit()) {
+          reconcileOptimisticWalletMutations(userId, readStartedAt);
           if (canWriteOverview()) {
             const existingDates = overviewCache.peekLast(userId)?.cardInvoiceDates;
             overviewCache.prime(userId, deriveOverviewFromSnapshot(fullSnapshot,
@@ -210,7 +258,7 @@ export const walletRepository = {
           void saveWalletOfflineFull(userId, fullSnapshot, canCommit, canWriteOverview).catch(() => undefined);
         }
         recordWalletLoadSample({ target: 'snapshot', source: 'network', durationMs: nowMs() - startedAt });
-        return fullSnapshot;
+        return applyOptimisticOverlayToSnapshot(fullSnapshot, userId);
       } catch (error) {
         if (!options.requireFresh && !options.force && isNetworkFailure(error)) {
           const offlineSnapshot = await loadWalletOfflineFull(userId);

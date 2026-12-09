@@ -168,21 +168,30 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
     {route !== 'visao-geral' && <div className="lg:hidden">
       <WalletBalanceDock />
     </div>}
-    {offline && (
-      <div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-950/25 px-3.5 py-2.5 text-xs text-amber-200">
-        <WifiOff size={15} className="shrink-0 text-amber-300" />
-        <span>Modo offline — exibindo dados salvos neste aparelho (somente consulta).</span>
-      </div>
-    )}
-    {!offline && syncing && (
-      <div role="status" className="mb-3 rounded-xl border border-blue-500/30 bg-blue-950/25 px-3.5 py-2.5 text-xs text-blue-200">
-        Atualizando dados da Carteira para uso offline...
-      </div>
-    )}
-    {!offline && syncError && !syncing && (
-      <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-950/25 px-3.5 py-2.5 text-xs text-amber-200">
-        <span>Não foi possível atualizar a Carteira. Os dados salvos continuam disponíveis.</span>
-        <button type="button" className="shrink-0 font-semibold underline" onClick={() => void prefetchWallet(true)}>Tentar novamente</button>
+    {(offline || syncing || syncError) && (
+      <div
+        role={syncError && !offline && !syncing ? 'alert' : 'status'}
+        className={`mb-2.5 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs ${
+          offline || (syncError && !syncing)
+            ? 'border-amber-500/30 bg-amber-950/20 text-amber-200'
+            : 'border-slate-800 bg-slate-900/70 text-slate-300'
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          {offline && <WifiOff size={14} className="shrink-0 text-amber-300" />}
+          <span className="truncate">
+            {offline
+              ? 'Modo offline — exibindo dados salvos neste aparelho (somente consulta).'
+              : syncing
+                ? 'Atualizando dados da Carteira...'
+                : 'Não foi possível atualizar a Carteira. Os dados salvos continuam disponíveis.'}
+          </span>
+        </span>
+        {!offline && syncError && !syncing && (
+          <button type="button" className="shrink-0 font-semibold text-amber-200 underline hover:text-white" onClick={() => void prefetchWallet(true)}>
+            Tentar novamente
+          </button>
+        )}
       </div>
     )}
     <WalletRouteView route={route} activeUser={activeUser} onNavigate={go}/>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 09/12/2026 — Fluidez, limpeza visual e feedback instantâneo na Carteira (branch de análise)
+
+- **Limpeza visual (`/unslop` + `/impeccable`):** removidos cabeçalhos com gradiente/`bg-clip-text` em `Modal.tsx`, blobs `blur-[60px]` e classes dinâmicas em `StatCard.tsx`, salto lateral em `.responsive-card` (`index.css`), `animate-bounce` e empilhamento de 4 FABs em `AppShell.tsx` (agora consolidados em 1 botão contextual expansível), além de compactação de `NavHub.tsx` (eliminando duplicidade de "Extrato") e banner único de status em `WalletModule.tsx`.
+- **Lançamento rápido + overlay otimista em memória:** adicionado `features/wallet/services/walletOptimisticOverlay.ts` integrado ao `walletRepository.ts` e `useWalletSnapshot.ts` (delta em centavos somente em memória, rollback automático na falha, isolamento por usuário/sessão, limpeza no logout; IndexedDB permanece somente leitura autoritativa).
+- **Ergonomia de despesa e calculadora:** descrição opcional em `QuickExpenseModal.tsx` com fallback não ambíguo (nunca grava `"Outros"`), faixa de operadores sempre visível ao digitar expressões em `FinancialCalculatorInput.tsx` (`tabular-nums`), FAB da Carteira sem gradiente neon (`WalletExpenseFab.tsx`), e remoção do código morto `QuickWalletActionsModal.tsx`.
+- Nenhuma RPC, migration, RLS, Motor V4, InfinitePay, Portal ou ferramenta MCP foi alterada. Rollback: descartar ou reverter a branch `feat/tally-fluidity-ux`.
+
 ## 09/12/2026 — Caixa Livre deixa de reutilizar saldo legado
 
 - O cartão e o resgate agora usam exclusivamente a fonte ativa canônica de Caixa Livre. Sem essa fonte, o valor disponível é zero; o campo legado `interest_balance` não é tratado como dinheiro resgatável.

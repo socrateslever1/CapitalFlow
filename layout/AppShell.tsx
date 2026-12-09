@@ -83,7 +83,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [activeUser?.id, activeUser?.email]);
   const [unreadSupport, setUnreadSupport] = useState(0);
   const [showWelcome, setShowWelcome] = useState(true);
-  const [fabCollapsed, setFabCollapsed] = useState(false);
+  const [fabExpanded, setFabExpanded] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
   const previousViewRef = useRef<{ activeTab: string; pathname: string; search: string } | null>(null);
   const location = useLocation();
@@ -266,57 +266,73 @@ export const AppShell: React.FC<AppShellProps> = ({
       </main>
 
       {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && (
-        <div className="fab-action-container fixed bottom-22 md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col gap-2.5 items-center mb-safe">
-          {/* Botão sutil para recolher/expandir botões flutuantes */}
+        <div className="fab-action-container fixed bottom-22 md:bottom-8 right-5 z-[var(--z-fab)] flex flex-col items-end gap-2 mb-safe">
+          {fabExpanded && (
+            <div className="w-52 rounded-xl border border-slate-800 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => {
+                  setFabExpanded(false);
+                  onNewLoan();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+              >
+                <Plus size={16} className="text-blue-400" />
+                <span>Novo contrato</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabExpanded(false);
+                  remindersState.setIsManagerOpen(true);
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Calendar size={16} className="text-amber-400" />
+                  <span>Lembretes</span>
+                </span>
+                {(remindersState.dueCount + remindersState.overdueCount) > 0 && (
+                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-300">
+                    {remindersState.dueCount + remindersState.overdueCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabExpanded(false);
+                  onOpenSupport?.();
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <MessageSquare size={16} className="text-emerald-400" />
+                  <span>Atendimento</span>
+                </span>
+                {totalUnread > 0 && (
+                  <span className="rounded bg-rose-500 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+                    {totalUnread > 99 ? '99+' : totalUnread}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => setFabCollapsed(!fabCollapsed)}
-            className="w-7 h-7 rounded-full bg-slate-900/90 border border-slate-700/80 text-slate-400 hover:text-white flex items-center justify-center text-[10px] shadow-lg transition-all"
-            title={fabCollapsed ? 'Expandir atalhos rápidos' : 'Recolher atalhos flutuantes'}
+            onClick={() => setFabExpanded((open) => !open)}
+            aria-expanded={fabExpanded}
+            aria-label={fabExpanded ? 'Fechar ações rápidas' : 'Abrir ações rápidas'}
+            className="cf-motion-press relative flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400"
           >
-            {fabCollapsed ? <Plus size={14} /> : <X size={12} />}
+            {fabExpanded ? <X size={20} /> : <Plus size={22} />}
+            {!fabExpanded && (totalUnread + remindersState.overdueCount) > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold tabular-nums text-white ring-2 ring-slate-950">
+                {totalUnread + remindersState.overdueCount > 99 ? '99+' : totalUnread + remindersState.overdueCount}
+              </span>
+            )}
           </button>
-
-          {!fabCollapsed && (
-            <>
-              <button
-                onClick={onNewLoan}
-                className="w-12 h-12 relative flex items-center justify-center text-white rounded-full shadow-2xl hover:scale-110 transition-all active:scale-95 group"
-                style={{
-                  background: `linear-gradient(135deg, ${activeUser?.brandColor || '#2563eb'}, ${activeUser?.brandColor || '#2563eb'}dd)`,
-                  boxShadow: `0 10px 25px -5px ${activeUser?.brandColor || '#2563eb'}66`
-                }}
-              >
-                <Plus size={24}/>
-                <span className="absolute right-full mr-4 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap shadow-2xl">Novo Contrato</span>
-              </button>
-
-              {/* Botão de Lembretes & Tarefas */}
-              <ReminderFAB
-                dueCount={remindersState.dueCount}
-                overdueCount={remindersState.overdueCount}
-                brandColor={activeUser?.brandColor}
-                onClick={() => remindersState.setIsManagerOpen(true)}
-              />
-
-              <button
-                onClick={onOpenSupport}
-                className="w-12 h-12 relative flex items-center justify-center text-white rounded-full shadow-2xl hover:scale-110 transition-all active:scale-95 group"
-                style={{
-                  background: `linear-gradient(135deg, ${activeUser?.brandColor || '#2563eb'}, ${activeUser?.brandColor || '#2563eb'}dd)`,
-                  boxShadow: `0 10px 25px -5px ${activeUser?.brandColor || '#2563eb'}66`
-                }}
-              >
-                  <MessageSquare size={20}/>
-                  {totalUnread > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full ring-4 ring-slate-950 animate-bounce">
-                          {totalUnread > 99 ? '99+' : totalUnread}
-                      </span>
-                  )}
-                  <span className="absolute right-full mr-4 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap shadow-2xl">Atendimento Online</span>
-              </button>
-            </>
-          )}
         </div>
       )}
 

@@ -234,10 +234,7 @@ test('a mesma regra cobre abertura, fatura, pagamento, despesas e recorrencias',
     const code = readFileSync(path, 'utf8');
     assert.match(code, /resolveLiveBrazilianCentsChange/, path);
   }
-  const quick = readFileSync('features/wallet/components/QuickWalletActionsModal.tsx', 'utf8');
   const obligations = readFileSync('components/wallet/RecurringObligationsPanel.tsx', 'utf8');
-  assert.match(quick, /FinancialCalculatorInput required centsEntry/);
-  assert.match(quick, /FinancialCalculatorInput centsEntry/);
   assert.match(obligations, /FinancialCalculatorInput className=\{field\} required centsEntry/);
 });
 

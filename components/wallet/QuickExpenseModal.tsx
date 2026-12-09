@@ -38,6 +38,19 @@ import {
   stepInvoiceMonth,
 } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
+import { walletRepository } from '../../features/wallet/services/walletRepository';
+
+export function resolveQuickExpenseDescription(
+  rawDescription: string,
+  effectiveCategory: string,
+  paymentMode: 'CARD' | 'ACCOUNT',
+): string {
+  const trimmed = rawDescription.trim();
+  if (trimmed) return trimmed;
+  const cat = effectiveCategory.trim();
+  if (cat && cat.toLowerCase() !== 'outros') return cat;
+  return paymentMode === 'CARD' ? 'Despesa no cartão' : 'Despesa em conta';
+}
 
 export interface QuickExpenseModalProps {
   accounts: PersonalWalletAccount[];
@@ -304,11 +317,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
     if (saving || persisted) return;
 
     setError('');setAmountError('');setDescriptionError('');
-    const cleanDescription = description.trim();
-    if (!cleanDescription) {
-      setDescriptionError('Informe a descrição da despesa.');
-      return;
-    }
+    const cleanDescription = resolveQuickExpenseDescription(description, effectiveCategory, paymentMode);
     if (amountValue <= 0 || installmentPlan.remainingTotalAmount <= 0) {
       setAmountError('Informe um valor válido maior que R$ 0,00.');
       return;
@@ -322,11 +331,20 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
     setSaving(true);
     setError('');
     setBatchFeedback('');
+    const activeRequestId = requestIdRef.current;
+    let optimisticHandle: { userId: string; sessionEpoch: number } | null = null;
     try {
       if (paymentMode === 'ACCOUNT') {
         if (!selectedAccountId) {
           throw new Error('Selecione a conta bancária ou carteira de origem.');
         }
+        optimisticHandle = walletRepository.beginOptimisticExpense({
+          requestId: activeRequestId,
+          kind: 'ACCOUNT_EXPENSE',
+          amount: amountValue,
+          accountId: selectedAccountId,
+          description: cleanDescription,
+        });
         await personalWalletService.recordAccountOperation({
           type: 'EXPENSE',
           fromAccountId: selectedAccountId,
@@ -335,12 +353,19 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
           description: cleanDescription,
           category: effectiveCategory,
           date: expenseDate || todayIso(),
-          requestId: requestIdRef.current,
+          requestId: activeRequestId,
         });
       } else {
         if (!selectedCardId) {
           throw new Error('Selecione o cartão de crédito utilizado.');
         }
+        optimisticHandle = walletRepository.beginOptimisticExpense({
+          requestId: activeRequestId,
+          kind: 'CARD_EXPENSE',
+          amount: installmentPlan.remainingTotalAmount,
+          cardId: selectedCardId,
+          description: cleanDescription,
+        });
         await personalWalletService.createExpense({
           description: cleanDescription,
           amount: installmentPlan.remainingTotalAmount,
@@ -352,18 +377,16 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
           status: 'PENDING',
           installment_count: installmentPlan.remainingInstallments,
           notes: buildCardExpenseNotes(notes, installmentPlan),
-          requestId: requestIdRef.current,
+          requestId: activeRequestId,
         });
       }
 
+      if (optimisticHandle) {
+        walletRepository.confirmOptimisticExpense(activeRequestId, optimisticHandle.sessionEpoch);
+      }
       setPersisted(true);
       notifyFinancialDataChanged({ wallet: true, capital: paymentMode === 'ACCOUNT' });
-      try {
-        await onSaved();
-      } catch {
-        setError('Despesa registrada, mas a lista não pôde ser atualizada. Atualize a Carteira para conferir o lançamento antes de tentar novamente.');
-        return;
-      }
+      void Promise.resolve(onSaved()).catch(() => undefined);
       if (saveAndContinue) {
         setPersisted(false);
         resetIdempotencyKey();
@@ -377,6 +400,9 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
         onClose();
       }
     } catch (cause) {
+      if (optimisticHandle) {
+        walletRepository.rollbackOptimisticExpense(activeRequestId);
+      }
       localDiagnostics.record('interface', cause);
       setError(cause instanceof Error ? cause.message : 'Não foi possível registrar a despesa.');
     } finally {

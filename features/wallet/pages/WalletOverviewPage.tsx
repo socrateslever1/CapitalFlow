@@ -22,7 +22,6 @@ import { walletRepository, type WalletOverviewSnapshot } from '../services/walle
 import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
 import { getWalletSpendingOverview } from '../domain/walletSpendingInsights';
 import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletTimeline';
-import { QuickWalletActionsModal, type QuickActionMode } from '../components/QuickWalletActionsModal';
 import { CreateAccountModal } from '../components/CreateAccountModal';
 
 type Props = {
@@ -191,7 +190,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
   const [today, setToday] = useState(() => businessDateInManaus());
   const [selectedMonth, setSelectedMonth] = useWalletSelectedMonth();
   const [quickModal, setQuickModal] = useState<{
-    mode: QuickActionMode;
+    mode: 'CASH_WALLET';
     cardId?: string | null;
     accountId?: string | null;
   } | null>(null);
@@ -445,23 +444,6 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       <CreateAccountModal
         activeUser={activeUser}
         existingCards={cards}
-        onClose={() => setQuickModal(null)}
-        onSaved={async () => {
-          await refresh();
-        }}
-      />
-    )}
-
-    {quickModal?.mode === 'CARD_OPENING' && (
-      <QuickWalletActionsModal
-        mode="CARD_OPENING"
-        accounts={accounts}
-        cards={cards}
-        expenses={snapshot?.expenses || []}
-        installments={snapshot?.installments || []}
-        invoicePayments={snapshot?.invoicePayments || []}
-        initialCardId={quickModal.cardId}
-        initialAccountId={quickModal.accountId}
         onClose={() => setQuickModal(null)}
         onSaved={async () => {
           await refresh();

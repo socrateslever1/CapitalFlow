@@ -50,12 +50,21 @@ export function useWalletSnapshot() {
     const onChange = () => {
       void refresh().catch(() => { /* refresh retains the last confirmed snapshot. */ });
     };
+    const unsubscribeOverlay =
+      typeof walletRepository.subscribeOptimisticOverlay === 'function'
+        ? walletRepository.subscribeOptimisticOverlay(() => {
+            if (!mountedRef.current) return;
+            const next = walletRepository.peekSyncFull();
+            if (next) setData(next);
+          })
+        : () => undefined;
     window.addEventListener('capitalflow:wallet-updated', onChange);
     window.addEventListener('online', onChange);
     return () => {
       active = false;
       mountedRef.current = false;
       generation.current += 1;
+      unsubscribeOverlay();
       window.removeEventListener('capitalflow:wallet-updated', onChange);
       window.removeEventListener('online', onChange);
     };

@@ -746,19 +746,19 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   <WalletCardLogo card={selected} accounts={data?.accounts || []}/>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p className="text-xs font-semibold text-slate-200">{selected.nickname} · {invoiceDueMonthLabel(currentInvoice.dates.dueDate)}</p>
-                      <span className={`inline-flex min-h-6 items-center rounded-md border px-2 text-[11px] font-semibold ${
-                        hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
-                          : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                            : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                              : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-                                : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
+                      <p className="text-sm font-medium text-slate-300">{selected.nickname} · {invoiceDueMonthLabel(currentInvoice.dates.dueDate)}</p>
+                      <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                        hideFinancialValues ? 'bg-slate-800 text-slate-300'
+                          : currentInvoice.state === 'OVERDUE' ? 'bg-rose-500/15 text-rose-300'
+                            : currentInvoice.state === 'PAID' ? 'bg-emerald-500/15 text-emerald-300'
+                              : currentInvoice.state === 'CLOSED' ? 'bg-amber-500/15 text-amber-200'
+                                : 'bg-blue-500/15 text-blue-300'}`}>
                         {hideFinancialValues ? 'Protegida' : currentInvoice.state === 'OVERDUE' ? 'Vencida'
                           : currentInvoice.state === 'PAID' ? 'Paga' : currentInvoice.state === 'CLOSED' ? 'Fechada'
                             : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
                       </span>
                     </div>
-                    <p className={`mt-1 break-words text-xl font-bold tabular-nums sm:text-2xl ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
+                    <p className={`mt-0.5 break-words text-lg font-semibold tracking-tight tabular-nums sm:text-xl ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
                       <PrivateMoney value={formatMoney(currentInvoice.amount)} />
                     </p>
                   </div>

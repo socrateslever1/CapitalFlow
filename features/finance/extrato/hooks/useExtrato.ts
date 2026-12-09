@@ -95,6 +95,12 @@ export function buildRealExtratoData(
   };
 
   const filteredTransactions = currentPeriodTxns.filter((t) => {
+    const amount = Math.abs(Number(t.amount) || 0);
+    const hasDelta =
+      Math.abs(Number(t.principalDelta) || 0) > 0 ||
+      Math.abs(Number(t.interestDelta) || 0) > 0 ||
+      Math.abs(Number(t.lateFeeDelta) || 0) > 0;
+    if (amount === 0 && !hasDelta) return false;
     if (filter === 'ALL' || filter === 'CAIXA') return true;
     const cls = classifyLedgerEntry(t);
     if (filter === 'RECEITA') return cls === 'RECEITA_OPERACIONAL';

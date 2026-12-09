@@ -132,7 +132,8 @@ test('Extrato Financeiro (DRE) calcula somente dados reais dos contratos sem val
       debtorName: 'Cliente Teste',
       ledger: [
         { id: 't1', date: '2026-12-02', type: 'NOVO_APORTE', amount: 1000 },
-        { id: 't2', date: '2026-12-10', type: 'PAYMENT', amount: 450, principalDelta: 300, interestDelta: 120, lateFeeDelta: 30 },
+        { id: 't2', date: '2026-12-10', type: 'PAYMENT_PARTIAL', amount: 450, principalDelta: 300, interestDelta: 120, lateFeeDelta: 30 },
+        { id: 't0', date: '2026-12-11', type: 'NOTE', amount: 0 },
         { id: 't3', date: '2026-11-10', type: 'PAYMENT', amount: 100, principalDelta: 50, interestDelta: 50, lateFeeDelta: 0 },
       ],
     },

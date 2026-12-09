@@ -14,8 +14,8 @@ export interface DreResult {
 export type OperationClassification = 'APORTE' | 'RECEITA_OPERACIONAL' | 'RECUPERACAO_PRINCIPAL' | 'MOVIMENTO_TECNICO' | 'OUTRO';
 
 export const classifyLedgerEntry = (t: LedgerEntry): OperationClassification => {
-  if (t.type === 'LEND_MORE' || t.type === 'NOVO_APORTE') return 'APORTE';
-  if (t.type === 'PAYMENT' || t.type === 'AGREEMENT_PAYMENT') {
+  if (t.type === 'LEND_MORE' || t.type === 'NOVO_APORTE' || t.type === 'NEW_LOAN' || t.type === 'LOAN_INITIAL' || t.type === 'APORTE') return 'APORTE';
+  if (t.type?.includes('PAYMENT')) {
     const interest = Number(t.interestDelta) || 0;
     const lateFee = Number(t.lateFeeDelta) || 0;
     const principal = Number(t.principalDelta) || 0;

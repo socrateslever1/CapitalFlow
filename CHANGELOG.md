@@ -1,5 +1,10 @@
 # Changelog
 
+## 09/12/2026 — Caixa Livre deixa de reutilizar saldo legado
+
+- O cartão e o resgate agora usam exclusivamente a fonte ativa canônica de Caixa Livre. Sem essa fonte, o valor disponível é zero; o campo legado `interest_balance` não é tratado como dinheiro resgatável.
+- “Recalcular contratos” não regrava mais o saldo do perfil a partir de um ledger parcial. O saldo segue sendo atualizado pelas operações financeiras transacionais. Nenhum saldo ou histórico foi alterado por esta mudança.
+
 ## 09/12/2026 — Caixa Livre sem soma de fontes indevidas
 
 - O saldo exibido e a origem usada para receber juros/multas agora reconhecem somente uma fonte marcada como Caixa Livre ou com nome exato `Caixa Livre`; fontes chamadas “Disponível”, “Lucro” ou “Balance” não entram mais por coincidência de texto.

@@ -497,11 +497,10 @@ export const useLoanController = (
       // 1. Recalcula estados dos empréstimos
       await maintenanceService.recalculateAllLoans(loans);
       
-      // 2. Sincroniza saldo do perfil (Lucro Realizado)
-      await maintenanceService.syncProfileBalance(ownerId, loans);
-      
+      // Saldo da Caixa Livre é mantido pelas operações financeiras transacionais.
+      // O recálculo de contratos não deve reconstruí-lo a partir de um ledger parcial.
       await fetchFullData(ownerId);
-      showToast('Balanço recalculado e sincronizado!', 'success');
+      showToast('Contratos recalculados. O saldo da Caixa Livre não foi alterado.', 'success');
     } catch (e: any) {
       console.error(e);
       showToast('Erro no recalculo: ' + e.message, 'error');

@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '09/12/2026',
+    title: 'Caixa Livre deixa de reutilizar saldo legado',
+    summary: 'O cartão e o resgate usam a fonte ativa canônica; o campo legado do perfil deixa de aparecer como dinheiro disponível.',
+    items: [
+      { kind: 'CORRECAO', text: 'Sem uma fonte ativa de Caixa Livre, o valor disponível é zero em vez de reaproveitar interest_balance legado.' },
+      { kind: 'CORRECAO', text: 'Recalcular contratos não altera saldo financeiro; esse valor continua sob responsabilidade das operações transacionais.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '09/12/2026',
     title: 'Saldo do Caixa Livre corrigido',
     summary: 'O cartão e os recebimentos passam a reconhecer uma única fonte canônica de Caixa Livre, sem somar fontes operacionais por coincidência no nome.',
     items: [

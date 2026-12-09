@@ -30,20 +30,21 @@ export const resolveProfitSource = (sources: Partial<CapitalSource>[] = []) => {
   return selected || null;
 };
 
-export const resolveProfitBalance = (sources: Partial<CapitalSource>[] = [], activeUser: any = null) => {
+export const resolveProfitBalance = (sources: Partial<CapitalSource>[] = [], _activeUser: any = null) => {
   // Caixa Livre é uma única posição de lucro realizado. Somar todas as fontes
   // com nomes parecidos duplica capital operacional e diverge do resgate, que
   // debita somente a fonte primária.
   const primarySource = resolveProfitSource(sources);
   const sourceBalance = Number((primarySource as any)?.balance) || 0;
-  const profileBalance = Number(activeUser?.interestBalance ?? activeUser?.interest_balance ?? 0) || 0;
 
   return {
-    balance: primarySource ? sourceBalance : profileBalance,
+    // The profile field is a legacy aggregate that can contain routed or
+    // withdrawn profit. Never present it as withdrawable Caixa Livre cash.
+    balance: primarySource ? sourceBalance : 0,
     sourceBalance,
-    profileBalance,
+    profileBalance: 0,
     sources: primarySource ? [primarySource] : [],
     primarySource,
-    mode: primarySource ? 'SOURCE' as const : 'PROFILE' as const,
+    mode: primarySource ? 'SOURCE' as const : 'EMPTY' as const,
   };
 };

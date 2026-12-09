@@ -1,8 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
-## 09/12/2026 — Caixa Livre usa somente fonte canônica
+## 09/12/2026 — Caixa Livre: saldo canônico e reconciliação de saídas
 
-- Causa/correção: a soma ampla por nome não correspondia ao resgate, que debita uma única fonte. Cartão, resgate e recebimentos agora compartilham seleção determinística da fonte marcada ou nomeada `Caixa Livre`; a busca remota usa apenas colunas existentes, filtra arquivadas e exclui fontes de teste. Sem escrita no banco. A consulta agregada não encontrou o saldo mostrado na fonte canônica nem no saldo legado; o dado pode estar em cache local/ambiente diferente. Gates: `npm run test:quality` PASS; `npm run test:wallet-visual-next` PASS (77/77); `git diff --check` PASS; revisão independente final sem bloqueadores. Rollback: reverter `utils/profitBalance.ts`, `services/payments/paymentWallets.ts` e os changelogs.
+- Causa/correção: sem fonte ativa, o cartão recaía para `perfis.interest_balance`, que foi calculado por rotina legada incompleta. O cartão e o resgate agora mostram somente saldo da fonte canônica ativa; se ela não existir, disponível = R$ 0,00. “Recalcular contratos” não tenta regravar o saldo por meio de um ledger parcial e informa que não alterou a Caixa Livre. Nenhum dado financeiro foi escrito. Evidências: `npm run test:financial` aprovado; `npm run test:wallet-visual-next` aprovado (77/77); `npm run test:quality` concluído sem falhas; revisão independente aprovada após ajuste da mensagem; `git diff --check` aprovado. Sem escrita no Supabase nem validação em dispositivo físico. Rollback: reverter `utils/profitBalance.ts`, `services/maintenance.service.ts`, `hooks/controllers/useLoanController.ts`, o teste e os dois changelogs.
 
 ## 08/12/2026 — Store e conexões de IA amadurecidas
 

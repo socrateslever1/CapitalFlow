@@ -9,8 +9,8 @@ export const ExtratoHeader = ({ onOpenAi }: { onOpenAi: () => void }) => (
                     <ArrowRightLeft size={18} />
                 </div>
                 <div>
-                    <h1 className="text-lg font-semibold text-white tracking-tight leading-none">Extrato <span className="text-blue-400">Financeiro</span></h1>
-                    <p className="text-xs text-slate-400 font-normal mt-1">DRE e resultado real das operações</p>
+                    <h1 className="text-lg font-semibold text-white tracking-tight leading-none">DRE <span className="text-blue-400">Financeiro</span></h1>
+                    <p className="text-xs text-slate-400 font-normal mt-1">Resultado real das operações no período</p>
                 </div>
             </div>
         </div>

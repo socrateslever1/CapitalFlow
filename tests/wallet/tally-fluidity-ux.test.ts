@@ -109,10 +109,12 @@ test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab s
   assert.doesNotMatch(appShell, /animate-bounce/);
   assert.match(appShell, /fab-action-container fixed/);
   assert.doesNotMatch(walletFab, /from-emerald-600 to-teal-500/);
-  assert.match(navHub, /Extrato Financeiro/);
+  assert.match(navHub, /DRE Financeiro/);
   assert.doesNotMatch(navHub, /hidden md:flex/);
   assert.match(navHub, /tab !== 'SETTINGS'/);
   assert.doesNotMatch(read('layout/HeaderBar.tsx'), /id="menu-button-container" className="hidden md:flex/);
+  assert.match(read('features/finance/extrato/components/ExtratoCards.tsx'), /formatMoney/);
+  assert.doesNotMatch(read('features/finance/extrato/pages/ExtratoPage.tsx'), /Meu Negócio/);
   assert.equal(fs.existsSync(path.join(ROOT, 'features/wallet/components/QuickWalletActionsModal.tsx')), false);
 });
 

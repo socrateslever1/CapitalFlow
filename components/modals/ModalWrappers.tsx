@@ -120,7 +120,7 @@ export const DonateModalWrapper = () => {
 export const FlowWrapper = () => {
     const { activeUser, loans } = useModal();
     if (!activeUser) return null;
-    return <FlowModal loans={loans} />;
+    return <FlowModal loans={loans} businessName={activeUser.businessName || activeUser.name || 'CapitalFlow'} />;
 };
 
 export const CalculatorWrapper = () => {

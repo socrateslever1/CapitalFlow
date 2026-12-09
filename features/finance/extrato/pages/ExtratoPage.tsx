@@ -11,7 +11,13 @@ import { Loan } from '../../../../types';
 import { useNavigate } from 'react-router-dom';
 import { openDreReportPrint } from '../../../../utils/printHelpers';
 
-export const ExtratoPage = ({ loans = [] }: { loans?: Loan[] }) => {
+export const ExtratoPage = ({
+  loans = [],
+  businessName = 'CapitalFlow',
+}: {
+  loans?: Loan[];
+  businessName?: string;
+}) => {
     const navigate = useNavigate();
     const {
         selectedMonth,
@@ -36,7 +42,7 @@ export const ExtratoPage = ({ loans = [] }: { loans?: Loan[] }) => {
 
     const handlePrint = async () => {
         const periodName = new Date(selectedYear, selectedMonth).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-        await openDreReportPrint({ period: periodName, businessName: 'Meu Negócio', dre, transactions: filteredTransactions });
+        await openDreReportPrint({ period: periodName, businessName, dre, transactions: filteredTransactions });
     };
 
     return (

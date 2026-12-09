@@ -122,7 +122,7 @@ export const SystemModalsWrapper = () => {
             return <DeleteAccountModal ui={ui} closeModal={closeModal} activeUser={activeUser} onExecute={profileCtrl.handleDeleteAccount} />;
 
         case 'CALC': return <CalculatorModal onClose={closeModal} />;
-        case 'FLOW': return activeUser ? <FlowModal loans={loans} /> : null;
+        case 'FLOW': return activeUser ? <FlowModal loans={loans} businessName={activeUser.businessName || activeUser.name || 'CapitalFlow'} /> : null;
         case 'MESSAGE_HUB': return ui.messageModalLoan ? <MessageHubModal loan={ui.messageModalLoan} client={clients.find((c: any) => c.id === ui.messageModalLoan?.clientId)} onClose={closeModal} /> : null;
         case 'RECEIPT': return ui.showReceipt && activeUser ? <ReceiptModal data={ui.showReceipt} onClose={closeModal} userName={activeUser.businessName || activeUser.name || 'Empresa'} userDoc={activeUser.document} /> : null;
         case 'AI_ASSISTANT': return <AIAssistantModal onClose={closeModal} onCommandDetected={aiCtrl.handleAICommand} loans={loans} sources={sources} activeUser={activeUser} />;

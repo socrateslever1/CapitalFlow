@@ -177,7 +177,7 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, hubOrder })
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-950/70 text-emerald-400">
                 <AppIcon name="statement" size={18} />
               </span>
-              <span className="truncate text-sm font-medium">Extrato Financeiro</span>
+              <span className="truncate text-sm font-medium">DRE Financeiro</span>
             </button>
           </div>
         </div>

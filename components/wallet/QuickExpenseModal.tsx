@@ -590,7 +590,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                   resetIdempotencyKey();
                   setDescription(e.target.value);setDescriptionError('');
                 }}
-                placeholder="Ex: Supermercado, Posto de Combustível, Farmácia"
+                placeholder={`Opcional — usará "${resolveQuickExpenseDescription('', effectiveCategory, paymentMode)}"`}
                 aria-invalid={Boolean(descriptionError)} aria-describedby={descriptionError?descriptionErrorId:undefined}
                 className={invalidFieldClass(fieldClass,Boolean(descriptionError))}
               />

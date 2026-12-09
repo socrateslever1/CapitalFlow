@@ -33,25 +33,26 @@ typography:
   page-title:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 900
-    lineHeight: 1.25
-    letterSpacing: "0.04em"
-  page-subtitle:
-    fontSize: "0.75rem"
     fontWeight: 700
-    lineHeight: "1rem"
-    letterSpacing: "0.12em"
+    lineHeight: 1.25
+    letterSpacing: "-0.015em"
+  page-subtitle:
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: "1.25rem"
+    letterSpacing: "0em"
   card-title:
     fontSize: "0.875rem"
-    fontWeight: 900
-    letterSpacing: "0em"
+    fontWeight: 600
+    letterSpacing: "-0.01em"
   stat-value:
-    fontSize: "1.75rem"
-    fontWeight: 900
-    letterSpacing: "0em"
+    fontSize: "1.625rem"
+    fontWeight: 700
+    letterSpacing: "-0.02em"
+    fontVariantNumeric: "tabular-nums"
   button-label:
     fontSize: "0.75rem"
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: "1rem"
   caption-compact:
     fontSize: "11px"

@@ -158,7 +158,7 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selecte
   weekEnd.setDate(weekEnd.getDate() + 7);
   const weekLimit = dayKey(weekEnd);
   const dueSoonCount = allUpcoming.filter(item => item.dueDate >= today && item.dueDate <= weekLimit).length;
-  const upcoming = allUpcoming.slice(0, 8);
+  const upcoming = allUpcoming.slice(0, 5);
   const timelineEvents = buildWalletTimeline({
     referenceDate: today,
     operations: [],
@@ -176,7 +176,7 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selecte
     cardMovements: { expenses: snapshot.expenses },
     accountBalance, institutionCount: institutionKeys.size,
     credit, currentInvoiceTotal, balance, currentBalance: currentProjection.balance!, accountProjections, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
-    timelineEvents, selectedMonth, relation: projection.relation, monthItems,
+    timelineEvents, selectedMonth, relation: projection.relation, monthItems, upcomingTotal: allUpcoming.length,
   };
 };
 
@@ -265,17 +265,21 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     </section>;
   }
 
-  const { accounts, cards, accountBalance, balance, currentBalance, credit, upcoming, accountProjections, relation, monthItems } = overview;
+  const { accounts, cards, accountBalance, balance, currentBalance, credit, upcoming, upcomingTotal, accountProjections, relation, monthItems } = overview;
   const deficit = Boolean(balance && balance.projectedBalance < 0);
   const monthTitle = walletMonthLabel(selectedMonth);
   const horizonEnd = relation === 'FUTURE' && balance ? selectedMonth : null;
   const statusTone = (item: WalletMonthItem) => item.status === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
     : item.status === 'PAID' || item.status === 'RECEIVED' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
       : 'border-slate-700 bg-slate-950 text-slate-300';
-  const monthItemList = monthItems.length ? <div className="mt-2.5 divide-y divide-slate-800">
-    {monthItems.map(item => {
+  const visibleMonthItems = monthItems.slice(0, 5);
+  const hasMoreItems = relation === 'CURRENT'
+    ? upcomingTotal > upcoming.length
+    : monthItems.length > visibleMonthItems.length;
+  const monthItemList = monthItems.length ? <div className="mt-2 divide-y divide-slate-800">
+    {visibleMonthItems.map(item => {
       const incoming = item.kind === 'INCOME' || item.kind === 'PENDING_IN';
-      return <div key={item.id} className="flex items-center justify-between gap-2.5 py-2.5">
+      return <div key={item.id} className="flex items-center justify-between gap-2.5 py-2">
         <div className="min-w-0">
           <p className="truncate text-xs sm:text-sm font-semibold text-white">{item.title}</p>
           <p className="truncate text-[11px] text-slate-400">{dateLabel(item.date)}{item.accountId ? ' · ' + sourceAccount(accounts, cards, item.accountId) : ''}</p>
@@ -390,7 +394,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white"><AppIcon name="calendar" size={20} /> {relation === 'CURRENT' ? 'Compromissos próximos' : 'Vencimentos de ' + monthTitle.toLowerCase()}</h2>
         <button type="button" onClick={() => go('dividas')} className="flex min-h-9 items-center gap-1 text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200">
-          <span>Ver contas a pagar</span> <ArrowRight size={14}/>
+          <span>{hasMoreItems ? 'Ver todos' : 'Ver contas a pagar'}</span> <ArrowRight size={14}/>
         </button>
       </div>
       {privacyHidden ? <p className="mt-2.5 rounded-lg border border-slate-800 bg-slate-950/40 p-2.5 text-xs text-slate-300">
@@ -404,7 +408,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           return (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-2.5 py-2.5"
+              className="flex items-center justify-between gap-2.5 py-2"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 {item.category === 'PAYABLE'

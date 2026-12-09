@@ -608,8 +608,6 @@ body[data-capacitor-android="true"] .cf-auth-viewport {
 @media (max-width: 640px) {
   /* Todas as linhas do extrato usam o mesmo card, agrupadas ou não. */
   .divide-y.divide-slate-800 > div.grid.min-h-\[92px\] {
-    --movement-accent-start: #0ea5e9;
-    --movement-accent-end: #22c55e;
     --movement-summary-bg: rgba(20, 83, 45, 0.22);
     --movement-summary-border: rgba(34, 197, 94, 0.30);
 
@@ -620,31 +618,18 @@ body[data-capacitor-android="true"] .cf-auth-viewport {
     gap: 0.7rem !important;
     border: 1px solid rgba(51, 65, 85, 0.95) !important;
     border-radius: 0.85rem;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 0.98));
-    box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.05);
-    position: relative;
+    background: #0f172a;
     overflow: hidden;
   }
 
   .divide-y.divide-slate-800 > div.grid.min-h-\[92px\]:nth-child(even) {
-    background: linear-gradient(180deg, rgba(17, 24, 39, 0.98), rgba(2, 6, 23, 0.98));
+    background: #111827;
   }
 
   /* Saídas mantêm o mesmo layout; muda apenas a linguagem de cor. */
   .divide-y.divide-slate-800 > div.grid.min-h-\[92px\]:has(.text-rose-400) {
-    --movement-accent-start: #f59e0b;
-    --movement-accent-end: #f43f5e;
     --movement-summary-bg: rgba(127, 29, 29, 0.20);
     --movement-summary-border: rgba(244, 63, 94, 0.30);
-  }
-
-  .divide-y.divide-slate-800 > div.grid.min-h-\[92px\]::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 1px;
-    background: linear-gradient(90deg, var(--movement-accent-start), var(--movement-accent-end));
-    opacity: 0.95;
   }
 
   /* Cabeçalho/nome: a mesma célula em recebimentos, parcelas e empréstimos. */

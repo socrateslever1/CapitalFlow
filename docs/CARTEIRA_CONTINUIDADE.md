@@ -1,5 +1,24 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 09/12/2026 — Ajuste do resumo e filtros após retorno visual
+
+- Reduzido o espaçamento vertical antes do resumo da Carteira, com título e instituição na mesma linha. O seletor de mês e os períodos agora compartilham altura, borda e fundo; identidade de conta/cartão ficou menor e mais compacta.
+- Restaurado o cartão padrão de “Operações financeiras”, após a versão em linha simples destoar dos painéis usados na Carteira.
+- Escopo somente visual; cálculos, dados, ações e navegação permanecem iguais. `git diff --check` aprovado; testes, build e inspeção no navegador não executados. Revisão independente pendente. Rollback: reverter `features/wallet/components/WalletInsightsButton.tsx`, `features/wallet/components/WalletInsightsPanel.tsx` e os registros nos changelogs.
+
+## 09/12/2026 — Hierarquia visual da fatura do cartão
+
+- O resumo da fatura usa o logo do emissor, mês e status com a cor correspondente, dentro do painel padrão. Quando o resumo já mostra o ciclo atual, a linha duplicada com o mesmo valor e estado deixa de aparecer. A seção abaixo foi nomeada “Lançamentos da fatura”.
+- “Gastos por categoria” não repete o total da fatura; os ícones coloridos de cada categoria foram mantidos. Sem alteração de cálculos, dados ou operações. `git diff --check` aprovado; testes/build e inspeção visual não executados; revisão independente pendente. Rollback: reverter `features/wallet/pages/WalletCardsPage.tsx`, `components/wallet/CategoryBreakdownPanel.tsx` e os dois registros.
+
+## 09/12/2026 — Primeira passada visual anti-template na Carteira
+
+- Escopo: botão global de ações rápidas da Carteira, ícone de dinheiro em espécie, estados de carregamento/erro e superfícies das linhas do extrato no celular. Cores passaram a usar superfícies sólidas e menos sombras; o filete decorativo em gradiente das linhas foi removido. Ações, rotas, componentes financeiros, dados, cálculos e regras não mudaram.
+- Em `WalletInsightsPanel.tsx`, o resumo deixou de repetir o mês no título e os filtros de mês/duração ficaram agrupados em vez de ancorados em extremos opostos da tela.
+- A análise não repete recorrências já disponíveis em Compromissos nem mostra um segundo saldo grande da fatura; custos financeiros ganharam descrição clara e a metodologia detalhada virou conteúdo recolhível. Prévia da Visão geral limitada a cinco itens com link à lista completa. Fatura atual sem painel aninhado; lista de lançamentos reorganizada em colunas compactas no desktop e mantém botões maiores no celular.
+- Triage do hook de design: a faixa colorida decorativa em `index.css` era ruído visual real e foi removida. Nenhum achado foi suprimido; a nova varredura automática informou que não encontrou problemas determinísticos. Sem alteração de banco, RLS, ledger ou histórico.
+- Evidência: revisão do diff; testes, build e validação visual em dispositivo não executados nesta etapa. Revisão independente pendente. Rollback: reverter `index.css`, `components/wallet/AccountCardStack.tsx`, `components/wallet/CardInvoiceStatement.tsx`, `features/wallet/WalletModule.tsx`, `features/wallet/components/WalletExpenseFab.tsx`, `features/wallet/components/WalletInsightsButton.tsx`, `features/wallet/components/WalletInsightsPanel.tsx`, `features/wallet/pages/WalletCardsPage.tsx`, `features/wallet/pages/WalletOverviewPage.tsx` e os dois registros de changelog.
+
 ## 09/12/2026 — Caixa Livre: saldo canônico e reconciliação de saídas
 
 - Causa/correção: sem fonte ativa, o cartão recaía para `perfis.interest_balance`, que foi calculado por rotina legada incompleta. O cartão e o resgate agora mostram somente saldo da fonte canônica ativa; se ela não existir, disponível = R$ 0,00. “Recalcular contratos” não tenta regravar o saldo por meio de um ledger parcial e informa que não alterou a Caixa Livre. Nenhum dado financeiro foi escrito. Evidências: `npm run test:financial` aprovado; `npm run test:wallet-visual-next` aprovado (77/77); `npm run test:quality` concluído sem falhas; revisão independente aprovada após ajuste da mensagem; `git diff --check` aprovado. Sem escrita no Supabase nem validação em dispositivo físico. Rollback: reverter `utils/profitBalance.ts`, `services/maintenance.service.ts`, `hooks/controllers/useLoanController.ts`, o teste e os dois changelogs.
@@ -356,30 +375,9 @@
 - Novo contrato começa no Capital padrão, não na primeira fonte cadastrada; atualização de fontes não reinicia o formulário. A emissão direta de conta/cartão ainda exige RPC transacional de criação e integração de recebimentos/estornos: não habilitada nesta correção. Não substituir o ID de um recurso pelo ID de uma fonte arbitrária. Nenhuma RPC, RLS, saldo ou histórico alterado.
 - Testes estruturais focados realizados; Quality Gates completo, revisão independente e teste em dispositivo físico ainda pendentes. Rollback por git revert; sem rollback de dados necessário.
 
-## 29/11/2026 — Desbloqueio do gate financeiro: hash SQL com LF/CRLF
+## 29/11/2026 — Resumo arquivado (hash SQL, aviso de fechamento, seletores e aportes diretos)
 
-- Quality Gates 46298254394 e APK 46298162585 falharam na comparação literal de MD5 do fixture de transferência. Os quatro hashes foram confirmados por SELECT no PostgreSQL com os corpos exatos: baseline LF cd6eca0aee23739b29f810f94fbd5087 / CRLF 5ce9c7ebe60669f99b86b8ce2394b822; candidata LF e296ab461f94eddfa4ce3f71bcdb8ce7 / CRLF e1ea6bb90f98b2476d9f22a22368949f. Normalização exclusivamente de CRLF para LF; nenhuma asserção comportamental removida. Não altera RPC, dados, aplicação ou changelog funcional. CI completo e revisão independente ainda não confirmados. Rollback: git revert.
-
-## 29/11/2026 — Fatura paga não dispara mais aviso de fechamento
-
-- `features/notifications/domain/nativeReminderPlan.ts`: avisos de fechamento no APK (`Fatura vai fechar` / `Fatura fecha hoje`) agora só são agendados para ciclos presentes em `invoiceDues` (saldo em aberto > 0).
-- `supabase/migrations/20261129191500_skip_paid_invoice_close_reminders.sql`: incluído `'CLOSE'` no filtro `wallet_effective_cycle_amount <= 0` em `sync_wallet_notification_lifecycle` e `wallet_invoice_push_reminders` (pendente de aplicação no Supabase remoto).
-- Testes: `tests/notifications/native-reminder-plan.test.ts` (5/5), `npm run lint`, `npm run test:architecture`. Rollback: `git revert`.
-
-## 29/11/2026 — Telas de contratos e capital convertidas
-
-- ModalGroups, PaymentManagerModal, RenegotiationModal e AgreementView sem `<select>` nativo. `SourceOptionLogo` evita imagem de fonte não autorizada (usa logo do banco pelo nome ou ícone do tipo).
-- Testes: `test:quality` verde em cópia limpa. Celular físico não testado.
-- Pendência: administração e portal (MasterEditUserModal, MasterEditModal, SystemModalsWrapper, AsaasCheckoutModal) ainda com `<select>` nativo.
-
-## 29/11/2026 — Aportes diretos sem novas fontes-espelho
-
-- Aplicada no Supabase remoto a migration `20261129183842_wallet_capital_advance_v1_direct_origins`. A RPC `process_wallet_capital_advance_v1` mantém os parâmetros estendidos e aceita conta/cartão diretamente, sem exigir saldo positivo e sem provisionar `fontes` espelho. O débito da conta e a compra do cartão continuam atômicos, idempotentes e registrados em `private.capital_advance_wallet_routes`.
-- A RPC `reverse_capital_advance_v4` foi compatibilizada com rotas diretas cujo `mirror_source_id` é nulo; rotas históricas com espelho continuam usando a validação de conciliação original.
-- Aplicada a correção `allow_negative_card_availability` para `list_capital_advance_origins_v1`: cartões passam a retornar `credit_limit - used_limit` arredondado, inclusive negativo, sem alterar saldos históricos.
-- Privilégios verificados: execução negada a `anon` e concedida a `authenticated`; a função de seleção preserva RLS/autorização e recursos arquivados continuam fora da lista.
-- Testes executados: `npx tsx --test tests/financial/capital-advance-origins.test.ts tests/financial/card-funded-loan-wallet-charge.test.ts` — 17/17 aprovados; `npm run test:financial` — concluído sem falhas; `node --test tests/architecture/capital-source-wallet-transfer.test.mjs` — 6/6 aprovados. `git diff --check` permanece com avisos de CRLF/trailing whitespace no `CHANGELOG.md`; não foi normalizado para evitar uma alteração ampla de formatação.
-- Nenhum registro financeiro histórico foi reclassificado. Rollback exige migration corretiva; não remover a função atual sem restaurar primeiro a assinatura e os caminhos diretos.
+- Normalização LF do fixture de transferência (gate financeiro), exclusão de `CLOSE` para faturas pagas/zeradas (`20261129191500`), conversão de seletores de contratos/capital sem `<select>` nativo e aplicação remota de aportes diretos sem fontes-espelho (`20261129183842` / `allow_negative_card_availability`). Detalhes completos preservados no histórico Git e em `docs/archive/`.
 
 ## Estado atual e migrations pendentes no Supabase remoto
 

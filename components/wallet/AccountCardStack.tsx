@@ -72,7 +72,7 @@ export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = 
                     style={{ backgroundColor: visual.accent }}
                   />
                   {isCash
-                    ? <span className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-sm ${compact ? 'h-9 w-9' : 'h-11 w-11'}`}>
+                    ? <span className={`flex shrink-0 items-center justify-center rounded-xl bg-amber-400 ${compact ? 'h-9 w-9' : 'h-11 w-11'}`}>
                         <Wallet size={compact ? 18 : 20} className="text-amber-950" />
                       </span>
                     : <BankLogo name={account.bank_name} alternateName={account.nickname} size={compact ? 'card' : 'md'} />}

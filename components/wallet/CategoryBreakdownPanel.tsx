@@ -13,6 +13,7 @@ type Props = {
   /** Dias corridos do período; quando informado, mostra o gasto médio por dia. */
   elapsedDays?: number;
   layout?: 'strip' | 'list';
+  showTotal?: boolean;
   emptyText?: string;
   note?: string;
 };
@@ -22,7 +23,7 @@ type Props = {
  * no total do período (não é orçamento). Somente leitura.
  */
 export const CategoryBreakdownPanel: React.FC<Props> = ({
-  title, breakdown, elapsedDays, layout = 'strip', emptyText = 'Nenhum gasto com categoria neste período.', note,
+  title, breakdown, elapsedDays, layout = 'strip', showTotal = true, emptyText = 'Nenhum gasto com categoria neste período.', note,
 }) => {
   const hidden = useFinancialPrivacy();
   const [openName, setOpenName] = useState<string | null>(null);
@@ -31,11 +32,11 @@ export const CategoryBreakdownPanel: React.FC<Props> = ({
   return (
     <section aria-label={title} className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
       {note ? <div className="mb-2"><SmartReveal title={title} level={4} className="text-xs font-bold text-slate-200"
-          trailing={breakdown.total > 0 ? <span className="shrink-0 text-[11px] tabular-nums text-slate-400"><PrivateMoney value={formatMoney(breakdown.total)} /></span> : undefined}>{note}</SmartReveal></div>
+          trailing={showTotal && breakdown.total > 0 ? <span className="shrink-0 text-[11px] tabular-nums text-slate-400"><PrivateMoney value={formatMoney(breakdown.total)} /></span> : undefined}>{note}</SmartReveal></div>
         : (
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h4 className="text-xs font-bold text-slate-200">{title}</h4>
-        {breakdown.total > 0 && <span className="text-[11px] tabular-nums text-slate-400"><PrivateMoney value={formatMoney(breakdown.total)} /></span>}
+        {showTotal && breakdown.total > 0 && <span className="text-[11px] tabular-nums text-slate-400"><PrivateMoney value={formatMoney(breakdown.total)} /></span>}
       </div>
         )}
       {breakdown.slices.length === 0 ? (

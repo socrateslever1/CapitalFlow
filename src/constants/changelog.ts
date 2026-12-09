@@ -31,6 +31,7 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
       { kind: 'MELHORIA', text: 'Avisos de rede e sincronização da Carteira unificados em uma única faixa discreta.' },
       { kind: 'CORRECAO', text: 'Extrato Financeiro (DRE) conectado aos dados reais dos contratos e operações, removendo os números fictícios estáticos.' },
       { kind: 'MELHORIA', text: 'Menu principal liberado também no celular para dar acesso a todos os menus disponíveis na versão web, e atalho Ajustes unificado com Perfil.' },
+      { kind: 'MELHORIA', text: 'Carteira mais sóbria: fatura sem repetições, prévia compacta de 5 compromissos, filtros alinhados e extrato móvel com superfícies sólidas.' },
     ],
   },
   {

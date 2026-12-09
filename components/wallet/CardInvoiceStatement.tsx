@@ -1,6 +1,6 @@
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarDays, Check, FastForward, Pencil, ReceiptText, Search, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, FastForward, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
 import type { PersonalWalletExpense, PersonalWalletExpenseInstallment, UpdatePersonalWalletExpense } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
@@ -236,9 +236,9 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
   return (
     <section aria-labelledby="invoice-statement-title" className={`mx-2 mb-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 sm:p-3 ${className}`}>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 id="invoice-statement-title" className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-200"><ReceiptText size={15} className="text-cyan-400" /> Extrato da Fatura</h3>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <h3 id="invoice-statement-title" className="text-sm font-semibold text-slate-100">Lançamentos</h3>
+          <p className="text-[11px] text-slate-400">
             {cycleDates ? `Fecha ${cycleDates.closingDate.slice(8, 10)}/${cycleDates.closingDate.slice(5, 7)}` : dueMonth ? `Ciclo ${dueMonth.slice(5, 7)}/${dueMonth.slice(0, 4)}` : 'Nenhuma fatura'}
           </p>
         </div>
@@ -258,7 +258,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
             </button>
           )}
           {headerAction}
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">{entries.length}</span>
+          <span className="text-xs tabular-nums text-slate-400">{entries.length}</span>
         </div>
       </header>
 
@@ -338,7 +338,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
             const isOverride = expense.entry_type === 'INVOICE_OVERRIDE';
             const remainingAmount = Number(installment.amount) - Number(installment.paid_amount || 0);
             return (
-              <article key={installment.id} className={`relative min-w-0 ${isOverride ? 'my-1 rounded-lg border border-amber-500/30 bg-amber-950/20 px-2.5 py-2' : 'py-2.5'} ${selecting && !isOverride ? 'pl-9' : ''}`}>
+              <article key={installment.id} className={`relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 lg:grid-cols-[minmax(0,1fr)_auto_auto] ${isOverride ? 'my-1 rounded-lg border border-amber-500/30 bg-amber-950/20 px-2.5' : ''} ${selecting && !isOverride ? 'pl-9' : ''}`}>
                 {selecting && !isOverride && (
                   <input type="checkbox" aria-label={`Selecionar ${expense.description}`}
                     checked={selectedIds.has(expense.id)}
@@ -347,29 +347,27 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       if (event.target.checked) next.add(expense.id); else next.delete(expense.id);
                       return next;
                     })}
-                    className="absolute left-1.5 top-3 h-5 w-5 accent-rose-500" />
+                    className="absolute left-1.5 top-2 h-5 w-5 accent-rose-500" />
                 )}
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="min-w-0">
                     <p className={`flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-semibold ${isOverride ? 'text-amber-200' : isCredit ? 'text-emerald-200' : 'text-slate-100'}`}>
                       <span className="min-w-0 break-words">{isOverride && expense.is_opening_summary ? 'Saldo inicial registrado' : isOverride ? 'Ajuste consolidado da fatura' : expense.description}</span>
                       {isCredit && <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Crédito / Estorno</span>}
                       {installmentBadge && <span className="shrink-0 text-[11px] font-medium text-cyan-300">Parcela {installmentBadge}</span>}
                     </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-400">
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-400">
                       <CalendarDays size={12} aria-hidden="true" />{expense.expense_date.split('-').reverse().join('/')}
                       <span aria-hidden="true">·</span><Tag size={12} aria-hidden="true" />{expense.category}
                     </p>
-                  </div>
-                  <strong className={`shrink-0 whitespace-nowrap text-sm font-bold tabular-nums ${isOverride ? 'text-amber-200' : isCredit ? 'text-emerald-300' : 'text-rose-300'}`}>
-                    <PrivateMoney value={isCredit ? `− ${formatMoney(remainingAmount)}` : formatMoney(remainingAmount)} />
-                  </strong>
                 </div>
-                {isOverride && onCancelConsolidation && <div className="mt-1.5 flex justify-end">
+                <strong className={`col-start-2 row-start-1 shrink-0 whitespace-nowrap text-sm font-bold tabular-nums ${isOverride ? 'text-amber-200' : isCredit ? 'text-emerald-300' : 'text-rose-300'}`}>
+                  <PrivateMoney value={isCredit ? `− ${formatMoney(remainingAmount)}` : formatMoney(remainingAmount)} />
+                </strong>
+                {isOverride && onCancelConsolidation && <div className="col-span-2 flex justify-end lg:col-start-3 lg:col-span-1 lg:row-start-1">
                   <button type="button" onClick={() => setConfirmingConsolidation(expense)} disabled={cancelingConsolidation}
-                    className="min-h-9 rounded-md px-2 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40">Cancelar consolidação</button>
+                    className="min-h-11 rounded-md px-2 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 lg:min-h-8">Cancelar consolidação</button>
                 </div>}
-                {!isOverride && <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
+                {!isOverride && <div className="col-span-2 flex flex-wrap items-center justify-end gap-x-1 gap-y-0.5 lg:col-start-3 lg:col-span-1 lg:row-start-1">
                   {canAdvance && (
                     <button type="button" onClick={() => {
                       setAdvancingExpense(expense);
@@ -377,7 +375,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       setAdvanceDiscount('');
                     }}
                       aria-label={`Antecipar parcelas de ${expense.description}`}
-                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 lg:min-h-8">
                       <FastForward size={14} aria-hidden="true" /> Antecipar ({futurePending.length})
                     </button>
                   )}
@@ -391,18 +389,18 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       }}
                       aria-pressed={expense.affects_limit === false}
                       title={expense.affects_limit === false ? 'Fora do limite: continua na fatura, mas não consome o limite. Toque para voltar a considerar.' : 'Toque para não considerar no limite do cartão (continua na fatura).'}
-                      className={`inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold hover:bg-slate-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40 ${expense.affects_limit === false ? 'text-amber-300' : 'text-slate-400'}`}>
+                      className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold hover:bg-slate-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-40 lg:min-h-8 ${expense.affects_limit === false ? 'text-amber-300' : 'text-slate-400'}`}>
                       {expense.affects_limit === false ? 'Fora do limite' : 'No limite'}
                     </button>
                   )}
                   <button type="button" onClick={() => setEditing(expense)} aria-label={`Editar ${expense.description}`}
-                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs text-blue-300 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs text-blue-300 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 lg:min-h-8">
                     <Pencil size={14} aria-hidden="true" /> Editar
                   </button>
                   <button type="button" disabled={deletingId === expense.id}
                     onClick={() => { setConfirmingDelete(expense); setConfirmingDeleteInstallment(installment); setDeleteScope('ALL'); }}
                     aria-label={`Excluir ${expense.description}`}
-                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 text-xs text-rose-300 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-40">
+                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-xs text-rose-300 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:opacity-40 lg:min-h-8">
                     <Trash2 size={14} aria-hidden="true" /> Excluir
                   </button>
                 </div>}

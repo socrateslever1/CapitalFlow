@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CalendarDays, CreditCard, Landmark, Wallet, ChartNoAxesCombined, Receipt, Repeat, TrendingUp, ChevronRight, Info, HandCoins } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, CalendarDays, CreditCard, Landmark, Wallet, Receipt, TrendingUp, ChevronRight, HandCoins } from 'lucide-react';
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -27,7 +27,7 @@ const MetricCell = ({ label, value, icon: Icon, tone }: Metric) => <div classNam
 </div>;
 const sumMoney = (values: number[]) => values.reduce((total, value) => total + Math.round((Number.isFinite(value) ? value : 0) * 100), 0) / 100;
 
-export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsightScope; initialMonth?: string | null }) {
+export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: WalletInsightScope; initialMonth?: string | null; title: string }) {
   const { data, error, refresh } = useWalletSnapshot();
   const hidden = useFinancialPrivacy();
   const today = businessDateInManaus();
@@ -69,6 +69,11 @@ export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsi
 
   const specificCard = scope.kind === 'card' ? cards[0] : null;
   const specificAccount = scope.kind === 'account' ? accounts[0] : null;
+  const scopeCount = scope.kind === 'accounts'
+    ? `${accounts.length} ${accounts.length === 1 ? 'conta' : 'contas'}`
+    : scope.kind === 'cards'
+      ? `${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'}`
+      : null;
   const balance = sumMoney(accounts.map(a => Number(a.balance || 0)));
   const openInvoices = sumMoney(positions.map(p => p.open));
   const available = sumMoney(positions.map(p => p.available.amount));
@@ -85,42 +90,47 @@ export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsi
     {label:allBank?'Disponível de referência bancária':'Disponível (inclui estimativas)',value:available,icon:Wallet,tone:'text-teal-300'},
     {label:'Saldo a pagar no mês final',value:openInvoices,icon:Receipt,tone:'text-amber-300'},
     {label:'Faturas posteriores registradas',value:future,icon:CalendarDays,tone:'text-violet-300'});
+  const displayedMetrics = scope.kind === 'card'
+    ? metrics.filter(metric => metric.label !== 'Saldo a pagar no mês final')
+    : metrics;
   const forecast = scope.kind === 'account' ? projected?.accountProjections.find(p => p.accountId === scope.accountId)?.projected : projected?.balance?.projectedBalance;
   const shown = showFinance ? summary.financeRows : summary.rows.filter(r => category && normalizeCategoryKey(r.category) === normalizeCategoryKey(category));
   const max = Math.max(1, ...summary.history.map(p => p.amount || 0));
   const flowMax = Math.max(1, ...summary.flowHistory.flatMap(p => [p.incoming || 0,p.outgoing || 0]));
-  const accountIds = new Set(accounts.map(a=>a.id)), cardIds = new Set(cards.map(c=>c.id));
-  const recurring = (data.recurringObligations || []).filter(o=>o.active && (o.origin_type==='CARD' ? withCards && cardIds.has(o.origin_card_id || '') : withAccounts && accountIds.has(o.origin_account_id || '')));
-  const incomes = (data.recurringIncomes || []).filter(o=>o.active && withAccounts && accountIds.has(o.destination_account_id));
   const delta = summary.prior && summary.prior > 0 ? (summary.total / summary.prior - 1) * 100 : null;
   const changeMonth = (month: string) => { if (validMonth(month)) { setEnd(month); setCategory(null); setShowFinance(false); setExpandedRows(false); } };
   const chooseCategory = (name: string) => { setCategory(current => current === name ? null : name); setShowFinance(false); setExpandedRows(false); };
   return <div className="space-y-4 text-slate-100">
     {error && <p role="alert" className="text-xs text-amber-200">A atualização falhou; exibindo o último conjunto disponível. <button type="button" className="underline" onClick={() => void refresh().catch(() => undefined)}>Atualizar</button></p>}
-    {!overviewMode && <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+      <h2 className="text-sm font-semibold text-slate-100 sm:text-base">{title}</h2>
+      {!overviewMode && <>
       {specificCard ? <WalletCardLogo card={specificCard} accounts={data.accounts}/> : specificAccount ? <WalletAccountLogo account={specificAccount}/> :
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-300">{scope.kind === 'cards' ? <CreditCard size={20}/> : <Landmark size={20}/>}</span>}
-      <div className="min-w-0"><h3 className="break-words text-base font-bold">{specificCard?.nickname || specificAccount?.nickname || (scope.kind === 'cards' ? 'Todos os cartões' : 'Todas as contas')}</h3>
-      <p className="text-xs text-slate-400">{monthName(summary.months[0])}{span > 1 && ' – ' + monthName(end)}</p></div>
-    </div>}
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 sm:max-w-xs">
-        <CalendarDays size={16} className="shrink-0 text-slate-400"/><span className="sr-only">Mês final do período</span>
-        <input type="month" value={end} min="1900-01" max={end > currentMonth ? end : currentMonth} onChange={e => changeMonth(e.target.value)} className="min-h-10 min-w-0 w-full bg-transparent text-xs sm:text-sm text-slate-100 [color-scheme:dark]" />
+        <span className="grid size-7 shrink-0 place-items-center text-slate-400">{scope.kind === 'cards' ? <CreditCard size={16}/> : <Landmark size={16}/>}</span>}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <h3 className="break-words text-sm font-semibold">{specificCard?.nickname || specificAccount?.nickname || (scope.kind === 'cards' ? 'Todos os cartões' : 'Todas as contas')}</h3>
+        {scopeCount && <span className="text-xs text-slate-400">{scopeCount}</span>}
+      </div>
+      </>}
+    </div>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <label className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 sm:w-64">
+        <CalendarDays size={15} className="shrink-0 text-slate-400"/><span className="sr-only">Mês final do período</span>
+        <input type="month" value={end} min="1900-01" max={end > currentMonth ? end : currentMonth} onChange={e => changeMonth(e.target.value)} className="min-h-9 min-w-0 w-full bg-transparent text-xs sm:text-sm text-slate-100 [color-scheme:dark]" />
       </label>
-      <div role="group" aria-label="Período" className="flex gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
-        {[1,3,6,12].map(n => <button key={n} type="button" aria-pressed={span === n} onClick={() => {setSpan(n);setCategory(null);setShowFinance(false);setExpandedRows(false);}} className={`min-h-8 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 ${span === n ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}>{n === 1 ? '1 mês' : `${n} meses`}</button>)}
+      <div role="group" aria-label="Período" className="flex h-10 w-full items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1 sm:w-auto">
+        {[1,3,6,12].map(n => <button key={n} type="button" aria-pressed={span === n} onClick={() => {setSpan(n);setCategory(null);setShowFinance(false);setExpandedRows(false);}} className={`h-8 min-w-0 flex-1 rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 sm:flex-none sm:px-2.5 ${span === n ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}>{n === 1 ? '1 mês' : `${n} meses`}</button>)}
       </div>
     </div>
-    {!overviewMode && <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
+    {!overviewMode && <section className={scope.kind === 'card' ? 'py-1' : 'overflow-hidden rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5'}>
+      {scope.kind !== 'card' && <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><p className="text-xs font-medium text-slate-400">{withAccounts ? 'Saldo em contas hoje' : 'Saldo da fatura a pagar · mês final'}</p>
         <p className="mt-1 break-words text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{money(withAccounts ? balance : openInvoices)}</p></div>
         <Wallet size={22} className="shrink-0 text-slate-400" aria-hidden="true"/>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-slate-800 pt-2 sm:grid-cols-4">{metrics.map(m => <MetricCell key={m.label} {...m}/>)}</dl>
+      </div>}
+      <dl className={`grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4 ${scope.kind === 'card' ? 'border-y border-slate-800 py-1' : 'mt-4 border-t border-slate-800 pt-2'}`}>{displayedMetrics.map(m => <MetricCell key={m.label} {...m}/>)}</dl>
       {forecast != null && <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-800 pt-3 text-sm"><span className="flex items-center gap-2 text-slate-300"><TrendingUp size={16} className="text-blue-400"/> Previsto · próximos 30 dias</span><strong className="tabular-nums text-sky-300">{money(forecast)}</strong></div>}
-      <p className="mt-3 text-xs leading-relaxed text-slate-400">Saldos e limites são atuais. Fluxos usam as movimentações registradas no período; não representam um extrato bancário completo. {scope.kind === 'account' ? 'Incluem transferências desta conta.' : 'Transferências internas e movimentos de capital não entram no fluxo consolidado.'}</p>
+      {scope.kind !== 'card' && <p className="mt-3 text-xs leading-relaxed text-slate-400">Saldos e limites são atuais. Fluxos usam as movimentações registradas no período; não representam um extrato bancário completo. {scope.kind === 'account' ? 'Incluem transferências desta conta.' : 'Transferências internas e movimentos de capital não entram no fluxo consolidado.'}</p>}
     </section>}
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       <section className={`${panelClass} flex flex-col`}>
@@ -192,7 +202,7 @@ export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsi
       </section>
     </div>
     {!hidden && summary.financeRows.length > 0 && <button type="button" aria-expanded={showFinance} onClick={()=>{setShowFinance(v=>!v);setCategory(null);setExpandedRows(false);}} className={panelClass+' flex w-full items-center gap-3 text-left hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-teal-300'}>
-      <HandCoins size={24} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block">Operações financeiras</strong><span className="text-xs text-slate-400">Empréstimos, tarifas e encargos identificados por categoria</span></span><strong className="tabular-nums">{money(summary.finance)}</strong><ChevronRight size={16}/>
+      <HandCoins size={22} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block">Operações financeiras</strong><span className="text-xs text-slate-400">Empréstimos, tarifas e encargos identificados por categoria</span></span><strong className="tabular-nums">{money(summary.finance)}</strong><ChevronRight size={16}/>
     </button>}
     {!hidden && (category || showFinance) && <section className={panelClass} aria-label="Lançamentos da categoria"><h4 className="font-bold">{showFinance?'Operações financeiras':category}</h4>
       {hidden ? <p className="mt-3 text-sm text-slate-400">Lançamentos ocultos pelo modo privacidade.</p> : <div className="mt-2 divide-y divide-slate-800">{shown.slice(0,expandedRows?shown.length:20).map(row=><div key={row.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-words text-sm">{row.description}</p><p className="text-xs text-slate-400">{monthName(row.month)} · {row.source}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(row.cents/100)}</strong></div>)}</div>}
@@ -243,10 +253,9 @@ export function WalletInsightsPanel({ scope, initialMonth }: { scope: WalletInsi
         </div>
       </section>
     )}
-    {(recurring.length > 0 || incomes.length > 0) && <section className={panelClass}><div className="flex items-center gap-2"><Repeat size={20} className="text-violet-300"/><h4 className="font-bold">Recorrências cadastradas</h4></div><p className="mt-1 text-xs text-slate-400">Compromissos e receitas ativos na Carteira, não lançamentos inferidos.</p><div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{recurring.map(o=><div key={'o:'+o.id} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-2"><CategoryGaugeIcon category={o.category} size={32}/><span className="min-w-0 flex-1 truncate text-sm">{hidden?'Compromisso recorrente':o.description}</span><strong className="shrink-0 text-sm tabular-nums">{money(Number(o.amount))}</strong></div>)}{incomes.map(o=><div key={'i:'+o.id} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-3 py-2"><ArrowDownLeft size={20} className="shrink-0 text-emerald-300"/><span className="min-w-0 flex-1 truncate text-sm">{hidden?'Receita recorrente':o.description}</span><strong className="shrink-0 text-sm tabular-nums text-emerald-300">{money(Number(o.amount))}</strong></div>)}</div></section>}
-    <section className={panelClass}><div className="flex items-center gap-2"><Info size={20} className="text-sky-300"/><h4 className="font-bold">Leitura do período</h4></div>
-      <p className="mt-2 text-sm leading-relaxed text-slate-300">{hidden?'Ative a visualização dos valores para consultar os indicadores.':distribution.slices.length ? distribution.slices[0].name+' representa '+distribution.slices[0].percentage+'% das despesas identificadas. Consulte a categoria para conferir os lançamentos que compõem esse valor.':'Ainda não há despesas detalhadas para analisar.'}</p>
-      <p className="mt-2 text-xs leading-relaxed text-slate-400">Somente consulta. Compras no cartão são distribuídas pelo mês de vencimento das parcelas; despesas da conta, pela data da movimentação. Pagamentos de fatura, créditos, saldos de abertura e transferências não são novas despesas. Extratos não conciliados e registros legados sem vínculo podem não compor este resumo.</p>
-    </section>
+    <details className="text-xs text-slate-400">
+      <summary className="min-h-9 cursor-pointer py-2 font-medium hover:text-slate-200">Como este resumo é calculado</summary>
+      <p className="max-w-4xl pb-2 leading-relaxed">Somente consulta. O período selecionado usa movimentações registradas; compras no cartão entram pelo mês de vencimento das parcelas e despesas em conta pela data do lançamento. Pagamentos de fatura, créditos, saldos iniciais e transferências internas não são novas despesas. {scope.kind === 'account' ? 'Transferências desta conta aparecem no fluxo.' : 'Transferências internas e movimentos de capital ficam fora do fluxo consolidado.'} Valores podem não incluir extratos ainda não conciliados ou registros legados sem vínculo.</p>
+    </details>
   </div>;
 }

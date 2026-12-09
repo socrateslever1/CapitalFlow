@@ -12,6 +12,7 @@ import { personalWalletService } from '../../../services/personalWallet.service'
 import { walletRepository } from '../services/walletRepository';
 import { CardRegistrationAttempt } from '../domain/cardRegistration';
 import { BankStack } from '../../../components/wallet/BankStack';
+import { WalletCardLogo } from '../../../components/wallet/WalletAccountLogo';
 import { CardInvoiceStatement } from '../../../components/wallet/CardInvoiceStatement';
 import { CardEditModal } from '../../../components/wallet/CardEditModal';
 import { PayInvoiceModal } from '../../../components/wallet/PayInvoiceModal';
@@ -739,56 +740,43 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
         </div>
         <div className="min-w-0 space-y-2.5 sm:space-y-3 lg:col-span-12">
           {selected && currentInvoice && (
-            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:px-4 sm:py-3">
-              <div className="lg:flex lg:items-center lg:justify-between lg:gap-5">
-                <div className="flex flex-wrap items-start justify-between gap-3 lg:flex-1 lg:items-center lg:justify-start lg:gap-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs font-semibold text-slate-300">Fatura atual · {selected.nickname}</p>
-                      <span className={`hidden h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-semibold lg:inline-flex ${
+            <section aria-label="Fatura atual" className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-5">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <WalletCardLogo card={selected} accounts={data?.accounts || []}/>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-xs font-semibold text-slate-200">{selected.nickname} · {invoiceDueMonthLabel(currentInvoice.dates.dueDate)}</p>
+                      <span className={`inline-flex min-h-6 items-center rounded-md border px-2 text-[11px] font-semibold ${
                         hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
                           : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
                             : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                               : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
                                 : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
-                        {hideFinancialValues ? 'Situação protegida'
-                          : currentInvoice.state === 'OVERDUE' ? 'Vencida'
-                            : currentInvoice.state === 'PAID' ? 'Paga'
-                              : currentInvoice.state === 'CLOSED' ? 'Fechada'
-                                : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
+                        {hideFinancialValues ? 'Protegida' : currentInvoice.state === 'OVERDUE' ? 'Vencida'
+                          : currentInvoice.state === 'PAID' ? 'Paga' : currentInvoice.state === 'CLOSED' ? 'Fechada'
+                            : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
                       </span>
                     </div>
-                    <p className={`mt-0.5 break-words text-2xl font-extrabold tabular-nums ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
+                    <p className={`mt-1 break-words text-xl font-bold tabular-nums sm:text-2xl ${hideFinancialValues ? 'text-slate-300' : currentInvoice.state === 'OVERDUE' ? 'text-rose-300' : 'text-white'}`}>
                       <PrivateMoney value={formatMoney(currentInvoice.amount)} />
                     </p>
                   </div>
-                  <span className={`inline-flex h-7 shrink-0 items-center rounded-md border px-2.5 text-[11px] font-semibold lg:hidden ${
-                    hideFinancialValues ? 'border-slate-700 bg-slate-950/50 text-slate-300'
-                      : currentInvoice.state === 'OVERDUE' ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                        : currentInvoice.state === 'PAID' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                          : currentInvoice.state === 'CLOSED' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-                            : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
-                    {hideFinancialValues ? 'Situação protegida'
-                      : currentInvoice.state === 'OVERDUE' ? 'Vencida'
-                        : currentInvoice.state === 'PAID' ? 'Paga'
-                          : currentInvoice.state === 'CLOSED' ? 'Fechada'
-                            : currentInvoice.state === 'EMPTY' ? 'Sem lançamentos' : 'Aberta'}
-                  </span>
                 </div>
-                <div data-current-invoice-actions className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2 sm:gap-3 sm:p-2.5 lg:mt-0 lg:shrink-0 lg:gap-5 lg:px-3.5 lg:py-2">
-                  <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 min-[390px]:gap-3 lg:gap-5">
+                <div data-current-invoice-actions className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
+                  <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 sm:gap-4">
                     <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
                       <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
-                    <div className="min-w-0 min-[390px]:border-l min-[390px]:border-slate-800 min-[390px]:pl-2 lg:pl-4"><dt className="text-[11px] text-slate-400">Vencimento</dt>
+                    <div className="min-w-0 border-l border-slate-800 pl-2 sm:pl-3"><dt className="text-[11px] text-slate-400">Vencimento</dt>
                       <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
                   </dl>
                   {currentInvoice.amount > 0 && <button type="button"
                     onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
-                    className="min-h-11 shrink-0 justify-self-end rounded-lg bg-emerald-700 px-2.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">Pagar fatura</button>}
+                    className="min-h-11 shrink-0 justify-self-end rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">Pagar fatura</button>}
                 </div>
               </div>
               {currentInvoice.next && currentInvoice.nextDates && (
-                <p className="mt-2 text-[11px] text-slate-400">
+                <p className="mt-2 border-t border-slate-800 pt-2 text-[11px] text-slate-400">
                   Próxima fatura ({invoiceDueMonthLabel(currentInvoice.nextDates.dueDate)}): <span className="font-semibold tabular-nums text-slate-200"><PrivateMoney value={formatMoney(currentInvoice.next.amount)} /></span>
                 </p>
               )}
@@ -887,7 +875,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
             <div className="mb-3 flex min-w-0 flex-col gap-2">
               <div className="min-w-0">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-bold text-white">Fatura {selected?.nickname || ''}</h3>
+                  <h3 className="min-w-0 break-words text-sm font-bold text-white">Lançamentos da fatura</h3>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                     {invoiceCycles.length > 1 && <button type="button" onClick={() => setInvoiceHistoryOpen(true)}
                       aria-haspopup="dialog"
@@ -916,7 +904,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     </button>}
                   </div>
                 </div>
-                {selected && invoiceCycles.some(cycle => cycle.dueMonth === statementMonth) && (
+                {selected && statementMonth !== currentInvoiceMonth && invoiceCycles.some(cycle => cycle.dueMonth === statementMonth) && (
                   <div className="mt-2 space-y-1.5" role="group" aria-label="Faturas registradas">
                     {invoiceCycles.filter(cycle => cycle.dueMonth === statementMonth).map(cycle => {
                       const fact = invoiceFacts.find(item =>
@@ -1131,8 +1119,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
             {selected && data && statementMonth && (() => {
               // Fatia de cada categoria nas compras da fatura selecionada (anel = participação, não orçamento).
               const breakdown = getCardInvoiceCategoryBreakdown(selected.id, statementMonth, data.expenses, data.installments);
-              return breakdown.slices.length ? <div className="mb-3"><CategoryBreakdownPanel title="Gastos da fatura por categoria" breakdown={breakdown} layout="list"
-                note="Mostra a fatia de cada categoria nas compras desta fatura. Créditos e saldo consolidado de abertura não entram." /></div> : null;
+              return breakdown.slices.length ? <div className="mb-3"><CategoryBreakdownPanel title="Gastos da fatura por categoria" breakdown={breakdown} layout="list" showTotal={false} /></div> : null;
             })()}
             {selected ? <CardInvoiceStatement cardId={selected.id} dueMonth={statementMonth}
               openingBalance={selectedIsOpeningCycle ? Math.max(Number(selected.initial_future_installments_balance || 0), Number(selected.opening_unallocated_amount || 0)) : 0}

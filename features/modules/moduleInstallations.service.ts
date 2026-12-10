@@ -1,8 +1,8 @@
 import { supabase } from '../../lib/supabase';
 import { walletRepository } from '../wallet/services/walletRepository';
-import { MODULE_KEYS, type ModuleKey } from './moduleRegistry';
+import { MODULE_KEYS, type ModuleKey, type ModulePreferenceKey } from './moduleRegistry';
 
-type InstallationRow = { module_key: ModuleKey; installed: boolean };
+type InstallationRow = { module_key: ModulePreferenceKey; installed: boolean };
 
 export interface ModuleInstallationAdapter {
   getUser(): Promise<{ id: string } | null>;
@@ -19,10 +19,10 @@ export function createModuleInstallationsService(adapter: ModuleInstallationAdap
   };
 
   return {
-    async listOwnModuleInstallations(): Promise<Set<ModuleKey>> {
+    async listOwnModuleInstallations(): Promise<Set<ModulePreferenceKey>> {
       const user = await requireUser();
       const rows = await adapter.list(user.id);
-      return new Set(rows.filter(row => row.installed && MODULE_KEYS.includes(row.module_key)).map(row => row.module_key));
+      return new Set(rows.filter(row => row.installed && (MODULE_KEYS.includes(row.module_key as ModuleKey) || row.module_key === 'reports' || row.module_key === 'intelligence')).map(row => row.module_key));
     },
     async setOwnModuleInstalled(key: ModuleKey, installed: boolean): Promise<void> {
       if (!MODULE_KEYS.includes(key)) throw new Error('Módulo inválido.');

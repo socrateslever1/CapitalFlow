@@ -102,16 +102,17 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
   const chooseCategory = (name: string) => { setCategory(current => current === name ? null : name); setShowFinance(false); setExpandedRows(false); };
   return <div className="space-y-4 text-slate-100">
     {error && <p role="alert" className="text-xs text-amber-200">A atualização falhou; exibindo o último conjunto disponível. <button type="button" className="underline" onClick={() => void refresh().catch(() => undefined)}>Atualizar</button></p>}
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-600/15 text-blue-400">
+        {scope.kind === 'card' || scope.kind === 'cards' ? <CreditCard size={15} /> : scope.kind === 'account' || scope.kind === 'accounts' ? <Landmark size={15} /> : <TrendingUp size={15} />}
+      </span>
       <h2 className="text-sm font-semibold text-slate-100 sm:text-base">{title}</h2>
-      {!overviewMode && <>
-      {specificCard ? <WalletCardLogo card={specificCard} accounts={data.accounts}/> : specificAccount ? <WalletAccountLogo account={specificAccount}/> :
-        <span className="grid size-7 shrink-0 place-items-center text-slate-400">{scope.kind === 'cards' ? <CreditCard size={16}/> : <Landmark size={16}/>}</span>}
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <h3 className="break-words text-sm font-semibold">{specificCard?.nickname || specificAccount?.nickname || (scope.kind === 'cards' ? 'Todos os cartões' : 'Todas as contas')}</h3>
-        {scopeCount && <span className="text-xs text-slate-400">{scopeCount}</span>}
-      </div>
-      </>}
+      {!overviewMode && (
+        <span className="text-xs font-medium text-slate-400">
+          · {specificCard?.nickname || specificAccount?.nickname || (scope.kind === 'cards' ? 'Todos os cartões' : 'Todas as contas')}
+          {scopeCount ? ` (${scopeCount})` : ''}
+        </span>
+      )}
     </div>
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <label className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 sm:w-64">
@@ -145,7 +146,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
           </div>}
         </div>
         {hidden ? <p className="my-8 flex-1 text-center text-sm text-slate-400">Gráfico oculto pelo modo privacidade.</p> : showFlow ? <div className="flex min-h-48 flex-1 flex-col"><div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-300"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-emerald-400"/>Entradas</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-rose-400"/>Saídas</span></div><div role="group" aria-label="Histórico do fluxo; selecione um mês" className="mt-3 flex min-h-44 flex-1 items-end gap-1 sm:gap-2">{summary.flowHistory.map(p=><button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.incoming===null?'sem registros':formatMoney(p.incoming)+' de entradas e '+formatMoney(p.outgoing || 0)+' de saídas')} aria-pressed={end===p.month} onClick={()=>{changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-blue-400"><span className="flex min-h-0 w-full flex-1 items-end justify-center gap-0.5">{p.incoming===null?<span className="text-slate-500">—</span>:<><span className="w-[40%] max-w-5 rounded-t-sm bg-emerald-400" style={{height:(p.incoming/flowMax*100)+'%'}}/><span className="w-[40%] max-w-5 rounded-t-sm bg-rose-400" style={{height:((p.outgoing||0)/flowMax*100)+'%'}}/></>}</span><span className="text-[10px] text-slate-300">{monthName(p.month,true).slice(0,3)}</span></button>)}</div></div> : <div role="group" aria-label="Histórico de gastos; selecione um mês" className="mt-5 flex min-h-48 flex-1 items-end gap-1.5 sm:gap-2">
-          {summary.history.map(p => <button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.amount === null?'sem registros':formatMoney(p.amount))} aria-pressed={end === p.month} onClick={() => {changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md px-0.5 focus-visible:outline-2 focus-visible:outline-blue-400">
+          {summary.history.map(p => <button type="button" key={p.month} aria-label={monthName(p.month)+': '+(p.amount === null?'sem registros':hidden?'valor protegido':formatMoney(p.amount))} aria-pressed={end === p.month} onClick={() => {changeMonth(p.month);setSpan(1);}} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-md px-0.5 focus-visible:outline-2 focus-visible:outline-blue-400">
             <span className="relative flex min-h-0 w-full flex-1 items-end justify-center">{p.amount === null ? <span className="mb-1 text-slate-600">—</span> : <span className={`w-full max-w-10 rounded-t-md transition-colors ${p.month===end?'bg-blue-500':'bg-slate-700 hover:bg-slate-600'}`} style={{height:Math.max(4,p.amount/max*100)+'%'}}/>}</span>
             <span className={`text-[10px] font-semibold ${p.month===end?'text-blue-300':'text-slate-400'}`}>{monthName(p.month,true).slice(0,3)}{summary.history.length>6?<span className="block">{p.month.slice(2,4)}</span>:null}</span>
           </button>)}
@@ -168,12 +169,12 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
           {!hidden && distribution.slices.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{money(summary.total)}</span>}
         </div>
         {hidden ? <p className="py-8 text-sm text-slate-400">Distribuição oculta pelo modo privacidade.</p> : distribution.slices.length === 0 ? <p className="py-8 text-sm text-slate-400">Nenhuma despesa identificada no período.</p> : <>
-          {!overviewMode && <div className="my-3 flex items-center gap-4">
+          <div className="my-3 flex items-center gap-4">
             {!hidden && <svg viewBox="0 0 112 112" className="h-24 w-24 shrink-0" aria-hidden="true"><circle cx="56" cy="56" r="43" fill="none" stroke="#334155" strokeWidth="13"/>
               {distribution.slices.map((s,i) => <circle key={s.name} cx="56" cy="56" r="43" fill="none" stroke={getWalletCategoryVisual(s.name).color} strokeWidth="13" pathLength="100" strokeDasharray={`${Math.max(0,s.amount/distribution.total*100-0.7)} 100`} strokeDashoffset={-distribution.slices.slice(0,i).reduce((n,p)=>n+p.amount/distribution.total*100,0)} transform="rotate(-90 56 56)"/>)}
               <text x="56" y="50" textAnchor="middle" fontSize="8" className="fill-slate-400">Total</text><text x="56" y="66" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-slate-100">{formatMoney(summary.total)}</text></svg>}
             <div className="min-w-0"><p className="text-xs text-slate-400">Maior categoria</p><p className="break-words font-semibold">{distribution.slices[0].name}</p><p className="text-lg font-bold tabular-nums text-blue-300">{money(distribution.slices[0].amount)}</p></div>
-          </div>}
+          </div>
           <div className="mt-3 divide-y divide-slate-800">{(showAllCategories ? distribution.slices : distribution.slices.slice(0, 5)).map(s => <button type="button" key={s.name} aria-pressed={category===s.name&&!showFinance} onClick={()=>chooseCategory(s.name)} className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-md py-2 text-left transition-colors hover:bg-slate-800/50 focus-visible:outline-2 focus-visible:outline-blue-400">
             {!overviewMode && <CategoryGaugeIcon category={s.name} percentage={hidden?null:s.percentage} size={34}/>}
             <span className="min-w-0 flex-1">

@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 09–10/12/2026 — Jurídico, isolamento e release candidate
+- Notas promissórias são geradas sob demanda, exigem os dados jurídicos completos e não presumem Manaus/AM; Confissão lista somente clientes com contratos ativos. `get_accessible_ids()` sem bypass foi sincronizada com a migration já aplicada no Supabase; índice UNIQUE `ux_perfis_user_id` confirmado e sem duplicidades. Sem geração automática ou alteração de registros existentes.
+- Evidências locais: `npm run test:quality` e `npm run test:wallet-visual-next` aprovados; teste Jurídico/tenant 3/3; `git diff --check` aprovado. Revisão independente aprovada após correção do local presumido. Sem validação visual em navegador/dispositivo; Cloudflare e APK do novo SHA aguardam os workflows pós-push. Rollback: reverter código, migration versionada, testes e changelogs; migration já aplicada requer correção compatível, sem apagar dados.
 ## 09/12/2026 — Ajuste do resumo e filtros após retorno visual
 
 - Reduzido o espaçamento vertical antes do resumo da Carteira, com título e instituição na mesma linha. O seletor de mês e os períodos agora compartilham altura, borda e fundo; identidade de conta/cartão ficou menor e mais compacta.

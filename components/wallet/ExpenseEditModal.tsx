@@ -67,7 +67,7 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
         <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-600 sm:hidden" />
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
-            <h3 id="edit-expense-title" className="text-lg font-black text-white">Editar lançamento</h3>
+            <h3 id="edit-expense-title" className="text-lg font-bold text-white">Editar lançamento</h3>
             <p className="mt-1 text-xs text-slate-400">A fatura e o limite serão recalculados ao salvar.</p>
           </div>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Fechar" className="rounded-full bg-slate-800 p-2 text-slate-400 hover:text-white"><X size={17} /></button>

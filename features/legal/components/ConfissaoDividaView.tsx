@@ -14,13 +14,15 @@ import { formatBRDate } from '../../../utils/dateHelpers';
 import React, { useEffect, useState, useMemo } from 'react';
 import { DocumentEditor } from './DocumentEditor';
 import {
-    Scroll, ShieldCheck,
+    FileSignature, ShieldCheck,
     Users, MapPin, Loader2, Scale, RotateCcw,
     Gavel, Search, Calendar, AlertTriangle, Calculator, CheckCircle2
 } from 'lucide-react';
 import { SystemBackButton } from '../../../components/ui/SystemBackButton';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { AppIcon } from '../../../components/icons/AppIcons';
 import { Loan, UserProfile } from '../../../types';
-import { supabase } from '../../../lib/supabase';
+import { resolveLoanVisualClassification } from '../../../utils/loanFilterResolver';
 import { formatMoney } from '../../../utils/formatters';
 import { WitnessBaseManager } from './WitnessBaseManager';
 import { buildCapitalOnlyLegalTerms } from '../domain/capitalOnlyLegalTerms';
@@ -94,25 +96,13 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
         refreshLoanDocuments
     } = useConfissaoDividaState({ loans, initialLoanId, activeUser, showToast });
 
-    const [allRegisteredClients, setAllRegisteredClients] = useState<any[]>([]);
-
-    useEffect(() => {
-        const fetchClients = async () => {
-            try {
-                const { data } = await supabase.from('clientes').select('*');
-                if (data) setAllRegisteredClients(data);
-            } catch {
-                // ignore
-            }
-        };
-        fetchClients();
-    }, []);
-
     const allClientEntries = useMemo(() => {
-        // Agrupa empréstimos por cliente para evitar cards duplicados ou contratos zerados de um mesmo cliente
+        // Só contratos com obrigação ativa entram no seletor jurídico.
         const loansByClientMap = new Map<string, Loan[]>();
 
         (loans || []).forEach((loan) => {
+            const classification = resolveLoanVisualClassification(loan);
+            if (classification === 'QUITADO' || classification === 'ARQUIVADO' || classification === 'IGNORAR') return;
             const docKey = String(loan.debtorDocument || '').replace(/\D/g, '');
             const nameKey = String(loan.debtorName || '').toLowerCase().trim();
             const clientKey = docKey || nameKey;
@@ -126,7 +116,7 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
 
         const selectedLoans: Loan[] = [];
 
-        // Para cada cliente, seleciona o contrato ativo principal (priorizando valor > 0 e contrato não arquivado)
+        // Mantém um contrato ativo por cliente, priorizando capital em aberto e o mais recente.
         loansByClientMap.forEach((clientLoans) => {
             clientLoans.sort((a, b) => {
                 const aArchived = a.isArchived ? 1 : 0;
@@ -145,33 +135,8 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
             selectedLoans.push(clientLoans[0]);
         });
 
-        const existingDocs = new Set(selectedLoans.map((l) => String(l.debtorDocument || '').replace(/\D/g, '')));
-        const existingNames = new Set(selectedLoans.map((l) => String(l.debtorName || '').toLowerCase().trim()));
-
-        allRegisteredClients.forEach((c) => {
-            const cDoc = String(c.document || c.cpf || c.cpf_cnpj || '').replace(/\D/g, '');
-            const cName = String(c.name || c.full_name || c.nome || '').trim();
-
-            if (cName && (!cDoc || !existingDocs.has(cDoc)) && !existingNames.has(cName.toLowerCase())) {
-                existingDocs.add(cDoc || cName);
-                existingNames.add(cName.toLowerCase());
-                selectedLoans.push({
-                    id: `virtual-confissao-${c.id}`,
-                    clientId: c.id,
-                    debtorName: c.name || c.full_name || c.nome || 'Cliente',
-                    debtorDocument: c.document || c.cpf || c.cpf_cnpj || '',
-                    principal: 0,
-                    status: 'PENDING' as any,
-                    installments: [],
-                    startDate: c.created_at || new Date().toISOString(),
-                    notes: 'Cliente cadastrado (Sem contrato)',
-                    sourceId: '',
-                } as any);
-            }
-        });
-
         return selectedLoans;
-    }, [loans, allRegisteredClients]);
+    }, [loans]);
 
     const selectedLegalTerms = selectedLoan
         ? buildCapitalOnlyLegalTerms(selectedLoan, selectedLoan.activeAgreement)
@@ -219,35 +184,35 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
     return (
         <div className="w-full relative z-10">
             {/* HEADER SECTION */}
-            <header className="bg-slate-900/40 border-b border-slate-800/60 -mx-3 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-8 px-4 sm:px-6 lg:px-8 py-2 sm:py-3 mb-4 sm:mb-6 transition-all backdrop-blur-md sticky top-0 z-50">
-                <div className="max-w-[1800px] mx-auto flex flex-col gap-2 sm:gap-4">
+            <div className="bg-slate-900/40 border-b border-slate-800/60 -mx-3 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-8 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 mb-4 sm:mb-6 backdrop-blur-md sticky top-0 z-50">
+                <div className="max-w-[1800px] mx-auto flex flex-col gap-2 sm:gap-3">
                     <SystemBackButton onClick={onBack} className="self-start" />
-                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 rounded-lg flex items-center justify-center shrink-0 shadow-lg shadow-indigo-950/40">
-                                <Scroll size={20} />
-                            </div>
-                            <div>
-                                <h1 className="text-base font-black text-white uppercase tracking-wider leading-tight">Confissão de Dívida</h1>
-                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">TÍTULO EXECUTIVO EXTRAJUDICIAL • ART. 784, III CPC</p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                        <button
-                            onClick={() => setShowManager(!showManager)}
-                            className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase transition-all flex items-center gap-2 border shadow-md ${
-                                showManager
-                                    ? 'bg-indigo-600 border-indigo-500 text-white shadow-indigo-500/10'
-                                    : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:border-indigo-500'
-                            }`}
-                        >
-                            <Users size={14} /> {showManager ? 'Voltar para Emissão' : 'Gerenciar Testemunhas'}
-                        </button>
-                        </div>
-                    </div>
+                    <PageHeader
+                        icon={<AppIcon name="scroll" size={26} />}
+                        iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30"
+                        className="border-b-0 pb-0"
+                        title={
+                            <>
+                                Confissão <span className="text-blue-400">de Dívida</span>
+                            </>
+                        }
+                        subtitle="Título executivo extrajudicial · Art. 784, III CPC"
+                        actions={
+                            <button
+                                type="button"
+                                onClick={() => setShowManager(!showManager)}
+                                className={`cf-motion-press inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                                    showManager
+                                        ? 'bg-blue-600 border-blue-500 text-white hover:bg-blue-500'
+                                        : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-blue-500 hover:text-white'
+                                }`}
+                            >
+                                <Users size={15} /> {showManager ? 'Voltar para emissão' : 'Gerenciar testemunhas'}
+                            </button>
+                        }
+                    />
                 </div>
-            </header>
+            </div>
 
             {showManager ? (
                 <div className="animate-in fade-in zoom-in-95 duration-500">
@@ -295,7 +260,6 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
                                     .sort((a, b) => String(a.debtorName || '').localeCompare(String(b.debtorName || '')))
                                     .map((loan) => {
                                         const isAgreement = !!loan.activeAgreement;
-                                        const isVirtual = loan.id.startsWith('virtual-confissao-');
                                         const isSelected = selectedLoan?.id === loan.id;
 
                                         let itemClass = '';
@@ -327,15 +291,6 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
                                                         {loan.debtorName} <span className="opacity-60 text-[8px] font-mono">#{loan.id.slice(0, 5).toUpperCase()}</span>
                                                     </p>
                                                     <div className="flex items-center gap-1.5">
-                                                        {isVirtual && (
-                                                            <span
-                                                                className={`text-[7px] font-black px-1.5 py-0.5 rounded shadow-sm ${
-                                                                    isSelected ? 'bg-amber-400 text-slate-950' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                                                }`}
-                                                            >
-                                                                SEM CONTRATO
-                                                            </span>
-                                                        )}
                                                         {isAgreement && (
                                                             <span
                                                                 className={`text-[7px] font-black px-1.5 py-0.5 rounded shadow-sm ${
@@ -642,7 +597,7 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
                         {!selectedLoan ? (
                             <div className="h-full min-h-[600px] bg-slate-900/20 border-2 border-dashed border-slate-800 rounded-lg flex flex-col items-center justify-center text-center p-12 group hover:border-indigo-500/20 transition-all">
                                 <div className="w-20 h-20 bg-slate-900 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform shadow-inner">
-                                    <Scroll className="text-slate-800 group-hover:text-indigo-500 transition-colors" size={40} />
+                                    <FileSignature className="text-slate-800 group-hover:text-indigo-500 transition-colors" size={40} />
                                 </div>
                                 <h3 className="text-lg font-black text-white uppercase tracking-tight mb-2">Aguardando Seleção</h3>
                                 <p className="text-slate-600 text-[11px] max-w-[200px] leading-relaxed">

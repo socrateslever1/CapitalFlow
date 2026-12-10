@@ -339,7 +339,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                 />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-black">
+                <p className="truncate text-sm font-bold">
                   {nickname || bankName || (isPhysicalWallet ? 'Carteira física' : 'Nova Conta')}
                 </p>
                 <p className="truncate text-[11px] text-white/80">
@@ -349,7 +349,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
             </div>
             <div className="text-right">
               <span className="block text-[10px] uppercase text-white/75">Saldo Inicial</span>
-              <strong className="text-sm font-black tabular-nums">
+              <strong className="text-sm font-bold tabular-nums">
                 {formatMoney(previewBalance)}
               </strong>
             </div>

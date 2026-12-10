@@ -1,6 +1,6 @@
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarDays, Check, FastForward, Pencil, Search, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, FastForward, Pencil, ReceiptText, Search, Tag, Trash2, X } from 'lucide-react';
 import type { PersonalWalletExpense, PersonalWalletExpenseInstallment, UpdatePersonalWalletExpense } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
@@ -234,10 +234,13 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
   };
 
   return (
-    <section aria-labelledby="invoice-statement-title" className={`mx-2 mb-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 sm:p-3 ${className}`}>
+    <section aria-labelledby="invoice-statement-title" className={className || 'mx-2 mb-2 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 sm:p-3'}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <h3 id="invoice-statement-title" className="text-sm font-semibold text-slate-100">Lançamentos</h3>
+          <h3 id="invoice-statement-title" className="flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+            <ReceiptText size={15} className="shrink-0 text-cyan-400" />
+            <span>Lançamentos</span>
+          </h3>
           <p className="text-[11px] text-slate-400">
             {cycleDates ? `Fecha ${cycleDates.closingDate.slice(8, 10)}/${cycleDates.closingDate.slice(5, 7)}` : dueMonth ? `Ciclo ${dueMonth.slice(5, 7)}/${dueMonth.slice(0, 4)}` : 'Nenhuma fatura'}
           </p>

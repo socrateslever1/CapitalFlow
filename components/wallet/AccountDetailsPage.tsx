@@ -716,7 +716,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
 
         </>} />
 
-      <section className="grid gap-4 lg:grid-cols-2" aria-label="Lançamentos fixos desta conta">
+      <section className="grid items-start gap-4 lg:grid-cols-2" aria-label="Lançamentos fixos desta conta">
         <RecurringIncomePanel
           key={account.id}
           accounts={[account]}

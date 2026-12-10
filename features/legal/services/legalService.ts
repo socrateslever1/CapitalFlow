@@ -175,7 +175,7 @@ export const legalService = {
       debtorAddress: loan.debtorAddress || 'Endereço não informado',
       creditorName: activeUser.fullName || activeUser.businessName || activeUser.name,
       creditorDoc: activeUser.document || 'Não informado',
-      creditorAddress: activeUser.address || `${activeUser.city || 'Manaus'} - ${activeUser.state || 'AM'}`,
+      creditorAddress: activeUser.address || [activeUser.city, activeUser.state].filter(Boolean).join(' - '),
       amount: legalTerms.legalTotalAmount,
       principalAmount: legalTerms.principalAmount,
       originalPrincipalAmount: legalTerms.originalPrincipalAmount,
@@ -186,8 +186,8 @@ export const legalService = {
       legalReconciliation: legalTerms.reconciliation,
       totalDebt: legalTerms.legalTotalAmount,
       originDescription: agreement ? `Saldo de capital efetivamente disponibilizado no instrumento particular de crédito ID ${loan.id.substring(0, 8)}, reorganizado pelo Acordo nº ${agreement.id.substring(0, 8)}.` : `Saldo de capital efetivamente disponibilizado no instrumento particular de crédito ID ${loan.id.substring(0, 8)}.`,
-      city: activeUser.city || 'Manaus',
-      state: activeUser.state || 'AM',
+      city: activeUser.city || '',
+      state: activeUser.state || '',
       witnesses: (loan as any).witnesses || [],
       contractDate: formatBRDate(loan.startDate),
       agreementDate: agreement ? new Date(agreement.createdAt).toLocaleDateString('pt-BR') : undefined,
@@ -210,7 +210,13 @@ export const legalService = {
     const principalOnlyAmount = Number(params.principalAmount ?? params.amount ?? 0);
     const legalTotalAmount = Number(params.legalTotalAmount ?? params.totalDebt ?? params.amount ?? 0);
     if (!Number.isFinite(principalOnlyAmount) || principalOnlyAmount <= 0) {
-      throw new Error('Nao existe saldo de capital em aberto para gerar a confissao de divida.');
+      throw new Error(type === 'PROMISSORIA'
+        ? 'Não existe saldo de capital em aberto para gerar a nota promissória.'
+        : 'Não existe saldo de capital em aberto para gerar a confissão de dívida.');
+    }
+
+    if (type === 'PROMISSORIA' && (!String(params.city || '').trim() || !String(params.state || '').trim())) {
+      throw new Error('Informe a cidade e a UF do credor no Perfil Jurídico antes de gerar a nota promissória.');
     }
 
     const validationErrors = validateDocumentParams(params);
@@ -292,7 +298,9 @@ export const legalService = {
             renderedHtml = generateConfissaoDividaV2HTML(params, row.id, row.hash_sha256);
         } else {
             const { DocumentTemplates } = await import('../templates/DocumentTemplates');
-            const templateFn = (DocumentTemplates as any)[type.toLowerCase()] || (DocumentTemplates as any).confissaoDivida;
+            const templateFn = type === 'PROMISSORIA'
+              ? DocumentTemplates.notaPromissoria
+              : (DocumentTemplates as any)[type.toLowerCase()] || (DocumentTemplates as any).confissaoDivida;
             renderedHtml = templateFn(params);
         }
       }

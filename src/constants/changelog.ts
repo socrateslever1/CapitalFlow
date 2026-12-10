@@ -23,33 +23,24 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '09/12/2026',
-    title: 'Fluidez, limpeza visual e lançamento instantâneo na Carteira',
-    summary: 'Interface mais limpa no padrão CapitalFlow, atalho único de ações rápidas, calculadora sempre à mão e atualização instantânea ao lançar despesas.',
+    title: 'Carteira e Jurídico mais claros e seguros',
+    summary: 'Melhorias na Carteira, na organização jurídica dos documentos e na ativação protegida dos módulos e integrações.',
     items: [
+      { kind: 'CORRECAO', text: 'Contratos ativos deixaram de aparecer como notas existentes sem terem sido geradas; a geração explícita registra a nota no histórico e permite imprimi-la.' },
+      { kind: 'CORRECAO', text: 'O seletor da Confissão mostra somente clientes com contratos ativos.' },
+      { kind: 'CORRECAO', text: 'Notas promissórias não preenchem localidade presumida; a emissão exige os dados jurídicos obrigatórios.' },
+      { kind: 'CORRECAO', text: 'A área operacional respeita os perfis e vínculos da equipe; a gestão geral fica nas funções administrativas.' },
       { kind: 'MELHORIA', text: 'Ações flutuantes consolidadas em um único botão contextual e cabeçalhos/cards simplificados sem gradientes nem brilhos excessivos.' },
       { kind: 'MELHORIA', text: 'Despesas rápidas na Carteira fecham imediatamente com atualização otimista em memória e descrição automática inteligente quando deixada em branco.' },
       { kind: 'MELHORIA', text: 'Avisos de rede e sincronização da Carteira unificados em uma única faixa discreta.' },
       { kind: 'CORRECAO', text: 'Extrato Financeiro (DRE) conectado aos dados reais dos contratos e operações, removendo os números fictícios estáticos.' },
       { kind: 'MELHORIA', text: 'Menu principal liberado também no celular para dar acesso a todos os menus disponíveis na versão web, e atalho Ajustes unificado com Perfil.' },
       { kind: 'MELHORIA', text: 'Carteira mais sóbria: fatura sem repetições, prévia compacta de 5 compromissos, filtros alinhados e extrato móvel com superfícies sólidas.' },
-    ],
-  },
-  {
-    version: '3.7.19', codeOnly: true, date: '09/12/2026',
-    title: 'Caixa Livre deixa de reutilizar saldo legado',
-    summary: 'O cartão e o resgate usam a fonte ativa canônica; o campo legado do perfil deixa de aparecer como dinheiro disponível.',
-    items: [
       { kind: 'CORRECAO', text: 'Sem uma fonte ativa de Caixa Livre, o valor disponível é zero em vez de reaproveitar interest_balance legado.' },
       { kind: 'CORRECAO', text: 'Recalcular contratos não altera saldo financeiro; esse valor continua sob responsabilidade das operações transacionais.' },
-    ],
-  },
-  {
-    version: '3.7.19', codeOnly: true, date: '09/12/2026',
-    title: 'Saldo do Caixa Livre corrigido',
-    summary: 'O cartão e os recebimentos passam a reconhecer uma única fonte canônica de Caixa Livre, sem somar fontes operacionais por coincidência no nome.',
-    items: [
       { kind: 'CORRECAO', text: 'O saldo usa somente a fonte marcada como Caixa Livre ou nomeada exatamente “Caixa Livre”, evitando incluir capital de fontes chamadas Disponível, Lucro ou Balance.' },
       { kind: 'CORRECAO', text: 'Fontes arquivadas ou de teste são ignoradas e o valor exibido fica alinhado à fonte única debitada nos resgates.' },
+      { kind: 'MELHORIA', text: 'A Store separa recursos nativos, controles por perfil e ferramentas futuras; conexões de IA iniciam em modo consulta com aprovação para ações financeiras.' },
     ],
   },
   {

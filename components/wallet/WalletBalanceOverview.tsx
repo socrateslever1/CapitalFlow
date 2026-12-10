@@ -29,7 +29,7 @@ export const WalletBalanceOverview: React.FC<WalletBalanceOverviewProps> = (prop
         <div>
           <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[.2em] text-blue-400"><Scale size={14}/> Visão consolidada</p>
           <h2 id="wallet-balance-title" className="mt-1 text-base font-black text-white">Balanço Geral da Carteira</h2>
-          <p className="mt-1 text-[11px] text-slate-400">Recursos disponíveis e obrigações do mês, sem misturar instituições.</p>
+          <p className="mt-1 text-[11px] text-slate-400">Recursos disponíveis e compromissos do mês, sem misturar instituições.</p>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-extrabold ${positive ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300'}`}>
           {positive ? <TrendingUp size={13}/> : <TrendingDown size={13}/>} {positive ? 'Superávit Projetado' : 'Déficit Previsto'}

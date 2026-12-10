@@ -5,16 +5,49 @@ interface Props {
   children?: ReactNode;
 }
 
+type ErrorKind = 'offline' | 'server' | 'asset' | 'generic';
+
 interface State {
   hasError: boolean;
   message: string;
   stack?: string;
+  kind: ErrorKind;
 }
+
+const CHUNK_ERROR_PATTERN = /failed to fetch dynamically imported module|importing a module script failed|loading chunk/i;
+const NETWORK_ERROR_PATTERN = /failed to fetch|networkerror|load failed|network request failed|err_connection|err_network|err_internet|timeout|aborted/i;
+
+const classifyError = (message: string): ErrorKind => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  if (CHUNK_ERROR_PATTERN.test(message)) return 'asset';
+  if (NETWORK_ERROR_PATTERN.test(message)) return 'server';
+  return 'generic';
+};
+
+const COPY: Record<ErrorKind, { title: string; body: string }> = {
+  offline: {
+    title: 'Sem conexão com a internet',
+    body: 'Verifique o Wi‑Fi ou os dados móveis. Quando a conexão voltar, tente novamente.',
+  },
+  server: {
+    title: 'O servidor do CapitalFlow não respondeu',
+    body: 'Ele pode estar fora do ar ou em manutenção. Aguarde alguns minutos e tente novamente.',
+  },
+  asset: {
+    title: 'Não foi possível carregar um arquivo do CapitalFlow',
+    body: 'Pode ser uma atualização publicada agora ou o servidor fora do ar. Tente novamente.',
+  },
+  generic: {
+    title: 'Não foi possível carregar esta página',
+    body: 'Ocorreu um problema inesperado. Tente novamente para continuar utilizando o CapitalFlow.',
+  },
+};
 
 export class AppErrorBoundary extends React.Component<Props, State> {
   public state: State = {
     hasError: false,
-    message: ''
+    message: '',
+    kind: 'generic'
   };
 
   public props: Props;
@@ -22,17 +55,46 @@ export class AppErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
     this.props = props;
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', kind: 'generic' };
   }
 
   static getDerivedStateFromError(err: any): State {
     localDiagnostics.record('react', err);
     console.error('AppErrorBoundary: Caught error', err);
+    const message = String(err?.message || err || 'Erro desconhecido');
     return {
       hasError: true,
-      message: String(err?.message || err || 'Erro desconhecido'),
-      stack: String(err?.stack || '')
+      message,
+      stack: String(err?.stack || ''),
+      kind: classifyError(message)
     };
+  }
+
+  componentDidCatch() {
+    void this.confirmServerReachability();
+  }
+
+  /** Diferencia "servidor fora do ar" de um erro pontual da página, pingando a origem. */
+  private async confirmServerReachability() {
+    if (this.state.kind !== 'server' && this.state.kind !== 'asset') return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await fetch(`${location.origin}/?health=${Date.now()}`, {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      if (response.ok || response.status < 500) {
+        if (this.state.kind === 'server') this.setState({ kind: 'generic' });
+        return;
+      }
+      this.setState({ kind: 'server' });
+    } catch {
+      this.setState({ kind: navigator.onLine === false ? 'offline' : 'server' });
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 
   private async clearBrowserStateAndReload() {
@@ -55,7 +117,7 @@ export class AppErrorBoundary extends React.Component<Props, State> {
   }
 
   private isChunkLoadError() {
-    return /failed to fetch dynamically imported module|importing a module script failed|loading chunk/i.test(this.state.message);
+    return CHUNK_ERROR_PATTERN.test(this.state.message);
   }
 
   private async recoverFromChunkLoadError() {
@@ -83,15 +145,16 @@ export class AppErrorBoundary extends React.Component<Props, State> {
   }
 
   private handleRetry = () => {
-    if (this.isChunkLoadError()) {
+    if (this.isChunkLoadError() && navigator.onLine !== false && this.state.kind !== 'server') {
       void this.recoverFromChunkLoadError();
       return;
     }
-    this.setState({ hasError: false, message: '' });
+    this.setState({ hasError: false, message: '', kind: 'generic' });
   };
 
   render() {
     if (this.state.hasError) {
+      const copy = COPY[this.state.kind];
       return (
         <div style={{ 
           minHeight: '100vh', 
@@ -130,12 +193,12 @@ export class AppErrorBoundary extends React.Component<Props, State> {
               </svg>
             </div>
 
-            <h1 style={{ fontSize: 24, fontWeight: 900, marginBottom: 12, color: 'white', letterSpacing: '-0.025em' }}>
-              Não foi possível carregar esta página
+            <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 12, color: 'white', letterSpacing: '-0.025em' }}>
+              {copy.title}
             </h1>
             
             <p style={{ fontSize: 14, color: '#94a3b8', marginBottom: 24, lineHeight: 1.6 }}>
-              Ocorreu um problema inesperado. Tente novamente para continuar utilizando o CapitalFlow.
+              {copy.body}
             </p>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

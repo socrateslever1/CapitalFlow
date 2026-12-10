@@ -87,7 +87,7 @@ test('legal hub displays documents and legal tools but no second contract dashbo
   assert.match(legal, /Documentos jurídicos/);
   assert.match(legal, /Válidos/);
   assert.match(legal, /Minutas e pendências/);
-  assert.match(legal, /currentLegalDocs\.map/);
+  assert.match(legal, /filteredLegalDocs\.map/);
   assert.match(legal, /Confissão de Dívida/);
   assert.match(legal, /Nota Promissória/);
   assert.match(legal, /pendingFeedbacks\.map/);

@@ -115,7 +115,7 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
     <div className="relative max-h-[min(90dvh,850px)] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-2xl">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h3 id="invoice-override-title" className="flex items-center gap-2 text-lg font-black text-white"><PencilLine size={18}/>{isNew ? 'Adicionar fatura' : 'Corrigir fatura'}</h3>
+          <h3 id="invoice-override-title" className="flex items-center gap-2 text-lg font-bold text-white"><PencilLine size={18}/>{isNew ? 'Adicionar fatura' : 'Corrigir fatura'}</h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-300">{isNew ? 'Informe o mês de pagamento, o vencimento e o valor da fatura.' : card.nickname + ' · ajuste valor, mês e vencimento.'}</p>
         </div>
         <button type="button" aria-label="Fechar" disabled={saving||savingFacts} onClick={onClose}

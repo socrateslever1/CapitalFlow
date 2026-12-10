@@ -2,7 +2,7 @@ import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPr
 import { AppIcon } from '../../../components/icons/AppIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Camera, CreditCard } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, CreditCard, MoreHorizontal, Plus, ReceiptText, SlidersHorizontal } from 'lucide-react';
 import { useWalletOwnerDefaults } from '../hooks/useWalletOwnerDefaults';
 import { CardCameraScannerModal } from '../../../components/wallet/CardCameraScannerModal';
 import type { UserProfile } from '../../../types';
@@ -772,7 +772,10 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   </dl>
                   {currentInvoice.amount > 0 && <button type="button"
                     onClick={() => { setStatementMonth(currentInvoiceMonth); setPaying(selected); }}
-                    className="min-h-11 shrink-0 justify-self-end rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">Pagar fatura</button>}
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 justify-self-end rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 sm:px-4">
+                    <CheckCircle2 size={15} className="shrink-0" />
+                    <span>Pagar fatura</span>
+                  </button>}
                 </div>
               </div>
               {currentInvoice.next && currentInvoice.nextDates && (
@@ -875,7 +878,10 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
             <div className="mb-3 flex min-w-0 flex-col gap-2">
               <div className="min-w-0">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-bold text-white">Lançamentos da fatura</h3>
+                  <h3 className="flex min-w-0 items-center gap-2 break-words text-sm font-semibold text-white">
+                    <ReceiptText size={16} className="shrink-0 text-blue-400" />
+                    <span>Lançamentos da fatura</span>
+                  </h3>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                     {invoiceCycles.length > 1 && <button type="button" onClick={() => setInvoiceHistoryOpen(true)}
                       aria-haspopup="dialog"
@@ -950,14 +956,21 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   setQuickExpenseDueMonth(suggestedNewInvoiceMonth);
                   setQuickExpenseOpen(true);
                 }}
-                  className="min-h-10 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500">+ Lançar despesa</button>
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500">
+                  <Plus size={15} className="shrink-0" />
+                  <span>Lançar despesa</span>
+                </button>
                 {statementMonth && (
                   <button type="button" onClick={() => setOverriding(true)}
-                    className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Ajustar fatura</button>
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800">
+                    <SlidersHorizontal size={14} className="shrink-0 text-slate-400" />
+                    <span>Ajustar fatura</span>
+                  </button>
                 )}
                 <button type="button" aria-expanded={actionMenuOpen} onClick={() => setActionMenuOpen(value => !value)}
-                  className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">
-                  Mais opções
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800">
+                  <MoreHorizontal size={15} className="shrink-0 text-slate-400" />
+                  <span>Mais opções</span>
                 </button>
                 {actionMenuOpen && <div className="absolute right-0 top-full z-30 mt-1 min-w-56 max-w-[min(19rem,90vw)] rounded-xl border border-slate-700 bg-slate-950 p-1.5 shadow-2xl">
                   <button type="button" onClick={() => { setActionMenuOpen(false); setVaultCard(selected); }}

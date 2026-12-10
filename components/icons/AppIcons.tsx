@@ -296,6 +296,7 @@ const paths: Record<AppIconName, React.ReactNode> = {
     <path d="M6 3.5h11a2 2 0 0 1 2 2V18a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 18V5.5" fill="#4338ca" />
     <circle cx="5.5" cy="5.5" r="2" fill="#818cf8" />
     <path d="M9 9h7M9 12h7M9 15h4" stroke="#e0e7ff" strokeWidth="1.4" strokeLinecap="round" />
+    <circle data-cf-part="seal" cx="15.8" cy="17.2" r="2.4" fill="#fbbf24" />
   </>,
   printer: <>
     <rect x="7" y="3" width="10" height="6" rx="1" fill="#bfdbfe" />

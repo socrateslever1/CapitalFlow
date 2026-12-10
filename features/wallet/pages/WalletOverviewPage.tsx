@@ -308,9 +308,9 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
 
-    <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch">
     {/* 1. SEÇÃO BALANÇO DO MÊS */}
-    <article className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+    <article className="flex h-full flex-col rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-base sm:text-lg font-bold text-white">
@@ -368,9 +368,9 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
           <dd className={`mt-1 break-words text-lg font-bold tabular-nums ${privacyHidden ? 'text-slate-300' : deficit ? 'text-rose-300' : 'text-emerald-300'}`}><PrivateMoney value={money(balance.projectedBalance)} /></dd>
         </div>
       </dl>}
-      {accountProjections.length > 0 && <details className="mt-3 rounded-xl border border-slate-800 bg-slate-950/40">
-        <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold text-blue-200">Saldo previsto por conta</summary>
-        <ul className="divide-y divide-slate-800 border-t border-slate-800">
+      {accountProjections.length > 0 && <details className="mt-auto pt-3">
+        <summary className="cursor-pointer rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2.5 text-xs font-semibold text-blue-200">Saldo previsto por conta</summary>
+        <ul className="mt-1 divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/40">
           {accountProjections.map(item => <li key={item.accountId || 'none'} className="px-3 py-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="min-w-0 truncate font-semibold text-slate-100">{item.name}</span>
@@ -390,7 +390,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     </article>
 
     {/* 2. SEÇÃO COMPROMISSOS PRÓXIMOS */}
-    <article className="rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-4">
+    <article className="flex h-full flex-col rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white"><AppIcon name="calendar" size={20} /> {relation === 'CURRENT' ? 'Compromissos próximos' : 'Vencimentos de ' + monthTitle.toLowerCase()}</h2>
         <button type="button" onClick={() => go('dividas')} className="flex min-h-9 items-center gap-1 text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200">

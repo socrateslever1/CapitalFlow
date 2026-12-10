@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { platformAdminService, PlatformProfileSummary } from '../services/platformAdmin.service';
 import { PlatformAdminMfaEnrollment } from '../features/auth/PlatformAdminMfa';
+import { PageHeader } from '../components/ui/PageHeader';
+import { AppIcon } from '../components/icons/AppIcons';
 
 type AdminTab = 'USERS' | 'STORE' | 'DIAGNOSTICS';
 
@@ -180,77 +182,77 @@ export const PlatformAdminPage: React.FC = () => {
 
   return (
     <section className="space-y-4">
-      <PlatformAdminMfaEnrollment />
-      {/* Cabeçalho */}
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg bg-amber-500/20 p-2.5 text-amber-300">
-            <ShieldCheck size={22} />
-          </div>
-          <div>
-            <h1 className="text-lg font-black text-white">Administração do Sistema</h1>
-            <p className="text-xs text-slate-400">Usuários, acessos, recursos e diagnóstico da plataforma</p>
-          </div>
-        </div>
-
-        {/* Navegação de seções do Admin */}
-        <nav aria-label="Seções da administração" className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveAdminTab('USERS')}
-            aria-current={activeAdminTab === 'USERS' ? 'page' : undefined}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors ${
-              activeAdminTab === 'USERS'
-                ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-            }`}
-          >
-            <Users size={15} aria-hidden="true" />
-            <span>Usuários e Acessos</span>
-            <span className="rounded-full bg-slate-950/80 px-2 py-0.5 text-[11px] tabular-nums text-slate-200">
-              {profiles.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveAdminTab('STORE')}
-            aria-current={activeAdminTab === 'STORE' ? 'page' : undefined}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors ${
-              activeAdminTab === 'STORE'
-                ? 'border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-200'
-                : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-            }`}
-          >
-            <Store size={15} aria-hidden="true" />
-            <span>Store de módulos</span>
-            <span className="rounded-full bg-slate-950/80 px-2 py-0.5 text-[11px] tabular-nums text-slate-200">{storeModules.length}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveAdminTab('DIAGNOSTICS')}
-            aria-current={activeAdminTab === 'DIAGNOSTICS' ? 'page' : undefined}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors ${
-              activeAdminTab === 'DIAGNOSTICS'
-                ? 'border-blue-500/40 bg-blue-500/15 text-blue-200'
-                : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-            }`}
-          >
-            <Activity size={15} aria-hidden="true" />
-            <span>Diagnóstico do Sistema</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
-                diagnosticsCount > 0
-                  ? 'bg-amber-500/20 text-amber-300'
-                  : 'bg-emerald-500/15 text-emerald-300'
+      <PageHeader
+        icon={<AppIcon name="admin" size={26} />}
+        iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30"
+        title={
+          <>
+            Administração <span className="text-blue-400">do Sistema</span>
+          </>
+        }
+        subtitle="Usuários, acessos, recursos e diagnóstico da plataforma"
+        stackActionsUntilLg
+        actions={
+          <nav aria-label="Seções da administração" className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('USERS')}
+              aria-current={activeAdminTab === 'USERS' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                activeAdminTab === 'USERS'
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                  : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
               }`}
             >
-              {diagnosticsCount}
-            </span>
-          </button>
-        </nav>
-      </header>
+              <Users size={15} aria-hidden="true" />
+              <span>Usuários e Acessos</span>
+              <span className="rounded-full bg-slate-950/80 px-2 py-0.5 text-[11px] tabular-nums text-slate-200">
+                {profiles.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('STORE')}
+              aria-current={activeAdminTab === 'STORE' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                activeAdminTab === 'STORE'
+                  ? 'border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-200'
+                  : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+              }`}
+            >
+              <Store size={15} aria-hidden="true" />
+              <span>Store de módulos</span>
+              <span className="rounded-full bg-slate-950/80 px-2 py-0.5 text-[11px] tabular-nums text-slate-200">{storeModules.length}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('DIAGNOSTICS')}
+              aria-current={activeAdminTab === 'DIAGNOSTICS' ? 'page' : undefined}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                activeAdminTab === 'DIAGNOSTICS'
+                  ? 'border-blue-500/40 bg-blue-500/15 text-blue-200'
+                  : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+              }`}
+            >
+              <Activity size={15} aria-hidden="true" />
+              <span>Diagnóstico do Sistema</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                  diagnosticsCount > 0
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'bg-emerald-500/15 text-emerald-300'
+                }`}
+              >
+                {diagnosticsCount}
+              </span>
+            </button>
+          </nav>
+        }
+      />
+
+      <PlatformAdminMfaEnrollment />
 
       {/* Avisos */}
       {error && (

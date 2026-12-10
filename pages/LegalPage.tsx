@@ -1,12 +1,16 @@
 import { AppIcon } from '../components/icons/AppIcons';
 import { sanitizePrintableDocument } from '../utils/safeDocument';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Edit3, Bell, Trash2, Archive, ArchiveRestore, Loader2 } from 'lucide-react';
-import { Scale, Scroll, Printer, User, MessageCircle, ShieldCheck } from '../components/icons/brandIcons';
+import { Edit3, Bell, Trash2, Archive, ArchiveRestore, Loader2, Search } from 'lucide-react';
+import { Scroll, Printer, User } from '../components/icons/brandIcons';
 import { Loan, CapitalSource, UserProfile, Agreement, AgreementInstallment, LedgerEntry } from '../types';
 import { supabase } from '../lib/supabase';
 import { legalDocumentService } from '../services/legalDocument.service';
 import { PageHeader } from '../components/ui/PageHeader';
+import { legalService } from '../features/legal/services/legalService';
+import { safeUUID } from '../utils/uuid';
+import { hasActiveAgreement, rebuildLoanStateFromLedger } from '../domain/finance/calculations';
+import { resolveLoanVisualClassification } from '../utils/loanFilterResolver';
 
 // Importação das vistas
 import { ConfissaoDividaView } from '../features/legal/components/ConfissaoDividaView';
@@ -40,9 +44,11 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
   const [subView, setSubView] = useState<LegalSubView>('OVERVIEW');
   const [editingLoanId, setEditingLoanId] = useState<string | null>(null);
   const [legalDocs, setLegalDocs] = useState<any[]>([]);
+  const [legalDocsLoading, setLegalDocsLoading] = useState(true);
   const [archivedDocIds, setArchivedDocIds] = useState<Set<string>>(new Set());
   const [signedDocIds, setSignedDocIds] = useState<Set<string>>(new Set());
   const [documentView, setDocumentView] = useState<'REGISTERED' | 'DRAFTS' | 'ARCHIVED'>('REGISTERED');
+  const [docSearchTerm, setDocSearchTerm] = useState('');
   const [busyDocumentId, setBusyDocumentId] = useState('');
   const [legalLoadError, setLegalLoadError] = useState('');
 
@@ -67,9 +73,11 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
         setArchivedDocIds(new Set(archived));
         setSignedDocIds(new Set((signatures.data || []).map(item => String(item.document_id))));
         setLegalLoadError('');
+        setLegalDocsLoading(false);
       } catch (error) {
         if (!active) return;
         setLegalLoadError(error instanceof Error ? error.message : 'Não foi possível consultar os documentos.');
+        setLegalDocsLoading(false);
       }
     };
     let lastFetchedAt = 0;
@@ -117,6 +125,39 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
     : documentView === 'DRAFTS'
       ? draftLegalDocs
       : registeredLegalDocs;
+
+  const filteredLegalDocs = useMemo(() => {
+    const query = docSearchTerm.trim().toLowerCase();
+    if (!query) return currentLegalDocs;
+    return currentLegalDocs.filter(doc => {
+      const related = props.loans.find(loan => loan.id === doc.loan_id);
+      const clientName = String(
+        doc.snapshot?.client_name || doc.snapshot?.debtorName
+        || doc.snapshot_json?.client_name || doc.snapshot_json?.debtorName
+        || related?.debtorName || ''
+      ).toLowerCase();
+      const type = String(doc.tipo || doc.tipo_documento || '').replace(/_/g, ' ').toLowerCase();
+      return clientName.includes(query) || type.includes(query);
+    });
+  }, [currentLegalDocs, docSearchTerm, props.loans]);
+
+  const legalHubCounts = useMemo(() => {
+    let activeOverdue = 0;
+    let settled = 0;
+    for (const loanRaw of props.loans) {
+      const loan = rebuildLoanStateFromLedger(loanRaw);
+      const classification = resolveLoanVisualClassification(loan);
+      if ((classification === 'ATRASADO' || classification === 'CRITICO') && !hasActiveAgreement(loan)) {
+        activeOverdue += 1;
+      } else if (classification === 'QUITADO') {
+        settled += 1;
+      }
+    }
+    const promissory = activeLegalDocs.filter(doc =>
+      ['PROMISSORIA', 'NOTA_PROMISSORIA'].includes(String(doc.tipo || doc.tipo_documento || '').toUpperCase())
+    ).length;
+    return { activeOverdue, settled, promissory };
+  }, [props.loans, activeLegalDocs]);
 
   const handleArchiveDocument = async (docId: string) => {
     if (!window.confirm('Arquivar este documento apenas da lista ativa? Assinaturas e histórico serão preservados.')) return;
@@ -186,6 +227,31 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
     }, 500);
   };
 
+  const handleGeneratePromissory = async (loan: Loan) => {
+    const activeUser = props.activeUser;
+    if (!activeUser) throw new Error('Faça login para gerar uma nota promissória.');
+    const ownerId = safeUUID((activeUser as any).supervisor_id) || safeUUID(activeUser.id);
+    if (!ownerId) throw new Error('Não foi possível identificar o perfil responsável pelo contrato.');
+
+    const params = legalService.prepareDocumentParams(loan, activeUser, loan.activeAgreement);
+    const document = await legalService.generateAndRegisterDocument(
+      loan.id,
+      { ...params, contractDate: loan.startDate },
+      ownerId,
+      'PROMISSORIA',
+    );
+    const savedDocument = {
+      ...document,
+      loan_id: document.loanId,
+      tipo: 'PROMISSORIA',
+      tipo_documento: 'PROMISSORIA',
+      status_assinatura: document.status_assinatura || 'PENDENTE',
+      hash_sha256: document.hashSHA256,
+    };
+    setLegalDocs(previous => [savedDocument, ...previous.filter(item => item.id !== savedDocument.id)]);
+    return document;
+  };
+
   const routedLegalLoanId = useMemo(() => {
     const match = window.location.pathname.match(/^\/legal\/editor\/([a-f0-9-]+)$/i);
     return match ? match[1] : null;
@@ -217,10 +283,13 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
   }
 
   if (subView === 'CONFISSAO') return <ConfissaoDividaView loans={props.loans} initialLoanId={editingLoanId || routedLegalLoanId || undefined} activeUser={props.activeUser} onBack={() => { setSubView('OVERVIEW'); setEditingLoanId(null); }} showToast={props.showToast} isStealthMode={props.isStealthMode} />;
-  if (subView === 'PROMISSORIA') return <NotaPromissoriaView loans={props.loans} activeUser={props.activeUser} onBack={() => setSubView('OVERVIEW')} isStealthMode={props.isStealthMode} />;
+  if (subView === 'PROMISSORIA') return <NotaPromissoriaView loans={props.loans}
+    documents={activeLegalDocs.filter(doc => ['PROMISSORIA', 'NOTA_PROMISSORIA'].includes(String(doc.tipo || doc.tipo_documento || '').toUpperCase()))}
+    activeUser={props.activeUser} documentsLoading={legalDocsLoading} documentsError={legalLoadError} onGenerate={handleGeneratePromissory}
+    onBack={() => setSubView('OVERVIEW')} isStealthMode={props.isStealthMode} />;
   if (subView === 'NOTIFICACAO') return <NotificacaoCobrancaView loans={props.loans} activeUser={props.activeUser} onBack={() => setSubView('OVERVIEW')} showToast={props.showToast} isStealthMode={props.isStealthMode} />;
   if (subView === 'QUITACAO') return <TermoQuitacaoView loans={props.loans} activeUser={props.activeUser} onBack={() => setSubView('OVERVIEW')} showToast={props.showToast} isStealthMode={props.isStealthMode} />;
-  if (subView === 'PROFILE') return <LegalProfileView activeUser={props.activeUser} onBack={() => setSubView('OVERVIEW')} />;
+  if (subView === 'PROFILE') return <LegalProfileView activeUser={props.activeUser} onBack={() => setSubView('OVERVIEW')} onOpenProfileSettings={props.setActiveTab ? () => props.setActiveTab?.('PROFILE') : undefined} />;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -240,33 +309,34 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
 
         {/* PAINEL DE NOTIFICAÇÕES DE SOLICITAÇÕES E RECUSAS DOS CLIENTES */}
         {pendingFeedbacks.length > 0 && (
-            <div className="bg-gradient-to-r from-blue-950/80 via-slate-900 to-rose-950/80 border-2 border-indigo-500/40 p-4 rounded-xl shadow-xl space-y-3">
+            <div className="bg-slate-900 border border-indigo-500/40 p-4 rounded-xl space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <div className="p-2 bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded-lg relative">
-                            <Bell size={20} className="animate-bounce text-indigo-400" />
-                            <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-black text-[9px] rounded-full flex items-center justify-center">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 relative">
+                            <Bell size={18} />
+                            <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 bg-rose-500 text-white font-semibold text-[10px] rounded-full flex items-center justify-center tabular-nums">
                                 {pendingFeedbacks.length}
                             </span>
                         </div>
                         <div>
-                            <h4 className="text-white font-black text-xs uppercase tracking-wider">
-                                Notificação do Cliente: {pendingFeedbacks.length} Solicitação(ões) Pendente(s)
+                            <h4 className="text-white font-semibold text-sm">
+                                {pendingFeedbacks.length} {pendingFeedbacks.length === 1 ? 'solicitação pendente de cliente' : 'solicitações pendentes de clientes'}
                             </h4>
-                            <p className="text-[10px] text-slate-400 font-medium mt-0.5">
+                            <p className="text-xs text-slate-400 mt-0.5">
                                 Clientes enviaram observações, recusas ou pedidos de alteração no contrato.
                             </p>
                         </div>
                     </div>
                     <button
+                        type="button"
                         onClick={() => handleOpenEditor(pendingFeedbacks[0].empréstimo_id || pendingFeedbacks[0].loan_id || props.loans[0]?.id || '')}
-                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[10px] font-black uppercase flex items-center gap-1.5 shadow-lg transition-all shrink-0"
+                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
                     >
-                        <Edit3 size={13} /> Editar Minuta do Cliente
+                        <Edit3 size={13} /> Editar minuta
                     </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800/80">
                     {pendingFeedbacks.map((fb) => {
                         const st = String(fb.status_assinatura || '').toUpperCase();
                         const isAdj = st === 'AJUSTE_SOLICITADO' || st === 'AJUSTE';
@@ -276,30 +346,31 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
                         return (
                             <div
                                 key={fb.id}
-                                className="p-3 bg-slate-950/90 border border-slate-800 rounded-lg flex items-center justify-between gap-3 hover:border-indigo-500/40 transition-all"
+                                className="p-3 bg-slate-950/90 border border-slate-800 rounded-lg flex items-center justify-between gap-3 hover:border-indigo-500/40 transition-colors"
                             >
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2 mb-1">
-                                        <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider border ${
+                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                                             isAdj ? 'bg-blue-500/10 text-blue-300 border-blue-500/30' : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                                         }`}>
-                                            {isAdj ? 'Ajuste Solicitado' : 'Contrato Recusado'}
+                                            {isAdj ? 'Ajuste solicitado' : 'Recusado'}
                                         </span>
-                                        <span className="text-[8px] text-slate-500 font-mono">
+                                        <span className="text-[11px] text-slate-500 tabular-nums">
                                             {new Date(fb.updated_at || fb.created_at).toLocaleDateString('pt-BR')}
                                         </span>
                                     </div>
-                                    <p className="text-white font-bold text-xs truncate">{clientName}</p>
-                                    <p className="text-[9px] text-amber-300 font-medium truncate mt-0.5">
+                                    <p className="text-white font-semibold text-xs truncate">{clientName}</p>
+                                    <p className="text-xs text-amber-300/90 truncate mt-0.5">
                                         "{fb.observacoes || fb.snapshot?.client_adjustment_request || fb.snapshot?.client_refusal_reason || 'Solicitou revisão no contrato.'}"
                                     </p>
                                 </div>
 
                                 <button
+                                    type="button"
                                     onClick={() => handleOpenEditor(targetLoanId)}
-                                    className="px-2.5 py-1.5 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white rounded text-[8px] font-black uppercase transition-all shrink-0 flex items-center gap-1 border border-indigo-500/30"
+                                    className="px-2.5 py-1.5 bg-indigo-600/15 hover:bg-indigo-600 text-indigo-300 hover:text-white rounded-lg text-xs font-medium transition-colors shrink-0 flex items-center gap-1 border border-indigo-500/30"
                                 >
-                                    <Edit3 size={11} /> Editar Minuta
+                                    <Edit3 size={12} /> Editar
                                 </button>
                             </div>
                         );
@@ -310,55 +381,65 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
 
         {/* CENTRAL DE DOCUMENTOS & MODELOS */}
         <div className="space-y-4">
-            <h3 className="text-sm font-black uppercase text-white flex items-center gap-2">
-                <FileText size={16} className="text-slate-500"/> Protocolos & Ferramentas
+            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <AppIcon name="contracts" size={18} /> Protocolos e ferramentas
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
                 {/* DOC 1: Confissão */}
-                <button onClick={() => setSubView('CONFISSAO')} className="bg-slate-950 border border-slate-800 p-4 rounded-lg flex flex-col gap-3 hover:border-indigo-500 transition-all group text-left">
-                    <div className="flex justify-between items-start">
-                        <div className="p-2 bg-indigo-500/10 text-indigo-400 rounded-lg group-hover:bg-indigo-500 group-hover:text-white transition-all"><Scroll size={20}/></div>
-                        <span className="text-[9px] font-black uppercase bg-indigo-950 text-indigo-400 px-2 py-1 rounded">Jurídico</span>
+                <button type="button" onClick={() => setSubView('CONFISSAO')} className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex h-full flex-col justify-between gap-3 hover:border-indigo-500/60 transition-colors group text-left">
+                    <div className="flex w-full justify-between items-start">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900"><AppIcon name="scroll" size={22}/></div>
+                        <span className="text-[10px] font-semibold uppercase bg-indigo-950 text-indigo-300 px-2 py-0.5 rounded-md">Jurídico</span>
                     </div>
                     <div>
-                        <h4 className="font-bold text-white text-sm">Confissão de Dívida</h4>
-                        <p className="text-[10px] text-slate-500 mt-1">Instrumento Particular com validade de Título Executivo.</p>
+                        <h4 className="font-semibold text-white text-sm">Confissão de Dívida</h4>
+                        <p className="text-xs text-slate-400 mt-1">Instrumento particular com validade de título executivo.</p>
                     </div>
                 </button>
 
                 {/* DOC 2: Promissória */}
-                <button onClick={() => setSubView('PROMISSORIA')} className="bg-slate-950 border border-slate-800 p-4 rounded-lg flex flex-col gap-3 hover:border-blue-500 transition-all group text-left">
-                    <div className="flex justify-between items-start">
-                        <div className="p-2 bg-blue-500/10 text-blue-400 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-all"><Printer size={20}/></div>
-                        <span className="text-[9px] font-black uppercase bg-blue-950 text-blue-400 px-2 py-1 rounded">Imprimir</span>
+                <button type="button" onClick={() => setSubView('PROMISSORIA')} className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex h-full flex-col justify-between gap-3 hover:border-purple-500/60 transition-colors group text-left">
+                    <div className="flex w-full justify-between items-start">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900"><AppIcon name="promissory" size={22}/></div>
+                        <span className="text-[10px] font-semibold bg-blue-950 text-blue-300 px-2 py-0.5 rounded-md tabular-nums">
+                            {legalHubCounts.promissory > 0 ? `${legalHubCounts.promissory} emitidas` : 'Imprimir'}
+                        </span>
                     </div>
                     <div>
-                        <h4 className="font-bold text-white text-sm">Nota Promissória</h4>
-                        <p className="text-[10px] text-slate-500 mt-1">Modelos padronizados para impressão e assinatura física.</p>
+                        <h4 className="font-semibold text-white text-sm">Nota Promissória</h4>
+                        <p className="text-xs text-slate-400 mt-1">Modelos padronizados para impressão e assinatura física.</p>
                     </div>
                 </button>
 
                 {/* DOC 3: Notificação */}
-                <button onClick={() => setSubView('NOTIFICACAO')} className="bg-slate-950 border border-slate-800 p-4 rounded-lg flex flex-col gap-3 hover:border-amber-500 transition-all group text-left">
-                    <div className="flex justify-between items-start">
-                        <div className="p-2 bg-amber-500/10 text-amber-400 rounded-lg group-hover:bg-amber-500 group-hover:text-white transition-all"><MessageCircle size={20}/></div>
-                        <span className="text-[9px] font-black uppercase bg-amber-950 text-amber-400 px-2 py-1 rounded">Cobrar</span>
+                <button type="button" onClick={() => setSubView('NOTIFICACAO')} className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex h-full flex-col justify-between gap-3 hover:border-amber-500/60 transition-colors group text-left">
+                    <div className="flex w-full justify-between items-start">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900"><AppIcon name="bell" size={22}/></div>
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md tabular-nums ${
+                            legalHubCounts.activeOverdue > 0
+                                ? 'bg-rose-950 text-rose-300'
+                                : 'bg-amber-950 text-amber-300'
+                        }`}>
+                            {legalHubCounts.activeOverdue > 0 ? `${legalHubCounts.activeOverdue} em atraso` : 'Em dia'}
+                        </span>
                     </div>
                     <div>
-                        <h4 className="font-bold text-white text-sm">Notificação de Cobrança</h4>
-                        <p className="text-[10px] text-slate-500 mt-1">Modelos de avisos amigáveis e extrajudiciais.</p>
+                        <h4 className="font-semibold text-white text-sm">Notificação de Cobrança</h4>
+                        <p className="text-xs text-slate-400 mt-1">Avisos amigáveis, PDF formal e extrajudiciais.</p>
                     </div>
                 </button>
 
                 {/* DOC 4: Quitação */}
-                <button onClick={() => setSubView('QUITACAO')} className="bg-slate-950 border border-slate-800 p-4 rounded-lg flex flex-col gap-3 hover:border-emerald-500 transition-all group text-left">
-                    <div className="flex justify-between items-start">
-                        <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg group-hover:bg-emerald-500 group-hover:text-white transition-all"><ShieldCheck size={20}/></div>
-                        <span className="text-[9px] font-black uppercase bg-emerald-950 text-emerald-400 px-2 py-1 rounded">Recibo</span>
+                <button type="button" onClick={() => setSubView('QUITACAO')} className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex h-full flex-col justify-between gap-3 hover:border-emerald-500/60 transition-colors group text-left">
+                    <div className="flex w-full justify-between items-start">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900"><AppIcon name="shieldCheck" size={22}/></div>
+                        <span className="text-[10px] font-semibold bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-md tabular-nums">
+                            {legalHubCounts.settled > 0 ? `${legalHubCounts.settled} quitados` : 'Recibo'}
+                        </span>
                     </div>
                     <div>
-                        <h4 className="font-bold text-white text-sm">Termo de Quitação</h4>
-                        <p className="text-[10px] text-slate-500 mt-1">Formalização da liquidação total para contratos pagos.</p>
+                        <h4 className="font-semibold text-white text-sm">Termo de Quitação</h4>
+                        <p className="text-xs text-slate-400 mt-1">Formalização da liquidação total para contratos pagos.</p>
                     </div>
                 </button>
             </div>
@@ -384,13 +465,27 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
               </button>
             </div>
           </div>
-          <p className="text-xs text-slate-300">A aba Válidos mostra somente documentos assinados ou arquivos assinados enviados. Minutas e registros pendentes ficam separados e não são apresentados como documentos existentes.</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-xs text-slate-400">A aba Válidos mostra somente documentos assinados ou arquivos assinados enviados. Minutas e registros pendentes ficam separados e não são apresentados como documentos existentes.</p>
+            {currentLegalDocs.length > 0 && (
+              <div className="relative w-full sm:w-64 shrink-0">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="text"
+                  value={docSearchTerm}
+                  onChange={e => setDocSearchTerm(e.target.value)}
+                  placeholder="Buscar por cliente ou tipo..."
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900/90 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-500 outline-none focus:border-blue-500/70 transition-colors"
+                />
+              </div>
+            )}
+          </div>
           {legalLoadError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/20 p-3 text-sm text-rose-200">Falha ao atualizar documentos: {legalLoadError}</p>}
           <section aria-label={documentView === 'REGISTERED' ? 'Documentos jurídicos válidos' : documentView === 'DRAFTS' ? 'Minutas e pendências jurídicas' : 'Documentos jurídicos arquivados'}>
-            {currentLegalDocs.length === 0
-              ? <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-300">Nenhum documento nesta categoria.</p>
-              : <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {currentLegalDocs.map(doc => {
+            {filteredLegalDocs.length === 0
+              ? <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-300">{currentLegalDocs.length === 0 ? 'Nenhum documento nesta categoria.' : 'Nenhum documento encontrado para essa busca.'}</p>
+              : <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2 items-stretch">
+                {filteredLegalDocs.map(doc => {
                   const st = String(doc.status_assinatura || doc.status || '').toUpperCase();
                   const signed = st === 'ASSINADO';
                   const partial = signedDocIds.has(String(doc.id));

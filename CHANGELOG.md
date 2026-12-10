@@ -1,6 +1,14 @@
 # Changelog
 
-## 09/12/2026 — Fluidez, limpeza visual e feedback instantâneo na Carteira (branch de análise)
+## 09/12/2026 — Notas promissórias geradas sob demanda
+
+- A tela deixou de tratar cada contrato ativo como se já tivesse uma nota. Agora lista apenas documentos promissórios existentes e permite escolher um contrato com capital em aberto para gerar e registrar uma nota vinculada.
+- A geração usa o RPC jurídico existente e salva o documento no histórico. O template de impressão foi corrigido para gerar uma nota promissória. Nenhuma nota foi criada automaticamente nesta alteração.
+- O seletor da Confissão de Dívida agora mostra apenas clientes com contratos ativos; clientes sem contrato, contratos quitados e arquivados não entram na lista.
+- A emissão de notas promissórias exige cidade/UF do credor e os dados obrigatórios, sem presumir Manaus/AM.
+- A migration `20261209193000` para limitar `get_accessible_ids()` foi sincronizada com o repositório; a versão já consta como aplicada no Supabase de produção.
+
+## 09/12/2026 — Fluidez, limpeza visual e feedback instantâneo na Carteira
 
 - **Limpeza visual (`/unslop` + `/impeccable`):** removidos cabeçalhos com gradiente/`bg-clip-text` em `Modal.tsx`, blobs `blur-[60px]` e classes dinâmicas em `StatCard.tsx`, salto lateral em `.responsive-card` (`index.css`), `animate-bounce` e empilhamento de 4 FABs em `AppShell.tsx` (agora consolidados em 1 botão contextual expansível), além de compactação de `NavHub.tsx` (removendo o atalho `FLOW` que abria a tela mockada `ExtratoPage` com valores fictícios, mantendo apenas o Extrato real `DOSSIER`) e banner único de status em `WalletModule.tsx`.
 - **Lançamento rápido + overlay otimista em memória:** adicionado `features/wallet/services/walletOptimisticOverlay.ts` integrado ao `walletRepository.ts` e `useWalletSnapshot.ts` (delta em centavos somente em memória, rollback automático na falha, isolamento por usuário/sessão, limpeza no logout; IndexedDB permanece somente leitura autoritativa).
@@ -8,7 +16,7 @@
 - **Extrato Financeiro (DRE) 100% real:** substituído o stub com valores chumbados em `features/finance/extrato/hooks/useExtrato.ts` pelo cálculo real via `calculateFlowDre` e `classifyLedgerEntry` sobre o ledger dos contratos (`loans`), com filtro por período (Manaus), variação real em relação ao mês anterior, listagem navegável das operações e retorno do atalho `Extrato Financeiro` no `NavHub.tsx`.
 - **Paridade de menus Web ↔ Mobile e limpeza de telas estáticas:** liberado o botão do Menu Principal (`HeaderBar.tsx` + `NavHub.tsx`) também no mobile, garantindo acesso a Inteligência (`REPORTS`), Perfil e Ajustes (`PROFILE`), Simulador, Extrato Financeiro e Administração (`PLATFORM_ADMIN`) sem quebrar a `BottomNav`. Removido o atalho enganoso `SETTINGS` (que abria a página estática "Sobre o CapitalFlow"), redirecionando acessos legados para `PROFILE`.
 - **Unificação com melhorias visuais da Carteira (Codex):** integradas as simplificações em `AccountCardStack.tsx`, `CardInvoiceStatement.tsx`, `CategoryBreakdownPanel.tsx`, `WalletInsightsButton.tsx`, `WalletInsightsPanel.tsx`, `WalletCardsPage.tsx`, `WalletOverviewPage.tsx` (prévia compacta de 5 compromissos com "Ver todos"), `WalletModule.tsx` (`StateCard` sóbrio) e `index.css` (extrato móvel com superfícies sólidas sem filete colorido).
-- Nenhuma RPC, migration, RLS, Motor V4, InfinitePay, Portal ou ferramenta MCP foi alterada. Rollback: descartar ou reverter a branch `feat/tally-fluidity-ux`.
+- Nenhuma RPC financeira, regra do Motor V4, InfinitePay, Portal ou ferramenta MCP foi alterada pela melhoria visual da Carteira. Rollback: reverter os componentes e registros descritos nesta alteração.
 
 ## 09/12/2026 — Caixa Livre deixa de reutilizar saldo legado
 

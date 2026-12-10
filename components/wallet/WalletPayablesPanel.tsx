@@ -329,7 +329,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
         {line.kind==='CARD'&&<div className="mt-2 flex items-center justify-between rounded-lg bg-amber-950/30 px-2 py-1.5 text-xs text-amber-200"><span>Total na fatura</span><strong><PrivateMoney value={formatMoney(charge)} /></strong></div>}
       </div>; })}
       </div>
-      {splitSources.length<4&&<button type="button" onClick={()=>setSplitSources(rows=>[...rows,{kind:'ACCOUNT',id:'',amount:'',interestRate:''}])} className="w-full rounded-lg border border-dashed border-slate-700 p-2 text-xs font-semibold text-blue-300">+ Adicionar outra conta/cartão</button>}
+      {splitSources.length<4&&<button type="button" onClick={()=>setSplitSources(rows=>[...rows,{kind:'ACCOUNT',id:'',amount:'',interestRate:''}])} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-700 p-2 text-xs font-semibold text-blue-300 transition-colors hover:border-blue-500/50 hover:bg-slate-900"><Plus size={14} className="shrink-0"/><span>Adicionar outra conta/cartão</span></button>}
     </div>}
     <label className="block text-xs text-slate-300">Data do pagamento
      <input type="date" required value={paymentDate} onChange={e=>{const next=e.target.value;setPaymentDate(next);if(next>todayDate){setSplitMode(false);if(source.startsWith('card:'))setSource('');}setError('');request.current=generateUUID();}} className="mt-1 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"/>

@@ -19,8 +19,9 @@ Manter sempre disponível Painel Geral, Clientes, Contratos e seus detalhes, Cap
 
 ## Experiência
 
+- O cabeçalho da gaveta usa **Módulos** como título principal, sem repetir o nome do aplicativo, e um ícone próprio que represente blocos modulares.
 - A lateral mostra os módulos instalados e oferece acesso à Loja e Configurações.
-- Na Loja, cada módulo opcional tem descrição e uma ação explícita: **Instalar** ou **Desinstalar**. O estado de salvamento é confirmado; falha de rede não muda o estado visual para sucesso.
+- Cada módulo instalado tem uma ação visível e nomeada **Desinstalar** na própria linha. A Loja lista os módulos disponíveis com **Instalar** e os instalados com **Desinstalar**; não depende de ícone sem rótulo ou de status passivo. O salvamento é confirmado; falha de rede não muda o estado visual para sucesso.
 - A instalação aparece na navegação desktop e móvel. Desinstalar oculta o módulo e bloqueia sua abertura por rota direta, oferecendo retorno ao núcleo ou à Loja.
 - Se desinstalar o módulo aberto, a tela fecha e a navegação segue para a Loja; o estado é revalidado ao voltar ao app.
 - Reinstalar recupera acesso aos dados existentes. Nenhuma operação financeira ou dado do módulo é apagado.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 10/12/2026 — Rótulo da gaveta atualizado
+
+- O cabeçalho da navegação lateral agora identifica a área como “Módulos”, usa ícone próprio e mostra os recursos disponíveis como “Instalado”, em vez de “Menu principal”/“Ativo”. O nome acessível também descreve módulos e configurações.
+
 ## 10/12/2026 — Módulos organizados no menu lateral
 
 - A gaveta lateral agora destaca Jurídico, Simulador, Minha Carteira e Chat como módulos ativos; Perfil e Ajustes fica separado. SimpleCapital aparece como “Em preparação” até a integração existir. Os demais destinos continuam disponíveis nas páginas e navegações próprias; não foi alterado controle de acesso nem rota financeira.

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Layers, Settings, X } from 'lucide-react';
+import { Layers, PanelsTopLeft, Settings, X } from 'lucide-react';
 import { AppIcon } from '../components/icons/AppIcons';
 import { AppTab, UserProfile } from '../types';
 
@@ -66,18 +66,18 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate }) => {
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Menu principal"
+        aria-label="Módulos e configurações"
         className="flex h-full w-[min(86vw,320px)] flex-col border-r border-slate-800 bg-slate-900 shadow-2xl animate-in slide-in-from-left duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-800/80 px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white">
-              CF
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <PanelsTopLeft size={17} aria-hidden="true" />
             </div>
             <div className="leading-tight">
               <p className="text-sm font-semibold text-white">CapitalFlow</p>
-              <p className="text-[11px] text-slate-400">Menu principal</p>
+              <p className="text-[11px] text-slate-400">Módulos</p>
             </div>
           </div>
           <button
@@ -117,7 +117,7 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate }) => {
                   {icon}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-                <span className="text-xs text-emerald-300">Ativo</span>
+                <span className="text-xs text-emerald-300">Instalado</span>
               </button>
             ))}
             <button

@@ -1,20 +1,22 @@
 import React from 'react';
 import { Blocks, Check, LoaderCircle, LockKeyhole, Plus, Trash2 } from 'lucide-react';
 import { AppIcon } from '../../components/icons/AppIcons';
-import { MODULE_REGISTRY, type ModuleKey, type ModulePreferenceKey } from './moduleRegistry';
+import { MODULE_REGISTRY, type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from './moduleRegistry';
 
 interface ModuleStorePageProps {
   installed: Set<ModulePreferenceKey>;
   loading: boolean;
   pendingKeys: Set<ModuleKey>;
+  walletAvailability: WalletAvailability;
   error: string | null;
   onInstall: (key: ModuleKey) => Promise<void>;
   onUninstall: (key: ModuleKey) => Promise<void>;
   onError: (message: string) => void;
   onSuccess: (message: string) => void;
+  onRefresh: () => void;
 }
 
-export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loading, pendingKeys, error, onInstall, onUninstall, onError, onSuccess }) => {
+export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loading, pendingKeys, walletAvailability, error, onInstall, onUninstall, onError, onSuccess, onRefresh }) => {
   const toggle = async (key: ModuleKey, isInstalled: boolean) => {
     try {
       if (isInstalled) {
@@ -44,15 +46,17 @@ export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loa
           {MODULE_REGISTRY.map(module => {
             const isInstalled = installed.has(module.key);
             const pending = pendingKeys.has(module.key);
+            const walletBlocked = module.key === 'wallet' && !isInstalled && walletAvailability !== 'available';
             return <article key={module.key} className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-blue-300"><AppIcon name={module.icon} size={19} /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold text-slate-100">{module.label}</h2>
                 <p className="mt-1 text-sm text-slate-400">{module.description}</p>
+                {module.key === 'wallet' && walletAvailability === 'denied' && <p className="mt-1 text-xs text-rose-300">Acesso não liberado pelo administrador.</p>}
               </div>
-              <button type="button" disabled={pending} onClick={() => void toggle(module.key, isInstalled)} aria-label={`${isInstalled ? 'Desinstalar' : 'Instalar'} ${module.label}`} className={isInstalled ? 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-200 hover:border-rose-400/50 hover:text-rose-200 disabled:opacity-60' : 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60'}>
-                {pending ? <LoaderCircle size={16} className="animate-spin" /> : isInstalled ? <Trash2 size={15} /> : <Plus size={16} />}
-                {pending ? 'Salvando…' : isInstalled ? 'Desinstalar' : 'Instalar'}
+              <button type="button" disabled={pending || (walletBlocked && walletAvailability === 'denied')} onClick={() => walletBlocked ? onRefresh() : void toggle(module.key, isInstalled)} aria-label={walletBlocked ? `${walletAvailability === 'denied' ? 'Acesso não liberado' : 'Verificar acesso'}: ${module.label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${module.label}`} className={walletBlocked ? 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-400 disabled:opacity-60' : isInstalled ? 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-200 hover:border-rose-400/50 hover:text-rose-200 disabled:opacity-60' : 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60'}>
+                {pending ? <LoaderCircle size={16} className="animate-spin" /> : walletBlocked ? <LockKeyhole size={15} /> : isInstalled ? <Trash2 size={15} /> : <Plus size={16} />}
+                {pending ? 'Salvando…' : walletBlocked ? walletAvailability === 'denied' ? 'Acesso não liberado' : 'Verificar acesso' : isInstalled ? 'Desinstalar' : 'Instalar'}
               </button>
             </article>;
           })}

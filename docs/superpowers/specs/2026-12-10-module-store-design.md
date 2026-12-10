@@ -69,7 +69,11 @@ Cobrança, marketplace de terceiros, execução/instalação de código remoto, 
 - O núcleo proposto é o menor fluxo visível de operação: Painel, Clientes, Contratos e Capital. Áreas auxiliares não nomeadas pelo proprietário ficam fora da migração inicial e não são removidas de usuários atuais.
 - Perfis existentes recebem instalados os quatro módulos nomeados que já estavam disponíveis; no caso da Carteira, respeitar também o bloqueio administrativo existente.
 - Desinstalar o módulo atualmente aberto redireciona a mesma sessão à Loja. Módulo sem autorização administrativa mostra bloqueio, sem declarar instalação bem-sucedida.
-- O catálogo inicial contém somente os quatro módulos nomeados. Inteligência/Flow e DRE/relatórios ficam adiados e não são removidos de perfis existentes.
+- A Loja mostra somente os quatro módulos nomeados. As preferências ocultas `intelligence` e `reports` preservam essas rotas para perfis existentes; perfis novos não recebem tais registros e ficam fora do catálogo inicial.
+
+## Decisão de compatibilidade na implementação
+
+A tabela de preferências também aceita `reports` e `intelligence` como chaves internas. A migration as preenche para identidades já existentes, junto com as opções atuais; o catálogo nunca as exibe. Identidades criadas depois da migration não recebem esses registros. Assim, as funções antigas permanecem como estão para os atuais sem entrar no pacote básico de novos usuários.
 
 ## Aprovação e limite de aplicação
 

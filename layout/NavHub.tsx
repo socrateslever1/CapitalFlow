@@ -1,23 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Blocks, Layers, Settings, X, Plus, Trash2, LoaderCircle } from 'lucide-react';
+import { Blocks, Layers, Settings, X, Plus, Trash2, LoaderCircle, LockKeyhole } from 'lucide-react';
 import { AppIcon } from '../components/icons/AppIcons';
 import { AppTab, UserProfile } from '../types';
-import { type ModuleKey } from '../features/modules/moduleRegistry';
+import { type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from '../features/modules/moduleRegistry';
 
 interface NavHubProps {
   onClose: () => void;
   onNavigate: (tab: AppTab, modal?: string) => void;
   userLevel: UserProfile['accessLevel'];
   hubOrder: AppTab[];
-  installed: Set<ModuleKey>;
+  installed: Set<ModulePreferenceKey>;
   loadingModules: boolean;
   pendingKeys: Set<ModuleKey>;
+  walletAvailability: WalletAvailability;
   onInstall: (key: ModuleKey) => Promise<void>;
   onUninstall: (key: ModuleKey) => Promise<void>;
   onOpenStore: () => void;
 }
 
-export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, loadingModules, pendingKeys, onInstall, onUninstall, onOpenStore }) => {
+export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, loadingModules, pendingKeys, walletAvailability, onInstall, onUninstall, onOpenStore }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
@@ -115,14 +116,18 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, 
               const key = ({ LEGAL: 'legal', SIMULATOR: 'simulator', MY_WALLET: 'wallet', SUPPORT: 'chat' } as const)[tab as 'LEGAL' | 'SIMULATOR' | 'MY_WALLET' | 'SUPPORT'];
               const isInstalled = installed.has(key);
               const pending = loadingModules || pendingKeys.has(key);
+              const walletBlocked = key === 'wallet' && !isInstalled && walletAvailability === 'denied';
+              const walletNeedsVerification = key === 'wallet' && !isInstalled && walletAvailability === 'unknown';
+              const canNavigate = isInstalled && (key !== 'wallet' || walletAvailability === 'available');
               return <div key={tab} className="flex min-h-12 items-center gap-1 rounded-lg pr-1 hover:bg-slate-800/60">
-                <button type="button" disabled={!isInstalled || loadingModules} onClick={() => { if (!hasDragged && isInstalled) onNavigate(tab); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-300 disabled:cursor-default disabled:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                <button type="button" disabled={!canNavigate || loadingModules} onClick={() => { if (!hasDragged && canNavigate) onNavigate(tab); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-300 disabled:cursor-default disabled:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-950/70 text-slate-200">{icon}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-                  {!loadingModules && <span className={`text-xs ${isInstalled ? 'text-emerald-300' : 'text-slate-500'}`}>{isInstalled ? 'Instalado' : 'Disponível'}</span>}
+                  {key === 'wallet' && walletAvailability === 'denied' && <span className="text-[10px] text-rose-300">Sem acesso</span>}
                 </button>
-                <button type="button" disabled={pending} aria-label={`${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} title={isInstalled ? 'Desinstalar' : 'Instalar'} onClick={() => void (isInstalled ? onUninstall(key) : onInstall(key))} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-700 hover:text-white disabled:opacity-50">
-                  {pending ? <LoaderCircle size={15} className="animate-spin" /> : isInstalled ? <Trash2 size={15} /> : <Plus size={16} />}
+                <button type="button" disabled={pending || walletBlocked} aria-label={walletBlocked ? `Acesso não liberado: ${label}` : walletNeedsVerification ? `Verificar acesso: ${label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} onClick={() => walletNeedsVerification ? onOpenStore() : void (isInstalled ? onUninstall(key) : onInstall(key))} className={`flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium disabled:opacity-50 ${isInstalled ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-blue-300 hover:bg-blue-500/10 hover:text-blue-200'}`}>
+                  {pending ? <LoaderCircle size={13} className="animate-spin" /> : walletBlocked || walletNeedsVerification ? <LockKeyhole size={13} /> : isInstalled ? <Trash2 size={13} /> : <Plus size={14} />}
+                  <span>{pending ? 'Salvando' : walletBlocked ? 'Sem acesso' : walletNeedsVerification ? 'Verificar' : isInstalled ? 'Desinstalar' : 'Instalar'}</span>
                 </button>
               </div>;
             })}

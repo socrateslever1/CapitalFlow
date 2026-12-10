@@ -1,5 +1,12 @@
 # Changelog
 
+## 10/12/2026 — Loja de módulos por perfil
+
+- Jurídico, Simulador, Minha Carteira e Chat agora têm ações explícitas de Instalar/Desinstalar no menu e na Loja; o estado é salvo por usuário autenticado no Supabase.
+- A tela “Módulos” usa ícone próprio. Desinstalar oculta a função e bloqueia a rota, mantendo os dados. SimpleCapital permanece em preparação.
+- Usuários existentes mantêm módulos disponíveis; novos começam pelo fluxo básico de empréstimos. Flow e DRE ficam preservados para atuais, fora do catálogo inicial.
+- Migration `20261210222905_user_module_installations.sql`; testes de schema, autorização, rotas e UI executados. Revisão independente encontrou e orientou correção no isolamento de sessão durante troca de conta.
+
 ## 10/12/2026 — Rótulo da gaveta atualizado
 
 - O cabeçalho da navegação lateral agora identifica a área como “Módulos”, usa ícone próprio e mostra os recursos disponíveis como “Instalado”, em vez de “Menu principal”/“Ativo”. O nome acessível também descreve módulos e configurações.

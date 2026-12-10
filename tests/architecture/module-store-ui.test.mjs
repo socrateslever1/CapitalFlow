@@ -13,7 +13,8 @@ test('module menu uses its own title and modular icon instead of the app brand',
 });
 
 test('each module row exposes an install or uninstall action beside navigation', () => {
-  assert.match(navHub, /aria-label=\{`\$\{isInstalled \? 'Desinstalar' : 'Instalar'\} \$\{label\}`\}/);
+  assert.match(navHub, /aria-label=\{walletBlocked \?/);
+  assert.match(navHub, /'Desinstalar' : 'Instalar'/);
   assert.match(navHub, /Loja de módulos/);
   assert.match(navHub, /onUninstall\(key\)/);
 });
@@ -23,6 +24,8 @@ test('store actions are explicit, preserve data on uninstall, and keep SimpleCap
   assert.match(store, /Seus dados foram preservados/);
   assert.match(store, /SimpleCapital/);
   assert.match(store, /Em preparação/);
+  assert.match(store, /Acesso não liberado/);
+  assert.match(store, /Verificar acesso/);
   assert.doesNotMatch(store, /onInstall\('simplecapital'/i);
 });
 
@@ -30,4 +33,11 @@ test('store is reachable as an application tab and wired to persisted installati
   assert.match(app, /activeTab === 'MODULE_STORE'/);
   assert.match(app, /onInstall=\{moduleInstallations\.install\}/);
   assert.match(app, /onUninstall=\{moduleInstallations\.uninstall\}/);
+});
+
+test('wallet requires verified entitlement and unknown access links to its verification action', () => {
+  assert.match(app, /walletAvailability === 'available'/);
+  assert.match(navHub, /canNavigate = isInstalled && \(key !== 'wallet' \|\| walletAvailability === 'available'\)/);
+  assert.match(navHub, /walletNeedsVerification \? onOpenStore\(\)/);
+  assert.match(store, /Acesso não liberado pelo administrador/);
 });

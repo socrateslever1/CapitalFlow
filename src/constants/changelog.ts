@@ -23,6 +23,16 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Loja de módulos por perfil',
+    summary: 'Ative e desative funções do CapitalFlow; a escolha acompanha seu perfil entre dispositivos.',
+    items: [
+      { kind: 'NOVIDADE', text: 'Jurídico, Simulador, Minha Carteira e Chat têm ações de Instalar e Desinstalar na Loja e no menu lateral.' },
+      { kind: 'MELHORIA', text: 'Novos usuários começam com o fluxo essencial de empréstimos; usuários atuais mantêm as funções disponíveis.' },
+      { kind: 'MELHORIA', text: 'Desinstalar remove acesso à tela e preserva os dados. SimpleCapital segue em preparação.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Rótulo da gaveta atualizado',
     summary: 'O cabeçalho e os estados da navegação lateral agora usam a linguagem de módulos.',
     items: [

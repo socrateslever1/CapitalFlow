@@ -24,6 +24,7 @@ export const es: Record<MessageKey, string> = {
   'nav.MY_WALLET': 'Mi Billetera',
   'nav.PLATFORM_ADMIN': 'Administración',
   'nav.HUB': 'Menú',
+  'nav.MODULE_STORE': 'Tienda de módulos',
   'navShort.MY_WALLET': 'Billetera',
 
   'errors.network': 'Sin conexión con el servidor. Verifique internet e intente nuevamente.',

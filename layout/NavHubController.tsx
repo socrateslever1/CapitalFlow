@@ -2,15 +2,24 @@
 import React from 'react';
 import { NavHub } from './NavHub';
 import { UserProfile, AppTab } from '../types';
+import { type ModuleKey } from '../features/modules/moduleRegistry';
 
 interface NavHubControllerProps {
   ui: any;
   setActiveTab: (tab: any) => void;
   activeUser: UserProfile | null;
   hubOrder: AppTab[];
+  installed: Set<ModuleKey>;
+  loadingModules: boolean;
+  pendingKeys: Set<ModuleKey>;
+  installModule: (key: ModuleKey) => Promise<void>;
+  uninstallModule: (key: ModuleKey) => Promise<void>;
+  onOpenStore: () => void;
+  showToast: (message: string, type: 'success' | 'error') => void;
+  activeTab: AppTab;
 }
 
-export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiveTab, activeUser, hubOrder }) => {
+export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiveTab, activeUser, hubOrder, installed, loadingModules, pendingKeys, installModule, uninstallModule, onOpenStore, showToast, activeTab }) => {
   const handleNavNavigate = (tab: string, modal?: string) => {
       if (modal) {
           setActiveTab(modal as any);
@@ -20,14 +29,31 @@ export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiv
       ui.setShowNavHub(false);
   };
 
+  const runModuleAction = async (key: ModuleKey, install: boolean) => {
+    try {
+      await (install ? installModule(key) : uninstallModule(key));
+      showToast(install ? 'Módulo instalado.' : 'Módulo desinstalado. Seus dados foram preservados.', 'success');
+      const moduleTab: Partial<Record<ModuleKey, AppTab[]>> = { legal: ['LEGAL', 'LEGAL_DOCUMENT_EDITOR'], simulator: ['SIMULATOR'], wallet: ['MY_WALLET'], chat: ['SUPPORT'] };
+      if (!install && moduleTab[key]?.includes(activeTab)) setActiveTab('MODULE_STORE');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Não foi possível atualizar o módulo.', 'error');
+    }
+  };
+
   if (!ui.showNavHub) return null;
 
   return (
-    <NavHub 
-        onClose={() => ui.setShowNavHub(false)} 
-        onNavigate={handleNavNavigate} 
+    <NavHub
+        onClose={() => ui.setShowNavHub(false)}
+        onNavigate={handleNavNavigate}
         userLevel={activeUser?.accessLevel || 'VIEWER'}
         hubOrder={hubOrder}
+        installed={installed}
+        loadingModules={loadingModules}
+        pendingKeys={pendingKeys}
+        onInstall={key => runModuleAction(key, true)}
+        onUninstall={key => runModuleAction(key, false)}
+        onOpenStore={() => { onOpenStore(); ui.setShowNavHub(false); }}
     />
   );
 };

@@ -254,11 +254,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     return <section className="w-full min-w-0">
       {error ? <div role="alert" className="rounded-2xl border border-rose-500/30 bg-slate-900 p-6 text-sm text-rose-200">
         <AlertCircle className="mb-2" size={24}/> {error}
-        <button type="button" onClick={() => void retry()}
-          className="mt-4 block rounded-lg bg-blue-600 px-4 py-2 text-white">
-          Tentar novamente
+        <button type="button" onClick={() => void retry()} disabled={refreshing}
+          className="mt-4 min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:cursor-wait disabled:opacity-60">
+          {refreshing ? 'Atualizando…' : 'Tentar novamente'}
         </button>
-      </div> : <div aria-label="Carregando visão geral" className="grid animate-pulse gap-4 lg:grid-cols-2">
+      </div> : <div aria-label="Carregando visão geral" className="grid animate-pulse motion-reduce:animate-none gap-4 lg:grid-cols-2">
         <div className="h-64 rounded-2xl bg-slate-900"/>
         <div className="h-64 rounded-2xl bg-slate-900"/>
       </div>}
@@ -300,7 +300,13 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
 
   return <section aria-label="Visão geral da carteira"
     className="w-full min-w-0 space-y-4 pb-24 lg:pb-8">
-    {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-3 text-xs text-rose-200">{error}</div>}
+    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-800/60 bg-rose-950/30 px-3 py-2.5 text-sm text-rose-100">
+      <span>{error}</span>
+      <button type="button" onClick={() => void retry()} disabled={refreshing}
+        className="min-h-10 shrink-0 rounded-md border border-rose-700/70 px-3 text-sm font-semibold text-rose-100 transition-colors hover:bg-rose-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:cursor-wait disabled:opacity-60">
+        {refreshing ? 'Atualizando…' : 'Tentar novamente'}
+      </button>
+    </div>}
 
     <WalletOverviewSummary accounts={accounts} cards={cards}
       bankAvailableReferences={overview.bankAvailableReferences}

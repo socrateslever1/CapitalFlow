@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Cabeçalho mais claro e atualização recuperável',
+    summary: 'A navegação ficou mais sóbria e os avisos da Carteira permitem tentar atualizar novamente.',
+    items: [
+      { kind: 'MELHORIA', text: 'Estados ativos sem gradientes nem brilhos decorativos; metadados com leitura mais confortável.' },
+      { kind: 'MELHORIA', text: 'A Visão geral da Carteira oferece nova tentativa quando a atualização falha e respeita movimento reduzido.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Transferência nas ações rápidas da Carteira',
     summary: 'Transferir entre contas ficou acessível no menu rápido, com carregamento cancelável e navegação por teclado.',
     items: [

@@ -87,7 +87,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
         className="absolute inset-y-0 right-0 w-20 flex flex-col items-center justify-center rounded-lg bg-rose-500/12 border border-rose-500/20"
       >
         <AppIcon name="trash" size={18} />
-        <span className="mt-1 text-[8px] font-black uppercase tracking-[0.18em] text-rose-400">
+        <span className="mt-1 text-[11px] font-semibold text-rose-300">
           Apagar
         </span>
       </motion.div>
@@ -116,7 +116,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
             onOpen(notif);
           }
         }}
-        className="relative cursor-pointer rounded-lg border border-white/[0.06] bg-[linear-gradient(180deg,rgba(15,23,42,0.92),rgba(8,15,30,0.98))] px-3 py-2.5 shadow-[0_16px_32px_-24px_rgba(0,0,0,0.9)]"
+        className="relative cursor-pointer rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5"
       >
         <div className={`pointer-events-none absolute inset-y-2.5 left-0 w-[3px] rounded-full ${tone.stripe}`} />
         <div className="flex items-start gap-2.5">
@@ -132,7 +132,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                   {notif.message}
                 </p>
               </div>
-              <span className="rounded-full border border-white/5 bg-slate-950/70 px-2 py-0.5 text-[9px] text-slate-500 font-bold whitespace-nowrap">
+              <span className="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-400 font-medium whitespace-nowrap">
                 {new Date(notif.createdAt).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -143,7 +143,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
             <div className="mt-1.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`h-1.5 w-1.5 rounded-full ${toneDotClass}`} />
-                <span className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-500">
+                <span className="text-[11px] font-medium text-slate-400">
                   {notif.isPersistent ? 'Pendente' : 'Novo'}
                 </span>
               </div>
@@ -450,10 +450,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         isMobile
           ? 'md:hidden fixed inset-x-3 sm:inset-x-6 top-[calc(3.85rem+env(safe-area-inset-top))] ml-auto w-[min(21rem,calc(100vw-1.5rem))] h-fit max-h-[calc(68dvh-env(safe-area-inset-top))] z-[1600] origin-top-right'
           : 'absolute top-full right-0 mt-2.5 w-[22rem] h-fit max-h-[min(28rem,calc(100dvh-7rem))] z-[1100] origin-top-right'
-      } min-h-0 flex flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950/98 backdrop-blur-2xl ring-1 ring-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_30px_rgba(37,99,235,0.2)]`}
-      style={{
-        boxShadow: `0 20px 50px rgba(0,0,0,0.85), 0 0 30px ${primaryColor}35`,
-      }}
+      } min-h-0 flex flex-col overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/98 backdrop-blur-2xl shadow-xl`}
     >
       <div className="relative shrink-0 border-b border-slate-800 bg-slate-900/95 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
@@ -529,7 +526,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
 
       <div className="shrink-0 border-t border-white/5 bg-slate-900/72 px-4 py-2.5">
-        <p className="text-[9px] text-slate-500 font-black uppercase tracking-[0.18em] text-center">
+        <p className="text-[11px] text-slate-400 font-medium text-center">
           Deslize para a esquerda para marcar como lida
         </p>
       </div>
@@ -547,20 +544,20 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 aria-label="Abrir menu principal"
                 onClick={onOpenNav}
-                className="h-10 w-10 sm:h-11 sm:w-11 flex items-center justify-center bg-slate-900 hover:bg-blue-600 text-slate-300 hover:text-white rounded-lg transition-colors shadow-lg group"
+                className="h-11 w-11 flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg transition-colors"
               >
-                <Menu size={20} className="group-hover:scale-105 transition-transform" />
+                <Menu size={20} />
               </button>
             </div>
 
             <div
               id="brand-container"
-              className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group"
+              className="flex items-center gap-1.5 sm:gap-2 cursor-pointer"
               onClick={() => setActiveTab('DASHBOARD')}
             >
               <div
                 id="logo-wrapper"
-                className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-lg flex items-center justify-center shadow-lg transition-transform flex-shrink-0 group-hover:scale-110"
+                className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg flex items-center justify-center flex-shrink-0"
                 style={{ backgroundColor: primaryColor }}
               >
                 <img
@@ -571,12 +568,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 />
               </div>
               <div id="title-wrapper">
-                <h1 id="app-title" className="text-sm sm:text-2xl font-black tracking-tighter uppercase leading-none text-white">
+                <h1 id="app-title" className="text-base sm:text-xl font-semibold tracking-tight leading-none text-white">
                   Capital<span style={{ color: primaryColor }}>Flow</span>
                 </h1>
-                <p id="user-greeting" className="text-[8px] sm:text-xs text-emerald-500 animate-pulse font-extrabold uppercase tracking-widest mt-0.5">
-                  Olá, {activeUser?.name?.split(' ')[0] || 'Gestor'}
-                </p>
               </div>
             </div>
 
@@ -601,7 +595,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   <p className="text-white font-bold group-hover:text-blue-400 transition-colors">
                     {activeUser?.name?.split(' ')[0]}
                   </p>
-                  <p className="text-[9px] text-slate-500 uppercase font-black">
+                  <p className="text-[11px] text-slate-400 font-medium">
                     @{activeUser?.email?.split('@')[0]}
                   </p>
                 </div>
@@ -613,10 +607,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 onClick={toggleStealthMode}
                 aria-label={isStealthMode ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}
                 aria-pressed={isStealthMode}
-                className={`p-3 rounded-lg transition-all shadow-lg group ${
+                className={`p-3 rounded-lg border transition-colors ${
                   isStealthMode
-                    ? 'bg-gradient-to-br from-indigo-600 to-violet-700 text-white shadow-indigo-500/20'
-                    : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800'
+                    ? 'bg-blue-700 border-blue-600 text-white'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border-slate-800'
                 }`}
                 title="Modo Privacidade"
               >
@@ -630,10 +624,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   aria-label="Abrir ou fechar a Central de Alertas"
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications((open) => !open)}
-                  className={`p-3 rounded-lg transition-all shadow-lg group relative ${
+                  className={`p-3 rounded-lg border transition-colors relative ${
                     showNotifications
-                      ? 'bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_0_20px_rgba(37,99,235,0.6)] ring-2 ring-blue-400/50 scale-105'
-                      : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800'
+                      ? 'bg-blue-700 border-blue-600 text-white'
+                      : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border-slate-800'
                   }`}
                 >
                   <AppIcon name="bell" size={20} onColor={showNotifications} className={alertBadgeCount > 0 ? 'animate-bell' : ''} />
@@ -690,20 +684,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                         }
                         if (!hasDragged) setActiveTab(tab);
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${
                         editingNav
                           ? 'cursor-grab touch-none border border-dashed border-slate-600 text-slate-200 hover:border-blue-400/70 hover:bg-slate-800/70'
                           : isActive
-                            ? 'text-white shadow-xl shadow-blue-500/20'
+                            ? 'text-white'
                             : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                       }`}
                       style={
                         editingNav
                           ? { touchAction: 'none' }
                           : {
-                              background: isActive
-                                ? `linear-gradient(135deg, ${primaryColor}, ${primaryColor}dd)`
-                                : 'transparent',
+                              backgroundColor: isActive ? primaryColor : 'transparent',
                             }
                       }
                     >
@@ -773,16 +765,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   aria-label="Abrir ou fechar a Central de Alertas"
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications((open) => !open)}
-                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-lg flex items-center justify-center border transition-all relative ${
+                      className={`h-11 w-11 rounded-lg flex items-center justify-center border transition-colors relative ${
                     showNotifications
-                      ? 'bg-gradient-to-br from-blue-600 to-blue-700 border-blue-400 text-white shadow-[0_0_20px_rgba(37,99,235,0.6)] ring-2 ring-blue-400/50 scale-105'
+                          ? 'bg-blue-700 border-blue-600 text-white'
                       : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
                   }`}
                 >
                   <AppIcon name="bell" size={19} onColor={showNotifications} className={alertBadgeCount > 0 ? 'animate-bell' : ''} />
                   {alertBadgeCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[7px] sm:text-[8px] font-black w-3.5 h-3.5 sm:w-4 sm:h-4 flex items-center justify-center rounded-full ring-2 ring-slate-950">
-                      {alertBadgeCount}
+                    <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-rose-600 text-white text-[10px] font-semibold flex items-center justify-center rounded-full ring-2 ring-slate-950">
+                      {alertBadgeCount > 99 ? '99+' : alertBadgeCount}
                     </span>
                   )}
                 </button>
@@ -798,9 +790,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 onClick={toggleStealthMode}
                 aria-label={isStealthMode ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}
                 aria-pressed={isStealthMode}
-                className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-lg flex items-center justify-center border transition-all ${
+                  className={`h-11 w-11 rounded-lg flex items-center justify-center border transition-colors ${
                   isStealthMode
-                    ? 'bg-gradient-to-br from-indigo-600 to-violet-700 border-indigo-500 text-white shadow-lg shadow-indigo-500/20'
+                      ? 'bg-blue-700 border-blue-600 text-white'
                     : 'bg-slate-900 border-slate-700 text-slate-400'
                 }`}
               >
@@ -810,7 +802,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <button
                 id="btn-profile-mobile"
                 onClick={() => setActiveTab('PROFILE')}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center"
+                className="h-11 w-11 rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center"
               >
                 {activeUser?.photo ? (
                   <img src={activeUser.photo} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
@@ -825,10 +817,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <button
                   id="btn-new-contract"
                   onClick={onNewLoan}
-                  className="h-11 rounded-lg text-white px-4 py-2.5 font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 whitespace-nowrap hover:brightness-110 shrink-0"
+                  className="h-11 rounded-lg text-white px-4 py-2.5 font-semibold text-xs transition-colors flex items-center justify-center gap-2 whitespace-nowrap hover:brightness-110 shrink-0"
                   style={{
-                    background: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}dd)`,
-                    boxShadow: `0 10px 20px -5px ${primaryColor}66`,
+                    backgroundColor: primaryColor,
                   }}
                 >
                   <Plus className="w-4 h-4" />

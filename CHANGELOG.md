@@ -1,5 +1,11 @@
 # Changelog
 
+## 10/12/2026 — Cabeçalho mais legível e recuperação da Carteira
+
+- Estados ativos do cabeçalho agora usam superfícies sólidas e discretas, sem gradientes ou brilho decorativo. Metadados ganharam tamanho e contraste mais legíveis; o nome da aplicação e os controles seguem compactos.
+- Falhas de atualização na Visão geral da Carteira oferecem nova tentativa no próprio aviso, com estado de carregamento e suporte a movimento reduzido.
+- Nenhuma regra, cálculo, operação financeira ou dado foi alterado.
+
 ## 10/12/2026 — Transferência disponível nas ações rápidas
 
 - O menu contextual da Carteira agora abre o fluxo existente de transferência/movimentação entre contas. O modal carrega contas, cartões e faturas sob demanda, oferece cancelamento acessível durante a carga e atualiza a Carteira após salvar. Navegação do menu por setas, Home/End e restauração do foco ao fechar.

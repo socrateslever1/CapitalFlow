@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, getSynchronizedSession } from '../lib/supabase';
+import { verifyAuthenticatedSyncSession } from '../services/syncAuthGuard';
 import { Loan, Client, CapitalSource, UserProfile, SortOption, AppTab, LoanStatusFilter } from '../types';
 import { asString, asNumber } from '../utils/safe';
 import { filterDeletedLoans } from '../services/deletedContracts.service';
@@ -251,50 +252,61 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
     if (!hasCachedBootstrap && lastCompleteProfileRef.current !== searchId) setIsLoadingData(true);
     setLoadError(null);
 
+    const restoreLocalState = async (reason: string) => {
+      const { db } = await import('../services/offline/adminOfflineStore');
+      const profileData = await db.perfis.get(searchId);
+      if (!profileData) {
+        if (!hydrateCache(searchId, cached)) return false;
+        markSyncPaused(reason);
+        return true;
+      }
+
+      const user = mapProfileFromDB(profileData);
+      const ownerId = (profileData as any).owner_profile_id || profileData.supervisor_id || profileData.id;
+      const { syncService } = await import('../services/sync.service');
+      const local = await syncService.getLocalData(ownerId);
+      if (requestedProfileRef.current !== profileId) return true;
+
+      const stored = readStoredNavigation(searchId);
+      const nav = sanitizeTabs(stored?.nav ?? user.ui_nav_order, DEFAULT_NAV);
+      const hub = sanitizeTabs(stored?.hub ?? user.ui_hub_order, DEFAULT_HUB);
+      const mobile = normalizeMobileNavOrder(stored?.mobile ?? user.ui_mobile_nav_order);
+      const updatedUser={...user,ui_nav_order:nav,ui_hub_order:hub,ui_mobile_nav_order:mobile};
+      setActiveUser(updatedUser);
+      setProfileEditForm(updatedUser);
+      setNavOrder(nav);
+      setHubOrder(hub);
+      setMobileNavOrder(mobile);
+      setLoans(local.loans);
+      setClients(local.clients);
+      setSources(local.sources);
+      if ((local as any).staffMembers) setStaffMembers((local as any).staffMembers);
+      markSyncPaused(reason);
+      return true;
+    };
+
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        const { db } = await import('../services/offline/adminOfflineStore');
-        const profileData = await db.perfis.get(searchId);
-        if (!profileData) {
-          if (hydrateCache(searchId, cached)) {
-            markSyncPaused('OFFLINE_LEGACY_CACHE');
-            return;
-          }
-          throw new Error('Sem internet e sem dados offline para este perfil.');
-        }
-
-        const user = mapProfileFromDB(profileData);
-        if (requestedProfileRef.current !== profileId) return;
-        const ownerId = (profileData as any).owner_profile_id || profileData.supervisor_id || profileData.id;
-        const { syncService } = await import('../services/sync.service');
-        const local = await syncService.getLocalData(ownerId);
-        if (requestedProfileRef.current !== profileId) return;
-
-        const stored = readStoredNavigation(searchId);
-        const nav = sanitizeTabs(stored?.nav ?? user.ui_nav_order, DEFAULT_NAV);
-        const hub = sanitizeTabs(stored?.hub ?? user.ui_hub_order, DEFAULT_HUB);
-        const mobile = normalizeMobileNavOrder(stored?.mobile ?? user.ui_mobile_nav_order);
-        const updatedUser={...user,ui_nav_order:nav,ui_hub_order:hub,ui_mobile_nav_order:mobile};
-        setActiveUser(updatedUser);
-        setProfileEditForm(updatedUser);
-        setNavOrder(nav);
-        setHubOrder(hub);
-        setMobileNavOrder(mobile);
-        setLoans(local.loans);
-        setClients(local.clients);
-        setSources(local.sources);
-        markSyncPaused('OFFLINE_DEXIE');
-        return;
+        if (await restoreLocalState('OFFLINE_DEXIE')) return;
+        throw new Error('Sem internet e sem dados offline para este perfil.');
       }
 
       const sessionResult = await getSynchronizedSession({ minValidityMs: 2 * 60 * 1000 });
-      if (sessionResult.error) throw sessionResult.error;
       const session = sessionResult.data.session;
+      if (sessionResult.error || !session?.access_token || !session?.user?.id) {
+        if (await restoreLocalState('AUTH_SESSION_UNAVAILABLE')) return;
+        throw sessionResult.error || new Error('AUTH_SESSION_REQUIRED');
+      }
+
+      if (!await verifyAuthenticatedSyncSession(session, (token) => supabase.auth.getUser(token))) {
+        if (await restoreLocalState('AUTH_SESSION_UNAVAILABLE')) return;
+        throw new Error('AUTH_SESSION_UNVERIFIED');
+      }
 
       const { data: dbProfiles, error: profileError } = await supabase
         .from('perfis')
         .select('*')
-        .or(session?.user?.id ? `id.eq.${searchId},user_id.eq.${session.user.id}` : `id.eq.${searchId}`)
+        .or(`id.eq.${searchId},user_id.eq.${session.user.id}`)
         .order('created_at', { ascending: false })
         .limit(1);
 
@@ -328,7 +340,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       const { syncService } = await import('../services/sync.service');
       const { db } = await import('../services/offline/adminOfflineStore');
       await db.perfis.put(profileData as any);
-      await syncService.syncFullData(searchId, ownerId);
+      const remoteSyncCompleted = await syncService.syncFullData(searchId, ownerId, session.user.id);
       const updated = await syncService.getLocalData(ownerId);
       if (requestedProfileRef.current !== profileId) return;
 
@@ -337,8 +349,12 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       setSources(updated.sources);
       if ((updated as any).staffMembers) setStaffMembers((updated as any).staffMembers);
 
-      lastCompleteProfileRef.current = searchId;
-      try { localStorage.removeItem(CACHE_KEY(searchId)); } catch { /* Cache opcional. */ }
+      if (remoteSyncCompleted) {
+        lastCompleteProfileRef.current = searchId;
+        try { localStorage.removeItem(CACHE_KEY(searchId)); } catch { /* Cache opcional. */ }
+      } else {
+        markSyncPaused('AUTH_SESSION_UNAVAILABLE');
+      }
     } catch (error: any) {
       if (requestedProfileRef.current !== profileId) return;
       console.warn('[useAppState] Sincronização remota falhou:', error);
@@ -407,15 +423,28 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       if (navigator.onLine) { lastRefresh = Date.now(); void fetchFullData(activeProfileId); }
     };
     const onFocus = () => { if (!document.hidden && Date.now() - lastRefresh >= 60_000) refreshFromNetwork(); };
+    const onAuthRestored = () => {
+      const inFlight = fetchInFlightRef.current.get(activeProfileId);
+      if (!inFlight) {
+        refreshFromNetwork();
+        return;
+      }
+      const retryAfterCurrent = () => {
+        if (navigator.onLine) void fetchFullData(activeProfileId);
+      };
+      void inFlight.then(retryAfterCurrent, retryAfterCurrent);
+    };
     window.addEventListener('online', refreshFromNetwork);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     window.addEventListener('capitalflow:sync-requested', refreshFromNetwork);
+    window.addEventListener('cm_auth_restored', onAuthRestored);
     return () => {
       window.removeEventListener('online', refreshFromNetwork);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
       window.removeEventListener('capitalflow:sync-requested', refreshFromNetwork);
+      window.removeEventListener('cm_auth_restored', onAuthRestored);
     };
   }, [activeProfileId, fetchFullData]);
 

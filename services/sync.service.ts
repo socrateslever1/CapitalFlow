@@ -7,6 +7,7 @@ import { asNumber } from '../utils/safe';
 import { filterDeletedLoans, readDeletedContractIds } from './deletedContracts.service';
 import { generateUUID } from '../utils/generators';
 import { fetchAllPages, idsMissingFromRemote } from './offline/hybridSync';
+import { hasAuthenticatedSyncSession, verifyAuthenticatedSyncSession } from './syncAuthGuard';
 
 const AUTH_ERROR_PATTERNS = ['jwt expired','invalid jwt','token is expired','auth session missing','refresh token','session not found','failed verification'];
 export const isAuthSyncError = (error: any) => {
@@ -97,16 +98,32 @@ const mapClientFromDB = (client: any) => ({
 });
 
 export const syncService = {
-  async syncFullData(profileId: string, ownerId: string) {
+  async syncFullData(profileId: string, ownerId: string, verifiedUserId?: string) {
     console.log('[SYNC] Iniciando sincronização completa...', { profileId, ownerId });
     try {
-      await ensureFreshAuth();
+      const session = await ensureFreshAuth().catch(() => null);
+      const sessionMatchesVerifiedUser = !verifiedUserId || session?.user?.id === verifiedUserId;
+      const sessionIsVerified = verifiedUserId
+        ? hasAuthenticatedSyncSession(session)
+        : await verifyAuthenticatedSyncSession(session, (token) => supabase.auth.getUser(token));
+      if (!sessionIsVerified || !sessionMatchesVerifiedUser) {
+        console.warn('[SYNC] Sessão autenticada indisponível; leitura remota pausada e cache local preservado.');
+        return false;
+      }
+      const expectedAuthUserId = verifiedUserId || session?.user?.id;
       // A stuck offline write must never block the authoritative read path.
       // The queue is processed in the background and is serialized below.
       void this.processQueue().catch((error) => console.warn('[SYNC] Fila em segundo plano:', error));
       let [clientsRes, sourcesRes, loansRes, staffRes, portalFilesRes, supportUnreadRes, paymentIntentsRes] = await fetchRemoteSnapshot(ownerId);
       const firstError = clientsRes.error || sourcesRes.error || loansRes.error || staffRes.error;
-      if (firstError && isAuthSyncError(firstError)) { await ensureFreshAuth(true); [clientsRes, sourcesRes, loansRes, staffRes, portalFilesRes, supportUnreadRes, paymentIntentsRes] = await fetchRemoteSnapshot(ownerId); }
+      if (firstError && isAuthSyncError(firstError)) {
+        const refreshedSession = await ensureFreshAuth(true).catch(() => null);
+        if (!await verifyAuthenticatedSyncSession(refreshedSession, (token) => supabase.auth.getUser(token), expectedAuthUserId)) {
+          console.warn('[SYNC] Sessão não pôde ser renovada/validada; leitura remota pausada.');
+          return false;
+        }
+        [clientsRes, sourcesRes, loansRes, staffRes, portalFilesRes, supportUnreadRes, paymentIntentsRes] = await fetchRemoteSnapshot(ownerId);
+      }
       if (clientsRes.error) throw clientsRes.error; if (sourcesRes.error) throw sourcesRes.error; if (loansRes.error) throw loansRes.error; if (staffRes.error) throw staffRes.error;
       if (portalFilesRes.error) console.warn('[SYNC] portal_files indisponivel:', portalFilesRes.error);
       if (supportUnreadRes.error) console.warn('[SYNC] mensagens_suporte indisponivel:', supportUnreadRes.error);

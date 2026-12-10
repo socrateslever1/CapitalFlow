@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Sincronização segura sem sessão',
+    summary: 'O app mantém os dados locais quando a sessão expira e volta a sincronizar depois do login.',
+    items: [
+      { kind: 'CORRECAO', text: 'Sem sessão autenticada vigente, o app pausa a leitura remota em vez de consultar tabelas como usuário anônimo.' },
+      { kind: 'MELHORIA', text: 'Ao restaurar a autenticação, o CapitalFlow tenta novamente a sincronização; dados locais permanecem preservados.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Loja de módulos por perfil',
     summary: 'Ative e desative funções do CapitalFlow; a escolha acompanha seu perfil entre dispositivos.',
     items: [

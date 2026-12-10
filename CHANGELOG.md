@@ -1,5 +1,11 @@
 # Changelog
 
+## 10/12/2026 — Sincronização sem sessão válida
+
+- A sincronização remota para antes de consultar `clientes` quando não há sessão autenticada vigente; os dados locais são preservados e o estado fica marcado como pausado.
+- Ao restaurar a autenticação, o app tenta sincronizar novamente. Não houve concessão de acesso `anon` nem alteração de RLS ou dados.
+- Evidência do Supabase: GET `/rest/v1/clientes` falhava com SQLSTATE 42501 sob o papel `authenticator` (requisições HTTP 401); grants para `authenticated` estão presentes. Teste adicionado para sessão ausente/expirada e preservação do cache.
+
 ## 10/12/2026 — Loja de módulos por perfil
 
 - Jurídico, Simulador, Minha Carteira e Chat agora têm ações explícitas de Instalar/Desinstalar no menu e na Loja; o estado é salvo por usuário autenticado no Supabase.

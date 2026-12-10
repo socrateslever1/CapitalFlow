@@ -6,6 +6,8 @@ import { NavHubController } from './layout/NavHubController';
 import { AppGate } from './components/AppGate';
 import { useAuth } from './features/auth/useAuth';
 import { useToast } from './hooks/useToast';
+import { useModuleInstallations } from './features/modules/useModuleInstallations';
+import { ModuleStorePage } from './features/modules/ModuleStorePage';
 import { motion } from 'framer-motion';
 import { useAppState } from './hooks/useAppState';
 import { useUiState } from './hooks/useUiState';
@@ -73,6 +75,7 @@ export const App: React.FC = () => {
   // ✅ Hooks SEMPRE no topo (regra do React)
   const { portalToken, portalCode, legalSignToken: legalSignTokenFromHook } = usePortalRouting();
   const { toast, showToast, clearToast } = useToast();
+  const moduleInstallations = useModuleInstallations();
 
   const {
     activeProfileId,
@@ -896,6 +899,19 @@ return (
                   </motion.div>
                 )}
 
+                {activeTab === 'MODULE_STORE' && (
+                  <ModuleStorePage
+                    installed={moduleInstallations.installed}
+                    loading={moduleInstallations.loading}
+                    pendingKeys={moduleInstallations.pendingKeys}
+                    error={moduleInstallations.error}
+                    onInstall={moduleInstallations.install}
+                    onUninstall={moduleInstallations.uninstall}
+                    onError={message => showToast(message, 'error')}
+                    onSuccess={message => showToast(message, 'success')}
+                  />
+                )}
+
                 {activeTab === 'FLOW' && activeUser && (
                   <motion.div key="flow-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1, ease: 'linear' }}>
                     <FlowModal
@@ -907,7 +923,20 @@ return (
               </>
 
             </Suspense>
-            <NavHubController ui={ui} setActiveTab={handleSetActiveTab} activeUser={activeUser} hubOrder={visibleHubOrder} />
+            <NavHubController
+              ui={ui}
+              setActiveTab={handleSetActiveTab}
+              activeUser={activeUser}
+              hubOrder={visibleHubOrder}
+              activeTab={activeTab}
+              installed={moduleInstallations.installed}
+              loadingModules={moduleInstallations.loading}
+              pendingKeys={moduleInstallations.pendingKeys}
+              installModule={moduleInstallations.install}
+              uninstallModule={moduleInstallations.uninstall}
+              onOpenStore={() => handleSetActiveTab('MODULE_STORE')}
+              showToast={showToast}
+            />
           </AppShell>
         </AppGate>
 

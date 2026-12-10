@@ -374,6 +374,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
   const getTabIcon = (tab: string, active = false) => {
     switch (tab) {
+      case 'MODULE_STORE':
+        return <AppIcon name="menu" size={18} onColor={active} />;
       case 'DASHBOARD':
         return <AppIcon name="dashboard" size={18} onColor={active} />;
       case 'DOSSIER':

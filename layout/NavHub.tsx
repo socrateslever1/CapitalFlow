@@ -1,16 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Layers, PanelsTopLeft, Settings, X } from 'lucide-react';
+import { Blocks, Layers, Settings, X, Plus, Trash2, LoaderCircle } from 'lucide-react';
 import { AppIcon } from '../components/icons/AppIcons';
 import { AppTab, UserProfile } from '../types';
+import { type ModuleKey } from '../features/modules/moduleRegistry';
 
 interface NavHubProps {
   onClose: () => void;
   onNavigate: (tab: AppTab, modal?: string) => void;
   userLevel: UserProfile['accessLevel'];
   hubOrder: AppTab[];
+  installed: Set<ModuleKey>;
+  loadingModules: boolean;
+  pendingKeys: Set<ModuleKey>;
+  onInstall: (key: ModuleKey) => Promise<void>;
+  onUninstall: (key: ModuleKey) => Promise<void>;
+  onOpenStore: () => void;
 }
 
-export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate }) => {
+export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, loadingModules, pendingKeys, onInstall, onUninstall, onOpenStore }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
@@ -72,12 +79,12 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate }) => {
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-800/80 px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
-              <PanelsTopLeft size={17} aria-hidden="true" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-500/10 text-blue-300">
+              <Blocks size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="leading-tight">
-              <p className="text-sm font-semibold text-white">CapitalFlow</p>
-              <p className="text-[11px] text-slate-400">Módulos</p>
+              <p className="text-sm font-semibold text-white">Módulos</p>
+              <p className="text-[11px] text-slate-400">Seus recursos</p>
             </div>
           </div>
           <button
@@ -104,22 +111,21 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate }) => {
             <h2 id="nav-hub-modules-title" className="px-3 pb-2 pt-1 text-xs font-semibold text-slate-400">
               Módulos
             </h2>
-            {modules.map(({ tab, label, icon }) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  if (!hasDragged) onNavigate(tab);
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-950/70 text-slate-200">
-                  {icon}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-                <span className="text-xs text-emerald-300">Instalado</span>
-              </button>
-            ))}
+            {modules.map(({ tab, label, icon }) => {
+              const key = ({ LEGAL: 'legal', SIMULATOR: 'simulator', MY_WALLET: 'wallet', SUPPORT: 'chat' } as const)[tab as 'LEGAL' | 'SIMULATOR' | 'MY_WALLET' | 'SUPPORT'];
+              const isInstalled = installed.has(key);
+              const pending = loadingModules || pendingKeys.has(key);
+              return <div key={tab} className="flex min-h-12 items-center gap-1 rounded-lg pr-1 hover:bg-slate-800/60">
+                <button type="button" disabled={!isInstalled || loadingModules} onClick={() => { if (!hasDragged && isInstalled) onNavigate(tab); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-300 disabled:cursor-default disabled:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-950/70 text-slate-200">{icon}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
+                  {!loadingModules && <span className={`text-xs ${isInstalled ? 'text-emerald-300' : 'text-slate-500'}`}>{isInstalled ? 'Instalado' : 'Disponível'}</span>}
+                </button>
+                <button type="button" disabled={pending} aria-label={`${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} title={isInstalled ? 'Desinstalar' : 'Instalar'} onClick={() => void (isInstalled ? onUninstall(key) : onInstall(key))} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-700 hover:text-white disabled:opacity-50">
+                  {pending ? <LoaderCircle size={15} className="animate-spin" /> : isInstalled ? <Trash2 size={15} /> : <Plus size={16} />}
+                </button>
+              </div>;
+            })}
             <button
               type="button"
               disabled
@@ -135,7 +141,11 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate }) => {
           </section>
         </div>
 
-          <div className="shrink-0 border-t border-slate-800/80 px-3 py-3">
+          <div className="shrink-0 space-y-1 border-t border-slate-800/80 px-3 py-3">
+            <button type="button" onClick={onOpenStore} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-slate-950/70 text-blue-300"><Blocks size={17} /></span>
+              <span className="truncate text-sm font-medium">Loja de módulos</span>
+            </button>
             <button
               type="button"
               onClick={() => {

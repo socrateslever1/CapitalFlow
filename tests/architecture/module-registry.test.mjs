@@ -28,5 +28,7 @@ test('hook fails closed, confirms writes before state changes, and refreshes on 
   assert.match(hook, /setInstalled\(new Set\(\)\)/);
   assert.match(hook, /await moduleInstallationsService\.setOwnModuleInstalled\(key, value\)[\s\S]*?setInstalled\(/);
   assert.match(hook, /onAuthStateChange/);
+  assert.match(hook, /authGeneration\.current \+= 1/);
+  assert.match(hook, /setOwnerUserId\(null\)/);
   assert.match(hook, /addEventListener\('focus'/);
 });

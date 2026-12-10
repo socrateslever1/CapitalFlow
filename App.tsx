@@ -145,7 +145,8 @@ export const App: React.FC = () => {
   const handleSetActiveTab = useCallback((tab: any) => {
     const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab;
     const requiredModule = OPTIONAL_TAB_MODULE[resolvedTab as AppTab] ?? LEGACY_TAB_MODULE[resolvedTab as AppTab];
-    if (requiredModule && (moduleInstallations.loading || !moduleInstallations.installed.has(requiredModule))) {
+    const moduleUnavailable = requiredModule && (!moduleInstallations.installed.has(requiredModule) || (requiredModule === 'wallet' && moduleInstallations.walletAvailability !== 'available'));
+    if (requiredModule && (moduleInstallations.loading || moduleUnavailable)) {
       if (!moduleInstallations.loading) setActiveTab('MODULE_STORE');
       return;
     }
@@ -194,13 +195,15 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     // Se o path já foi processado ou é o mesmo, ignora (evita loop ao fechar)
-    if (location.pathname === processedPathRef.current) return;
+    const restrictedWalletPath = isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available');
+    const restrictedLegalPath = !!legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal');
+    if (location.pathname === processedPathRef.current && !restrictedWalletPath && !restrictedLegalPath) return;
 
-    if (isWalletPath && !moduleInstallations.loading && !moduleInstallations.installed.has('wallet')) {
+    if (isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available')) {
       processedPathRef.current = location.pathname;
       routerNavigate('/', { replace: true });
       handleSetActiveTab('MODULE_STORE');
-    } else if (isWalletPath && activeTab !== 'MY_WALLET' && moduleInstallations.installed.has('wallet')) {
+    } else if (isWalletPath && activeTab !== 'MY_WALLET' && moduleInstallations.installed.has('wallet') && moduleInstallations.walletAvailability === 'available') {
       processedPathRef.current = location.pathname;
       setActiveTab('MY_WALLET');
     } else if (contractIdFromUrl) {
@@ -224,7 +227,7 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed]);
+}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const navigate = (path: string) => {
   routerNavigate(path);
@@ -235,8 +238,8 @@ usePersistedTab(activeTab, handleSetActiveTab);
 useEffect(() => {
   if (moduleInstallations.loading) return;
   const requiredModule = OPTIONAL_TAB_MODULE[activeTab as AppTab] ?? LEGACY_TAB_MODULE[activeTab as AppTab];
-  if (requiredModule && !moduleInstallations.installed.has(requiredModule)) handleSetActiveTab('MODULE_STORE');
-}, [activeTab, handleSetActiveTab, moduleInstallations.loading, moduleInstallations.installed]);
+  if (requiredModule && (!moduleInstallations.installed.has(requiredModule) || (requiredModule === 'wallet' && moduleInstallations.walletAvailability !== 'available'))) handleSetActiveTab('MODULE_STORE');
+}, [activeTab, handleSetActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const controllers = useControllers(
   activeUser,
@@ -291,7 +294,7 @@ const getTabModule = (tab: AppTab): ModulePreferenceKey | null =>
   OPTIONAL_TAB_MODULE[tab] ?? LEGACY_TAB_MODULE[tab] ?? null;
 const filterTabByInstallation = (tab: AppTab) => {
   const moduleKey = getTabModule(tab);
-  return !moduleKey || (!moduleInstallations.loading && moduleInstallations.installed.has(moduleKey));
+  return !moduleKey || (!moduleInstallations.loading && moduleInstallations.installed.has(moduleKey) && (moduleKey !== 'wallet' || moduleInstallations.walletAvailability === 'available'));
 };
 const visibleMobileNavOrder = mobileNavOrder.filter(filterTabByInstallation);
 const visibleDesktopNavOrder = visibleNavOrder.filter(filterTabByInstallation);
@@ -934,11 +937,13 @@ return (
                     installed={moduleInstallations.installed}
                     loading={moduleInstallations.loading}
                     pendingKeys={moduleInstallations.pendingKeys}
+                    walletAvailability={moduleInstallations.walletAvailability}
                     error={moduleInstallations.error}
                     onInstall={moduleInstallations.install}
                     onUninstall={moduleInstallations.uninstall}
                     onError={message => showToast(message, 'error')}
                     onSuccess={message => showToast(message, 'success')}
+                    onRefresh={() => void moduleInstallations.refresh()}
                   />
                 )}
 
@@ -962,6 +967,7 @@ return (
               installed={moduleInstallations.installed}
               loadingModules={moduleInstallations.loading}
               pendingKeys={moduleInstallations.pendingKeys}
+              walletAvailability={moduleInstallations.walletAvailability}
               installModule={moduleInstallations.install}
               uninstallModule={moduleInstallations.uninstall}
               onOpenStore={() => handleSetActiveTab('MODULE_STORE')}

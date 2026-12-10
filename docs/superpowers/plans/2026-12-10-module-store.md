@@ -34,7 +34,7 @@
 ### Task 1: Persistent per-user installation preferences
 
 **Files:**
-- Create: `supabase/migrations/20261210180000_user_module_installations.sql`
+- Create: `supabase/migrations/20261210222905_user_module_installations.sql`
 - Create: `tests/architecture/module-installation-schema.test.mjs`
 - Modify: `package.json` (`test:architecture` and `test:module-store`)
 

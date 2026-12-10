@@ -2,16 +2,17 @@
 import React from 'react';
 import { NavHub } from './NavHub';
 import { UserProfile, AppTab } from '../types';
-import { type ModuleKey } from '../features/modules/moduleRegistry';
+import { type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from '../features/modules/moduleRegistry';
 
 interface NavHubControllerProps {
   ui: any;
   setActiveTab: (tab: any) => void;
   activeUser: UserProfile | null;
   hubOrder: AppTab[];
-  installed: Set<ModuleKey>;
+  installed: Set<ModulePreferenceKey>;
   loadingModules: boolean;
   pendingKeys: Set<ModuleKey>;
+  walletAvailability: WalletAvailability;
   installModule: (key: ModuleKey) => Promise<void>;
   uninstallModule: (key: ModuleKey) => Promise<void>;
   onOpenStore: () => void;
@@ -19,7 +20,7 @@ interface NavHubControllerProps {
   activeTab: AppTab;
 }
 
-export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiveTab, activeUser, hubOrder, installed, loadingModules, pendingKeys, installModule, uninstallModule, onOpenStore, showToast, activeTab }) => {
+export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiveTab, activeUser, hubOrder, installed, loadingModules, pendingKeys, walletAvailability, installModule, uninstallModule, onOpenStore, showToast, activeTab }) => {
   const handleNavNavigate = (tab: string, modal?: string) => {
       if (modal) {
           setActiveTab(modal as any);
@@ -51,6 +52,7 @@ export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiv
         installed={installed}
         loadingModules={loadingModules}
         pendingKeys={pendingKeys}
+        walletAvailability={walletAvailability}
         onInstall={key => runModuleAction(key, true)}
         onUninstall={key => runModuleAction(key, false)}
         onOpenStore={() => { onOpenStore(); ui.setShowNavHub(false); }}

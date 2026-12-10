@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { type ModuleKey, type ModulePreferenceKey } from './moduleRegistry';
+import { type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from './moduleRegistry';
 import { moduleInstallationsService } from './moduleInstallations.service';
 
 export function useModuleInstallations() {
@@ -8,7 +8,10 @@ export function useModuleInstallations() {
   const [loading, setLoading] = useState(true);
   const [pendingKeys, setPendingKeys] = useState<Set<ModuleKey>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
+  const [walletAvailability, setWalletAvailability] = useState<WalletAvailability>('unknown');
   const requestId = useRef(0);
+  const authGeneration = useRef(0);
 
   const refresh = useCallback(async () => {
     const current = ++requestId.current;
@@ -16,10 +19,16 @@ export function useModuleInstallations() {
     setError(null);
     try {
       const value = await moduleInstallationsService.listOwnModuleInstallations();
-      if (current === requestId.current) setInstalled(value);
+      if (current === requestId.current) {
+        setOwnerUserId(value.userId);
+        setInstalled(value.installed);
+        setWalletAvailability(value.walletAvailability);
+      }
     } catch (cause) {
       if (current === requestId.current) {
         setInstalled(new Set());
+        setOwnerUserId(null);
+        setWalletAvailability('unknown');
         setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os módulos.');
       }
     } finally {
@@ -29,7 +38,17 @@ export function useModuleInstallations() {
 
   useEffect(() => {
     void refresh();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => { window.setTimeout(() => void refresh(), 0); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      authGeneration.current += 1;
+      requestId.current += 1;
+      setOwnerUserId(null);
+      setWalletAvailability('unknown');
+      setInstalled(new Set());
+      setPendingKeys(new Set());
+      setError(null);
+      setLoading(true);
+      window.setTimeout(() => void refresh(), 0);
+    });
     const onFocus = () => { if (document.visibilityState === 'visible') void refresh(); };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
@@ -42,27 +61,32 @@ export function useModuleInstallations() {
   }, [refresh]);
 
   const setModuleInstalled = useCallback(async (key: ModuleKey, value: boolean) => {
+    const generation = authGeneration.current;
+    const owner = ownerUserId;
     setPendingKeys(current => new Set(current).add(key));
     setError(null);
     try {
-      await moduleInstallationsService.setOwnModuleInstalled(key, value);
-      setInstalled(current => {
-        const next = new Set(current);
-        if (value) next.add(key); else next.delete(key);
-        return next;
-      });
+      const result = await moduleInstallationsService.setOwnModuleInstalled(key, value);
+      if (generation === authGeneration.current && owner && owner === result.userId) {
+        setInstalled(current => {
+          const next = new Set(current);
+          if (value) next.add(key); else next.delete(key);
+          return next;
+        });
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar o módulo.');
+      if (generation === authGeneration.current) setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar o módulo.');
       throw cause;
     } finally {
-      setPendingKeys(current => { const next = new Set(current); next.delete(key); return next; });
+      if (generation === authGeneration.current) setPendingKeys(current => { const next = new Set(current); next.delete(key); return next; });
     }
-  }, []);
+  }, [ownerUserId]);
 
   return {
     installed,
     loading,
     pendingKeys,
+    walletAvailability,
     error,
     install: (key: ModuleKey) => setModuleInstalled(key, true),
     uninstall: (key: ModuleKey) => setModuleInstalled(key, false),

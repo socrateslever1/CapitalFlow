@@ -17,7 +17,8 @@ test('menu lateral concentra os módulos solicitados e remove atalhos duplicados
   assert.doesNotMatch(navHub, /Menu principal/);
   assert.match(navHub, /aria-label="Módulos e configurações"/);
   assert.match(navHub, /Blocks/);
-  assert.match(navHub, /Instalado/);
+  assert.match(navHub, /Desinstalar/);
+  assert.match(navHub, /Instalar/);
   assert.doesNotMatch(navHub, />Ativo</);
   assert.match(navHub, /onNavigate\('PROFILE'\)/);
   assert.match(navHub, /SimpleCapital/);

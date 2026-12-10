@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const migrationPath = 'supabase/migrations/20261210180000_user_module_installations.sql';
+const migrationPath = 'supabase/migrations/20261210222905_user_module_installations.sql';
 const migration = existsSync(migrationPath) ? readFileSync(migrationPath, 'utf8') : '';
 
 test('migration creates per-user install preferences with a bounded module key and unique pair', () => {

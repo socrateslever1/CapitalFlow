@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { walletRepository } from '../wallet/services/walletRepository';
-import { MODULE_KEYS, type ModuleKey, type ModulePreferenceKey } from './moduleRegistry';
+import { MODULE_KEYS, type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from './moduleRegistry';
 
 type InstallationRow = { module_key: ModulePreferenceKey; installed: boolean };
 
@@ -19,19 +19,34 @@ export function createModuleInstallationsService(adapter: ModuleInstallationAdap
   };
 
   return {
-    async listOwnModuleInstallations(): Promise<Set<ModulePreferenceKey>> {
+    async listOwnModuleInstallations(): Promise<{ userId: string; installed: Set<ModulePreferenceKey>; walletAvailability: WalletAvailability }> {
       const user = await requireUser();
       const rows = await adapter.list(user.id);
-      return new Set(rows.filter(row => row.installed && (MODULE_KEYS.includes(row.module_key as ModuleKey) || row.module_key === 'reports' || row.module_key === 'intelligence')).map(row => row.module_key));
+      let walletAvailability: WalletAvailability = 'unknown';
+      try {
+        walletAvailability = (await adapter.walletAccess(user.id)).active ? 'available' : 'denied';
+      } catch {
+        // Installation preference can still load; wallet install remains fail-closed until access is verified.
+      }
+      const currentUser = await requireUser();
+      if (currentUser.id !== user.id) throw new Error('A sessão mudou durante o carregamento dos módulos.');
+      return {
+        userId: user.id,
+        installed: new Set(rows.filter(row => row.installed && (MODULE_KEYS.includes(row.module_key as ModuleKey) || row.module_key === 'reports' || row.module_key === 'intelligence')).map(row => row.module_key)),
+        walletAvailability,
+      };
     },
-    async setOwnModuleInstalled(key: ModuleKey, installed: boolean): Promise<void> {
+    async setOwnModuleInstalled(key: ModuleKey, installed: boolean): Promise<{ userId: string }> {
       if (!MODULE_KEYS.includes(key)) throw new Error('Módulo inválido.');
       const user = await requireUser();
       if (key === 'wallet' && installed) {
         const access = await adapter.walletAccess(user.id);
-        if (!access.active) throw new Error('Not authorized to install Minha Carteira.');
+        if (!access.active) throw new Error('Acesso não liberado para instalar Minha Carteira.');
       }
       await adapter.upsert({ user_id: user.id, module_key: key, installed, updated_at: new Date().toISOString() });
+      const currentUser = await requireUser();
+      if (currentUser.id !== user.id) throw new Error('A sessão mudou durante a atualização do módulo.');
+      return { userId: user.id };
     },
   };
 }

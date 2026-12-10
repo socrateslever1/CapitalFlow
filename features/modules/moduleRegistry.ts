@@ -2,6 +2,7 @@ import type { AppTab } from '../../types';
 
 export type ModuleKey = 'legal' | 'simulator' | 'wallet' | 'chat';
 export type ModulePreferenceKey = ModuleKey | 'reports' | 'intelligence';
+export type WalletAvailability = 'available' | 'denied' | 'unknown';
 
 export interface ModuleDefinition {
   key: ModuleKey;

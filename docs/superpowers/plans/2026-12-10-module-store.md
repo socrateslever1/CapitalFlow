@@ -53,6 +53,7 @@
 - [ ] Add the additive migration and register `test:module-store` in `package.json`; include the schema test in `test:architecture`.
 - [ ] Run `node --test tests/architecture/module-installation-schema.test.mjs` and confirm all assertions pass.
 - [ ] Run local database tests for the new RLS table where the configured local DB is available; record an unavailable database runtime as a limitation rather than skipping silently.
+- [ ] Commit the migration and schema tests as `feat: add per-user module installation preferences`.
 
 **Done when:** New users default to the loan core, existing users retain currently available optional modules, and self-service preference rows cannot cross auth-user boundaries or grant backend entitlements.
 
@@ -80,6 +81,7 @@
 - [ ] Implement the typed registry and Supabase service using the authenticated identity; do not pass a client-chosen `user_id` to writes.
 - [ ] Implement the hook with user-scoped loading, pending states, refresh on app foreground, and fail-closed behavior while state is unknown.
 - [ ] Run `npx tsx --test tests/features/moduleInstallations.service.test.ts` and `node --test tests/architecture/module-registry.test.mjs`.
+- [ ] Commit the registry, preference service, and hook as `feat: add module installation state`.
 
 **Done when:** Module preference is per auth user, synchronizes across sessions, and cannot masquerade as backend entitlement.
 
@@ -109,6 +111,7 @@
 - [ ] Implement the Store page and module drawer from `MODULE_REGISTRY` and the hook, with clear loading, empty, installed, unavailable, and error states.
 - [ ] Add translated `MODULE_STORE` labels and use the existing app-shell tab path.
 - [ ] Run `node --test tests/architecture/module-store-ui.test.mjs` and relevant i18n tests.
+- [ ] Commit the Store and menu actions as `feat: add module store install controls`.
 
 **Done when:** Users can see and execute an explicit install/uninstall action; successful state is persisted and failed state is never presented as complete.
 
@@ -136,6 +139,7 @@
 - [ ] Load installation state in `App`, filter desktop and mobile optional navigation, add direct-route checks, and preserve the admin-only `PLATFORM_ADMIN` gate.
 - [ ] Ensure module data and financial service calls are not deleted or modified by install/uninstall.
 - [ ] Run `node --test tests/architecture/module-route-access.test.mjs` plus navigation persistence tests.
+- [ ] Commit module-based navigation and route guards as `feat: gate optional module routes`.
 
 **Done when:** New profiles see the lending core; existing profiles keep current modules; no unavailable module opens from a direct URL, side link, or mobile nav.
 

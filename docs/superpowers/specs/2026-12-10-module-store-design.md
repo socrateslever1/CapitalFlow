@@ -71,6 +71,6 @@ Cobrança, marketplace de terceiros, execução/instalação de código remoto, 
 - Desinstalar o módulo atualmente aberto redireciona a mesma sessão à Loja. Módulo sem autorização administrativa mostra bloqueio, sem declarar instalação bem-sucedida.
 - O catálogo inicial contém somente os quatro módulos nomeados. Inteligência/Flow e DRE/relatórios ficam adiados e não são removidos de perfis existentes.
 
-## Decisão pendente
+## Aprovação e limite de aplicação
 
-O proprietário deve aprovar ou corrigir este desenho antes de iniciar plano e implementação. Nenhuma migration será aplicada ao Supabase remoto sem autorização expressa.
+Desenho aprovado pelo proprietário em 10/12/2026: iniciar implementação da Loja com instalação e desinstalação explícitas por perfil, cabeçalho “Módulos” com ícone próprio e preservação de dados. A autorização cobre criar e validar a migration como parte da feature; aplicar no Supabase remoto só depois de inspecionar o alvo e os gates locais, sem executar alteração de dados financeiros.

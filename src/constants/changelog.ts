@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Transferência nas ações rápidas da Carteira',
+    summary: 'Transferir entre contas ficou acessível no menu rápido, com carregamento cancelável e navegação por teclado.',
+    items: [
+      { kind: 'MELHORIA', text: 'O menu rápido abre o modal existente de transferência e atualiza a Carteira após salvar.' },
+      { kind: 'MELHORIA', text: 'Setas, Home e End navegam pelas ações; o foco retorna ao botão ao fechar o menu ou o modal.' },
+    ],
+  },
+  {
     version: '3.7.19', codeOnly: true, date: '09/12/2026',
     title: 'Carteira e Jurídico mais claros e seguros',
     summary: 'Melhorias na Carteira, na organização jurídica dos documentos e na ativação protegida dos módulos e integrações.',

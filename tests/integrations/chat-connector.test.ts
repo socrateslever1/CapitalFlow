@@ -101,7 +101,7 @@ test('tela: rota própria, entrada pelo Perfil, textos sem termos técnicos e se
   const fab = fs.readFileSync('features/wallet/components/WalletExpenseFab.tsx', 'utf8');
   assert.match(routes, /'integracoes'/);
   assert.match(profile, /<ChatIntegrationEntry \/>/);
-  assert.equal((fab.match(/role="menuitem"/g) || []).length, 6);      // o menu rápido da Carteira continua com 6 ações
+  assert.equal((fab.match(/<button role="menuitem"/g) || []).length, 7); // seis ações existentes e movimentação entre contas
   assert.doesNotMatch(page, /\bMCP\b|\bOAuth\b|\bJSON\b/);
   assert.match(page, /chatIntegrationService\.decide\(item\.id, true\)/);
   assert.doesNotMatch(page, /localStorage|sessionStorage/);           // o segredo nunca fica guardado no navegador

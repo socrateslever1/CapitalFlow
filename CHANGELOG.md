@@ -1,5 +1,10 @@
 # Changelog
 
+## 10/12/2026 — Transferência disponível nas ações rápidas
+
+- O menu contextual da Carteira agora abre o fluxo existente de transferência/movimentação entre contas. O modal carrega contas, cartões e faturas sob demanda, oferece cancelamento acessível durante a carga e atualiza a Carteira após salvar. Navegação do menu por setas, Home/End e restauração do foco ao fechar.
+- Reaproveita AccountMovementModal e os serviços atuais; sem nova RPC, migration, regra financeira ou gravação paralela.
+
 ## 09/12/2026 — Notas promissórias geradas sob demanda
 
 - A tela deixou de tratar cada contrato ativo como se já tivesse uma nota. Agora lista apenas documentos promissórios existentes e permite escolher um contrato com capital em aberto para gerar e registrar uma nota vinculada.

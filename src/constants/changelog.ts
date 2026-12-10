@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Módulos organizados no menu lateral',
+    summary: 'Os módulos principais ganharam uma seção própria; configurações ficam separadas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Jurídico, Simulador, Minha Carteira e Chat aparecem como módulos ativos no menu.' },
+      { kind: 'MELHORIA', text: 'SimpleCapital fica sinalizado como em preparação até sua integração estar disponível.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Cabeçalho mais claro e atualização recuperável',
     summary: 'A navegação ficou mais sóbria e os avisos da Carteira permitem tentar atualizar novamente.',
     items: [

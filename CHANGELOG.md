@@ -1,5 +1,9 @@
 # Changelog
 
+## 10/12/2026 — Módulos organizados no menu lateral
+
+- A gaveta lateral agora destaca Jurídico, Simulador, Minha Carteira e Chat como módulos ativos; Perfil e Ajustes fica separado. SimpleCapital aparece como “Em preparação” até a integração existir. Os demais destinos continuam disponíveis nas páginas e navegações próprias; não foi alterado controle de acesso nem rota financeira.
+
 ## 10/12/2026 — Cabeçalho mais legível e recuperação da Carteira
 
 - Estados ativos do cabeçalho agora usam superfícies sólidas e discretas, sem gradientes ou brilho decorativo. Metadados ganharam tamanho e contraste mais legíveis; o nome da aplicação e os controles seguem compactos.

@@ -40,10 +40,10 @@
 
 **Interfaces:**
 - Table: `public.user_module_installations(user_id uuid, module_key text, installed boolean, updated_at timestamptz)` with primary key `(user_id, module_key)`.
-- `module_key` check constraint allows only `legal`, `simulator`, `wallet`, `chat` for v1.
+- `module_key` allows `legal`, `simulator`, `wallet`, `chat`, plus hidden `reports` and `intelligence` compatibility flags for existing profiles.
 - RLS permits authenticated users to select/insert/update/delete only rows with `user_id = auth.uid()`; `UPDATE` has both `USING` and `WITH CHECK`.
 - Authenticated table grants are limited to the operations covered by those policies; anon/public have none.
-- Backfill every existing auth user with the three universally available modules as installed; set Wallet installed only when `user_modulos` has no explicit inactive row. New users have no optional rows and resolve to not installed.
+- Backfill every existing auth user with the three universally available modules plus hidden `reports` and `intelligence` compatibility flags as installed; set Wallet installed only when `user_modulos` has no explicit inactive row. New users have no optional rows and resolve to not installed.
 - Do not alter `user_modulos`, `feature_registry`, `profile_feature_access`, Wallet RPCs, or financial tables.
 
 **Steps:**
@@ -130,7 +130,7 @@
 - A `MODULE_STORE` tab is always available to authenticated users.
 - Desktop/mobile navigation filters optional tabs from installed state; existing profiles are populated by the migration, new users default to core only.
 - Central tab and URL route guards redirect unavailable optional module access to `MODULE_STORE`; uninstalling the active module updates app state and exits to the Store without deleting module data.
-- `FLOW`/Intelligence and `REPORTS`/DRE remain untouched for existing profiles and outside new-user core/catalog v1.
+- `FLOW`/Intelligence and `REPORTS`/DRE use hidden compatibility flags (never shown in Store v1), backfilled for existing profiles and false by absence for new profiles.
 
 **Steps:**
 

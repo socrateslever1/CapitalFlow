@@ -14,6 +14,11 @@ test('menu lateral concentra os módulos solicitados e remove atalhos duplicados
     assert.match(navHub, new RegExp(`tab: '${tab}' as AppTab, label: '${label}'`));
   }
   assert.match(navHub, /Módulos/);
+  assert.doesNotMatch(navHub, /Menu principal/);
+  assert.match(navHub, /aria-label="Módulos e configurações"/);
+  assert.match(navHub, /PanelsTopLeft/);
+  assert.match(navHub, /Instalado/);
+  assert.doesNotMatch(navHub, />Ativo</);
   assert.match(navHub, /onNavigate\('PROFILE'\)/);
   assert.match(navHub, /SimpleCapital/);
   assert.match(navHub, /disabled/);

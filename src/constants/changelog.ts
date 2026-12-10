@@ -23,6 +23,14 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Rótulo da gaveta atualizado',
+    summary: 'O cabeçalho e os estados da navegação lateral agora usam a linguagem de módulos.',
+    items: [
+      { kind: 'CORRECAO', text: 'Cabeçalho com ícone próprio de módulos; recursos aparecem como “Instalado” e o diálogo tem nome acessível alinhado ao conteúdo.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Módulos organizados no menu lateral',
     summary: 'Os módulos principais ganharam uma seção própria; configurações ficam separadas.',
     items: [

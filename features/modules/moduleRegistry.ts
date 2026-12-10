@@ -1,6 +1,7 @@
 import type { AppTab } from '../../types';
 
 export type ModuleKey = 'legal' | 'simulator' | 'wallet' | 'chat';
+export type ModulePreferenceKey = ModuleKey | 'reports' | 'intelligence';
 
 export interface ModuleDefinition {
   key: ModuleKey;
@@ -24,4 +25,9 @@ export const OPTIONAL_TAB_MODULE: Partial<Record<AppTab, ModuleKey>> = {
   SIMULATOR: 'simulator',
   MY_WALLET: 'wallet',
   SUPPORT: 'chat',
+};
+
+export const LEGACY_TAB_MODULE: Partial<Record<AppTab, 'reports' | 'intelligence'>> = {
+  REPORTS: 'reports',
+  FLOW: 'intelligence',
 };

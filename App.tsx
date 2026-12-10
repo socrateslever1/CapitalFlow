@@ -8,6 +8,7 @@ import { useAuth } from './features/auth/useAuth';
 import { useToast } from './hooks/useToast';
 import { useModuleInstallations } from './features/modules/useModuleInstallations';
 import { ModuleStorePage } from './features/modules/ModuleStorePage';
+import { LEGACY_TAB_MODULE, OPTIONAL_TAB_MODULE, type ModulePreferenceKey } from './features/modules/moduleRegistry';
 import { motion } from 'framer-motion';
 import { useAppState } from './hooks/useAppState';
 import { useUiState } from './hooks/useUiState';
@@ -143,6 +144,11 @@ export const App: React.FC = () => {
 
   const handleSetActiveTab = useCallback((tab: any) => {
     const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab;
+    const requiredModule = OPTIONAL_TAB_MODULE[resolvedTab as AppTab] ?? LEGACY_TAB_MODULE[resolvedTab as AppTab];
+    if (requiredModule && (moduleInstallations.loading || !moduleInstallations.installed.has(requiredModule))) {
+      if (!moduleInstallations.loading) setActiveTab('MODULE_STORE');
+      return;
+    }
     if (resolvedTab === 'MY_WALLET') {
       if (window.location.pathname !== '/carteira/visao-geral' || window.location.search) {
         routerNavigate('/carteira/visao-geral');
@@ -156,7 +162,7 @@ export const App: React.FC = () => {
       routerNavigate('/', { replace: true });
     }
     setActiveTab(resolvedTab);
-  }, [setActiveTab, routerNavigate]);
+  }, [moduleInstallations.loading, moduleInstallations.installed, setActiveTab, routerNavigate]);
 
   const openNavHub = useCallback(() => ui.setShowNavHub(true), [ui.setShowNavHub]);
   const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
@@ -190,14 +196,22 @@ export const App: React.FC = () => {
     // Se o path já foi processado ou é o mesmo, ignora (evita loop ao fechar)
     if (location.pathname === processedPathRef.current) return;
 
-    if (isWalletPath && activeTab !== 'MY_WALLET') {
+    if (isWalletPath && !moduleInstallations.loading && !moduleInstallations.installed.has('wallet')) {
+      processedPathRef.current = location.pathname;
+      routerNavigate('/', { replace: true });
+      handleSetActiveTab('MODULE_STORE');
+    } else if (isWalletPath && activeTab !== 'MY_WALLET' && moduleInstallations.installed.has('wallet')) {
       processedPathRef.current = location.pathname;
       setActiveTab('MY_WALLET');
     } else if (contractIdFromUrl) {
       processedPathRef.current = location.pathname;
       ui.setSelectedLoanId(contractIdFromUrl);
       if (activeTab !== 'CONTRACT_DETAILS') handleSetActiveTab('CONTRACT_DETAILS');
-    } else if (legalIdFromUrl) {
+    } else if (legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal')) {
+      processedPathRef.current = location.pathname;
+      routerNavigate('/', { replace: true });
+      handleSetActiveTab('MODULE_STORE');
+    } else if (legalIdFromUrl && moduleInstallations.installed.has('legal')) {
       processedPathRef.current = location.pathname;
       ui.setSelectedLoanId(legalIdFromUrl);
       if (activeTab !== 'LEGAL') {
@@ -210,13 +224,19 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, routerNavigate, setActiveTab]);
+}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed]);
 
 const navigate = (path: string) => {
   routerNavigate(path);
 };
 
 usePersistedTab(activeTab, handleSetActiveTab);
+
+useEffect(() => {
+  if (moduleInstallations.loading) return;
+  const requiredModule = OPTIONAL_TAB_MODULE[activeTab as AppTab] ?? LEGACY_TAB_MODULE[activeTab as AppTab];
+  if (requiredModule && !moduleInstallations.installed.has(requiredModule)) handleSetActiveTab('MODULE_STORE');
+}, [activeTab, handleSetActiveTab, moduleInstallations.loading, moduleInstallations.installed]);
 
 const controllers = useControllers(
   activeUser,
@@ -266,6 +286,15 @@ const visibleNavOrder = filterRestrictedTabs(navOrder);
 const visibleHubOrder = isPlatformSuperAdmin
   ? Array.from(new Set([...hubOrder, 'MY_WALLET' as any, 'PLATFORM_ADMIN' as any]))
   : Array.from(new Set([...filterRestrictedTabs(hubOrder), 'MY_WALLET' as any]));
+
+const getTabModule = (tab: AppTab): ModulePreferenceKey | null =>
+  OPTIONAL_TAB_MODULE[tab] ?? LEGACY_TAB_MODULE[tab] ?? null;
+const filterTabByInstallation = (tab: AppTab) => {
+  const moduleKey = getTabModule(tab);
+  return !moduleKey || (!moduleInstallations.loading && moduleInstallations.installed.has(moduleKey));
+};
+const visibleMobileNavOrder = mobileNavOrder.filter(filterTabByInstallation);
+const visibleDesktopNavOrder = visibleNavOrder.filter(filterTabByInstallation);
 
 const handleOpenClientFromDashboard = useCallback((clientId: string | null | undefined, clientName: string) => {
   const client = (clients as any[]).find((item: any) => item.id === clientId)
@@ -512,9 +541,10 @@ return (
             toggleStealthMode={() => ui.setIsStealthMode(!ui.isStealthMode)}
             onOpenSupport={handleOpenSupport}
             navOrder={visibleHubOrder}
-            desktopNavOrder={visibleHubOrder}
+            desktopNavOrder={visibleDesktopNavOrder}
             saveDesktopNavOrder={(nextOrder: AppTab[]) => saveNavConfig(navOrder, nextOrder)}
             mobileNavOrder={mobileNavOrder}
+            availableMobileTabs={visibleMobileNavOrder}
             saveMobileNavOrder={saveMobileNavOrder}
             onGoBack={goBack}
             isInHub={isInHub}
@@ -663,7 +693,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'LEGAL' && (
+                {activeTab === 'LEGAL' && moduleInstallations.installed.has('legal') && (
                   <motion.div
                     key="legal-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -686,7 +716,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'REPORTS' && (
+                {activeTab === 'REPORTS' && moduleInstallations.installed.has('reports') && (
                   <motion.div
                     key="reports-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -708,7 +738,7 @@ return (
                   </motion.div>
                 )}
 
-                  { activeTab === 'MY_WALLET' && (
+                  { activeTab === 'MY_WALLET' && moduleInstallations.installed.has('wallet') && (
                     <motion.div
                       key="wallet-view"
                       initial={{ opacity: 0, y: 6 }}
@@ -734,7 +764,7 @@ return (
 
                 {/* Removido tab SUPPORT não autorizada */}
 
-                {activeTab === 'SUPPORT' && activeUser && (
+                {activeTab === 'SUPPORT' && moduleInstallations.installed.has('chat') && activeUser && (
                   <motion.div
                     key="support-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -879,7 +909,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'SIMULATOR' && (
+                {activeTab === 'SIMULATOR' && moduleInstallations.installed.has('simulator') && (
                   <motion.div
                     key="sim-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -912,7 +942,7 @@ return (
                   />
                 )}
 
-                {activeTab === 'FLOW' && activeUser && (
+                {activeTab === 'FLOW' && moduleInstallations.installed.has('intelligence') && activeUser && (
                   <motion.div key="flow-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1, ease: 'linear' }}>
                     <FlowModal
                       loans={loans}

@@ -12,7 +12,8 @@ test('registry contains only the four approved optional modules and maps each to
   }
   assert.match(registry, /LEGAL_DOCUMENT_EDITOR:\s*'legal'/);
   assert.doesNotMatch(registry, /simplecapital/i);
-  assert.doesNotMatch(registry, /reports|intelligence/i);
+  assert.match(registry, /REPORTS:\s*'reports'/);
+  assert.match(registry, /FLOW:\s*'intelligence'/);
 });
 
 test('preference service uses authenticated identity and does not write entitlements', () => {

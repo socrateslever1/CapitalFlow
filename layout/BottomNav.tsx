@@ -6,7 +6,7 @@ import {
   Gavel, MessageSquare, CreditCard, GripVertical, Check, X,
 } from 'lucide-react';
 import type { AppTab } from '../types';
-import { moveMobileTab, normalizeMobileNavOrder } from './navigationPreferences';
+import { DEFAULT_MOBILE_NAV, moveMobileTab, normalizeMobileNavOrder } from './navigationPreferences';
 import { navLabel } from '../i18n';
 import { useI18n } from '../i18n/useI18n';
 
@@ -21,6 +21,7 @@ interface BottomNavProps {
   primaryColor?: string;
   isStaff?: boolean;
   onGoBack?: () => void;
+  availableTabs?: AppTab[];
 }
 
 const iconFor = (tab: AppTab, active: boolean): React.ReactNode => {
@@ -43,7 +44,7 @@ const iconFor = (tab: AppTab, active: boolean): React.ReactNode => {
 const labelFor = (tab: AppTab): string => navLabel(tab, { short: true });
 
 export const BottomNav: React.FC<BottomNavProps> = ({
-  activeTab, setActiveTab, mobileNavOrder, saveMobileNavOrder, navOrder,
+  activeTab, setActiveTab, mobileNavOrder, saveMobileNavOrder, navOrder, availableTabs = [...DEFAULT_MOBILE_NAV],
 }) => {
   useI18n(); // re-renderiza os nomes das abas quando o idioma muda
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -181,7 +182,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           (editing ? 'select-none' : 'cursor-grab')}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: editing ? 'none' : 'pan-x' }}
       >
-        {draftOrder.filter(tab => tab !== 'MY_WALLET' || navOrder.includes('MY_WALLET')).map(tab => (
+        {draftOrder.filter(tab => availableTabs.includes(tab) && (tab !== 'MY_WALLET' || navOrder.includes('MY_WALLET'))).map(tab => (
           <button key={tab} type="button" data-mobile-nav-tab={tab}
             aria-label={editing ? 'Arrastar '+ labelFor(tab) : labelFor(tab)}
             aria-current={!editing && activeTab === tab ? 'page' : undefined}

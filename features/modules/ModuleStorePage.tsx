@@ -1,10 +1,10 @@
 import React from 'react';
 import { Blocks, Check, LoaderCircle, LockKeyhole, Plus, Trash2 } from 'lucide-react';
 import { AppIcon } from '../../components/icons/AppIcons';
-import { MODULE_REGISTRY, type ModuleKey } from './moduleRegistry';
+import { MODULE_REGISTRY, type ModuleKey, type ModulePreferenceKey } from './moduleRegistry';
 
 interface ModuleStorePageProps {
-  installed: Set<ModuleKey>;
+  installed: Set<ModulePreferenceKey>;
   loading: boolean;
   pendingKeys: Set<ModuleKey>;
   error: string | null;

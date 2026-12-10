@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { type ModuleKey } from './moduleRegistry';
+import { type ModuleKey, type ModulePreferenceKey } from './moduleRegistry';
 import { moduleInstallationsService } from './moduleInstallations.service';
 
 export function useModuleInstallations() {
-  const [installed, setInstalled] = useState<Set<ModuleKey>>(new Set());
+  const [installed, setInstalled] = useState<Set<ModulePreferenceKey>>(new Set());
   const [loading, setLoading] = useState(true);
   const [pendingKeys, setPendingKeys] = useState<Set<ModuleKey>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function useModuleInstallations() {
 
   useEffect(() => {
     void refresh();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => { void refresh(); });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => { window.setTimeout(() => void refresh(), 0); });
     const onFocus = () => { if (document.visibilityState === 'visible') void refresh(); };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);

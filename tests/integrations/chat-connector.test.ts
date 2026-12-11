@@ -220,4 +220,10 @@ test('instruções prontas para a IA: levam o endereço, a chave e as regras de 
   const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
   assert.match(page, /buildAssistantPrompt\(/);
   assert.match(page, /Copiar instruções para a IA/);
+  assert.match(page, /conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas/i);
+  assert.doesNotMatch(page, /Copiar só o endereço ou só a chave|Copiar endereço|Copiar chave|Copiar código/);
+  const createdDialog = page.slice(page.indexOf('{created && <Modal'), page.indexOf('    </Modal>}', page.indexOf('{created && <Modal')));
+  assert.equal((createdDialog.match(/onClick=\{\(\) => void copy/g) || []).length, 1);
+  assert.match(page, /const visibleTokens = tokens\.filter\(token => !token\.revoked_at\)/);
+  assert.match(page, /visibleTokens\.map\(token/);
 });

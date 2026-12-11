@@ -1,4 +1,5 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
+- **11/12/2026 — Conexões de IA:** link criado tem um único botão que copia endereço com chave, orientações e regras; alerta de segredo e limites das conversas comuns do ChatGPT/Gemini preservado; links revogados somem da lista. `test:chat-integration` (14/14), `test:ui-copy` (420 arquivos), `test:wallet` (596 testes), `test:wallet-visual-next` (77/77), `npx tsc --noEmit -p .`, `npm run test:quality` e `git diff --check` aprovados. Revisão independente sem bloqueadores. Sem mudança no banco ou em regras financeiras. Rollback: reverter este commit.
 ## 10/12/2026 — Bloqueio de leitura remota sem sessão
 - Evidência: chamadas GET `/rest/v1/clientes` responderam HTTP 401, Postgres SQLSTATE `42501`, `permission denied for table clientes`, role `authenticator`; o papel `authenticated` tem grants CRUD e anon não tem. Causa: `syncFullData` ignorava sessão ausente e iniciava `fetchRemoteSnapshot`. Agora a leitura exige sessão ativa e usuário validado no Supabase antes de consultar perfil/dados; retry também exige a mesma identidade inicial, impedindo troca de conta durante a sincronização. Sem autenticação, mantém Dexie/cache, pausa o sync e tenta novamente após `cm_auth_restored`. Código: `3b0cd4177e50f374c909bc3470a677e90060c5d0`. `sync-auth-guard` (3/3), `test:architecture`, `test:wallet-visual-next`, `test:module-store`, `test:quality` e `git diff --check` aprovados; revisão independente sem novos bloqueios. CI desse SHA: Quality Gates #1148 e CapitalFlow Android APK #910 passaram. Limitação: troca de identidade no retry é coberta por teste unitário e ordem arquitetural, sem teste end-to-end do serviço. Sem mudança em grants, RLS ou dados. Rollback por revert do commit; nenhum rollback de banco.
 ## 10/12/2026 — Loja de módulos por perfil
@@ -395,5 +396,4 @@
 - **Regra entre agentes:** consultar `CLAUDE.md` → `AGENTS.md`. Para trabalho paralelo, usar `git worktree` em pasta/branch separada; nunca misturar arquivos não commitados de outra sessão na `main`.
 
 ---
-
 > Blocos de 29/11/2026 sobre o hook pre-commit, conversão de seletores, Novo Aporte, separação de modalidades e redução de tráfego foram arquivados em `docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md` para manter este arquivo abaixo de 400 linhas.

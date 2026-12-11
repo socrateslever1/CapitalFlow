@@ -24,9 +24,10 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.9', codeOnly: true, date: '11/12/2026',
     title: 'Instruções prontas para a IA',
-    summary: 'Ao criar o link, um botão copia endereço, chave e instruções num texto só para colar na IA.',
+    summary: 'Ao criar o link, um botão copia endereço, chave e instruções num texto só; links revogados saem da lista.',
     items: [
-      { kind: 'MELHORIA', text: 'Botão "Copiar instruções para a IA" na criação do link; endereço e chave separados ficam recolhidos.' },
+      { kind: 'MELHORIA', text: 'Botão único "Copiar instruções para a IA"; as opções de cópia separada foram removidas.' },
+      { kind: 'CORRECAO', text: 'Links revogados deixam de aparecer entre as conexões.' },
     ],
   },
   {

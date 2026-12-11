@@ -79,6 +79,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
 
   const waiting = pending.filter(item => item.status === 'PENDING' && new Date(item.expires_at).getTime() > Date.now());
   const activeTokens = tokens.filter(token => !token.revoked_at && new Date(token.expires_at).getTime() > Date.now());
+  const visibleTokens = tokens.filter(token => !token.revoked_at);
 
   const handleGoBack = () => {
     const idx = Number(window.history.state?.idx ?? 0);
@@ -130,8 +131,8 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
         <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read', 'write', 'money_direct', 'report_admin']); setCreating(true); }}
           className="min-h-11 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50">Novo link</button>
       </div>
-      {tokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Você ainda não criou nenhum link.</p>
-        : <ul className="space-y-2">{tokens.map(token => {
+      {visibleTokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Nenhuma conexão ativa. Crie um link para conectar seu assistente.</p>
+        : <ul className="space-y-2">{visibleTokens.map(token => {
           const expired = new Date(token.expires_at).getTime() <= Date.now();
           const inactive = Boolean(token.revoked_at) || expired;
           return <li key={token.id} className={`rounded-xl border p-3 ${inactive ? 'border-slate-800 opacity-60' : 'border-slate-700'} bg-slate-950/60`}>
@@ -200,19 +201,6 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
           className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-sm font-bold text-white">
           {copied === 'prompt' ? <Check size={16} /> : <Copy size={16} />}{copied === 'prompt' ? 'Instruções copiadas' : 'Copiar instruções para a IA'}</button>
         <p className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-2.5 text-[11px] leading-relaxed text-amber-100">As instruções contêm a sua chave. Cole só em assistentes de confiança e nunca em lugar público. Conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas; use o conector (Claude, ChatGPT com conectores) ou um GPT personalizado.</p>
-        <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
-          <summary className="cursor-pointer font-semibold text-slate-100">Copiar só o endereço ou só a chave</summary>
-          <div className="mt-2 space-y-3">
-            <div><span className="font-semibold text-slate-100">Endereço do conector</span>
-              <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-emerald-200">{connectorUrl(created.secret)}</code>
-              <button type="button" onClick={() => void copy('url', connectorUrl(created.secret))} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">
-                {copied === 'url' ? <Check size={15} /> : <Copy size={15} />}{copied === 'url' ? 'Copiado' : 'Copiar endereço'}</button></div>
-            <div><span className="font-semibold text-slate-100">Só a chave (para GPT personalizado)</span>
-              <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-slate-200">{created.secret}</code>
-              <button type="button" onClick={() => void copy('secret', created.secret)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">
-                {copied === 'secret' ? <Check size={15} /> : <Copy size={15} />}{copied === 'secret' ? 'Copiado' : 'Copiar chave'}</button></div>
-          </div>
-        </details>
       </div>
     </Modal>}
   </WalletPageFrame>;

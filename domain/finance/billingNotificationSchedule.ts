@@ -33,7 +33,7 @@ const asFiniteNonnegative = (value: unknown): number | null => {
 export function resolveBillingNotificationInstallments(
   loan: Loan | null | undefined,
 ): BillingNotificationInstallment[] {
-  if (!loan || loan.isArchived || isLoanSettledByStatus(loan) || ['ARCHIVED', 'ENCERRADO', 'CANCELADO'].includes(String(loan.status).toUpperCase().trim())) return [];
+  if (!loan || loan.isArchived || isLoanSettledByStatus(loan) || ['ARCHIVED', 'ARQUIVADO', 'ENCERRADO', 'CANCELADO'].includes(String(loan.status).toUpperCase().trim())) return [];
 
   // O registro pode carregar antes das parcelas do acordo. Nunca reativar
   // avisos do contrato antigo durante esse intervalo.

@@ -83,7 +83,7 @@ export function getDisplayedInstallmentDebt(
 /** Use the same displayed balance on the contract header and installment cards. */
 export function getDisplayedLoanBalance(loan: Loan): RemainingBalance {
   const calculated = computeLoanRemainingBalance(loan);
-  if (loan.isArchived || isLoanSettledByStatus(loan) || loan.billingCycle !== 'MONTHLY' || hasActiveAgreement(loan)) return calculated;
+  if (isLoanSettledByStatus(loan) || loan.billingCycle !== 'MONTHLY' || hasActiveAgreement(loan)) return calculated;
 
   let principalCents = cents(calculated.principalRemaining);
   let interestCents = cents(calculated.interestRemaining);

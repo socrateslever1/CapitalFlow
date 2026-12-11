@@ -171,7 +171,7 @@ test('contradictory persisted allocation does not show fictitious attribution', 
 
 test('archiving is a visibly actionable and accessible control on phones and desktop', () => {
   const footer = readFileSync('components/cards/LoanCardComposition/Footer.tsx', 'utf8');
-  const archive = footer.match(/\{!loan\.isArchived\s*\?\s*\([\s\S]*?<button[\s\S]*?<\/button>/)?.[0];
+  const archive = footer.match(/\{!isArchived\s*\?\s*\([\s\S]*?<button[\s\S]*?<\/button>/)?.[0];
   assert.ok(archive, 'archive action must be a real button');
   assert.match(archive, /onArchive\(\)/, 'do not replace archiving with a passive label');
   assert.match(archive, /type="button"/);

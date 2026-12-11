@@ -1,7 +1,7 @@
 import { Loan, SortOption } from '../../types';
 import { rebuildLoanStateFromLedger } from '../../domain/finance/calculations';
 import { loanEngine } from '../../domain/loanEngine';
-import { resolveLoanVisualClassification, getLoanNextDueDate } from '../../utils/loanFilterResolver';
+import { resolveLoanVisualClassification, getLoanNextDueDate, isLoanArchived } from '../../utils/loanFilterResolver';
 import { normalizeName, onlyDigits } from '../../utils/formatters';
 import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
 import { parseDateOnlyUTC } from '../../utils/dateHelpers';
@@ -24,7 +24,7 @@ export interface ClientGroup {
   loans: Loan[];
   totalDebt: number;
   totalMonthlyDue: number;
-  status: 'CRITICAL' | 'LATE' | 'WARNING' | 'OK' | 'PAID';
+  status: 'CRITICAL' | 'LATE' | 'WARNING' | 'OK' | 'PAID' | 'ARCHIVED';
   hasCapitalOnlyRecovery?: boolean;
   contractCount: number;
   isStandalone: boolean; // Indica se possui apenas um contrato
@@ -35,6 +35,8 @@ export interface ClientGroup {
       maxUpdatedAt: number;
   };
 }
+
+export const isLoanArchivedForDashboard = isLoanArchived;
 
 /**
  * Agrupa contratos.
@@ -86,34 +88,40 @@ export const groupLoansByClient = (loans: Loan[], sortOption: SortOption = 'DUE_
     // Aqui mantemos o primeiro nome encontrado para estabilidade visual
 
     groups[groupKey].loans.push(loan);
-    if (isCapitalOnlyRecoveryLoan(loan)) groups[groupKey].hasCapitalOnlyRecovery = true;
+    const isArchived = isLoanArchived(loan);
+    if (!isArchived && isCapitalOnlyRecoveryLoan(loan)) groups[groupKey].hasCapitalOnlyRecovery = true;
     groups[groupKey].contractCount++;
 
-    const loanDebt = loanEngine.computeRemainingBalance(loan).totalRemaining;
-    groups[groupKey].totalDebt += loanDebt;
+    if (!isArchived) {
+      const loanDebt = loanEngine.computeRemainingBalance(loan).totalRemaining;
+      groups[groupKey].totalDebt += loanDebt;
+    }
   });
 
   return Object.values(groups).map(group => {
     // Define se é standalone (apenas 1 contrato)
     group.isStandalone = group.loans.length === 1;
 
-    let worstStatusPriority = 0; 
+    let worstStatusPriority = 0;
+    let hasActiveContract = false;
     let minDueDate = 9999999999999;
     let maxCreatedAt = 0;
     let maxUpdatedAt = 0;
 
     group.loans.forEach(loan => {
       const classification = resolveLoanVisualClassification(loan);
+      const isArchived = classification === 'ARQUIVADO';
+      if (!isArchived) hasActiveContract = true;
       const isPaid = classification === 'QUITADO';
-      const hasCritical = !isPaid && classification === 'CRITICO';
-      const hasLate = !isPaid && classification === 'ATRASADO';
+      const hasCritical = !isPaid && !isArchived && classification === 'CRITICO';
+      const hasLate = !isPaid && !isArchived && classification === 'ATRASADO';
 
       if (hasCritical) worstStatusPriority = Math.max(worstStatusPriority, 4);
       else if (hasLate) worstStatusPriority = Math.max(worstStatusPriority, 3);
-      else if (!isPaid) worstStatusPriority = Math.max(worstStatusPriority, 1);
+      else if (!isPaid && !isArchived) worstStatusPriority = Math.max(worstStatusPriority, 1);
       else worstStatusPriority = Math.max(worstStatusPriority, 0);
 
-      const nextDueDateStr = isPaid ? null : getLoanNextDueDate(loan);
+      const nextDueDateStr = (isPaid || isArchived) ? null : getLoanNextDueDate(loan);
       if (nextDueDateStr && nextDueDateStr !== '9999-12-31') {
           const t = parseDateOnlyUTC(nextDueDateStr).getTime();
           if (t < minDueDate) minDueDate = t;
@@ -131,7 +139,7 @@ export const groupLoansByClient = (loans: Loan[], sortOption: SortOption = 'DUE_
     else if (worstStatusPriority === 3) group.status = 'LATE';
     else if (worstStatusPriority === 2) group.status = 'WARNING';
     else if (worstStatusPriority === 1) group.status = 'OK';
-    else group.status = 'PAID';
+    else group.status = hasActiveContract ? 'PAID' : 'ARCHIVED';
 
     group.loans.sort((a, b) => {
         const nextA = getLoanNextDueDate(a);
@@ -147,7 +155,7 @@ export const groupLoansByClient = (loans: Loan[], sortOption: SortOption = 'DUE_
      if (sortOption === 'CREATED_DESC') return (b._sortMeta?.maxCreatedAt || 0) - (a._sortMeta?.maxCreatedAt || 0);
      if (sortOption === 'UPDATED_DESC') return (b._sortMeta?.maxUpdatedAt || 0) - (a._sortMeta?.maxUpdatedAt || 0);
 
-     const priority = { 'CRITICAL': 4, 'LATE': 3, 'WARNING': 2, 'OK': 1, 'PAID': 0 };
+     const priority = { 'CRITICAL': 4, 'LATE': 3, 'WARNING': 2, 'OK': 1, 'PAID': 0, 'ARCHIVED': 0 };
      if (priority[b.status] !== priority[a.status]) return priority[b.status] - priority[a.status];
      return (a._sortMeta?.minDueDate || 0) - (b._sortMeta?.minDueDate || 0);
   });

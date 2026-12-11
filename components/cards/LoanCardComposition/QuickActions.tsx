@@ -11,6 +11,7 @@ interface QuickActionsProps {
     onUploadPromissoria?: (e: React.MouseEvent) => void;
     onUploadDoc: (e: React.MouseEvent) => void;
     onEdit: (e: React.MouseEvent) => void;
+    canEdit?: boolean;
     onNavigate: (e: React.MouseEvent) => void;
 }
 
@@ -23,6 +24,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
     onUploadPromissoria,
     onUploadDoc,
     onEdit,
+    canEdit = true,
     onNavigate,
 }) => {
     void onViewDoc;
@@ -34,7 +36,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
 
     return (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <button
+            {canEdit && <button
                 onClick={(e) => {
                     e.stopPropagation();
                     onEdit(e);
@@ -43,7 +45,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
             >
                 <AppIcon name="edit" size={22} />
                 <span className={labelClass}>Editar</span>
-            </button>
+            </button>}
 
             <button
                 onClick={(e) => {

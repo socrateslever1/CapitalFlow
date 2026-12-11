@@ -2,6 +2,7 @@ import React from 'react';
 import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2, ShieldAlert } from 'lucide-react';
 import { Loan } from '../../../types';
 import { isCapitalOnlyRecoveryLoan } from '../../../utils/capitalOnlyRecovery';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 interface FooterProps {
     loan: Loan;
@@ -23,6 +24,7 @@ export const Footer: React.FC<FooterProps> = ({
     onNewAporte, onToggleCapitalOnly, onEdit, onRenegotiate, onActivate, onArchive, onRestore, onDelete
 }) => {
     const isCapitalOnlyRecovery = isCapitalOnlyRecoveryLoan(loan);
+    const isArchived = isLoanArchived(loan);
     // Permanent deletion can destroy transactions, receipts, agreements and
     // audit references. Offer recoverable archiving instead when history exists.
     const hasFinancialHistory = (loan.ledger?.length || 0) > 0
@@ -43,11 +45,11 @@ export const Footer: React.FC<FooterProps> = ({
         onToggleCapitalOnly?.(loan);
     };
 
-    const showActivate = isFullyFinalized;
-    const showNewAporte = !loan.isArchived && !isFullyFinalized && !hasActiveAgreement && !isCapitalOnlyRecovery && Boolean(onNewAporte);
-    const showEdit = !loan.isArchived && !isFullyFinalized && !hasActiveAgreement;
-    const showRenegotiate = !loan.isArchived && !isFullyFinalized && !hasActiveAgreement && isLate;
-    const showCapitalOnly = !loan.isArchived && !isFullyFinalized && !hasActiveAgreement && Boolean(onToggleCapitalOnly);
+    const showActivate = isFullyFinalized && !isArchived;
+    const showNewAporte = !isArchived && !isFullyFinalized && !hasActiveAgreement && !isCapitalOnlyRecovery && Boolean(onNewAporte);
+    const showEdit = !isArchived && !isFullyFinalized && !hasActiveAgreement;
+    const showRenegotiate = !isArchived && !isFullyFinalized && !hasActiveAgreement && isLate;
+    const showCapitalOnly = !isArchived && !isFullyFinalized && !hasActiveAgreement && Boolean(onToggleCapitalOnly);
     const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly;
 
     const actionBtn =
@@ -121,7 +123,7 @@ export const Footer: React.FC<FooterProps> = ({
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-                    {!loan.isArchived ? (
+                    {!isArchived ? (
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onArchive(); }}
@@ -145,7 +147,7 @@ export const Footer: React.FC<FooterProps> = ({
                         </button>
                     )}
 
-                    {loan.isArchived && (
+                    {isArchived && (
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onArchive(); }}

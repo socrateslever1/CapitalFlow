@@ -1,6 +1,7 @@
 import type { Client, Installment, Loan } from '../../../types';
 import type { RecordWalletOperation } from '../../../services/personalWallet.service';
 import { parseWalletMoney } from '../utils/parseWalletMoney';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 export const openContractInstallments = (loan: Loan): Installment[] =>
   (loan.installments || []).filter(inst => !['PAID','PAGO','CANCELED','CANCELLED']
@@ -11,7 +12,7 @@ export const resolveClientReceipt = (
   clients: Client[], loans: Loan[], clientId: string, loanId: string, installmentId: string,
 ): { loan: Loan; inst: Installment } | null => {
   if (!clients.some(client => client.id === clientId)) return null;
-  const loan = loans.find(item => item.id === loanId && item.clientId === clientId && !item.isArchived);
+  const loan = loans.find(item => item.id === loanId && item.clientId === clientId && !isLoanArchived(item));
   if (!loan || (loan.activeAgreement &&
     ['ACTIVE','ATIVO'].includes(String(loan.activeAgreement.status).toUpperCase()))) return null;
   const inst = openContractInstallments(loan).find(item => item.id === installmentId);

@@ -3,6 +3,8 @@ import React from 'react';
 import { CalendarClock, DollarSign, Lock, RefreshCcw, QrCode } from 'lucide-react';
 import { Loan, Installment } from '../../../../types';
 import { CalculationResult } from '../../../../domain/finance/modalities/types';
+import { isInstallmentPaidOrSettled } from '../../../../utils/loanStatus';
+import { isLoanArchived } from '../../../../utils/loanFilterResolver';
 
 interface InstallmentCardActionProps {
     isDisabled: boolean;
@@ -32,6 +34,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
     onNavigate
 }) => {
     const isRenegotiated = originalInst.status === 'RENEGOCIADO';
+    const isArchived = isLoanArchived(loan);
 
     if (!isDisabled) {
         const handleReceive = (e: React.MouseEvent) => {
@@ -118,7 +121,8 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
         );
     }
 
-    const canReverse = inlinePaymentEnabled && !isFullyFinalized && !isRenegotiated && onReverseInstallment;
+    const isInstPaid = isInstallmentPaidOrSettled(originalInst);
+    const canReverse = inlinePaymentEnabled && !isArchived && !isFullyFinalized && !isRenegotiated && isInstPaid && onReverseInstallment;
 
     if (canReverse) {
         return (
@@ -140,6 +144,8 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
         );
     }
 
+    const isArchivedOpen = isArchived && !isInstPaid && !isFullyFinalized && !isRenegotiated;
+
     return (
         <div
             onClick={(e) => {
@@ -148,9 +154,9 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
             }}
             className="flex flex-col items-end cursor-pointer group"
         >
-            <span className="text-[9px] font-black uppercase flex items-center gap-1 text-emerald-500">
+            <span className={`text-[9px] font-black uppercase flex items-center gap-1 ${isArchivedOpen ? 'text-amber-400' : 'text-emerald-500'}`}>
                 <Lock size={10} className="group-hover:opacity-70 transition-opacity" />
-                {isFullyFinalized ? 'Finalizado' : isRenegotiated ? 'Renegociado' : 'Pago'}
+                {isFullyFinalized ? 'Finalizado' : isRenegotiated ? 'Renegociado' : isArchivedOpen ? 'Arquivado' : 'Pago'}
             </span>
         </div>
     );

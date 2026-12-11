@@ -34,13 +34,18 @@ export const getLoanNextDueDate = (loan: Loan): string => {
   return nextInst?.dueDate || '9999-12-31';
 };
 
+export const isLoanArchived = (loan: Partial<Loan> | null | undefined): boolean => {
+  const status = String(loan?.status || '').toUpperCase().trim();
+  return Boolean(loan?.isArchived) || status === LoanStatus.ARQUIVADO || status === 'ARCHIVED';
+};
+
 /**
  * Funcao unica para classificar contratos para fins de filtro visual.
  * Centraliza a regra de negocio do CapitalFlow.
  */
 export const resolveLoanVisualClassification = (loan: Loan): LoanVisualClassification => {
   // Arquivamento explicito precisa ter classificacao propria para o filtro dedicado funcionar.
-  if (loan.isArchived || loan.status === LoanStatus.ARQUIVADO) {
+  if (isLoanArchived(loan)) {
     return 'ARQUIVADO';
   }
 

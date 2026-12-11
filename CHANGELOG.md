@@ -2,6 +2,12 @@
 
 - Conexão com a IA mais simples: ao criar o link, o botão "Copiar instruções para a IA" copia um texto único com o endereço (já com a chave), como conectar e as regras (só a conta pessoal, consultar antes de lançar, nunca afirmar sem confirmação, aprovação no app para dinheiro, desfazer em caso de erro, reportar problemas). Endereço e chave separados ficaram num bloco recolhido. Texto montado em `features/wallet/domain/assistantConnectionPrompt.ts`; teste em `tests/integrations/chat-connector.test.ts`. Sem mudança no banco.
 
+## 10/12/2026 — Contratos arquivados e confirmação de doações
+
+- Contratos arquivados mantêm o saldo residual visível no cartão e nos detalhes, sem ações de pagamento, cobrança ou renegociação; grupos de clientes consideram apenas contratos ativos nos totais e exibem estado próprio quando só há contratos arquivados.
+- Webhook de doações SimpleCapital valida pagamento e valor no `payment_check`, direciona a notificação apenas ao perfil administrador configurado de forma inequívoca e usa IDs/dedupe estáveis para suportar reentrega. Comprovantes do payload não confiável não são repassados.
+- Sem migration, alteração de RLS, lançamento contábil ou chamada de cobrança. Testes automatizados cobrem saldo, agrupamento, pagamento pendente/inválido, centavos e idempotência. Deploy e CI serão registrados após confirmação.
+
 ## 10/12/2026 — Sincronização sem sessão válida
 
 - A sincronização remota para antes de consultar `clientes` quando não há sessão autenticada vigente; os dados locais são preservados e o estado fica marcado como pausado.

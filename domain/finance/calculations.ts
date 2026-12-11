@@ -8,7 +8,7 @@ const round = (num: number): number => Math.round((num + Number.EPSILON) * 100) 
 
 const AGREEMENT_ACTIVE_STATUSES = new Set(["ACTIVE", "ATIVO"]);
 const AGREEMENT_PAID_STATUSES = new Set(["PAID", "PAGO", "QUITADO", "QUITADA", "FINALIZADO"]);
-const LOAN_PAID_STATUSES = new Set(["PAID", "PAGO", "QUITADO", "QUITADA", "FINALIZADO", "ARQUIVADO"]);
+const LOAN_PAID_STATUSES = new Set(["PAID", "PAGO", "QUITADO", "QUITADA", "FINALIZADO"]);
 export const ZERO_BALANCE_THRESHOLD = 0.05; // Ignora residuos abaixo de 5 centavos
 
 export type ForgivenessMode =
@@ -59,7 +59,7 @@ const isPaidInstallmentStatus = (status: unknown): boolean =>
   );
 
 export const getLoanPrincipalReconciliationDelta = (loan: Partial<Loan> | null | undefined): number => {
-  if (!loan || loan.isArchived || isLoanSettledByStatus(loan)) return 0;
+  if (!loan || isLoanSettledByStatus(loan)) return 0;
 
   const contractPrincipal = round(Number(loan.principal || 0));
   if (contractPrincipal <= ZERO_BALANCE_THRESHOLD) return 0;
@@ -295,7 +295,7 @@ export const isLoanSettledByStatus = (loan: Partial<Loan> | null | undefined): b
   // Contrato original substituído por unificação: saldo legado é histórico.
   // Um acordo ativo continua sendo cobrável pelo seu próprio cronograma.
   const activeAgreementStatus = String(loan?.activeAgreement?.status || "").toUpperCase().trim();
-  return LOAN_PAID_STATUSES.has(status) || ["CANCELADO", "ENCERRADO", "ARCHIVED"].includes(status) ||
+  return LOAN_PAID_STATUSES.has(status) || ["CANCELADO", "ENCERRADO"].includes(status) ||
     (status === "RENEGOCIADO" && !AGREEMENT_ACTIVE_STATUSES.has(activeAgreementStatus));
 };
 
@@ -361,7 +361,7 @@ export const computeLoanRemainingBalance = (loan: Loan): RemainingBalance => {
     };
   }
 
-  if (loan.isArchived || isLoanSettledByStatus(loan) || isAgreementSettledByStatus(loan)) {
+  if (isLoanSettledByStatus(loan) || isAgreementSettledByStatus(loan)) {
     return {
       totalRemaining: 0,
       principalRemaining: 0,
@@ -596,7 +596,9 @@ export const allocatePayment = (params: {
 
 export const rebuildLoanStateFromLedger = (loan: Loan): Loan => {
   // Não reconstruir parcelas históricas de um contrato encerrado ou substituído.
-  if (isLoanSettledByStatus(loan) || (loan.isArchived && (!loan.ledger || loan.ledger.length === 0))) return loan;
+  const status = String(loan.status || '').toUpperCase().trim();
+  const isArchived = Boolean(loan.isArchived) || status === 'ARQUIVADO' || status === 'ARCHIVED';
+  if (isLoanSettledByStatus(loan) || (isArchived && (!loan.ledger || loan.ledger.length === 0))) return loan;
 
   const hasPersistedFinancialState = loan.installments.some(inst => {
     const scheduledPrincipal = round(Number(inst.scheduledPrincipal) || Number(inst.amount) || 0);

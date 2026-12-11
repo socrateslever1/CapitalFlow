@@ -6,6 +6,7 @@ import { formatMoney } from "../../../utils/formatters";
 import { Calendar, CheckCircle2, AlertTriangle, XCircle, History, Scale, ArrowLeft, Pencil, Save } from "lucide-react";
 import { calculateAgreementInstallmentLateFee } from "../../../domain/finance/calculations";
 import { useAgreementView } from "../hooks/useAgreementView";
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 interface AgreementViewProps {
     agreement: Agreement;
@@ -53,6 +54,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
     } = useAgreementView({ agreement, onUpdate });
 
     if (!agreement) return null;
+    const isArchived = isLoanArchived(loan);
 
     if (agreement?.status === 'BROKEN' || agreement?.status === 'QUEBRADO') {
         return (
@@ -60,7 +62,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                 <p className="text-rose-500 font-black uppercase text-xs mb-1">Acordo Quebrado</p>
                 <p className="text-slate-400 text-[10px]">Este acordo foi cancelado. O contrato original está vigente.</p>
 
-                {confirmAction === 'ACTIVATE' ? (
+                {!isArchived && (confirmAction === 'ACTIVATE' ? (
                     <div className="mt-3 flex items-center justify-center gap-2">
                         <button
                             onClick={handleActivate}
@@ -83,7 +85,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                     >
                         Reativar Acordo
                     </button>
-                )}
+                ))}
             </div>
         );
     }
@@ -95,7 +97,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                 <p className="text-emerald-500 font-black uppercase text-xs mb-1">Acordo Quitado</p>
                 <p className="text-slate-400 text-[10px] mb-2">Todos os débitos foram regularizados.</p>
 
-                {confirmAction === 'ACTIVATE' ? (
+                {!isArchived && (confirmAction === 'ACTIVATE' ? (
                     <div className="mt-2 flex items-center justify-center gap-2">
                         <button
                             onClick={handleActivate}
@@ -118,7 +120,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                     >
                         Ativar Acordo (Reabrir)
                     </button>
-                )}
+                ))}
             </div>
         );
     }
@@ -133,50 +135,56 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                 <div className="h-px flex-1 bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent"></div>
             </div>
 
-            <div className="flex justify-end gap-2 mb-4">
-                <button
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setIsEditingSchedule(prev => !prev);
-                    }}
-                    className="p-2 text-slate-300 hover:text-white hover:bg-slate-700 rounded-lg border border-slate-700 transition-all"
-                    title="Editar acordo"
-                >
-                    <Pencil size={14}/>
-                </button>
-                <button onClick={(e) => {
-                    e.stopPropagation();
-                    if (onNavigate) {
-                        onNavigate(`/legal/editor/${loan.id}`);
-                    }
-                }} className="p-2 text-indigo-300 hover:text-white hover:bg-indigo-600 rounded-lg border border-indigo-500/30 transition-all" title="Jurídico">
-                    <Scale size={14}/>
-                </button>
-
-                {confirmAction === 'BREAK' ? (
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={(e) => { e.stopPropagation(); handleBreak(); }}
-                            disabled={isProcessing}
-                            className="bg-rose-600 text-white text-[8px] font-black uppercase px-2 py-1.5 rounded-lg hover:bg-rose-500 transition-all"
-                        >
-                            {isProcessing ? '...' : 'Confirmar'}
-                        </button>
-                        <button
-                            onClick={(e) => { e.stopPropagation(); setConfirmAction(null); }}
-                            className="text-slate-500 text-[8px] font-black uppercase px-1 py-1.5 hover:text-white transition-all"
-                        >
-                            <XCircle size={14} />
-                        </button>
-                    </div>
-                ) : (
-                    <button onClick={(e) => { e.stopPropagation(); setConfirmAction('BREAK'); }} className="text-[9px] font-black uppercase text-rose-500 hover:text-white hover:bg-rose-500 px-3 py-1.5 rounded-lg border border-rose-500/30 transition-all">
-                        Quebrar
+            {isArchived ? (
+                <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[10px] font-semibold text-amber-300">
+                    Contrato arquivado (somente leitura). Restaure o contrato para receber, estornar ou editar este acordo.
+                </div>
+            ) : (
+                <div className="flex justify-end gap-2 mb-4">
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setIsEditingSchedule(prev => !prev);
+                        }}
+                        className="p-2 text-slate-300 hover:text-white hover:bg-slate-700 rounded-lg border border-slate-700 transition-all"
+                        title="Editar acordo"
+                    >
+                        <Pencil size={14}/>
                     </button>
-                )}
-            </div>
+                    <button onClick={(e) => {
+                        e.stopPropagation();
+                        if (onNavigate) {
+                            onNavigate(`/legal/editor/${loan.id}`);
+                        }
+                    }} className="p-2 text-indigo-300 hover:text-white hover:bg-indigo-600 rounded-lg border border-indigo-500/30 transition-all" title="Jurídico">
+                        <Scale size={14}/>
+                    </button>
 
-            {isEditingSchedule && (
+                    {confirmAction === 'BREAK' ? (
+                        <div className="flex items-center gap-1">
+                            <button
+                                onClick={(e) => { e.stopPropagation(); handleBreak(); }}
+                                disabled={isProcessing}
+                                className="bg-rose-600 text-white text-[8px] font-black uppercase px-2 py-1.5 rounded-lg hover:bg-rose-500 transition-all"
+                            >
+                                {isProcessing ? '...' : 'Confirmar'}
+                            </button>
+                            <button
+                                onClick={(e) => { e.stopPropagation(); setConfirmAction(null); }}
+                                className="text-slate-500 text-[8px] font-black uppercase px-1 py-1.5 hover:text-white transition-all"
+                            >
+                                <XCircle size={14} />
+                            </button>
+                        </div>
+                    ) : (
+                        <button onClick={(e) => { e.stopPropagation(); setConfirmAction('BREAK'); }} className="text-[9px] font-black uppercase text-rose-500 hover:text-white hover:bg-rose-500 px-3 py-1.5 rounded-lg border border-rose-500/30 transition-all">
+                            Quebrar
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {!isArchived && isEditingSchedule && (
                 <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-3 mb-4" onClick={(e) => e.stopPropagation()}>
                     <div className="grid grid-cols-2 gap-2">
                         <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
@@ -297,34 +305,42 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                         </div>
                         <div className="text-right flex items-center gap-2">
                             {!isPaid ? (
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setSelectedInst({ ...inst, number: displayNumber });
-                                        setPaymentAmount(String(remainingAmountTotal));
-                                        setShowCustomAmount(false);
-                                        setForgiveLateFee(false);
-                                        setConfirmAction('PAY');
-                                    }}
-                                    className="text-[9px] font-black uppercase bg-blue-600/20 text-blue-400 border border-blue-500/30 px-3 py-1 rounded-md hover:bg-blue-600 hover:text-white transition-all"
-                                >
-                                    Receber
-                                </button>
+                                isArchived ? (
+                                    <span className="text-[9px] font-black uppercase text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-md">
+                                        Arquivado
+                                    </span>
+                                ) : (
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedInst({ ...inst, number: displayNumber });
+                                            setPaymentAmount(String(remainingAmountTotal));
+                                            setShowCustomAmount(false);
+                                            setForgiveLateFee(false);
+                                            setConfirmAction('PAY');
+                                        }}
+                                        className="text-[9px] font-black uppercase bg-blue-600/20 text-blue-400 border border-blue-500/30 px-3 py-1 rounded-md hover:bg-blue-600 hover:text-white transition-all"
+                                    >
+                                        Receber
+                                    </button>
+                                )
                             ) : (
                                 <div className="flex flex-col items-end">
                                     <span className="text-[9px] font-black text-emerald-500 uppercase flex items-center gap-1">
                                         <CheckCircle2 size={10}/> Pago
                                     </span>
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setSelectedInst({ ...inst, number: displayNumber });
-                                            setConfirmAction('REVERSE');
-                                        }}
-                                        className="text-[8px] font-black uppercase text-rose-500/40 hover:text-rose-500 transition-colors mt-0.5"
-                                    >
-                                        Estornar
-                                    </button>
+                                    {!isArchived && (
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedInst({ ...inst, number: displayNumber });
+                                                setConfirmAction('REVERSE');
+                                            }}
+                                            className="text-[8px] font-black uppercase text-rose-500/40 hover:text-rose-500 transition-colors mt-0.5"
+                                        >
+                                            Estornar
+                                        </button>
+                                    )}
                                 </div>
                             )}
                         </div>

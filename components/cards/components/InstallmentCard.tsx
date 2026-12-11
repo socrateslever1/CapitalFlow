@@ -13,6 +13,7 @@ import { InstallmentCardAmounts } from './installmentCard/InstallmentCardAmounts
 import { InstallmentCardAction } from './installmentCard/InstallmentCardAction';
 import { isPaymentOfferActive } from '../../../services/paymentOffers.service';
 import { getInstallmentPaidAmount } from '../../../utils/loanStatus';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 interface InstallmentCardProps {
     vm: InstallmentViewModel;
@@ -93,6 +94,11 @@ const InstallmentCardComponent: React.FC<InstallmentCardProps> = ({
                         <p className={`text-[12px] font-bold ${isLateInst ? 'text-rose-400' : isPaid ? 'text-emerald-400' : 'text-slate-200'}`}>
                             {formatMoney(displayedAmount, isStealthMode)}
                         </p>
+                        {isLoanArchived(loan) && !isPaid && !isRenegotiated && (
+                            <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-500/10 text-amber-400 border border-amber-500/25 uppercase">
+                                Arquivado
+                            </span>
+                        )}
                         {isPrepaid && !isPaid && (
                             <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 uppercase">
                                 Adiantada
@@ -164,8 +170,8 @@ const arePropsEqual = (prev: InstallmentCardProps, next: InstallmentCardProps) =
     // Se a data de vencimento calculada mudou, deve renderizar
     if (prev.vm.displayDueDate !== next.vm.displayDueDate) return false;
 
-    // Se a data do contrato mudou (renovação mensal move o start_date), deve renderizar a Timeline
-    if (prev.loan.startDate !== next.loan.startDate) return false;
+    // Se a data do contrato ou o estado de arquivamento mudou, deve renderizar
+    if (prev.loan.startDate !== next.loan.startDate || prev.loan.isArchived !== next.loan.isArchived || prev.loan.status !== next.loan.status) return false;
 
     const pInst = prev.vm.originalInst;
     const nInst = next.vm.originalInst;

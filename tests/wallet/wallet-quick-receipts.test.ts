@@ -46,6 +46,7 @@ test('client payment can only open matching, nonarchived pending loan and instal
   assert.equal(resolveClientReceipt(clients,loans,'client1','loan2','p1'),null);
   assert.equal(resolveClientReceipt(clients,loans,'unknown','loan1','p1'),null);
   assert.equal(resolveClientReceipt(clients,[{...loans[0],isArchived:true}], 'client1','loan1','p1'),null);
+  assert.equal(resolveClientReceipt(clients,[{...loans[0],status:'ARQUIVADO' as any}], 'client1','loan1','p1'),null);
 });
 test('renegotiated active agreement cannot pass through ordinary installment payment',()=>{
   const l={...loan('loan1','client1'),activeAgreement:{status:'ACTIVE'}} as Loan;

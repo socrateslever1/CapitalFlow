@@ -11,6 +11,7 @@ import { Body } from './LoanCardComposition/Body';
 import { Footer } from './LoanCardComposition/Footer';
 import { Ledger } from './LoanCardComposition/Ledger';
 import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
+import { isLoanArchived } from '../../utils/loanFilterResolver';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
 import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
@@ -38,6 +39,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
   // Lógica de Negócio
   const computed = useLoanCardComputed(loan, sources, isStealthMode);
   const isCapitalOnlyRecovery = isCapitalOnlyRecoveryLoan(loan);
+  const archived = isLoanArchived(loan);
 
   const {
     isLate, hasActiveAgreement, isFullyFinalized, iconStyle,
@@ -63,6 +65,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
 
   let borderLeftColor = "border-l-slate-700"; // Padrão
   if (isFullyFinalized) borderLeftColor = "border-l-emerald-500";
+  else if (archived) borderLeftColor = "border-l-amber-500";
   else if (isCapitalOnlyRecovery) borderLeftColor = "border-l-rose-600";
   else if (hasActiveAgreement) borderLeftColor = "border-l-indigo-500";
   else if (isLate) borderLeftColor = "border-l-rose-500 cf-overdue-card-pulse";
@@ -156,6 +159,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
             <QuickActions
               hasNotes={!!loan.notes}
+              canEdit={!archived}
               onMessage={(e) => {
                 e.stopPropagation();
                 keepCardOpen();

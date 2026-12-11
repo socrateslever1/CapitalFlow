@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { businessDateInManaus } from "../_shared/businessDate.ts";
+import { processSimpleCapitalDonation } from "../_shared/simpleCapitalDonation.ts";
 
 declare const Deno: any;
 
@@ -213,6 +214,86 @@ serve(async (req) => {
 
     if (!orderNsu || !transactionNsu || !invoiceSlug) {
       return json({ success: false, message: "Payload InfinitePay incompleto." }, 400);
+    }
+
+    // Doações SimpleCapital: apenas o valor confirmado pelo payment_check pode gerar notificações.
+    if (orderNsu.startsWith("sc-doacao-")) {
+      const donationStatus = await processSimpleCapitalDonation(
+        { orderNsu, transactionNsu, invoiceSlug },
+        {
+          resolveRecipient: async () => {
+            const configuredMasterId = String(Deno.env.get("MASTER_PROFILE_ID") || "").trim();
+            const { data: configs, error: configError } = await supabase
+              .from("perfis_config_infinitepay")
+              .select("profile_id, infinitepay_handle")
+              .not("infinitepay_handle", "is", null)
+              .limit(101);
+            if (configError) throw new Error("Could not resolve configured donation recipient");
+            if (!configs?.length || configs.length > 100) throw new Error("Donation recipient is ambiguous");
+
+            const profileIds = [...new Set(configs.map((row: any) => String(row.profile_id || "")).filter(Boolean))];
+            const { data: profiles, error: profileError } = await supabase
+              .from("perfis")
+              .select("id, access_level, contato_whatsapp, phone")
+              .in("id", profileIds);
+            if (profileError) throw new Error("Could not validate donation recipient");
+
+            const eligible = (profiles || []).filter((profile: any) => Number(profile.access_level) === 1);
+            const selected = configuredMasterId
+              ? eligible.filter((profile: any) => String(profile.id) === configuredMasterId)
+              : eligible;
+            if (selected.length !== 1) throw new Error("Donation recipient is not uniquely configured");
+            const profile = selected[0];
+            const config = configs.find((row: any) => String(row.profile_id) === String(profile.id));
+            const envHandle = String(Deno.env.get("INFINITEPAY_HANDLE") || "").trim();
+            const configuredHandle = String(config?.infinitepay_handle || "").trim();
+            if (envHandle && configuredHandle && envHandle.replace(/^[@$]+/, "").toLowerCase() !== configuredHandle.replace(/^[@$]+/, "").toLowerCase()) {
+              throw new Error("Configured donation handles do not match");
+            }
+            const handle = (envHandle || configuredHandle).replace(/^[@$]+/, "");
+            if (!handle) throw new Error("Donation recipient has no payment handle");
+            const phone = digits(profile.contato_whatsapp || profile.phone);
+            return { profileId: String(profile.id), phone: phone.length >= 10 ? phone : null, handle };
+          },
+          verifyPayment: async ({ orderNsu: verifiedOrder, transactionNsu: verifiedTransaction, invoiceSlug: verifiedSlug }, recipient) => {
+            const response = await fetch(PAYMENT_CHECK_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ handle: recipient.handle, order_nsu: verifiedOrder, transaction_nsu: verifiedTransaction, slug: verifiedSlug }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data?.success !== true) throw new Error("InfinitePay payment verification failed");
+            return { success: true, paid: data?.paid === true, amount: Number(data?.amount) };
+          },
+          saveNotification: async ({ id, profileId, transactionNsu: confirmedTransaction, orderNsu: confirmedOrder, amount }) => {
+            const { error } = await supabase.from("notificacoes").upsert({
+              id,
+              profile_id: profileId,
+              titulo: "Nova doação SimpleCapital",
+              mensagem: `Você recebeu uma doação de ${money(amount)} via InfinitePay.`,
+              item_type: "doacao",
+              item_id: confirmedTransaction,
+              metadata: { amount, order_nsu: confirmedOrder, transaction_nsu: confirmedTransaction, provider: "INFINITEPAY", source: "simplecapital", urgent: true },
+            }, { onConflict: "id", ignoreDuplicates: true });
+            if (error) throw new Error("Could not save donation notification");
+          },
+          queueWhatsApp: async ({ profileId, phone, transactionNsu: confirmedTransaction, amount }) => {
+            const { error } = await supabase.from("whatsapp_queue").upsert([{
+              profile_id: profileId,
+              phone,
+              message: `[[CF_CUSTOM]]\nNova doação no SimpleCapital! Você recebeu ${money(amount)} via InfinitePay.`,
+              status: "PENDING",
+              category: "AVISO",
+              dedupe_key: `sc-doacao:${confirmedTransaction}`,
+            }], { onConflict: "dedupe_key", ignoreDuplicates: true });
+            if (error) throw new Error("Could not queue donation notification");
+          },
+        },
+      );
+      if (donationStatus === "pending") {
+        return json({ success: false, message: "Pagamento ainda não confirmado." }, 503);
+      }
+      return json({ success: true, message: null });
     }
 
     const { data: charge, error: chargeErr } = await supabase

@@ -1,6 +1,8 @@
 import { AppIcon } from '../../../components/icons/AppIcons';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 import React from 'react';
 import {
+  Archive,
   CheckCircle2,
   AlertTriangle,
   Calendar,
@@ -135,7 +137,9 @@ export const Header: React.FC<HeaderProps> = ({
     : amountBreakdown.total;
 
   const shortDueDate = nextDueDate ? formatBRDate(nextDueDate).slice(0, 5) : null;
+  const archived = isLoanArchived(loan);
   const dueHeadline = React.useMemo(() => {
+    if (archived) return 'Arquivado';
     if (isFullyFinalized) return 'Quitado';
     const statusLabel = daysUntilDue > 3
       ? `Em ${daysUntilDue}d`
@@ -146,7 +150,7 @@ export const Header: React.FC<HeaderProps> = ({
         : `${statusLabel} • ${shortDueDate}`;
     }
     return statusLabel;
-  }, [daysUntilDue, isFullyFinalized, shortDueDate]);
+  }, [daysUntilDue, isFullyFinalized, archived, shortDueDate]);
 
   const amountSummaryLabel = React.useMemo(() => {
     if (isFullyFinalized) return 'Contrato finalizado';
@@ -169,7 +173,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   // Badges refinados
   let Badge = null;
-  if (isCapitalOnlyRecovery && !isFullyFinalized) {
+  if (archived) {
+    Badge = (
+      <div className="flex min-w-0 max-w-full items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-amber-400">
+        <Archive size={8} />
+        <span className="truncate text-[7px] font-black uppercase">Arquivado</span>
+      </div>
+    );
+  } else if (isCapitalOnlyRecovery && !isFullyFinalized) {
     Badge = (
       <div className="flex min-w-0 max-w-full items-center gap-1 rounded-md border border-rose-600/40 bg-rose-600/20 px-1.5 py-0.5 text-rose-500">
         <ShieldAlert size={8} />
@@ -210,7 +221,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   // Risk Badge logic
   let RiskBadge = null;
-  if (riskProfile && !isFullyFinalized && !isCapitalOnlyRecovery) {
+  if (riskProfile && !isFullyFinalized && !isCapitalOnlyRecovery && !archived) {
     const { level, flags, isPotentialDefaulter, category, label } = riskProfile;
 
     let config = { icon: ShieldCheck, color: 'text-slate-500', bg: 'bg-slate-500/10', border: 'border-slate-500/20', label: 'Risco Baixo' };
@@ -289,7 +300,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full h-full rounded-lg object-cover"
                 />
               ) : (
-                isFullyFinalized ? <AppIcon name="contractDone" size={26} /> : isCapitalOnlyRecovery ? <AppIcon name="contractCapital" size={26} /> : (isOverdueByDays || isLate) ? <AppIcon name="contractLate" size={26} /> : <AppIcon name="calendar" size={26} />
+                isFullyFinalized ? <AppIcon name="contractDone" size={26} /> : archived ? <AppIcon name="archived" size={26} /> : isCapitalOnlyRecovery ? <AppIcon name="contractCapital" size={26} /> : (isOverdueByDays || isLate) ? <AppIcon name="contractLate" size={26} /> : <AppIcon name="calendar" size={26} />
               )}
             </button>
           </div>
@@ -314,7 +325,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
         <div className="shrink-0 flex items-start justify-end max-w-[9.5rem] sm:max-w-none">
-          {isOverdueByDays && !isFullyFinalized && (
+          {!archived && isOverdueByDays && !isFullyFinalized && (
              <div className="animate-in fade-in zoom-in duration-300 flex items-center justify-end gap-1.5 flex-wrap">
                 {(loan.billing_count || 0) > 0 && (
                     <div className="px-1.5 py-0.5 bg-slate-800 text-slate-400 rounded-md border border-slate-700 font-black text-[7px] uppercase">
@@ -385,7 +396,9 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex shrink-0 flex-col items-end justify-end">
             {!isFullyFinalized && (
               <span className={`mb-0.5 whitespace-nowrap text-[8px] font-black uppercase leading-none sm:text-[9px] ${
-                isOverdueByDays
+                archived
+                  ? 'text-amber-400'
+                  : isOverdueByDays
                   ? 'text-rose-500/80'
                   : isDueSoon
                     ? daysUntilDue <= 1
@@ -397,7 +410,9 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             )}
             <span className={`whitespace-nowrap text-lg sm:text-xl font-black leading-none text-right tabular-nums transition-all ${
-              (isOverdueByDays || (isLate && !hasActiveAgreement))
+              archived && !isFullyFinalized
+                ? 'text-slate-100'
+                : (isOverdueByDays || (isLate && !hasActiveAgreement))
                 ? 'text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.3)]'
                 : isFullyFinalized
                   ? 'text-emerald-400'

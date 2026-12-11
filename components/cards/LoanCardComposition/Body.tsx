@@ -1,5 +1,5 @@
 import React from 'react';
-import { BadgePercent, CalendarClock, CheckCircle2, Handshake, Info, Layers, FolderOpen, FileText, ExternalLink } from 'lucide-react';
+import { Archive, BadgePercent, CalendarClock, CheckCircle2, Handshake, Info, Layers, FolderOpen, FileText, ExternalLink } from 'lucide-react';
 import { AgreementView } from '../../../features/agreements/components/AgreementView';
 import { InstallmentGrid } from '../components/InstallmentGrid';
 import { Loan, UserProfile, Installment, Agreement, AgreementInstallment, CapitalSource } from '../../../types';
@@ -7,6 +7,7 @@ import { formatMoney } from '../../../utils/formatters';
 import { isPaymentOfferActive } from '../../../services/paymentOffers.service';
 import { getDueBadgeLabel, getDueBadgeStyle } from './helpers';
 import type { InstallmentPaymentHandler } from '../components/InstallmentReceiptModel';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 interface BodyProps {
     loan: Loan;
@@ -131,6 +132,11 @@ export const Body: React.FC<BodyProps> = ({
                     <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-500 rounded-lg border border-emerald-500/20">
                         <CheckCircle2 size={10} className="shrink-0" />
                         <span className="text-[9px] font-black uppercase tracking-wider">Totalmente Quitado</span>
+                    </div>
+                ) : isLoanArchived(loan) ? (
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 text-amber-400 rounded-lg border border-amber-500/25">
+                        <Archive size={10} className="shrink-0" />
+                        <span className="text-[9px] font-black uppercase tracking-wider">Contrato Arquivado</span>
                     </div>
                 ) : hasActiveAgreement ? (
                     <div className="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/10 text-indigo-400 rounded-lg border border-indigo-500/20">

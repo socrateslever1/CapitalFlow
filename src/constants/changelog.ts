@@ -31,6 +31,16 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   },
   {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
+    title: 'Arquivamento e doações confirmadas',
+    summary: 'Contratos arquivados ficam separados dos ativos; doações só notificam após confirmação da InfinitePay.',
+    items: [
+      { kind: 'CORRECAO', text: 'Grupos não somam dívida arquivada como ativa e não oferecem cobrança ou renegociação em lote desses contratos.' },
+      { kind: 'MELHORIA', text: 'O saldo residual de contrato arquivado continua consultável, mas suas ações ficam bloqueadas.' },
+      { kind: 'CORRECAO', text: 'O webhook valida o recebedor e o valor confirmado, com notificações idempotentes para reentregas.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Sincronização segura sem sessão',
     summary: 'O app mantém os dados locais quando a sessão expira e volta a sincronizar depois do login.',
     items: [

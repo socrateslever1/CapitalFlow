@@ -2,6 +2,7 @@ import { Loan, Installment, LoanStatus } from '../../../types';
 import { getDaysDiff, formatBRDate, parseDateOnlyUTC, todayDateOnlyUTC } from '../../../utils/dateHelpers';
 import { calculateTotalDue, getInstallmentStatusLogic } from '../../../domain/finance/calculations';
 import { getDisplayedInstallmentDebt } from '../../../domain/finance/displayedBalance';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 export interface InstallmentViewModel {
     originalInst: Installment;
@@ -45,6 +46,7 @@ export const prepareInstallmentViewModel = (
     const { isDailyFree, isFixedTerm, fixedTermStats, isPaid, isZeroBalance, isFullyFinalized, showProgress, strategy } = context;
 
     const isSettledContract = context.isFullyFinalized || context.isPaid || context.isZeroBalance;
+    const isArchived = isLoanArchived(loan);
     const isRenegotiated = inst.status === LoanStatus.RENEGOCIADO;
     
     // VÍNCULO DIRETO COM O CONTRATO: A data exibida é a data real da parcela no banco
@@ -67,16 +69,16 @@ export const prepareInstallmentViewModel = (
         ? { ...displayedRawDebt, principal: 0, interest: 0, lateFee: 0, total: 0 }
         : displayedRawDebt;
 
-    // Status de Atraso real: Se a data passou e não está pago nem renegociado
-    const isLateInst = daysDiff > 0 && !isInstPaid && !isRenegotiated;
+    // Status de Atraso real: Se a data passou e não está pago, renegociado ou arquivado
+    const isLateInst = !isArchived && daysDiff > 0 && !isInstPaid && !isRenegotiated;
 
     const isFixedTermDone = isFixedTerm && fixedTermStats && fixedTermStats.paidDays >= fixedTermStats.totalDays;
-    const isActionDisabled = isInstPaid || isFullyFinalized || isRenegotiated;
+    const isActionDisabled = isInstPaid || isFullyFinalized || isRenegotiated || isArchived;
 
     let isPrepaid = false;
     let daysPrepaid = 0;
 
-    if (isDailyFree && !isRenegotiated) {
+    if (isDailyFree && !isRenegotiated && !isArchived) {
         if (daysDiff < 0) {
             isPrepaid = true;
             daysPrepaid = Math.abs(daysDiff);
@@ -94,6 +96,10 @@ export const prepareInstallmentViewModel = (
     else if (isInstPaid || isZeroBalance) {
         statusText = 'CONTRATO FINALIZADO';
         statusColor = 'text-emerald-500 font-black';
+    }
+    else if (isArchived && !isInstPaid) {
+        statusText = 'CONTRATO ARQUIVADO';
+        statusColor = 'text-amber-400 font-bold';
     }
     else if (isLateInst) {
         statusText = `VENCIDO HÁ ${daysDiff} ${daysDiff === 1 ? 'DIA' : 'DIAS'}`;

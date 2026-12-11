@@ -8,6 +8,7 @@ import {
   InstallmentPaymentPlan,
   isAgreementInstallmentPaid,
   isInstallmentPaid,
+  isLoanSettledByStatus,
   ZERO_BALANCE_THRESHOLD,
 } from './finance/calculations';
 import { parseDateOnlyUTC, todayDateOnlyUTC } from '../utils/dateHelpers';
@@ -166,7 +167,8 @@ const engine = {
  * - false para contratos quitados ou sem saldo devedor
  */
 export function isLegallyActionable(loan: Loan): boolean {
-  if (!loan) return false;
+  const status = String(loan?.status || '').toUpperCase().trim();
+  if (!loan || loan.isArchived || status === 'ARQUIVADO' || status === 'ARCHIVED' || isLoanSettledByStatus(loan)) return false;
 
   const bal = engine.computeRemainingBalance(loan);
   return n(bal.totalRemaining) > ZERO_BALANCE_THRESHOLD;

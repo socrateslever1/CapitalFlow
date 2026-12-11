@@ -15,7 +15,7 @@ import {
     User,
     Wallet,
 } from 'lucide-react';
-import { ClientGroup } from '../../domain/dashboard/loanGrouping';
+import { ClientGroup, isLoanArchivedForDashboard } from '../../domain/dashboard/loanGrouping';
 import { formatMoney, formatShortName } from '../../utils/formatters';
 import { parseDateOnlyUTC, todayDateOnlyUTC } from '../../utils/dateHelpers';
 import { LoanCard } from './LoanCard';
@@ -64,7 +64,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
     };
 
     const today = todayDateOnlyUTC();
-    const activeLoans = group.loans.filter((loan) => !loan.isArchived);
+    const activeLoans = group.loans.filter((loan) => !isLoanArchivedForDashboard(loan));
 
     const overdueLoans = activeLoans.filter((loan) => {
         const due = getNextOpenDueDate(loan);
@@ -129,7 +129,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
     const handleRenegotiateAll = (e: React.MouseEvent) => {
         e.stopPropagation();
         keepGroupOpen();
-        passThroughProps.onRenegotiate?.(group.loans);
+        passThroughProps.onRenegotiate?.(activeLoans);
     };
 
     const handleBillLoan = async (e: React.MouseEvent, loan: any) => {
@@ -186,7 +186,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
         ? overdueLoans
         : billFilter === 'DUE_SOON'
             ? dueSoonLoans
-            : group.loans;
+            : activeLoans;
 
     const billFilterLabel = billFilter === 'OVERDUE'
         ? 'Contratos vencidos'
@@ -230,6 +230,11 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
         icon = <CheckCircle2 className="text-emerald-500" size={20} />;
         statusText = 'Sem Pendências';
         statusTextColor = 'text-emerald-500';
+    } else if (group.status === 'ARCHIVED') {
+        borderLeftColor = 'border-l-amber-500';
+        icon = <Archive className="text-amber-400" size={20} />;
+        statusText = 'Arquivado';
+        statusTextColor = 'text-amber-400';
     }
 
     const handleCardClick = () => {
@@ -529,7 +534,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     Unificar todos os contratos
                                 </button>
                                 <div className="grid gap-2">
-                                    {group.loans.map((loan) => (
+                                    {activeLoans.map((loan) => (
                                         <button
                                             key={loan.id}
                                             onClick={(e) => {

@@ -16,6 +16,7 @@ import { SelectOptionList } from '../../../components/ui/SelectOptionList';
 import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
+import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 type ReceiveMode = 'COMMON' | 'CLIENT';
 type Props = { onClose: () => void };
@@ -140,10 +141,10 @@ const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment 
   const [installmentId, setInstallmentId] = useState('');
   const [error, setError] = useState('');
   const availableClients = useMemo(() => clients
-    .filter(client => loans.some(loan => loan.clientId === client.id && !loan.isArchived))
+    .filter(client => loans.some(loan => loan.clientId === client.id && !isLoanArchived(loan)))
     .sort((a,b) => a.name.localeCompare(b.name,'pt-BR')), [clients,loans]);
   const selectedLoans = useMemo(() => loans
-    .filter(loan => loan.clientId === clientId && !loan.isArchived), [loans,clientId]);
+    .filter(loan => loan.clientId === clientId && !isLoanArchived(loan)), [loans,clientId]);
   const selectedLoan = selectedLoans.find(loan => loan.id === loanId);
   const hasAgreement = Boolean(selectedLoan?.activeAgreement &&
     ['ACTIVE','ATIVO'].includes(String(selectedLoan.activeAgreement.status).toUpperCase()));

@@ -204,3 +204,20 @@ test('MCP: limite por bytes reais, inclusive UTF-8 e corpo em fluxo; JSON invál
   const fake = { headers: new Headers(), body: stream } as unknown as Request;
   assert.deepEqual(await readJsonBounded(fake, 10), { ok: false });
 });
+
+test('instruções prontas para a IA: levam o endereço, a chave e as regras de segurança', async () => {
+  const { buildAssistantPrompt } = await import('../../features/wallet/domain/assistantConnectionPrompt');
+  const url = `https://x.supabase.co/functions/v1/capitalflow-mcp/${TOKEN}`;
+  const text = buildAssistantPrompt({ connectorUrl: url, permissions: ['Consultar conta pessoal'] });
+  assert.ok(text.includes(url));
+  assert.ok(text.includes(`Bearer ${TOKEN}`));
+  assert.ok(text.includes('https://x.supabase.co/functions/v1/capitalflow-mcp/openapi.json'));
+  assert.match(text, /apenas na minha conta/);
+  assert.match(text, /ok: true/);
+  assert.match(text, /desfazer_lancamento/);
+  assert.match(text, /Consultar conta pessoal/);
+  assert.match(text, /Não invente respostas/);
+  const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
+  assert.match(page, /buildAssistantPrompt\(/);
+  assert.match(page, /Copiar instruções para a IA/);
+});

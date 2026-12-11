@@ -22,6 +22,14 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.9', codeOnly: true, date: '11/12/2026',
+    title: 'Instruções prontas para a IA',
+    summary: 'Ao criar o link, um botão copia endereço, chave e instruções num texto só para colar na IA.',
+    items: [
+      { kind: 'MELHORIA', text: 'Botão "Copiar instruções para a IA" na criação do link; endereço e chave separados ficam recolhidos.' },
+    ],
+  },
+  {
     version: '3.7.19', codeOnly: true, date: '10/12/2026',
     title: 'Sincronização segura sem sessão',
     summary: 'O app mantém os dados locais quando a sessão expira e volta a sincronizar depois do login.',

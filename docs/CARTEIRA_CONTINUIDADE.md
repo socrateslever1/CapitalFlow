@@ -152,6 +152,7 @@
 
 ## 03/12/2026 — Resumos financeiros em cinco escopos
 
+- 11/12: Integração com IA: modal "Link criado" tem o botão que copia instruções prontas (`buildAssistantPrompt`) com endereço+chave+regras; só frontend. Lembrete: chave colada em conversa pública deve ser revogada.
 - 04/12: Categorias de gasto clicáveis com trilha de compras (`CategoryEntriesTrail`, `entries` em `SpendingCategory`/`CategorySlice`); `spendingOperations` passou a trazer `description`. Só leitura.
 - 04/12: Cliente sem foto mostra o ícone `components/ui/PersonGlyph.tsx` (não mais iniciais) em notificações, clientes e chat de suporte; travado em `tests/architecture/person-glyph.test.ts`.
 - 04/12: Conexão com Claude/ChatGPT mais simples: guia reduzido a uma linha com passo a passo recolhido, nome do link já preenchido, aviso de que o link só enxerga a Carteira pessoal, e entrada visível no fim da visão geral da Carteira (além de Perfil → Preferências & Menus). Teste novo trava o escopo: só tabelas e funções `personal_wallet_*` (nunca contratos, clientes, fontes ou perfis); o link é `cfk_…`, não uma chave do Supabase.

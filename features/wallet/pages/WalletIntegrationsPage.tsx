@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Activity, ArrowLeft, Check, Copy, Eye, LockKeyhole, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { buildAssistantPrompt } from '../domain/assistantConnectionPrompt';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import {
   chatIntegrationService, connectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
@@ -35,7 +36,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money_direct', 'report_admin']);
-  const [created, setCreated] = useState<{ secret: string } | null>(null);
+  const [created, setCreated] = useState<{ secret: string; scopes: IntegrationScope[] } | null>(null);
   const [copied, setCopied] = useState('');
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
 
@@ -153,7 +154,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
 
     <section aria-label="Como conectar" className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300">
       <h3 className="text-sm font-bold text-white">Como conectar</h3>
-      <p>Crie um link, copie o endereço e cole no conector do Claude ou do ChatGPT. Só isso.</p>
+      <p>Crie um link e copie as instruções prontas para a IA: elas já levam a chave e dizem o que fazer. Para conector do Claude ou do ChatGPT, use o endereço.</p>
       <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">A conexão opera somente dentro da sua conta pessoal (Carteira, clientes, contratos, faturas e comprovantes), registra cada ação na auditoria e nunca altera o programa.</p>
       <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
         <summary className="cursor-pointer font-semibold text-slate-100">Passo a passo e GPT personalizado</summary>
@@ -179,7 +180,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       footer={<button type="submit" form="integration-token-form" disabled={busy || !name.trim()} className={modalPrimaryActionClass}><Check size={16} />{busy ? 'Criando...' : 'Criar link'}</button>}>
       <form id="integration-token-form" className="space-y-3" onSubmit={event => {
         event.preventDefault();
-        void run(async () => { const result = await chatIntegrationService.createToken(name.trim(), scopes); setCreated({ secret: result.secret }); setCreating(false); }, 'Link criado.');
+        void run(async () => { const result = await chatIntegrationService.createToken(name.trim(), scopes); setCreated({ secret: result.secret, scopes }); setCreating(false); }, 'Link criado.');
       }}>
         <label className="block text-xs font-semibold text-slate-300">Nome
           <input required maxLength={80} className={field} value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Claude no celular" /></label>
@@ -194,15 +195,24 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     {created && <Modal compact onClose={() => setCreated(null)} title="Link criado" subtitle="Ele aparece só desta vez" footerMode="custom"
       footer={<button type="button" onClick={() => setCreated(null)} className={modalPrimaryActionClass}>Já copiei, fechar</button>}>
       <div className="space-y-3 text-xs text-slate-300">
-        <p>Copie agora e cole no Claude ou no ChatGPT. Depois que fechar esta janela, não será possível ver o link de novo; se perder, revogue e crie outro.</p>
-        <div><span className="font-semibold text-slate-100">Endereço do conector</span>
-          <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-emerald-200">{connectorUrl(created.secret)}</code>
-          <button type="button" onClick={() => void copy('url', connectorUrl(created.secret))} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl bg-blue-600 text-sm font-bold text-white">
-            {copied === 'url' ? <Check size={15} /> : <Copy size={15} />}{copied === 'url' ? 'Copiado' : 'Copiar endereço'}</button></div>
-        <div><span className="font-semibold text-slate-100">Só o código (para GPT personalizado)</span>
-          <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-slate-200">{created.secret}</code>
-          <button type="button" onClick={() => void copy('secret', created.secret)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">
-            {copied === 'secret' ? <Check size={15} /> : <Copy size={15} />}{copied === 'secret' ? 'Copiado' : 'Copiar código'}</button></div>
+        <p>Copie as instruções e cole na conversa com a IA. Elas já levam o endereço com a sua chave e explicam o que a IA deve fazer. Depois que fechar esta janela, não será possível ver a chave de novo; se perder, revogue e crie outro link.</p>
+        <button type="button" onClick={() => void copy('prompt', buildAssistantPrompt({ connectorUrl: connectorUrl(created.secret), permissions: created.scopes.map(scope => SCOPE_LABEL[scope]) }))}
+          className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-sm font-bold text-white">
+          {copied === 'prompt' ? <Check size={16} /> : <Copy size={16} />}{copied === 'prompt' ? 'Instruções copiadas' : 'Copiar instruções para a IA'}</button>
+        <p className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-2.5 text-[11px] leading-relaxed text-amber-100">As instruções contêm a sua chave. Cole só em assistentes de confiança e nunca em lugar público. Conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas; use o conector (Claude, ChatGPT com conectores) ou um GPT personalizado.</p>
+        <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
+          <summary className="cursor-pointer font-semibold text-slate-100">Copiar só o endereço ou só a chave</summary>
+          <div className="mt-2 space-y-3">
+            <div><span className="font-semibold text-slate-100">Endereço do conector</span>
+              <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-emerald-200">{connectorUrl(created.secret)}</code>
+              <button type="button" onClick={() => void copy('url', connectorUrl(created.secret))} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">
+                {copied === 'url' ? <Check size={15} /> : <Copy size={15} />}{copied === 'url' ? 'Copiado' : 'Copiar endereço'}</button></div>
+            <div><span className="font-semibold text-slate-100">Só a chave (para GPT personalizado)</span>
+              <code className="mt-1 block break-all rounded-lg bg-slate-950 p-2 text-[11px] text-slate-200">{created.secret}</code>
+              <button type="button" onClick={() => void copy('secret', created.secret)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">
+                {copied === 'secret' ? <Check size={15} /> : <Copy size={15} />}{copied === 'secret' ? 'Copiado' : 'Copiar chave'}</button></div>
+          </div>
+        </details>
       </div>
     </Modal>}
   </WalletPageFrame>;

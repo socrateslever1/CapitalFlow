@@ -2,6 +2,20 @@ import { supabase } from '../../lib/supabase';
 import { walletRepository } from '../wallet/services/walletRepository';
 import { MODULE_KEYS, type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from './moduleRegistry';
 
+const withTimeout = async <T>(request: Promise<T>, message: string): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), 15_000);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 type InstallationRow = { module_key: ModulePreferenceKey; installed: boolean };
 
 export interface ModuleInstallationAdapter {
@@ -13,7 +27,7 @@ export interface ModuleInstallationAdapter {
 
 export function createModuleInstallationsService(adapter: ModuleInstallationAdapter) {
   const requireUser = async () => {
-    const user = await adapter.getUser();
+    const user = await withTimeout(adapter.getUser(), 'A verificação da sessão demorou demais. Confira sua conexão e tente novamente.');
     if (!user?.id) throw new Error('Sessão não encontrada. Entre novamente para gerenciar módulos.');
     return user;
   };
@@ -24,7 +38,7 @@ export function createModuleInstallationsService(adapter: ModuleInstallationAdap
       const rows = await adapter.list(user.id);
       let walletAvailability: WalletAvailability = 'unknown';
       try {
-        walletAvailability = (await adapter.walletAccess(user.id)).active ? 'available' : 'denied';
+        walletAvailability = (await withTimeout(adapter.walletAccess(user.id), 'A verificação da Carteira demorou demais.')).active ? 'available' : 'denied';
       } catch {
         // Installation preference can still load; wallet install remains fail-closed until access is verified.
       }
@@ -40,7 +54,7 @@ export function createModuleInstallationsService(adapter: ModuleInstallationAdap
       if (!MODULE_KEYS.includes(key)) throw new Error('Módulo inválido.');
       const user = await requireUser();
       if (key === 'wallet' && installed) {
-        const access = await adapter.walletAccess(user.id);
+        const access = await withTimeout(adapter.walletAccess(user.id), 'A verificação da Carteira demorou demais. Confira sua conexão e tente novamente.');
         if (!access.active) throw new Error('Acesso não liberado para instalar Minha Carteira.');
       }
       await adapter.upsert({ user_id: user.id, module_key: key, installed, updated_at: new Date().toISOString() });

@@ -27,7 +27,7 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     summary: 'As abas padrão voltam à barra superior e o carregamento dos módulos fica claro.',
     items: [
       { kind: 'CORRECAO', text: 'Abas padrão ausentes são recuperadas sem alterar a ordem personalizada que já estava salva.' },
-      { kind: 'CORRECAO', text: 'A consulta e a gravação de módulos encerram após 15 segundos sem resposta, com orientação para tentar novamente.' },
+      { kind: 'CORRECAO', text: 'A verificação da sessão, do acesso, a consulta e a gravação encerram após 15 segundos sem resposta.' },
     ],
   },
   {

@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.19', codeOnly: true, date: '11/12/2026',
+    title: 'Navegação web e carregamento dos módulos',
+    summary: 'As abas padrão voltam à barra superior e o carregamento dos módulos fica claro.',
+    items: [
+      { kind: 'CORRECAO', text: 'Abas padrão ausentes são recuperadas sem alterar a ordem personalizada que já estava salva.' },
+      { kind: 'CORRECAO', text: 'A consulta e a gravação de módulos encerram após 15 segundos sem resposta, com orientação para tentar novamente.' },
+    ],
+  },
+  {
     version: '3.7.9', codeOnly: true, date: '11/12/2026',
     title: 'Instruções prontas para a IA',
     summary: 'Ao criar o link, um botão copia endereço, chave e instruções num texto só; links revogados saem da lista.',

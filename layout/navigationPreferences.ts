@@ -27,6 +27,13 @@ export function normalizeMenuOrder(value: unknown, fallback: readonly AppTab[]):
   return out.length ? out : [...fallback];
 }
 
+export function normalizeDesktopNavOrder(value: unknown, fallback: readonly AppTab[]): AppTab[] {
+  const order = normalizeMenuOrder(value, fallback);
+  const seen = new Set(order);
+  for (const tab of fallback) if (!seen.has(tab)) order.push(tab);
+  return order;
+}
+
 export function normalizeMobileNavOrder(value: unknown): AppTab[] {
   const allowed = new Set(DEFAULT_MOBILE_NAV);
   const seen = new Set<AppTab>();
@@ -102,7 +109,7 @@ export function resolveNavigationPreferences(
 ): { nav: AppTab[]; hub: AppTab[]; mobile: AppTab[]; pending: StoredNavigation | null } {
   const stored = readStoredNavigation(profileId);
   return {
-    nav: normalizeMenuOrder(stored?.pendingDesktop ? stored.nav : remote.ui_nav_order, defaultNav),
+    nav: normalizeDesktopNavOrder(stored?.pendingDesktop ? stored.nav : remote.ui_nav_order, defaultNav),
     hub: normalizeMenuOrder(stored?.pendingDesktop ? stored.hub : remote.ui_hub_order, defaultHub),
     mobile: normalizeMobileNavOrder(stored?.pendingMobile ? stored.mobile : remote.ui_mobile_nav_order),
     pending: stored,

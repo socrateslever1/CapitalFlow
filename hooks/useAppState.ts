@@ -7,7 +7,7 @@ import { filterDeletedLoans } from '../services/deletedContracts.service';
 import { DEFAULT_MOBILE_NAV, normalizeMenuOrder, normalizeMobileNavOrder,
   readStoredNavigation, resolveNavigationPreferences, writeStoredNavigation } from '../layout/navigationPreferences';
 
-const DEFAULT_NAV: AppTab[] = ['DASHBOARD', 'CLIENTS'] as AppTab[];
+const DEFAULT_NAV: AppTab[] = [...DEFAULT_MOBILE_NAV];
 const DEFAULT_HUB: AppTab[] = ['DOSSIER', 'SOURCES', 'LEGAL', 'PROFILE'] as AppTab[];
 const CACHE_KEY = (profileId: string) => `cm_cache_${profileId}`;
 const CACHE_MAX_AGE = 12 * 60 * 60 * 1000;

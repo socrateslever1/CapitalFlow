@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
  DEFAULT_MOBILE_NAV, moveMobileTab, normalizeMobileNavOrder,
- normalizeMenuOrder, readStoredNavigation, writeStoredNavigation,
+ normalizeDesktopNavOrder, normalizeMenuOrder, readStoredNavigation, writeStoredNavigation,
  resolveNavigationPreferences,
 } from '../../layout/navigationPreferences';
 
@@ -64,5 +64,6 @@ test('armazenamento indisponível ou malformado não derruba o sistema', () => {
    assert.doesNotThrow(()=>writeStoredNavigation('a',{pendingMobile:true}));
    assert.deepEqual(normalizeMobileNavOrder(undefined),[...DEFAULT_MOBILE_NAV]);
    assert.deepEqual(normalizeMenuOrder(['UNKNOWN'],['DASHBOARD']),['DASHBOARD']);
+   assert.deepEqual(normalizeDesktopNavOrder(['EXTRATO'],['DASHBOARD','CLIENTS']),['EXTRATO','DASHBOARD','CLIENTS']);
  } finally {(globalThis as any).localStorage = original;}
 });

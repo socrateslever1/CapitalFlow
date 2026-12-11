@@ -58,18 +58,32 @@ const defaultAdapter: ModuleInstallationAdapter = {
     return data.user ? { id: data.user.id } : null;
   },
   async list(userId) {
+    const timeout = AbortSignal.timeout(15_000);
     const { data, error } = await (supabase as any)
       .from('user_module_installations')
       .select('module_key,installed')
-      .eq('user_id', userId);
-    if (error) throw error;
+      .eq('user_id', userId)
+      .abortSignal(timeout);
+    if (error) {
+      if (timeout.aborted) {
+        throw new Error('Não foi possível carregar seus módulos a tempo. Confira sua conexão e tente novamente.');
+      }
+      throw error;
+    }
     return (data ?? []) as InstallationRow[];
   },
   async upsert(row) {
+    const timeout = AbortSignal.timeout(15_000);
     const { error } = await (supabase as any)
       .from('user_module_installations')
-      .upsert(row, { onConflict: 'user_id,module_key' });
-    if (error) throw error;
+      .upsert(row, { onConflict: 'user_id,module_key' })
+      .abortSignal(timeout);
+    if (error) {
+      if (timeout.aborted) {
+        throw new Error('A atualização dos módulos demorou demais. Confira sua conexão e tente novamente.');
+      }
+      throw error;
+    }
   },
   walletAccess: userId => walletRepository.getAccess(userId),
 };

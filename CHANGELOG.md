@@ -1,5 +1,10 @@
 # Changelog
 
+## 11/12/2026 — Navegação web e carregamento dos módulos
+
+- A barra superior do desktop volta a incluir abas padrão ausentes em preferências antigas, mantendo a ordem personalizada. A lista de módulos distingue “Carregando” de “Salvando”; consultas e gravações sem resposta encerram após 15 segundos e apresentam orientação para tentar novamente.
+- Testes `test:module-store`, TypeScript e `git diff --check` aprovados localmente; teste de navegação focado em execução após a correção. Sem mudanças de banco ou regras financeiras.
+
 - Conexão com a IA mais simples: ao criar o link, o botão "Copiar instruções para a IA" copia um texto único com o endereço (já com a chave), como conectar e as regras (só a conta pessoal, consultar antes de lançar, nunca afirmar sem confirmação, aprovação no app para dinheiro, desfazer em caso de erro, reportar problemas). Cópias separadas de endereço e chave foram removidas; links revogados somem da lista de conexões. Texto montado em `features/wallet/domain/assistantConnectionPrompt.ts`; teste em `tests/integrations/chat-connector.test.ts`. Sem mudança no banco.
 
 ## 10/12/2026 — Contratos arquivados e confirmação de doações

@@ -115,7 +115,7 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, 
             {modules.map(({ tab, label, icon }) => {
               const key = ({ LEGAL: 'legal', SIMULATOR: 'simulator', MY_WALLET: 'wallet', SUPPORT: 'chat' } as const)[tab as 'LEGAL' | 'SIMULATOR' | 'MY_WALLET' | 'SUPPORT'];
               const isInstalled = installed.has(key);
-              const pending = loadingModules || pendingKeys.has(key);
+              const pending = pendingKeys.has(key);
               const walletBlocked = key === 'wallet' && !isInstalled && walletAvailability === 'denied';
               const walletNeedsVerification = key === 'wallet' && !isInstalled && walletAvailability === 'unknown';
               const canNavigate = isInstalled && (key !== 'wallet' || walletAvailability === 'available');
@@ -125,9 +125,9 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, 
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
                   {key === 'wallet' && walletAvailability === 'denied' && <span className="text-[10px] text-rose-300">Sem acesso</span>}
                 </button>
-                <button type="button" disabled={pending || walletBlocked} aria-label={walletBlocked ? `Acesso não liberado: ${label}` : walletNeedsVerification ? `Verificar acesso: ${label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} onClick={() => walletNeedsVerification ? onOpenStore() : void (isInstalled ? onUninstall(key) : onInstall(key))} className={`flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium disabled:opacity-50 ${isInstalled ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-blue-300 hover:bg-blue-500/10 hover:text-blue-200'}`}>
+                <button type="button" disabled={pending || loadingModules || walletBlocked} aria-label={walletBlocked ? `Acesso não liberado: ${label}` : walletNeedsVerification ? `Verificar acesso: ${label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} onClick={() => walletNeedsVerification ? onOpenStore() : void (isInstalled ? onUninstall(key) : onInstall(key))} className={`flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium disabled:opacity-50 ${isInstalled ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-blue-300 hover:bg-blue-500/10 hover:text-blue-200'}`}>
                   {pending ? <LoaderCircle size={13} className="animate-spin" /> : walletBlocked || walletNeedsVerification ? <LockKeyhole size={13} /> : isInstalled ? <Trash2 size={13} /> : <Plus size={14} />}
-                  <span>{pending ? 'Salvando' : walletBlocked ? 'Sem acesso' : walletNeedsVerification ? 'Verificar' : isInstalled ? 'Desinstalar' : 'Instalar'}</span>
+                  <span>{loadingModules ? 'Carregando' : pending ? 'Salvando' : walletBlocked ? 'Sem acesso' : walletNeedsVerification ? 'Verificar' : isInstalled ? 'Desinstalar' : 'Instalar'}</span>
                 </button>
               </div>;
             })}

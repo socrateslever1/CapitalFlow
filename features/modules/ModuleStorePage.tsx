@@ -56,7 +56,7 @@ export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loa
               </div>
               <button type="button" disabled={pending || (walletBlocked && walletAvailability === 'denied')} onClick={() => walletBlocked ? onRefresh() : void toggle(module.key, isInstalled)} aria-label={walletBlocked ? `${walletAvailability === 'denied' ? 'Acesso não liberado' : 'Verificar acesso'}: ${module.label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${module.label}`} className={walletBlocked ? 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-400 disabled:opacity-60' : isInstalled ? 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-medium text-slate-200 hover:border-rose-400/50 hover:text-rose-200 disabled:opacity-60' : 'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60'}>
                 {pending ? <LoaderCircle size={16} className="animate-spin" /> : walletBlocked ? <LockKeyhole size={15} /> : isInstalled ? <Trash2 size={15} /> : <Plus size={16} />}
-                {pending ? 'Salvando…' : walletBlocked ? walletAvailability === 'denied' ? 'Acesso não liberado' : 'Verificar acesso' : isInstalled ? 'Desinstalar' : 'Instalar'}
+                {loading ? 'Carregando…' : pending ? 'Salvando…' : walletBlocked ? walletAvailability === 'denied' ? 'Acesso não liberado' : 'Verificar acesso' : isInstalled ? 'Desinstalar' : 'Instalar'}
               </button>
             </article>;
           })}

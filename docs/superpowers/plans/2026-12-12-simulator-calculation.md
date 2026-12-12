@@ -5,7 +5,7 @@
 **Escopo:** SimulatorPanel.tsx, calculateSimulatorQuote.ts e testes existentes. Sem alterações de fórmula, persistência, UI, Supabase, dependências ou emissão.
 - [x] Mapear entradas e resultado, preservar o corpo original.
 - [x] Acrescentar teste de caracterização de 45 dias, reversa, entradas inválidas e oito modalidades.
-- [ ] Extrair função e reconectar useMemo.
+- [x] Extrair função e reconectar useMemo.
 - [ ] Verificar equivalência textual do corpo, testes, build e revisão externa.
 - [ ] Integrar após aprovação dos gates, sem modificar main diretamente.
 **Rollback:** revert do merge, sem dados ou migração.

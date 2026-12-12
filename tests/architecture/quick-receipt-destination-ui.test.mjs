@@ -101,8 +101,17 @@ test('simulator uses authorized wallet origins and the standard selector for dir
   assert.match(simulator, /Contas bancárias/);
   assert.match(simulator, /fundingOrigin,/);
   assert.match(simulator, /!originValid \|\| !cardTermsValid/);
-  assert.match(simulator, /fundingTotalPayable: cashOrigin \? effectivePrincipal/);
+  assert.match(read('features/simulator/calculateSimulatorQuote.ts'), /fundingTotalPayable: cashOrigin \? effectivePrincipal/);
   assert.match(simulator, /fundingPaymentMethod: cardOrigin \? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT'/);
   assert.match(simulator, /cardPurchaseInstallmentsCount: String\(actualCardCount\)/);
   assert.doesNotMatch(simulator, /<select\s+value=\{selectedSourceId\}/);
+});
+
+test('simulator delegates financial quotation to a React-independent function', () => {
+  const panel=read('features/simulator/SimulatorPanel.tsx');
+  const quote=read('features/simulator/calculateSimulatorQuote.ts');
+  assert.match(panel,/useMemo\(\(\) => calculateSimulatorQuote\(/);
+  assert.doesNotMatch(panel,/modalityRegistry\.get\(/);
+  assert.doesNotMatch(quote,/from ['"]react['"]|supabase|contractsService/);
+  assert.match(quote,/inspectSimulatorSchedule\(installmentList,effectivePrincipal,startDateStr\)/);
 });

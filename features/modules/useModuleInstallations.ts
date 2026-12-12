@@ -13,14 +13,18 @@ export function useModuleInstallations() {
   const requestId = useRef(0);
   const authGeneration = useRef(0);
   const sessionOwner = useRef<string | null | undefined>(undefined);
+  const alive = useRef(false);
+  const initialRefreshTimer = useRef<number | undefined>(undefined);
 
   const refresh = useCallback(async () => {
+    if (!alive.current) return;
     const current = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const value = await moduleInstallationsService.listOwnModuleInstallations();
-      if (current === requestId.current) {
+      if (alive.current && current === requestId.current && (sessionOwner.current === undefined || sessionOwner.current === value.userId)) {
+        sessionOwner.current = value.userId;
         setOwnerUserId(value.userId);
         setInstalled(value.installed);
         setWalletAvailability(value.walletAvailability);
@@ -37,7 +41,7 @@ export function useModuleInstallations() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    alive.current = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const nextOwner = session?.user.id ?? null;
       if (sessionOwner.current === nextOwner) return;
@@ -50,13 +54,18 @@ export function useModuleInstallations() {
       setPendingKeys(new Set());
       setError(null);
       setLoading(true);
-      window.setTimeout(() => void refresh(), 0);
+      if (initialRefreshTimer.current !== undefined) window.clearTimeout(initialRefreshTimer.current);
+      initialRefreshTimer.current = window.setTimeout(() => { initialRefreshTimer.current = undefined; void refresh(); }, 0);
     });
+    void refresh();
     const onFocus = () => { if (document.visibilityState === 'visible') void refresh(); };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
     return () => {
+      alive.current = false;
       requestId.current += 1;
+      if (initialRefreshTimer.current !== undefined) window.clearTimeout(initialRefreshTimer.current);
+      initialRefreshTimer.current = undefined;
       subscription.unsubscribe();
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);

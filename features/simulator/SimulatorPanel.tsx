@@ -77,7 +77,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     }
 
     try {
-      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(fixedDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 1200))) throw new Error('Parâmetros inválidos');
+      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || interestRate > 1000 || effectivePrincipal > 1e9 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(fixedDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 1200))) throw new Error('Parâmetros inválidos');
       if (civilDaysBetween(startDateStr,startDateStr) !== 0 || [finePercent,dailyInterestPercent].some(n=>!Number.isFinite(n)||n<0||n>1000)) throw new Error('Data ou encargos inválidos');
       if (supportsManualDate && manualDueDate && civilDaysBetween(startDateStr,manualDueDate) <= 0) throw new Error('Vencimento inválido');
       if (selectedModality === 'INSTALLMENT_FIXED' && ([customerMarginPercent,fundingMonthlyRate,fundingTotalPayable,fundingInstallmentValue].some(n=>!Number.isFinite(n)||n<0) || (fundingCalculationMode==='TOTAL' && fundingTotalPayable<effectivePrincipal) || (fundingCalculationMode==='INSTALLMENT' && fundingInstallmentValue*fundingInstallmentsCount<effectivePrincipal))) throw new Error('Origem do capital inválida');
@@ -187,7 +187,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         fundingOperatorAbsorbsInterest: operatorAbsorbsInterest,
         interestFreeInstallment,
         fundingTotalPayable:
-          selectedModality === 'INSTALLMENT_FIXED' ? String(fundingTotalPayable) : undefined,
+          selectedModality === 'INSTALLMENT_FIXED' && fundingCalculationMode === 'TOTAL' ? String(fundingTotalPayable) : undefined,
         fundingProvider: selectedModality === 'INSTALLMENT_FIXED' ? 'Simulador' : undefined,
         fundingCalculationMode:
           selectedModality === 'INSTALLMENT_FIXED' ? fundingCalculationMode : undefined,
@@ -210,6 +210,16 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         supportsManualDate ? manualDueDate || undefined : undefined,
       );
 
+      const cents = (n:number) => Math.round(n*100);
+      const scheduleMatches = loanPayload.installments.length === calculation.installmentList.length &&
+        loanPayload.installments.every((row,index)=>{
+          const expected = calculation.installmentList[index];
+          return toISODateOnlyUTC(row.dueDate) === toISODateOnlyUTC(expected.dueDate) &&
+            cents(row.amount) === cents(expected.amount) &&
+            cents(Number(row.scheduledPrincipal)) === cents(Number(expected.scheduledPrincipal)) &&
+            cents(Number(row.scheduledInterest)) === cents(Number(expected.scheduledInterest));
+        });
+      if (!scheduleMatches) throw new Error('O cronograma do contrato difere da simulação.');
       await contractsService.saveLoan(loanPayload, activeUser, sources, null);
       showToast('Contrato criado com sucesso!', 'success');
       await fetchFullData(activeUser.id);
@@ -596,7 +606,14 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         </section>
       </div>
 
-      <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercent} dailyInterestPercent={dailyInterestPercent} onFineChange={setFinePercent} onDailyInterestChange={setDailyInterestPercent} stealth={isStealthMode}/>
+      {selectedModality === 'MONTHLY' && <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercent} dailyInterestPercent={dailyInterestPercent} onFineChange={setFinePercent} onDailyInterestChange={setDailyInterestPercent} stealth={isStealthMode} onUseNegotiated={(date,days,capital,interest)=>{
+        const rate = interest / capital * 100;
+        if (!Number.isFinite(rate) || rate < 0 || rate > 1000) { showToast('Taxa total fora do limite da simulação.', 'error'); return; }
+        setCalculationMode('NORMAL'); setPrincipal(capital); setInterestRate(rate);
+        setSelectedModality('DAILY_FIXED_TERM'); setCollectionDaysMode('ALL_DAYS');
+        setFixedDuration(String(days)); setManualDueDate(date);
+        showToast('Prazo e juros negociados aplicados. Confira o resumo antes de gerar o contrato.', 'success');
+      }}/>}
       <section className="border-b border-slate-800/70 px-3 py-7 sm:px-5">
         <h2 className="mb-5 text-xs font-black uppercase tracking-[0.08em] text-blue-500">3. Finalizar operação</h2>
         <button

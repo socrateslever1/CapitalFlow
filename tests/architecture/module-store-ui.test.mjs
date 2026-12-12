@@ -41,3 +41,14 @@ test('wallet requires verified entitlement and unknown access links to its verif
   assert.match(navHub, /walletNeedsVerification \? onOpenStore\(\)/);
   assert.match(store, /Acesso não liberado pelo administrador/);
 });
+
+test('module store keeps compact inline actions on mobile and does not overlay the list', () => {
+  const shell = readFileSync('layout/AppShell.tsx', 'utf8');
+  assert.match(store, /grid-cols-\[2\.5rem_minmax\(0,1fr\)_auto\]/);
+  assert.doesNotMatch(store, /flex-col gap-4 py-4 sm:flex-row/);
+  assert.match(store, /min-h-11/);
+  assert.match(store, /disabled=\{loading \|\| pending \|\| denied\}/);
+  assert.match(shell, /const isModuleStore = activeTab === 'MODULE_STORE'/);
+  assert.match(shell, /!walletModuleRoute && !isModuleStore/);
+  assert.match(shell, /FLUX_ASSISTANT_ENABLED && !isModuleStore/);
+});

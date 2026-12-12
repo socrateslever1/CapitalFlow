@@ -11,8 +11,9 @@ export const calculateMonthlyInstallments = (
   const baseDate = parseDateOnlyUTC(startDateStr);
 
   // MENSAL: Juros Simples (Principal * Taxa)
-  const scheduledInterest = principal * (rate / 100);
-  const totalToReceive = principal + scheduledInterest;
+  const capitalCents = Math.round(principal * 100);
+  const scheduledInterest = Math.round((capitalCents * (rate / 100)) + 1e-9) / 100;
+  const totalToReceive = (capitalCents + Math.round(scheduledInterest * 100)) / 100;
 
   // Vencimento padrão de 30 dias exatos; ajuste manual prevalece.
   const dueDate = addDaysUTC(baseDate, 30);

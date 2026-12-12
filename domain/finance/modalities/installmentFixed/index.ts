@@ -98,8 +98,9 @@ export const installmentFixedStrategy: ModalityStrategy = {
         // a negative final principal/interest because of equal-installment rounding.
         const principalCents = Math.round(principal * 100);
         const lastPrincipal = round(principal - principalPart * (count - 1));
-        const repair = !params.initialData?.id && (lastPrincipal < 0 || (!interestFreeInstallment && lastPrincipal > customerInstallmentValue) || principalPart === 0);
-        const totalCents = repair ? Math.max(principalCents, Math.round(totalToReceive * 100)) : Math.round(totalToReceive * 100);
+        const noInterest = interestFreeInstallment || (marginPercent === 0 && (params.operatorAbsorbsInterest || Math.abs(bankInstallmentValue * count - principal) < 0.005));
+        const repair = !params.initialData?.id && (lastPrincipal < 0 || (!interestFreeInstallment && lastPrincipal > customerInstallmentValue) || principalPart === 0 || (noInterest && Math.round(totalToReceive*100) !== principalCents));
+        const totalCents = repair ? (noInterest ? principalCents : Math.max(principalCents, Math.round(totalToReceive * 100))) : Math.round(totalToReceive * 100);
         if (repair) totalToReceive = totalCents / 100;
         const split = (cents: number, index: number) => Math.floor(cents/count) + (index <= cents % count ? 1 : 0);
         const baseDate = parseDateOnlyUTC(params.startDate);

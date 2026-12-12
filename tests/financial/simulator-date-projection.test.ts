@@ -140,3 +140,20 @@ test('auditoria do simulador: as oito modalidades conservam capital e cronograma
  assert.equal(inspectSimulatorSchedule(result.installments,100,'2026-12-12').interest,0);
  assert.throws(()=>inspectSimulatorSchedule([{...result.installments[0],scheduledInterest:-1}],100,'2026-12-12'));
 });
+
+test('auditoria de centavos: valor sem margem não cria juros artificiais e dias civis são estáveis', async () => {
+ const {inspectSimulatorSchedule}=await import('../../features/simulator/simulatorIntegrity');
+ const installment=modalityRegistry.get('INSTALLMENT_FIXED');
+ for(const principal of [0.11,1,100,300.01]){
+   const result=installment.generateInstallments({principal,rate:0,startDate:'2026-12-12',fundingInstallmentsCount:3,fundingTotalPayable:principal,fundingCalculationMode:'TOTAL',customerMarginPercent:0,operatorAbsorbsInterest:true});
+   assert.equal(result.totalToReceive,principal);
+   assert.equal(inspectSimulatorSchedule(result.installments,principal,'2026-12-12').interest,0);
+ }
+ for(const key of ['MONTHLY','DAILY_FIXED_TERM','DAILY_30_INTEREST','DAILY_30_CAPITAL'] as LoanBillingModality[]){
+   const result=modalityRegistry.get(key).generateInstallments({principal:0.05,rate:30,startDate:'2026-12-12',fixedDuration:'30'});
+   assert.equal(result.installments[0].scheduledInterest,0.02);
+   assert.equal(result.totalToReceive,0.07);
+   assert.equal(inspectSimulatorSchedule(result.installments,0.05,'2026-12-12').total,0.07);
+   assert.equal(result.installments[0].dueDate.slice(0,10),'2027-01-11');
+ }
+});

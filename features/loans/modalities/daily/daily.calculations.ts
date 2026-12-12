@@ -1,5 +1,5 @@
 import { CollectionDaysMode, LoanStatus, Installment } from '../../../../types';
-import { addCollectionDaysUTC, normalizeCollectionDaysMode, parseDateOnlyUTC } from '../../../../utils/dateHelpers';
+import { addCollectionDaysUTC, normalizeCollectionDaysMode, parseDateOnlyUTC, toISODateOnlyUTC } from '../../../../utils/dateHelpers';
 import { generateUUID } from '../../../../utils/generators';
 
 // --- NOVA MODALIDADE: DAILY_FIXED_TERM (PARCELA ÚNICA) ---
@@ -16,8 +16,9 @@ export const calculateDailyFixedTermInstallments = (
     
     // 2. Cálculo Financeiro (TAXA FIXA / FLAT FEE)
     // A taxa é aplicada integralmente sobre o principal, independente se são 15, 30 ou 45 dias.
-    const totalInterest = principal * (monthlyRate / 100);
-    const totalToReceive = principal + totalInterest;
+    const capitalCents = Math.round(principal * 100);
+    const totalInterest = Math.round(capitalCents * (monthlyRate / 100) + 1e-9) / 100;
+    const totalToReceive = (capitalCents + Math.round(totalInterest * 100)) / 100;
     
     // 3. Definição do Vencimento Único (Fim do Prazo)
     const dueDate = addCollectionDaysUTC(baseDate, durationDays, normalizeCollectionDaysMode(collectionDaysMode, collectionDaysMode === true));
@@ -25,7 +26,7 @@ export const calculateDailyFixedTermInstallments = (
     // 4. Geração da Parcela Única
     const installment: Installment = {
         id: generateUUID(),
-        dueDate: dueDate.toISOString(),
+        dueDate: toISODateOnlyUTC(dueDate),
         
         // Valores Totais do Contrato
         amount: parseFloat(totalToReceive.toFixed(2)),
@@ -73,16 +74,16 @@ export const calculateNewDailyInstallments = (
 
   if (isCycle30) {
       // Juros do ciclo = Principal * Taxa Mensal
-      scheduledInterest = principal * (rate / 100);
+      scheduledInterest = Math.round(Math.round(principal * 100) * (rate / 100) + 1e-9) / 100;
       durationDays = 30; // Primeiro vencimento em 30 dias
   }
 
-  const totalToReceive = principal + scheduledInterest;
+  const totalToReceive = (Math.round(principal*100) + Math.round(scheduledInterest*100)) / 100;
   const dueDate = addCollectionDaysUTC(baseDate, durationDays, normalizeCollectionDaysMode(collectionDaysMode, collectionDaysMode === true));
   
   const installment: Installment = {
     id: existingId || generateUUID(),
-    dueDate: dueDate.toISOString(),
+    dueDate: toISODateOnlyUTC(dueDate),
     amount: parseFloat(totalToReceive.toFixed(2)),
     scheduledPrincipal: parseFloat(principal.toFixed(2)),
     scheduledInterest: parseFloat(scheduledInterest.toFixed(2)),

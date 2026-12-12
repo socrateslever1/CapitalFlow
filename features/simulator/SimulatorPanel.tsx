@@ -47,6 +47,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const profileId = safeUUID(activeUser?.supervisor_id) || safeUUID(activeUser?.id);
   const [catalog, setCatalog] = useState<{ profileId: string | null; status: 'loading' | 'ready' | 'error'; rows: CapitalAdvanceOrigin[]; mirrored: ReadonlySet<string> | null }>({profileId:null,status:'loading',rows:[],mirrored:null});
   const [catalogAttempt, setCatalogAttempt] = useState(0);
+  useEffect(() => { setSelectedClientId(''); }, [profileId]);
   const activeSourceIds = useMemo(() => new Set<string>(sources.map(source => source.id)), [sources]);
   const sourceIdsRef = useRef(activeSourceIds);
   sourceIdsRef.current = activeSourceIds;
@@ -87,7 +88,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const selectedWallet = walletChoice ? walletRows.find(row=>row.kind===walletChoice.kind && row.origin_id===walletChoice.id && isWalletOriginSelectable(row,catalog.mirrored)) : undefined;
   const selectedSourceId = originChoice && originChoice !== 'DEFAULT' && !walletChoice ? originChoice : '';
   const selectedSource = sources.find(item=>item.id===selectedSourceId && !walletRows.some(row=>row.source_id===item.id&&isWalletOriginSelectable(row,catalog.mirrored)));
-  const originValid = originChoice === 'DEFAULT' || Boolean(selectedWallet || selectedSource);
+  const originValid = Boolean(profileId) && (originChoice === 'DEFAULT' || (catalogStatus === 'ready' && Boolean(selectedWallet || selectedSource)));
   const [previewCard, setPreviewCard] = useState(false);
   const cardOrigin = selectedWallet?.kind === 'CARD' || selectedSource?.type === 'CARD' || selectedSource?.type === 'MISTO' || (!originChoice && previewCard);
   const cashOrigin = !cardOrigin;
@@ -146,7 +147,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       const contractModality: LoanBillingModality = extended ? 'DAILY_FIXED_TERM' : selectedModality;
       const contractRate = extended ? term.totalRate : interestRate;
       const contractDuration = extended ? String(term.days) : selectedModality === 'DAILY_FIXED_TERM' && manualDueDate ? String(civilDaysBetween(startDateStr,manualDueDate)) : fixedDuration;
-      const contractCollectionDaysMode: CollectionDaysMode = extended ? 'ALL_DAYS' : collectionDaysMode;
+      const contractCollectionDaysMode: CollectionDaysMode = extended || (selectedModality === 'DAILY_FIXED_TERM' && manualDueDate) ? 'ALL_DAYS' : collectionDaysMode;
       if (calculationMode === 'REVERSE' && selectedModality !== 'INSTALLMENT_FIXED') {
         if (selectedModality === 'DAILY_FREE') {
           if (civilDaysBetween(startDateStr,dailyReference)<1) throw new Error('Data de projeção inválida');
@@ -163,7 +164,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       }
 
       if (!Number.isFinite(contractRate) || contractRate > 1000) throw new Error('Taxa total fora do limite da simulação');
-      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || interestRate > 1000 || effectivePrincipal > 1e9 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(contractDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 120))) throw new Error('Parâmetros inválidos');
+      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || interestRate > 1000 || effectivePrincipal > 1e9 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(contractDuration)) || Number(contractDuration) < 1 || Number(contractDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 120))) throw new Error('Parâmetros inválidos');
       if (civilDaysBetween(startDateStr,startDateStr) !== 0 || [finePercent,dailyInterestPercent].some(n=>!Number.isFinite(n)||n<0||n>1000)) throw new Error('Data ou encargos inválidos');
       if (supportsManualDate && manualDueDate && civilDaysBetween(startDateStr,manualDueDate) <= 0) throw new Error('Vencimento inválido');
       effectivePrincipal = Math.round(effectivePrincipal*100)/100;
@@ -195,8 +196,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       const installmentList = supportsManualDate && manualDueDate ? generated.map((item,index)=>({...item,dueDate:index===0?manualDueDate:toISODateOnlyUTC(addDaysUTC(item.dueDate,civilDaysBetween(toISODateOnlyUTC(generated[0].dueDate),manualDueDate)))})) : generated;
       const schedule = inspectSimulatorSchedule(installmentList,effectivePrincipal,startDateStr);
       const projected = selectedModality==='DAILY_FREE' && installmentList[0] ? strategy.calculate({principal:effectivePrincipal,interestRate} as Loan,installmentList[0],{interestRate,finePercent,dailyInterestPercent},dailyReference) : null;
-      if (projected && civilDaysBetween(startDateStr,dailyReference)<1) throw new Error('Data de projeção inválida');
+      if (projected && (civilDaysBetween(startDateStr,dailyReference)<1 || civilDaysBetween(startDateStr,dailyReference)>36500)) throw new Error('Data de projeção inválida');
       const actualTotal = projected?.total ?? schedule.total;
+      if (!Number.isSafeInteger(toCents(actualTotal)) || actualTotal < effectivePrincipal) throw new Error('Total projetado fora do limite.');
       const totalInterest = (toCents(actualTotal)-toCents(effectivePrincipal))/100;
       const dueDateStr = installmentList[installmentList.length - 1]?.dueDate || startDateStr;
       const dueDate = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr) ? `${dueDateStr}T12:00:00` : dueDateStr);
@@ -256,7 +258,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const handleCreateContract = async () => {
     if (!calculation.valid) return showToast('Revise os parâmetros da simulação.', 'error');
     if (!activeUser) return showToast('Você precisa estar logado para criar um contrato.', 'error');
-    if (!selectedClient) return showToast('Selecione um cliente para criar o contrato.', 'error');
+    if (!selectedClient || !safeUUID(selectedClient.id) || !String(selectedClient.name || '').trim()) return showToast('Selecione um cliente para criar o contrato.', 'error');
     if (!originValid) return showToast('Selecione uma conta, cartão ou fonte disponível.', 'error');
     if (!cardTermsValid) return showToast('Revise o custo e o parcelamento do cartão.', 'error');
 
@@ -270,7 +272,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         ? {kind:selectedWallet.kind as 'ACCOUNT'|'CARD',id:selectedWallet.origin_id}
         : originChoice==='DEFAULT' ? {kind:'DEFAULT'} : undefined;
       // Source-based issuance retains the existing legacy-safe path. Direct wallet resources use V2.
-      const available = selectedWallet?.available;
+      const available = selectedWallet?.available ?? (selectedSource && Number.isFinite(Number(selectedSource.balance)) ? Number(selectedSource.balance) : null);
       const projected = projectedAvailability(available,cardOrigin ? actualFundingTotal : calculation.principal);
       if (projected != null && projected < 0 && !window.confirm('A disponibilidade da origem ficará negativa. O registro é contábil e não autoriza crédito bancário. Deseja continuar?')) return;
       const client = clients.find((item) => item.id === selectedClientId);
@@ -320,7 +322,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         [],
         [],
         [],
-        activeUser?.profile_id || activeUser?.id || '',
+        profileId || '',
         supportsManualDate ? manualDueDate || undefined : undefined,
       );
 
@@ -334,6 +336,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
             cents(Number(row.scheduledInterest)) === cents(Number(expected.scheduledInterest));
         });
       if (!scheduleMatches) throw new Error('O cronograma do contrato difere da simulação.');
+      if (cardOrigin && cents(candidate.fundingTotalPayable ?? 0) !== cents(actualFundingTotal)) throw new Error('O custo da origem difere da simulação.');
       const fingerprint = JSON.stringify([profileId,formState,calculation.contractDuration,calculation.installmentList.map(row=>[row.dueDate,row.amount,row.scheduledPrincipal,row.scheduledInterest])]);
       if (pendingIssue.current && pendingIssue.current.fingerprint !== fingerprint) throw new Error('Há uma emissão sem confirmação. Confira os contratos antes de iniciar outra.');
       const loanPayload = pendingIssue.current?.loan ?? candidate;
@@ -367,7 +370,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const actualCardCount = cardOrigin ? (selectedModality==='INSTALLMENT_FIXED' ? fundingInstallmentsCount : cardPurchaseCount) : 1;
   const actualFundingTotal = funding?.total ?? Math.round((calculation.principal+(cardOrigin?cardChargeCost:0))*100)/100;
   const cardTermsValid = !cardOrigin || (Number.isSafeInteger(actualCardCount)&&actualCardCount>=1&&actualCardCount<=120&&Number.isFinite(actualFundingTotal)&&actualFundingTotal>=calculation.principal&&actualFundingTotal<=999999999999.99&&Number.isFinite(cardChargeCost)&&cardChargeCost>=0);
-  const reverseDifference = calculationMode === 'REVERSE' && calculation.valid ? (toCents(targetInstallment)-toCents(calculation.total))/100 : 0;
+  const reverseDifference = selectedModality !== 'INSTALLMENT_FIXED' && calculationMode === 'REVERSE' && calculation.valid ? (toCents(targetInstallment)-toCents(calculation.total))/100 : 0;
   const remainingAvailability = selectedWallet && calculation.valid && cardTermsValid ? projectedAvailability(selectedWallet.available,cardOrigin?actualFundingTotal:calculation.principal) : null;
 
   const summaryRows = [
@@ -587,7 +590,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               </div>
             )}
             {selectedModality !== 'DAILY_FREE' && <details className="rounded-lg border border-slate-800 px-3 py-2"><summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-slate-300">Encargos por atraso</summary><div className="grid grid-cols-2 gap-2 pb-2"><label className={labelClass}>Multa (%)<input className={inputClass} type="text" inputMode="decimal" step="0.01" value={finePercentDraft} onChange={e=>changeFinePercentDraft(e.target.value)}/></label><label className={labelClass}>Mora diária (%)<input className={inputClass} type="text" inputMode="decimal" step="0.01" value={dailyInterestPercentDraft} onChange={e=>changeDailyInterestPercentDraft(e.target.value)}/></label></div></details>}
-            {supportsManualDate && <label className="block"><span className={labelClass}>Vencimento negociado (opcional)</span><input type="date" value={manualDueDate} onChange={e=>setManualDueDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">{selectedModality === 'MONTHLY' ? 'Após 30 dias, os juros são proporcionais aos dias adicionais. Para negociar taxa fixa ou adicional diferente, use Comparar outra data.' : 'A data escolhida será o vencimento real do contrato. A taxa informada é a taxa total do prazo.'}</span></label>}
+            {supportsManualDate && <label className="block"><span className={labelClass}>Vencimento negociado (opcional)</span><input type="date" value={manualDueDate} onChange={e=>setManualDueDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">{selectedModality === 'MONTHLY' ? 'Após 30 dias, os juros são proporcionais aos dias adicionais. Para negociar taxa fixa ou adicional diferente, use Comparar outra data.' : 'A data escolhida prevalece sobre os dias de cobrança. A taxa informada é a taxa total do prazo.'}</span></label>}
             {selectedModality==='DAILY_FREE' && <label className="block"><span className={labelClass}>Data estimada de pagamento</span><input type="date" value={dailyReference} onChange={e=>setDailyProjectionDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">Projeção pelo motor de diária livre; não altera o primeiro vencimento.</span></label>}
 
             {selectedModality === 'DAILY_FIXED_TERM' && !manualDueDate && (
@@ -602,7 +605,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               </div>
             )}
 
-            {(selectedModality === 'DAILY_FREE' || selectedModality === 'DAILY_FIXED_TERM' || selectedModality==='WEEKLY') && (
+            {(selectedModality === 'DAILY_FREE' || (selectedModality === 'DAILY_FIXED_TERM' && !manualDueDate) || selectedModality==='WEEKLY') && (
               <label className="block"><span className={labelClass}>Dias de cobrança</span><SelectOptionList ariaLabel="Dias de cobrança" value={collectionDaysMode} options={[{value:"ALL_DAYS",label:"Todos os dias"},{value:"SKIP_SUNDAY",label:"Exceto domingo"},{value:"SKIP_WEEKEND",label:"Exceto sábado e domingo"}]} onChange={value=>setCollectionDaysMode(value as CollectionDaysMode)}/></label>
             )}
           </div>

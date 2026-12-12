@@ -93,7 +93,8 @@ test('agreement receipt uses the wallet design rather than the Android native se
 
 test('simulator uses authorized wallet origins and the standard selector for direct contract issuance', () => {
   const simulator = read('features/simulator/SimulatorPanel.tsx');
-  assert.match(simulator, /contractsService\.listAporteOrigins\(profileId\)/);
+  assert.match(simulator, /useContractFundingCatalog\(profileId, sources, 'simulator', catalogAttempt\)/);
+  assert.match(read('features/loans/services/contractFundingCatalog.service.ts'), /contractsService\.listAporteOrigins\(profileId\)/);
   assert.match(simulator, /isWalletOriginSelectable\(row,catalog.mirrored\)/);
   assert.match(simulator, /<SelectOptionList ariaLabel="Origem dos recursos"/);
   assert.match(simulator, /Cartões de crédito/);

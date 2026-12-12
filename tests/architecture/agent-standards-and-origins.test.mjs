@@ -25,7 +25,9 @@ test('LoanFormFinancialSection separa Contas, Cartões de crédito e Fontes de c
   assert.match(src, /SOURCE:\s*'Fontes de capital independentes'/);
   assert.match(src, /group:\s*groupLabel\[kind\]/);
   assert.match(src, /rightTone:\s*detail\.tone/);
-  assert.match(src, /contractsService\.listAporteOrigins\(profileId\)/);
+  assert.match(src, /useContractFundingCatalog\(profileId, sources, 'loan-form'\)/);
+  const catalogService = readFileSync('features/loans/services/contractFundingCatalog.service.ts', 'utf8');
+  assert.match(catalogService, /contractsService\.listAporteOrigins\(profileId\)/);
   // Conta e cartão são selecionáveis e carregam o tipo no valor (ACCOUNT:/CARD:); nunca o id de uma fonte.
   assert.match(src, /value:\s*encodeWalletChoice\(kind, origin\.origin_id\)/);
   assert.match(src, /group:\s*groupLabel\[kind\], disabled: !selectable/);
@@ -86,4 +88,19 @@ test('Novo contrato começa no Capital padrão e atualização de fontes não re
   assert.match(form, /fundingAllocations: \[\{ sourceId: '', amount: '' \}\]/);
   assert.doesNotMatch(form, /sourceId: sources\[0\]/);
   assert.doesNotMatch(form, /\[initialData, sources\]/);
+});
+
+test('formulário e simulador utilizam um catálogo compartilhado, sem consultas diretas duplicadas', () => {
+  for (const file of ['components/forms/LoanFormFinancialSection.tsx','features/simulator/SimulatorPanel.tsx']) {
+    const src = readFileSync(file,'utf8');
+    assert.match(src,/useContractFundingCatalog\(/);
+    assert.doesNotMatch(src,/contractsService\.listAporteOrigins\(profileId\)/);
+    assert.doesNotMatch(src,/\.from\('personal_wallet_accounts'\)\.select\('id, capital_source_id'\)/);
+  }
+  const hook = readFileSync('features/loans/hooks/useContractFundingCatalog.ts','utf8');
+  assert.match(hook,/loadContractFundingCatalog\(/);
+  const service = readFileSync('features/loans/services/contractFundingCatalog.service.ts','utf8');
+  assert.match(service,/contractsService\.listAporteOrigins\(profileId\)/);
+  assert.match(service,/normalizeFundingCatalogRows\(/);
+  assert.match(service,/resolveMirroredAccountIds\(/);
 });

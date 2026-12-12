@@ -3,15 +3,17 @@ import { CalendarClock, Check, ArrowRight, AlertTriangle } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
 import { formatBRDate } from '../../utils/dateHelpers';
 import { addCivilDays, comparePaymentDates } from './dateProjection';
+import { useNumericDraft } from './useNumericDraft';
+import { numericDraftValue } from './numericDraft';
 
 type Props = {
   principal: number;
   monthlyRate: number;
   startDate: string;
-  finePercent: number;
-  dailyInterestPercent: number;
-  onFineChange: (value: number) => void;
-  onDailyInterestChange: (value: number) => void;
+  finePercent: string;
+  dailyInterestPercent: string;
+  onFineChange: (value: string) => void;
+  onDailyInterestChange: (value: string) => void;
   onUseNegotiated: (date: string, days: number, capital: number, interest: number) => void;
   stealth?: boolean;
 };
@@ -19,7 +21,7 @@ type Scenario = 'fixed' | 'proportional' | 'agreed';
 
 export function PaymentDateComparison(props: Props) {
   const [paymentDate, setPaymentDate] = useState('');
-  const [additionalDailyRate, setAdditionalDailyRate] = useState(0);
+  const [additionalDailyRate, , additionalDailyRateDraft, changeAdditionalDailyRateDraft] = useNumericDraft();
   const [scenario, setScenario] = useState<Scenario>('proportional');
   const effectiveDate = paymentDate || (() => {
     try { return addCivilDays(props.startDate, 40); } catch { return ''; }
@@ -29,7 +31,7 @@ export function PaymentDateComparison(props: Props) {
       return comparePaymentDates({
         principal: props.principal, monthlyRate: props.monthlyRate,
         startDate: props.startDate, paymentDate: effectiveDate,
-        finePercent: props.finePercent, dailyInterestPercent: props.dailyInterestPercent,
+        finePercent: numericDraftValue(props.finePercent), dailyInterestPercent: numericDraftValue(props.dailyInterestPercent),
         additionalDailyRate,
       });
     } catch { return null; }
@@ -46,9 +48,9 @@ export function PaymentDateComparison(props: Props) {
     <p className="mt-1 text-xs leading-relaxed text-slate-400">Compare o prazo negociado com o pagamento após o vencimento original.</p>
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
       <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Data de pagamento<input type="date" value={effectiveDate} onChange={e=>setPaymentDate(e.target.value)} className={field}/></label>
-      <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Taxa adicional (% ao dia)<input type="number" min="0" max="1000" step="0.01" value={additionalDailyRate} onChange={e=>setAdditionalDailyRate(e.target.value===''?0:Number(e.target.value))} className={field}/></label>
-      <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Multa (%)<input type="number" min="0" max="1000" step="0.01" value={props.finePercent} onChange={e=>props.onFineChange(e.target.value===''?0:Number(e.target.value))} className={field}/></label>
-      <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Mora (% ao dia)<input type="number" min="0" max="1000" step="0.01" value={props.dailyInterestPercent} onChange={e=>props.onDailyInterestChange(e.target.value===''?0:Number(e.target.value))} className={field}/></label>
+      <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Taxa adicional (% ao dia)<input type="text" inputMode="decimal" value={additionalDailyRateDraft} onChange={e=>changeAdditionalDailyRateDraft(e.target.value)} className={field}/></label>
+      <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Multa (%)<input type="text" inputMode="decimal" value={props.finePercent} onChange={e=>props.onFineChange(e.target.value)} className={field}/></label>
+      <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-300">Mora (% ao dia)<input type="text" inputMode="decimal" value={props.dailyInterestPercent} onChange={e=>props.onDailyInterestChange(e.target.value)} className={field}/></label>
     </div>
     {!result ? <p role="alert" className="mt-3 text-sm text-amber-300">Confira o capital, as taxas e a data de pagamento.</p> : <>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-y border-slate-800 py-3 text-xs text-slate-400">

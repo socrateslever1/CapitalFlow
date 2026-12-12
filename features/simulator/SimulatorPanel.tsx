@@ -1,6 +1,8 @@
 import { AppIcon } from '../../components/icons/AppIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PaymentDateComparison } from './PaymentDateComparison';
+import { useNumericDraft } from './useNumericDraft';
+import { normalizeNumericDraft } from './numericDraft';
 import { addCivilDays, civilDaysBetween } from './dateProjection';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { formatBRDate, toISODateOnlyUTC, addDaysUTC } from '../../utils/dateHelpers';
@@ -29,12 +31,6 @@ interface SimulatorPanelProps {
   fetchFullData: (id: string) => Promise<void>;
   isStealthMode?: boolean;
 }
-
-const cleanNumberInput = (value: string): number => {
-  let raw = value;
-  if (raw.length > 1 && raw.startsWith('0') && !raw.startsWith('0.')) raw = raw.replace(/^0+/, '');
-  return raw === '' ? 0 : Number(raw);
-};
 
 export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   onClose,
@@ -93,8 +89,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const originValid = originChoice === 'DEFAULT' || Boolean(selectedWallet || selectedSource);
   const cardOrigin = selectedWallet?.kind === 'CARD' || selectedSource?.type === 'CARD' || selectedSource?.type === 'MISTO';
   const cashOrigin = originValid && !cardOrigin;
-  const [cardPurchaseCount,setCardPurchaseCount] = useState(1);
-  const [cardChargeCost,setCardChargeCost] = useState(0);
+  const [cardPurchaseCount, setCardPurchaseCount, cardPurchaseCountDraft, changeCardPurchaseCountDraft] = useNumericDraft('1', true);
+  const [cardChargeCost, , cardChargeCostDraft, changeCardChargeCostDraft] = useNumericDraft('');
   const originOptions: SelectOptionItem[] = [
     ...walletRows.filter(row=>row.kind==='ACCOUNT'||row.kind==='CARD').sort((a,b)=>a.kind.localeCompare(b.kind)||a.label.localeCompare(b.label,'pt-BR')).map(row=>{
       const selectable=isWalletOriginSelectable(row,catalog.mirrored);
@@ -107,29 +103,29 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const selectOrigin = (choice:string) => {
     if (!originOptions.some(option=>option.value===choice&&!option.disabled)) return;
     setOriginChoice(choice);
-    setCardChargeCost(0); setCardPurchaseCount(1);
+    changeCardChargeCostDraft(''); setCardPurchaseCount(1);
   };
   const [selectedModality, setSelectedModality] = useState<LoanBillingModality>('MONTHLY');
   const [startDateStr, setStartDateStr] = useState(() => businessDateInManaus());
-  const [principal, setPrincipal] = useState(1000);
-  const [interestRate, setInterestRate] = useState(30);
+  const [principal, setPrincipal, principalDraft, changePrincipalDraft] = useNumericDraft('');
+  const [interestRate, setInterestRate, interestRateDraft, changeInterestRateDraft] = useNumericDraft('30');
   const [fixedDuration, setFixedDuration] = useState('30');
   const [collectionDaysMode, setCollectionDaysMode] = useState<CollectionDaysMode>('ALL_DAYS');
   const skipWeekends = collectionDaysMode === 'SKIP_WEEKEND';
   const [manualDueDate, setManualDueDate] = useState('');
   const [dailyProjectionDate, setDailyProjectionDate] = useState('');
-  const [finePercent, setFinePercent] = useState(2);
-  const [dailyInterestPercent, setDailyInterestPercent] = useState(0.1);
+  const [finePercent, , finePercentDraft, changeFinePercentDraft] = useNumericDraft('2');
+  const [dailyInterestPercent, , dailyInterestPercentDraft, changeDailyInterestPercentDraft] = useNumericDraft('0.1');
   const supportsManualDate = selectedModality === 'MONTHLY' || selectedModality === 'DAILY_FIXED_TERM';
   const dailyReference = dailyProjectionDate || (() => { try { return addCivilDays(startDateStr,30); } catch { return ''; } })();
   const [calculationMode, setCalculationMode] = useState<'NORMAL' | 'REVERSE'>('NORMAL');
-  const [targetInstallment, setTargetInstallment] = useState(1300);
+  const [targetInstallment, , targetInstallmentDraft, changeTargetInstallmentDraft] = useNumericDraft('');
   const [fundingCalculationMode, setFundingCalculationMode] = useState<'TOTAL' | 'RATE' | 'INSTALLMENT'>('TOTAL');
-  const [fundingInstallmentsCount, setFundingInstallmentsCount] = useState(10);
-  const [customerMarginPercent, setCustomerMarginPercent] = useState(30);
-  const [fundingTotalPayable, setFundingTotalPayable] = useState(1200);
-  const [fundingMonthlyRate, setFundingMonthlyRate] = useState(4.49);
-  const [fundingInstallmentValue, setFundingInstallmentValue] = useState(120);
+  const [fundingInstallmentsCount, , fundingInstallmentsCountDraft, changeFundingInstallmentsCountDraft] = useNumericDraft('10', true);
+  const [customerMarginPercent, , customerMarginPercentDraft, changeCustomerMarginPercentDraft] = useNumericDraft('30');
+  const [fundingTotalPayable, , fundingTotalPayableDraft, changeFundingTotalPayableDraft] = useNumericDraft('');
+  const [fundingMonthlyRate, , fundingMonthlyRateDraft, changeFundingMonthlyRateDraft] = useNumericDraft('4.49');
+  const [fundingInstallmentValue, , fundingInstallmentValueDraft, changeFundingInstallmentValueDraft] = useNumericDraft('');
   const [operatorAbsorbsInterest, setOperatorAbsorbsInterest] = useState(false);
   const [interestFreeInstallment, setInterestFreeInstallment] = useState(false);
   const savingRef = useRef(false);
@@ -427,11 +423,10 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-blue-500">R$</span>
                       <input
-                        type="number"
-                        value={calculationMode === 'REVERSE' ? targetInstallment : principal}
+                        type="text" inputMode="decimal"
+                        placeholder="Informe o valor" value={calculationMode === 'REVERSE' ? targetInstallmentDraft : principalDraft}
                         onChange={(event) => {
-                          const value = cleanNumberInput(event.target.value);
-                          calculationMode === 'REVERSE' ? setTargetInstallment(value) : setPrincipal(value);
+                          calculationMode === 'REVERSE' ? changeTargetInstallmentDraft(event.target.value) : changePrincipalDraft(event.target.value);
                         }}
                         className={`${inputClass} pl-11 text-base`}
                       />
@@ -445,10 +440,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     <div className="relative">
                       <Percent className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-500" size={16} />
                       <input
-                        type="number"
-                        step="0.01"
-                        value={interestRate}
-                        onChange={(event) => setInterestRate(cleanNumberInput(event.target.value))}
+                        type="text" inputMode="decimal"
+                        value={interestRateDraft}
+                        onChange={(event) => changeInterestRateDraft(event.target.value)}
                         className={`${inputClass} pl-10 text-base`}
                       />
                     </div>
@@ -469,9 +463,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                 <div>
                   <label className={labelClass}>Valor do capital (R$)</label>
                   <input
-                    type="number"
-                    value={principal}
-                    onChange={(event) => setPrincipal(cleanNumberInput(event.target.value))}
+                    type="text" inputMode="decimal"
+                    placeholder="Informe o valor" value={principalDraft}
+                    onChange={(event) => changePrincipalDraft(event.target.value)}
                     className={inputClass}
                   />
                 </div>
@@ -479,20 +473,18 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   <div className="min-w-0">
                     <label className={labelClass}>Margem do cliente (%)</label>
                     <input
-                      type="number"
-                      step="0.01"
-                      value={customerMarginPercent}
-                      onChange={(event) => setCustomerMarginPercent(cleanNumberInput(event.target.value))}
+                      type="text" inputMode="decimal"
+                      value={customerMarginPercentDraft}
+                      onChange={(event) => changeCustomerMarginPercentDraft(event.target.value)}
                       className={inputClass}
                     />
                   </div>
                   <div className="min-w-0">
                     <label className={labelClass}>{cashOrigin?'Parcelas do cliente':'Parcelas do banco e do cliente'}</label>
                     <input
-                      type="number"
-                      min="1"
-                      value={fundingInstallmentsCount}
-                      onChange={(event) => setFundingInstallmentsCount(cleanNumberInput(event.target.value))}
+                      type="text" inputMode="numeric"
+                      value={fundingInstallmentsCountDraft}
+                      onChange={(event) => changeFundingInstallmentsCountDraft(event.target.value)}
                       className={inputClass}
                     />
                   </div>
@@ -520,23 +512,21 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   <div>
                     <label className={labelClass}>Juros do banco (% ao mês)</label>
                     <input
-                      type="number"
-                      step="0.01"
-                      value={fundingMonthlyRate}
-                      onChange={(event) => setFundingMonthlyRate(cleanNumberInput(event.target.value))}
+                      type="text" inputMode="decimal"
+                      value={fundingMonthlyRateDraft}
+                      onChange={(event) => changeFundingMonthlyRateDraft(event.target.value)}
                       className={inputClass}
                     />
                   </div>
                 ) : fundingCalculationMode === 'INSTALLMENT' ? (
-                  <div><label className={labelClass}>Valor de cada parcela do banco</label><input type="number" min="0" step="0.01" value={fundingInstallmentValue} onChange={e=>setFundingInstallmentValue(cleanNumberInput(e.target.value))} className={inputClass}/></div>
+                  <div><label className={labelClass}>Valor de cada parcela do banco</label><input type="text" inputMode="decimal" step="0.01" value={fundingInstallmentValueDraft} onChange={e=>changeFundingInstallmentValueDraft(e.target.value)} className={inputClass}/></div>
                 ) : (
                   <div>
                     <label className={labelClass}>Total a pagar ao banco</label>
                     <input
-                      type="number"
-                      step="0.01"
-                      value={fundingTotalPayable}
-                      onChange={(event) => setFundingTotalPayable(cleanNumberInput(event.target.value))}
+                      type="text" inputMode="decimal"
+                      value={fundingTotalPayableDraft}
+                      onChange={(event) => changeFundingTotalPayableDraft(event.target.value)}
                       className={inputClass}
                     />
                   </div>
@@ -546,7 +536,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                 <label className="flex gap-2 text-xs text-slate-300"><input type="checkbox" checked={interestFreeInstallment} onChange={e=>setInterestFreeInstallment(e.target.checked)}/> Cliente paga sem juros</label>
               </div>
             )}
-            {selectedModality !== 'MONTHLY' && <details className="rounded-lg border border-slate-800 px-3 py-2"><summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-slate-300">Encargos por atraso</summary><div className="grid grid-cols-2 gap-2 pb-2"><label className={labelClass}>Multa (%)<input className={inputClass} type="number" min="0" step="0.01" value={finePercent} onChange={e=>setFinePercent(cleanNumberInput(e.target.value))}/></label><label className={labelClass}>Mora diária (%)<input className={inputClass} type="number" min="0" step="0.01" value={dailyInterestPercent} onChange={e=>setDailyInterestPercent(cleanNumberInput(e.target.value))}/></label></div></details>}
+            {selectedModality !== 'MONTHLY' && <details className="rounded-lg border border-slate-800 px-3 py-2"><summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-slate-300">Encargos por atraso</summary><div className="grid grid-cols-2 gap-2 pb-2"><label className={labelClass}>Multa (%)<input className={inputClass} type="text" inputMode="decimal" step="0.01" value={finePercentDraft} onChange={e=>changeFinePercentDraft(e.target.value)}/></label><label className={labelClass}>Mora diária (%)<input className={inputClass} type="text" inputMode="decimal" step="0.01" value={dailyInterestPercentDraft} onChange={e=>changeDailyInterestPercentDraft(e.target.value)}/></label></div></details>}
             {supportsManualDate && <label className="block"><span className={labelClass}>Vencimento negociado (opcional)</span><input type="date" value={manualDueDate} onChange={e=>setManualDueDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">A data escolhida será o vencimento real do contrato. A taxa informada permanece fixa.</span></label>}
             {selectedModality==='DAILY_FREE' && <label className="block"><span className={labelClass}>Data estimada de pagamento</span><input type="date" value={dailyReference} onChange={e=>setDailyProjectionDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">Projeção pelo motor de diária livre; não altera o primeiro vencimento.</span></label>}
 
@@ -554,10 +544,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               <div>
                 <label className={labelClass}>Prazo total (dias)</label>
                 <input
-                  type="number"
-                  min="1"
+                  type="text" inputMode="numeric"
                   value={fixedDuration}
-                  onChange={(event) => setFixedDuration(String(cleanNumberInput(event.target.value)))}
+                  onChange={(event) => setFixedDuration(previous => normalizeNumericDraft(event.target.value, previous, true))}
                   className={inputClass}
                 />
               </div>
@@ -587,7 +576,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         </section>
       </div>
 
-      {selectedModality === 'MONTHLY' && showDateComparison && <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercent} dailyInterestPercent={dailyInterestPercent} onFineChange={setFinePercent} onDailyInterestChange={setDailyInterestPercent} stealth={isStealthMode} onUseNegotiated={(date,days,capital,interest)=>{
+      {selectedModality === 'MONTHLY' && showDateComparison && <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercentDraft} dailyInterestPercent={dailyInterestPercentDraft} onFineChange={changeFinePercentDraft} onDailyInterestChange={changeDailyInterestPercentDraft} stealth={isStealthMode} onUseNegotiated={(date,days,capital,interest)=>{
         const rate = interest / capital * 100;
         if (!Number.isFinite(rate) || rate < 0 || rate > 1000) { showToast('Taxa total fora do limite da simulação.', 'error'); return; }
         setCalculationMode('NORMAL'); setPrincipal(capital); setInterestRate(rate);
@@ -624,8 +613,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               {catalogStatus==='error' && <div role="alert" className="mt-2 text-xs text-amber-300">Não foi possível consultar a Carteira.<button type="button" className="block min-h-11 text-blue-300" onClick={()=>setCatalogAttempt(n=>n+1)}>Tentar novamente</button></div>}
               {catalogStatus==='ready' && !walletRows.some(row=>row.kind==='ACCOUNT'||row.kind==='CARD') && <p className="mt-2 text-xs text-slate-400">Nenhuma conta ou cartão autorizado neste perfil.</p>}
               {cardOrigin && selectedModality!=='INSTALLMENT_FIXED' && <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className={labelClass}>Parcelas na fatura<input className={inputClass} type="number" min="1" max="120" step="1" value={cardPurchaseCount} onChange={e=>setCardPurchaseCount(cleanNumberInput(e.target.value))}/></label>
-                <label className={labelClass}>Custo do cartão (R$)<input className={inputClass} type="number" min="0" step="0.01" value={cardChargeCost} onChange={e=>setCardChargeCost(cleanNumberInput(e.target.value))}/></label>
+                <label className={labelClass}>Parcelas na fatura<input className={inputClass} type="text" inputMode="numeric" max="120" value={cardPurchaseCountDraft} onChange={e=>changeCardPurchaseCountDraft(e.target.value)}/></label>
+                <label className={labelClass}>Custo do cartão (R$)<input className={inputClass} type="text" inputMode="decimal" step="0.01" placeholder="Sem custo" value={cardChargeCostDraft} onChange={e=>changeCardChargeCostDraft(e.target.value)}/></label>
               </div>}
               {cardOrigin && !cardTermsValid && <p role="alert" className="mt-2 text-xs text-amber-300">Confira o custo e o número de parcelas (1 a 120).</p>}
               {remainingAvailability !== null && <p className="mt-2 text-xs text-slate-400">Disponibilidade após emissão: {formatMoney(remainingAvailability,isStealthMode)}</p>}

@@ -50,3 +50,21 @@ test('o registro oficial oferece oito estrategias com cronograma valido',()=>{
    assert.ok(result.installments.every(i=>Number.isFinite(i.amount)&&i.amount>0&&civilDaysBetween(input.startDate,i.dueDate.slice(0,10))>0));
  }
 });
+
+test('campos do simulador preservam vazio, centavos e zero digitado, sem zeros prefixados', async () => {
+ const {normalizeNumericDraft, numericDraftValue}=await import('../../features/simulator/numericDraft');
+ assert.equal(normalizeNumericDraft('', '300'), '');
+ assert.equal(normalizeNumericDraft('0300', '0'), '300');
+ assert.equal(normalizeNumericDraft('000', '00'), '0');
+ assert.equal(normalizeNumericDraft('0', ''), '0');
+ assert.equal(normalizeNumericDraft('0,', '0'), '0,');
+ assert.equal(normalizeNumericDraft('300,50', '300,5'), '300,50');
+ assert.equal(normalizeNumericDraft('0.05', '0.0'), '0.05');
+ assert.equal(normalizeNumericDraft(',5', ''), '0,5');
+ assert.equal(normalizeNumericDraft('1e3', '1'), '1');
+ assert.equal(normalizeNumericDraft('1.2.3', '1.2'), '1.2');
+ assert.equal(normalizeNumericDraft('1,5','1',true),'1');
+ assert.equal(numericDraftValue(''),0);
+ assert.equal(numericDraftValue('300,50'),300.5);
+ assert.equal(numericDraftValue('0,05'),0.05);
+});

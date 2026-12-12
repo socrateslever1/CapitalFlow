@@ -95,6 +95,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     return () => { void bindBankNotificationsProfile(null).catch(() => {}); };
   }, [activeUser?.id]);
   const walletModuleRoute = activeTab === 'MY_WALLET' || location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
+  const isModuleStore = activeTab === 'MODULE_STORE';
   const totalUnread = unreadSupport;
   const isSupportOpen = activeModal?.type === 'SUPPORT_CHAT';
   const { pullDistance, isRefreshing, isReady } = usePullToRefresh({
@@ -256,17 +257,17 @@ export const AppShell: React.FC<AppShellProps> = ({
         addNotification={addNotification}
       />
 
-      {FLUX_ASSISTANT_ENABLED && <MasterMascot activeUser={activeUser} notifications={notifications} />}
+      {FLUX_ASSISTANT_ENABLED && !isModuleStore && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
-      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
+      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute || isModuleStore ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
         <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} isReady={isReady} />
         <div className="w-full max-w-[1500px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
           {children}
         </div>
       </main>
 
-      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && (
+      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && (
         <div className="fab-action-container fixed bottom-22 md:bottom-8 right-5 z-[var(--z-fab)] flex flex-col items-end gap-2 mb-safe">
           {fabExpanded && (
             <div className="w-52 rounded-xl border border-slate-800 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md">

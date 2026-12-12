@@ -1,0 +1,48 @@
+import { calculateMonthlyCycleLatePolicy } from '../../domain/finance/lateFeePolicy';
+
+const DAY = 86_400_000;
+const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+export function civilDay(value: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new RangeError('Data inválida.');
+  const timestamp = Date.parse(value + 'T00:00:00Z');
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) throw new RangeError('Data inválida.');
+  return timestamp / DAY;
+}
+export function addCivilDays(date: string, days: number): string {
+  if (!Number.isSafeInteger(days)) throw new RangeError('Prazo inválido.');
+  return new Date((civilDay(date) + days) * DAY).toISOString().slice(0,10);
+}
+export function civilDaysBetween(start: string, end: string): number {
+  return civilDay(end) - civilDay(start);
+}
+
+export interface DateProjectionInput {
+  principal: number;
+  monthlyRate: number;
+  finePercent: number;
+  dailyInterestPercent: number;
+  startDate: string;
+  paymentDate: string;
+}
+
+export function comparePaymentDates(input: DateProjectionInput) {
+  const { principal, monthlyRate, finePercent, dailyInterestPercent, startDate, paymentDate } = input;
+  if (!Number.isFinite(principal) || principal <= 0 || principal > 1e9 ||
+      [monthlyRate, finePercent, dailyInterestPercent].some(value => !Number.isFinite(value) || value < 0 || value > 1000)) {
+    throw new RangeError('Capital ou taxas inválidos.');
+  }
+  const days = civilDaysBetween(startDate,paymentDate);
+  if (days < 1 || days > 36500) throw new RangeError('Informe uma data de pagamento posterior à liberação.');
+  const dueDate = addCivilDays(startDate,30);
+  const extraDays = Math.max(0,days-30);
+  const base = money(principal);
+  const fixedInterest = money(base * monthlyRate / 100);
+  const proportionalInterest = money(base * monthlyRate / 100 * days / 30);
+  const overdue = calculateMonthlyCycleLatePolicy({ principal:base, currentInterest:fixedInterest,
+    monthlyInterestPercent:monthlyRate, finePercent, dailyInterestPercent, daysLate:extraDays });
+  return { days, dueDate, extraDays, principal:base,
+    fixed: { interest:fixedInterest, total:money(base+fixedInterest) },
+    proportional: { interest:proportionalInterest, total:money(base+proportionalInterest) },
+    overdue };
+}

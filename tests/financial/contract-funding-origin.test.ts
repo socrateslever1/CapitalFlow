@@ -87,3 +87,21 @@ test('emissão por origem direta: serviço chama a v2 e as migrations negam anon
   assert.match(ensure, /revoke all on function private\.ensure_contract_source\(uuid\) from public, anon, authenticated/);
   assert.match(ensure, /financial_actor_can_access\(coalesce\(v_contract\.profile_id, v_contract\.owner_id\)\)/);
 });
+
+test('emissão da simulação preserva origem, custo do cartão e cronograma do cliente no mapper canônico', async () => {
+  const { mapFormToLoan } = await import('../../features/loans/domain/loanForm.mapper');
+  const form = { clientId:ID, debtorName:'Fixture', debtorPhone:'', debtorDocument:'', debtorAddress:'', sourceId:'',
+    preferredPaymentMethod:'PIX' as const, pixKey:'', principal:'1000', interestRate:'30', finePercent:'2',
+    dailyInterestPercent:'0.1', billingCycle:'INSTALLMENT_FIXED' as const, notes:'', guaranteeDescription:'',
+    startDate:'2026-12-12', fundingCalculationMode:'TOTAL' as const, fundingInstallmentsCount:'10', customerMarginPercent:'30' };
+  const account = mapFormToLoan({...form, fundingOrigin:{kind:'ACCOUNT',id:ID}, fundingPaymentMethod:'BANK_ACCOUNT_DEBIT', fundingTotalPayable:'1000', fundingOperatorAbsorbsInterest:true},'30',null,[],[],[],ID);
+  assert.equal(account.totalToReceive,1300);
+  assert.equal(account.installments.length,10);
+  assert.deepEqual(account.fundingOrigin,{kind:'ACCOUNT',id:ID});
+  assert.equal(account.fundingCost,0);
+  const card = mapFormToLoan({...form, fundingOrigin:{kind:'CARD',id:ID}, fundingPaymentMethod:'CREDIT_CARD', fundingTotalPayable:'1200', cardOriginInstallmentMode:'INSTALLMENTS', cardPurchaseInstallmentsCount:'10'},'30',null,[],[],[],ID);
+  assert.equal(card.totalToReceive,1560);
+  assert.equal(card.installments.length,10);
+  assert.equal(card.fundingCost,200);
+  assert.deepEqual(toCreateContractV2Args(card.fundingOrigin!,card.principal,card.fundingTotalPayable,card.cardPurchaseInstallmentsCount),{p_origin_kind:'CARD',p_origin_id:ID,p_card_total:1200,p_card_installments:10});
+});

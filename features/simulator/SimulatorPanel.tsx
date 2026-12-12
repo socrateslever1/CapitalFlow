@@ -89,7 +89,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const walletChoice = parseWalletChoice(originChoice);
   const selectedWallet = walletChoice ? walletRows.find(row=>row.kind===walletChoice.kind && row.origin_id===walletChoice.id && isWalletOriginSelectable(row,catalog.mirrored)) : undefined;
   const selectedSourceId = originChoice && originChoice !== 'DEFAULT' && !walletChoice ? originChoice : '';
-  const selectedSource = sources.find(item=>item.id===selectedSourceId);
+  const selectedSource = sources.find(item=>item.id===selectedSourceId && !walletRows.some(row=>row.source_id===item.id&&isWalletOriginSelectable(row,catalog.mirrored)));
   const originValid = originChoice === 'DEFAULT' || Boolean(selectedWallet || selectedSource);
   const cardOrigin = selectedWallet?.kind === 'CARD' || selectedSource?.type === 'CARD' || selectedSource?.type === 'MISTO';
   const cashOrigin = originValid && !cardOrigin;
@@ -323,7 +323,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     ? deriveFundingValues(calculation.principal,fundingInstallmentsCount,cashOrigin?'TOTAL':fundingCalculationMode,cashOrigin?calculation.principal:fundingCalculationMode==='TOTAL'?fundingTotalPayable:fundingCalculationMode==='INSTALLMENT'?fundingInstallmentValue:fundingMonthlyRate) : null;
   const actualCardCount = cardOrigin ? (selectedModality==='INSTALLMENT_FIXED' ? fundingInstallmentsCount : cardPurchaseCount) : 1;
   const actualFundingTotal = funding?.total ?? Math.round((calculation.principal+(cardOrigin?cardChargeCost:0))*100)/100;
-  const cardTermsValid = !cardOrigin || (Number.isSafeInteger(actualCardCount)&&actualCardCount>=1&&actualCardCount<=120&&Number.isFinite(actualFundingTotal)&&actualFundingTotal>=calculation.principal&&Number.isFinite(cardChargeCost)&&cardChargeCost>=0);
+  const cardTermsValid = !cardOrigin || (Number.isSafeInteger(actualCardCount)&&actualCardCount>=1&&actualCardCount<=120&&Number.isFinite(actualFundingTotal)&&actualFundingTotal>=calculation.principal&&actualFundingTotal<=999999999999.99&&Number.isFinite(cardChargeCost)&&cardChargeCost>=0);
+  const remainingAvailability = selectedWallet && calculation.valid && cardTermsValid ? projectedAvailability(selectedWallet.available,cardOrigin?actualFundingTotal:calculation.principal) : null;
 
   const summaryRows = [
     ['Capital liberado',formatMoney(calculation.principal,isStealthMode)],
@@ -627,7 +628,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                 <label className={labelClass}>Custo do cartão (R$)<input className={inputClass} type="number" min="0" step="0.01" value={cardChargeCost} onChange={e=>setCardChargeCost(cleanNumberInput(e.target.value))}/></label>
               </div>}
               {cardOrigin && !cardTermsValid && <p role="alert" className="mt-2 text-xs text-amber-300">Confira o custo e o número de parcelas (1 a 120).</p>}
-              {selectedWallet && calculation.valid && <p className="mt-2 text-xs text-slate-400">Disponibilidade após emissão: {formatMoney(projectedAvailability(selectedWallet.available,cardOrigin?actualFundingTotal:calculation.principal) ?? 0,isStealthMode)}</p>}
+              {remainingAvailability !== null && <p className="mt-2 text-xs text-slate-400">Disponibilidade após emissão: {formatMoney(remainingAvailability,isStealthMode)}</p>}
             </div>
 
 </div>

@@ -2,7 +2,7 @@ import { LoanStatus, Installment } from "../../../../types";
 import { addMonthsUTC, getDaysDiff, parseDateOnlyUTC, toISODateOnlyUTC } from "../../../../utils/dateHelpers";
 import { generateUUID } from "../../../../utils/generators";
 import { calculateRecurringMonthlyFine } from "../../lateFeePolicy";
-import { ModalityStrategy } from "../types";
+import { ModalityStrategy, type InstallmentGenerationParams } from "../types";
 import { calculateFundingInstallment } from "../../installmentFunding";
 
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -54,6 +54,50 @@ const renewInstallmentFixed: ModalityStrategy['renew'] = (loan, inst, _amountPai
     };
 };
 
+/** Shared quote for reverse simulation; no IDs, dates or ledger writes. */
+export function quoteFixedInstallmentTerms(params: InstallmentGenerationParams) {
+    const principal = Math.max(0, Number(params.principal) || 0);
+    const count = Math.max(1, Math.floor(Number(params.fundingInstallmentsCount) || Number(params.fixedDuration) || 1));
+    const bankTotalInput = Number(params.fundingTotalPayable) || 0;
+    const bankMonthlyRate = Number(params.fundingMonthlyRate) || 0;
+    const bankInstallmentInput = Number(params.fundingInstallmentValue) || 0;
+    const interestFreeInstallment = params.interestFreeInstallment === true
+        || params.initialData?.interestFreeInstallment === true
+        || params.initialData?.policiesSnapshot?.interestFreeInstallment === true;
+    const marginPercent = interestFreeInstallment
+        ? 0
+        : params.customerMarginPercent == null
+            ? (Number(params.rate) || 0)
+            : (Number(params.customerMarginPercent) || 0);
+    const mode = params.fundingCalculationMode || (bankTotalInput > principal ? 'TOTAL' : 'RATE');
+
+    let bankInstallmentValue = 0;
+    if (mode === 'INSTALLMENT' && bankInstallmentInput > 0) {
+        bankInstallmentValue = bankInstallmentInput;
+    } else if (mode === 'TOTAL' && bankTotalInput > 0) {
+        bankInstallmentValue = bankTotalInput / count;
+    } else {
+        bankInstallmentValue = calculateFundingInstallment(principal, bankMonthlyRate, count);
+    }
+
+    const baseForClient = params.operatorAbsorbsInterest ? (principal / count) : bankInstallmentValue;
+    const customerInstallmentValue = interestFreeInstallment
+        ? round(principal / count)
+        : round(baseForClient * (1 + (marginPercent / 100)));
+    let totalToReceive = interestFreeInstallment ? round(principal) : round(customerInstallmentValue * count);
+    const principalPart = round(principal / count);
+
+    // Existing valid schedules remain unchanged. New loans must never allocate
+    // a negative final principal/interest because of equal-installment rounding.
+    const principalCents = Math.round(principal * 100);
+    const lastPrincipal = round(principal - principalPart * (count - 1));
+    const noInterest = interestFreeInstallment || (marginPercent === 0 && (params.operatorAbsorbsInterest || Math.abs(bankInstallmentValue * count - principal) < 0.005));
+    const repair = !params.initialData?.id && (lastPrincipal < 0 || (!interestFreeInstallment && lastPrincipal > customerInstallmentValue) || principalPart === 0 || (noInterest && Math.round(totalToReceive*100) !== principalCents));
+    const totalCents = repair ? (noInterest ? principalCents : Math.max(principalCents, Math.round(totalToReceive * 100))) : Math.round(totalToReceive * 100);
+    if (repair) totalToReceive = totalCents / 100;
+    return {principal,count,interestFreeInstallment,customerInstallmentValue,totalToReceive,principalPart,principalCents,repair,totalCents};
+}
+
 export const installmentFixedStrategy: ModalityStrategy = {
     key: 'INSTALLMENT_FIXED',
 
@@ -63,45 +107,7 @@ export const installmentFixedStrategy: ModalityStrategy = {
     renew: renewInstallmentFixed,
 
     generateInstallments: (params) => {
-        const principal = Math.max(0, Number(params.principal) || 0);
-        const count = Math.max(1, Math.floor(Number(params.fundingInstallmentsCount) || Number(params.fixedDuration) || 1));
-        const bankTotalInput = Number(params.fundingTotalPayable) || 0;
-        const bankMonthlyRate = Number(params.fundingMonthlyRate) || 0;
-        const bankInstallmentInput = Number(params.fundingInstallmentValue) || 0;
-        const interestFreeInstallment = params.interestFreeInstallment === true
-            || params.initialData?.interestFreeInstallment === true
-            || params.initialData?.policiesSnapshot?.interestFreeInstallment === true;
-        const marginPercent = interestFreeInstallment
-            ? 0
-            : params.customerMarginPercent == null
-                ? (Number(params.rate) || 0)
-                : (Number(params.customerMarginPercent) || 0);
-        const mode = params.fundingCalculationMode || (bankTotalInput > principal ? 'TOTAL' : 'RATE');
-
-        let bankInstallmentValue = 0;
-        if (mode === 'INSTALLMENT' && bankInstallmentInput > 0) {
-            bankInstallmentValue = bankInstallmentInput;
-        } else if (mode === 'TOTAL' && bankTotalInput > 0) {
-            bankInstallmentValue = bankTotalInput / count;
-        } else {
-            bankInstallmentValue = calculateFundingInstallment(principal, bankMonthlyRate, count);
-        }
-
-        const baseForClient = params.operatorAbsorbsInterest ? (principal / count) : bankInstallmentValue;
-        const customerInstallmentValue = interestFreeInstallment
-            ? round(principal / count)
-            : round(baseForClient * (1 + (marginPercent / 100)));
-        let totalToReceive = interestFreeInstallment ? round(principal) : round(customerInstallmentValue * count);
-        const principalPart = round(principal / count);
-
-        // Existing valid schedules remain unchanged. New loans must never allocate
-        // a negative final principal/interest because of equal-installment rounding.
-        const principalCents = Math.round(principal * 100);
-        const lastPrincipal = round(principal - principalPart * (count - 1));
-        const noInterest = interestFreeInstallment || (marginPercent === 0 && (params.operatorAbsorbsInterest || Math.abs(bankInstallmentValue * count - principal) < 0.005));
-        const repair = !params.initialData?.id && (lastPrincipal < 0 || (!interestFreeInstallment && lastPrincipal > customerInstallmentValue) || principalPart === 0 || (noInterest && Math.round(totalToReceive*100) !== principalCents));
-        const totalCents = repair ? (noInterest ? principalCents : Math.max(principalCents, Math.round(totalToReceive * 100))) : Math.round(totalToReceive * 100);
-        if (repair) totalToReceive = totalCents / 100;
+        const { principal,count,interestFreeInstallment,customerInstallmentValue,totalToReceive,principalPart,principalCents,repair,totalCents } = quoteFixedInstallmentTerms(params);
         const split = (cents: number, index: number) => Math.floor(cents/count) + (index <= cents % count ? 1 : 0);
         const baseDate = parseDateOnlyUTC(params.startDate);
         const installments: Installment[] = [];

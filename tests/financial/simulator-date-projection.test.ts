@@ -157,3 +157,34 @@ test('auditoria de centavos: valor sem margem não cria juros artificiais e dias
    assert.equal(result.installments[0].dueDate.slice(0,10),'2027-01-11');
  }
 });
+
+test('parcelado reverso usa a mesma cotação pura do cronograma e respeita o custo informado', async () => {
+ const {quoteFixedInstallmentTerms}=await import('../../domain/finance/modalities/installmentFixed');
+ const {resolveReversePrincipal,inspectSimulatorSchedule}=await import('../../features/simulator/simulatorIntegrity');
+ const base={rate:30,startDate:'2026-12-12',fundingInstallmentsCount:10,fundingCalculationMode:'TOTAL' as const,customerMarginPercent:30,operatorAbsorbsInterest:true};
+ const quote=(capital:number)=>quoteFixedInstallmentTerms({...base,principal:capital,fundingTotalPayable:capital}).totalToReceive;
+ const p=resolveReversePrincipal(1300,quote,{min:0.10});
+ const result=modalityRegistry.get('INSTALLMENT_FIXED').generateInstallments({...base,principal:p,fundingTotalPayable:p});
+ assert.equal(result.totalToReceive,quote(p));
+ assert.ok(result.totalToReceive<=1300);
+ assert.ok(quote(p+0.01)>1300);
+ assert.equal(inspectSimulatorSchedule(result.installments,p,base.startDate).total,result.totalToReceive);
+ const fixed=(capital:number)=>quoteFixedInstallmentTerms({...base,operatorAbsorbsInterest:false,principal:capital,fundingTotalPayable:1200}).totalToReceive;
+ assert.equal(resolveReversePrincipal(1560,fixed,{min:0.10,max:1200}),1200);
+ assert.throws(()=>resolveReversePrincipal(1500,fixed,{min:0.10,max:1200}));
+});
+
+test('projeção posterior distingue os dois ciclos 30 sem alterar parcelas contratadas', async () => {
+ const {projectSimulatorBalance}=await import('../../features/simulator/simulatorIntegrity');
+ const policy={interestRate:30,finePercent:2,dailyInterestPercent:0.1};
+ const params={principal:300,rate:30,startDate:'2026-12-12'};
+ const total=modalityRegistry.get('DAILY_30_INTEREST').generateInstallments(params);
+ const capital=modalityRegistry.get('DAILY_30_CAPITAL').generateInstallments(params);
+ const a=projectSimulatorBalance('DAILY_30_INTEREST',total.installments,300,policy,params.startDate,'2027-01-26');
+ const b=projectSimulatorBalance('DAILY_30_CAPITAL',capital.installments,300,policy,params.startDate,'2027-01-26');
+ assert.equal(a.fine,7.8); assert.equal(a.mora,5.85); assert.equal(a.total,403.65);
+ assert.equal(b.fine,6); assert.equal(b.mora,4.5); assert.equal(b.total,400.5);
+ assert.equal(total.installments[0].amount,390);
+ const before=projectSimulatorBalance('DAILY_30_CAPITAL',capital.installments,300,policy,params.startDate,'2027-01-10');
+ assert.equal(before.due,0); assert.equal(before.future,390);
+});

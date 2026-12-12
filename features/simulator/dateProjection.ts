@@ -65,5 +65,5 @@ export function resolveMonthlyNegotiatedTerm(startDate: string, paymentDate: str
 
 /** Input is already in percentage points, not a fraction. */
 export function formatSimulatorPercent(value: number): string {
-  return value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+  return value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + '%';
 }

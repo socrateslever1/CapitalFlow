@@ -74,9 +74,12 @@ test('vencimento mensal negociado de 45 dias aplica 45% uma única vez e preserv
  const {mapFormToLoan}=await import('../../features/loans/domain/loanForm.mapper');
  const term=resolveMonthlyNegotiatedTerm('2026-12-12','2027-01-26',30);
  assert.deepEqual(term,{days:45,extended:true,totalRate:45});
- assert.equal(formatSimulatorPercent(30),'30,00%');
- assert.equal(formatSimulatorPercent(45),'45,00%');
- assert.equal(formatSimulatorPercent(0.1),'0,10%');
+ assert.equal(formatSimulatorPercent(30),'30%');
+ assert.equal(formatSimulatorPercent(45),'45%');
+ assert.equal(formatSimulatorPercent(0.1),'0,1%');
+ assert.equal(formatSimulatorPercent(30.5),'30,5%');
+ assert.equal(formatSimulatorPercent(30.25),'30,25%');
+ assert.equal(formatSimulatorPercent(0),'0%');
  assert.deepEqual(resolveMonthlyNegotiatedTerm('2026-12-12','',30),{days:30,extended:false,totalRate:30});
  assert.deepEqual(resolveMonthlyNegotiatedTerm('2026-12-12','2027-01-11',30),{days:30,extended:false,totalRate:30});
  assert.throws(()=>resolveMonthlyNegotiatedTerm('2026-12-12','2026-12-11',30));

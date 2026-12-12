@@ -87,3 +87,18 @@ test('Novo contrato começa no Capital padrão e atualização de fontes não re
   assert.doesNotMatch(form, /sourceId: sources\[0\]/);
   assert.doesNotMatch(form, /\[initialData, sources\]/);
 });
+
+test('formulário e simulador utilizam um catálogo compartilhado, sem consultas diretas duplicadas', () => {
+  for (const file of ['components/forms/LoanFormFinancialSection.tsx','features/simulator/SimulatorPanel.tsx']) {
+    const src = readFileSync(file,'utf8');
+    assert.match(src,/useContractFundingCatalog\(/);
+    assert.doesNotMatch(src,/contractsService\.listAporteOrigins\(profileId\)/);
+    assert.doesNotMatch(src,/\.from\('personal_wallet_accounts'\)\.select\('id, capital_source_id'\)/);
+  }
+  const hook = readFileSync('features/loans/hooks/useContractFundingCatalog.ts','utf8');
+  assert.match(hook,/loadContractFundingCatalog\(/);
+  const service = readFileSync('features/loans/services/contractFundingCatalog.service.ts','utf8');
+  assert.match(service,/contractsService\.listAporteOrigins\(profileId\)/);
+  assert.match(service,/normalizeFundingCatalogRows\(/);
+  assert.match(service,/resolveMirroredAccountIds\(/);
+});

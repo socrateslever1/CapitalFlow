@@ -105,3 +105,21 @@ test('emissão da simulação preserva origem, custo do cartão e cronograma do 
   assert.equal(card.fundingCost,200);
   assert.deepEqual(toCreateContractV2Args(card.fundingOrigin!,card.principal,card.fundingTotalPayable,card.cardPurchaseInstallmentsCount),{p_origin_kind:'CARD',p_origin_id:ID,p_card_total:1200,p_card_installments:10});
 });
+
+test('catálogo compartilhado preserva as políticas de compatibilidade dos dois formulários', async () => {
+  const { normalizeFundingCatalogRows, resolveMirroredAccountIds } = await import('../../domain/finance/fundingCatalog');
+  const row = origin({ source_id: 'source-a' });
+  const denied = origin({ source_id: 'source-a', selectable: false });
+  const conflicting = origin({ source_id: 'source-b' });
+  assert.deepEqual(normalizeFundingCatalogRows([row, row], 'loan-form'), [row]);
+  assert.deepEqual(normalizeFundingCatalogRows([row, row], 'simulator'), [row]);
+  assert.deepEqual(normalizeFundingCatalogRows([row, conflicting], 'loan-form'), [{...row, source_id: null, available: null, selectable: false}]);
+  assert.deepEqual(normalizeFundingCatalogRows([row, conflicting], 'simulator'), [{...row, available: null, selectable: false}]);
+  assert.deepEqual(normalizeFundingCatalogRows([row, denied], 'loan-form'), [row]);
+  assert.deepEqual(normalizeFundingCatalogRows([row, denied], 'simulator'), [{...row, available: null, selectable: false}]);
+  assert.deepEqual(normalizeFundingCatalogRows([origin({ origin_id: 'invalid' })], 'simulator'), []);
+  assert.deepEqual(normalizeFundingCatalogRows([origin({ available: 0 }), origin({ kind: 'CARD', available: -5 })], 'simulator').map(o=>o.available), [0,-5]);
+  assert.deepEqual(resolveMirroredAccountIds([{id: ID,capital_source_id:'source-a'},{id:'inactive',capital_source_id:'archived'}], new Set(['source-a']), false), new Set([ID]));
+  assert.equal(resolveMirroredAccountIds([], new Set(), true), null);
+  assert.deepEqual(resolveMirroredAccountIds(null, new Set(), false), new Set());
+});

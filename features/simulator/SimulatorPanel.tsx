@@ -1,3 +1,4 @@
+import { CustomDateSimulation } from './CustomDateSimulation';
 import { AppIcon } from '../../components/icons/AppIcons';
 import React, { useMemo, useState } from 'react';
 import { CalendarX, ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
@@ -583,6 +584,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         </section>
       </div>
 
+      {selectedModality === "MONTHLY" && <CustomDateSimulation start={startDateStr} capital={calculation.principal} monthly={interestRate} stealth={isStealthMode}/>}
       <section className="border-b border-slate-800/70 px-3 py-7 sm:px-5">
         <h2 className="mb-5 text-xs font-black uppercase tracking-[0.08em] text-blue-500">3. Finalizar operação</h2>
         <button

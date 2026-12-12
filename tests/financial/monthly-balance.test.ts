@@ -102,3 +102,11 @@ test('personal report is queried by profile and guarded against cross-account ro
   assert.match(app,/profileId=\{activeProfileId \|\| ''\}/);
   assert.match(ui,/<MonthlyBalanceReport/);
 });
+
+ test('civil payment dates retain their month and account destination in audit', () => {
+  assert.equal(localAccountingMonth('2026-12-01'),'2026-12');
+  assert.equal(localAccountingMonth('2026-02-30'),null);
+  const [result]=buildMonthlyBalances([row({type:'AGREEMENT_PAYMENT',date:'2026-12-01',amount:350,principal_delta:350,source_id:null,meta:{destination_name:'Jota'}})],new Set(),PROFILE_A);
+  assert.equal(result.totalReceived,350);
+  assert.equal(result.entries[0].destinationName,'Jota');
+ });

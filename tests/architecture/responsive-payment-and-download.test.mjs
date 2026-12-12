@@ -64,3 +64,14 @@ test('wallet card footer keeps Cancel and Save in separate equal-width responsiv
   assert.doesNotMatch(modal, /sm:flex-row-reverse|sm:flex-1/);
   assert.match(modal, /footerMode === 'default' && <button/);
 });
+
+test('contract expand control keeps a discreet glyph and a full touch target', () => {
+  const header = readFileSync('components/cards/LoanCardComposition/Header.tsx', 'utf8');
+  assert.match(header, /aria-expanded=\{Boolean\(isExpanded\)\}/);
+  assert.match(header, /group\/expand inline-flex size-11 shrink-0 touch-manipulation items-center justify-center/);
+  assert.match(header, /inline-flex size-6 items-center justify-center rounded-md/);
+  assert.match(header, /ChevronDown size=\{18\} strokeWidth=\{2\}/);
+  assert.match(header, /isExpanded \? 'rotate-180' : ''/);
+  assert.match(header, /flex items-center justify-end gap-1 max-w-\[9\.5rem\]/);
+  assert.doesNotMatch(header, /ml-1\.5 flex h-8 w-8 shrink-0/);
+});

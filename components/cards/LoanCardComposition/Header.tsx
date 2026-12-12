@@ -324,7 +324,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
         </div>
-        <div className="shrink-0 flex items-start justify-end max-w-[9.5rem] sm:max-w-none">
+        <div className="shrink-0 flex items-center justify-end gap-1 max-w-[9.5rem] sm:max-w-none">
           {!archived && isOverdueByDays && !isFullyFinalized && (
              <div className="animate-in fade-in zoom-in duration-300 flex items-center justify-end gap-1.5 flex-wrap">
                 {(loan.billing_count || 0) > 0 && (
@@ -369,9 +369,12 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             aria-expanded={Boolean(isExpanded)}
             aria-label={isExpanded ? 'Recolher detalhes do contrato' : 'Ver detalhes do contrato'}
-            className="ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-900/80 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+            title={isExpanded ? 'Recolher contrato' : 'Expandir contrato'}
+            className="group/expand inline-flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
           >
-            <ChevronDown size={14} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+            <span aria-hidden="true" className={`inline-flex size-6 items-center justify-center rounded-md transition-colors group-hover/expand:bg-slate-800 group-active/expand:bg-slate-700 ${isExpanded ? 'bg-blue-500/15 text-blue-300' : 'text-slate-300 group-hover/expand:text-white'}`}>
+              <ChevronDown size={18} strokeWidth={2} className={`motion-safe:transition-transform motion-safe:duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+            </span>
           </button>
         </div>
       </div>

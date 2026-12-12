@@ -177,8 +177,8 @@ export const MonthlyBalanceReport: React.FC<Props> = ({profileId,loans,sources,i
                 {entry.loanId ? loanNames.get(entry.loanId) || 'Contrato não identificado' : 'Movimentação sem contrato'}
               </p>
               <p className="text-[10px] text-slate-400">
-                {new Date(entry.date).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'})} · {entry.category}
-                {entry.sourceId ? ` · ${sourceNames.get(entry.sourceId)||'Fonte não identificada'}` : ''}
+                {/^\d{4}-\d{2}-\d{2}$/.test(entry.date) ? entry.date.split('-').reverse().join('/') : new Date(entry.date).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'})} · {entry.category}
+                {entry.destinationName ? ` · Destino: ${entry.destinationName}` : entry.sourceId ? ` · ${sourceNames.get(entry.sourceId)||'Fonte histórica/arquivada'}` : ''}
               </p>
               <p className="mt-1 break-words text-[10px] text-slate-500">{entry.notes || entry.type} · Ref. {entry.id.slice(0,8)}</p>
             </div>

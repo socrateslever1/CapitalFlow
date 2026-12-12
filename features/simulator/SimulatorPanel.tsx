@@ -1,13 +1,16 @@
-import { CustomDateSimulation } from './CustomDateSimulation';
 import { AppIcon } from '../../components/icons/AppIcons';
-import React, { useMemo, useState } from 'react';
-import { CalendarX, ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
-import { Building2, Calculator, Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, CreditCard, Percent, TrendingUp, UserRound } from '../../components/icons/brandIcons';
-import { formatDate } from '../../utils/loanCalculator';
+import React, { useMemo, useRef, useState } from 'react';
+import { PaymentDateComparison } from './PaymentDateComparison';
+import { addCivilDays, civilDaysBetween } from './dateProjection';
+import { businessDateInManaus } from '../../utils/businessDate';
+import { formatBRDate, toISODateOnlyUTC, addDaysUTC } from '../../utils/dateHelpers';
+import { deriveFundingValues } from '../../domain/finance/installmentFunding';
+import { ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
+import { Building2, Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, Percent, UserRound } from '../../components/icons/brandIcons';
 import { formatMoney } from '../../utils/formatters';
 import { modalityRegistry } from '../../domain/finance/modalities/registry';
 import { mapFormToLoan } from '../loans/domain/loanForm.mapper';
-import { LoanBillingModality } from '../../types';
+import { LoanBillingModality, type CollectionDaysMode } from '../../types';
 import { PageHeader } from '../../components/ui/PageHeader';
 
 interface SimulatorPanelProps {
@@ -18,13 +21,6 @@ interface SimulatorPanelProps {
   showToast: (msg: string, type?: 'success' | 'error') => void;
   fetchFullData: (id: string) => Promise<void>;
   isStealthMode?: boolean;
-}
-
-function pmt(principal: number, monthlyRatePercent: number, installmentsCount: number): number {
-  const n = Math.max(1, Math.floor(installmentsCount));
-  const i = monthlyRatePercent / 100;
-  if (i <= 0) return principal / n;
-  return principal * (i / (1 - Math.pow(1 + i, -n)));
 }
 
 const cleanNumberInput = (value: string): number => {
@@ -45,24 +41,35 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const [selectedClientId, setSelectedClientId] = useState('');
   const [selectedSourceId, setSelectedSourceId] = useState('');
   const [selectedModality, setSelectedModality] = useState<LoanBillingModality>('MONTHLY');
-  const [startDateStr, setStartDateStr] = useState(() => new Date().toLocaleDateString('sv-SE'));
+  const [startDateStr, setStartDateStr] = useState(() => businessDateInManaus());
   const [principal, setPrincipal] = useState(1000);
   const [interestRate, setInterestRate] = useState(30);
   const [fixedDuration, setFixedDuration] = useState('30');
-  const [skipWeekends, setSkipWeekends] = useState(false);
+  const [collectionDaysMode, setCollectionDaysMode] = useState<CollectionDaysMode>('ALL_DAYS');
+  const skipWeekends = collectionDaysMode === 'SKIP_WEEKEND';
+  const [manualDueDate, setManualDueDate] = useState('');
+  const [dailyProjectionDate, setDailyProjectionDate] = useState('');
+  const [finePercent, setFinePercent] = useState(2);
+  const [dailyInterestPercent, setDailyInterestPercent] = useState(0.1);
+  const supportsManualDate = selectedModality === 'MONTHLY' || selectedModality === 'DAILY_FIXED_TERM';
+  const dailyReference = dailyProjectionDate || (() => { try { return addCivilDays(startDateStr,30); } catch { return ''; } })();
   const [calculationMode, setCalculationMode] = useState<'NORMAL' | 'REVERSE'>('NORMAL');
   const [targetInstallment, setTargetInstallment] = useState(1300);
-  const [fundingCalculationMode, setFundingCalculationMode] = useState<'TOTAL' | 'RATE'>('TOTAL');
+  const [fundingCalculationMode, setFundingCalculationMode] = useState<'TOTAL' | 'RATE' | 'INSTALLMENT'>('TOTAL');
   const [fundingInstallmentsCount, setFundingInstallmentsCount] = useState(10);
   const [customerMarginPercent, setCustomerMarginPercent] = useState(30);
   const [fundingTotalPayable, setFundingTotalPayable] = useState(1200);
   const [fundingMonthlyRate, setFundingMonthlyRate] = useState(4.49);
+  const [fundingInstallmentValue, setFundingInstallmentValue] = useState(120);
+  const [operatorAbsorbsInterest, setOperatorAbsorbsInterest] = useState(false);
+  const [interestFreeInstallment, setInterestFreeInstallment] = useState(false);
+  const savingRef = useRef(false);
   const [isSavingContract, setIsSavingContract] = useState(false);
 
   const calculation = useMemo(() => {
     let effectivePrincipal = principal;
     if (calculationMode === 'REVERSE' && selectedModality !== 'INSTALLMENT_FIXED') {
-      if (selectedModality === 'MONTHLY' || selectedModality === 'DAILY_FIXED_TERM') {
+      if (selectedModality !== 'DAILY_FREE') {
         effectivePrincipal = targetInstallment / (1 + interestRate / 100);
       } else if (selectedModality === 'DAILY_FREE') {
         effectivePrincipal = targetInstallment;
@@ -70,9 +77,14 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     }
 
     try {
-      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(fixedDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 1200))) throw new Error('Parâmetros inválidos');
+      if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || interestRate > 1000 || effectivePrincipal > 1e9 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(fixedDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 1200))) throw new Error('Parâmetros inválidos');
+      if (civilDaysBetween(startDateStr,startDateStr) !== 0 || [finePercent,dailyInterestPercent].some(n=>!Number.isFinite(n)||n<0||n>1000)) throw new Error('Data ou encargos inválidos');
+      if (supportsManualDate && manualDueDate && civilDaysBetween(startDateStr,manualDueDate) <= 0) throw new Error('Vencimento inválido');
+      if (selectedModality === 'INSTALLMENT_FIXED' && ([customerMarginPercent,fundingMonthlyRate,fundingTotalPayable,fundingInstallmentValue].some(n=>!Number.isFinite(n)||n<0) || (fundingCalculationMode==='TOTAL' && fundingTotalPayable<effectivePrincipal) || (fundingCalculationMode==='INSTALLMENT' && fundingInstallmentValue*fundingInstallmentsCount<effectivePrincipal))) throw new Error('Origem do capital inválida');
+      effectivePrincipal = Math.round(effectivePrincipal*100)/100;
+      if (effectivePrincipal<=0) throw new Error('Capital inválido');
       const strategy = modalityRegistry.get(selectedModality);
-      const { installments: installmentList, totalToReceive } = strategy.generateInstallments({
+      const { installments: generated, totalToReceive } = strategy.generateInstallments({
         principal: effectivePrincipal,
         rate: interestRate,
         startDate: startDateStr,
@@ -82,24 +94,29 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         fundingMonthlyRate,
         fundingCalculationMode,
         customerMarginPercent,
-        initialData: { skipWeekends } as any,
+        fundingInstallmentValue,
+        operatorAbsorbsInterest: operatorAbsorbsInterest || interestFreeInstallment,
+        interestFreeInstallment,
+        initialData: { skipWeekends, collectionDaysMode },
       });
 
-      const totalInterest = Math.max(0, totalToReceive - effectivePrincipal);
+      const installmentList = supportsManualDate && manualDueDate ? generated.map((item,index)=>({...item,dueDate:index===0?manualDueDate:toISODateOnlyUTC(addDaysUTC(item.dueDate,civilDaysBetween(toISODateOnlyUTC(generated[0].dueDate),manualDueDate)))})) : generated;
+      if (installmentList.some(item=>Number(item.scheduledInterest)<0 || Number(item.scheduledPrincipal)<0)) throw new Error('Composição negativa');
+      const projected = selectedModality==='DAILY_FREE' && installmentList[0] ? strategy.calculate({principal:effectivePrincipal,interestRate} as any,installmentList[0],{interestRate,finePercent,dailyInterestPercent},dailyReference) : null;
+      if (projected && civilDaysBetween(startDateStr,dailyReference)<1) throw new Error('Data de projeção inválida');
+      const actualTotal = Math.round((projected?.total ?? totalToReceive)*100)/100;
+      const totalInterest = Math.max(0, actualTotal - effectivePrincipal);
       const dueDateStr = installmentList[installmentList.length - 1]?.dueDate || startDateStr;
       const dueDate = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr) ? `${dueDateStr}T12:00:00` : dueDateStr);
-      if (!Number.isFinite(dueDate.getTime()) || !Number.isFinite(totalToReceive) || !Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !installmentList.length || installmentList.some(item => !Number.isFinite(item.amount) || item.amount < 0)) throw new Error('Simulação inválida');
+      if (!Number.isFinite(dueDate.getTime()) || !Number.isFinite(actualTotal) || !Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !installmentList.length || installmentList.some(item => !Number.isFinite(item.amount) || item.amount < 0)) throw new Error('Simulação inválida');
 
       return {
         installmentList,
-        total: totalToReceive,
+        total: actualTotal,
         principal: effectivePrincipal,
         interest: totalInterest,
         cet: effectivePrincipal > 0 ? (totalInterest / effectivePrincipal) * 100 : 0,
-        monthlyRate:
-          selectedModality === 'INSTALLMENT_FIXED'
-            ? fundingMonthlyRate * (1 + customerMarginPercent / 100)
-            : interestRate,
+        monthlyRate: interestRate,
         dueDate,
         valid: true,
         installmentValue: installmentList[0]?.amount || 0,
@@ -131,7 +148,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     customerMarginPercent,
     skipWeekends,
     calculationMode,
-    targetInstallment,
+    targetInstallment, collectionDaysMode, manualDueDate, supportsManualDate, dailyReference, finePercent, dailyInterestPercent, fundingInstallmentValue, operatorAbsorbsInterest, interestFreeInstallment,
   ]);
 
   const handleCreateContract = async () => {
@@ -140,7 +157,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     if (!selectedClientId) return showToast('Selecione um cliente para criar o contrato.', 'error');
     if (!selectedSourceId) return showToast('Selecione uma fonte de capital.', 'error');
 
-    if (isSavingContract) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setIsSavingContract(true);
     try {
       const { contractsService } = await import('../../services/contracts.service');
@@ -156,15 +174,20 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         pixKey: activeUser?.pixKey || '',
         principal: String(calculation.principal),
         interestRate: String(interestRate),
-        finePercent: '2',
-        dailyInterestPercent: '0.1',
+        finePercent: String(finePercent),
+        dailyInterestPercent: String(dailyInterestPercent),
         billingCycle: selectedModality,
         notes: 'Gerado via Simulador Financeiro',
         guaranteeDescription: '',
         startDate: startDateStr,
         skipWeekends,
+        collectionDaysMode,
+        fundingPaymentMethod: selectedModality === 'INSTALLMENT_FIXED' ? 'CREDIT_CARD' : undefined,
+        fundingInstallmentValue: String(fundingInstallmentValue),
+        fundingOperatorAbsorbsInterest: operatorAbsorbsInterest,
+        interestFreeInstallment,
         fundingTotalPayable:
-          selectedModality === 'INSTALLMENT_FIXED' ? String(fundingTotalPayable) : undefined,
+          selectedModality === 'INSTALLMENT_FIXED' && fundingCalculationMode === 'TOTAL' ? String(fundingTotalPayable) : undefined,
         fundingProvider: selectedModality === 'INSTALLMENT_FIXED' ? 'Simulador' : undefined,
         fundingCalculationMode:
           selectedModality === 'INSTALLMENT_FIXED' ? fundingCalculationMode : undefined,
@@ -183,9 +206,20 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         [],
         [],
         [],
-        activeUser?.id || '',
+        activeUser?.profile_id || activeUser?.id || '',
+        supportsManualDate ? manualDueDate || undefined : undefined,
       );
 
+      const cents = (n:number) => Math.round(n*100);
+      const scheduleMatches = loanPayload.installments.length === calculation.installmentList.length &&
+        loanPayload.installments.every((row,index)=>{
+          const expected = calculation.installmentList[index];
+          return toISODateOnlyUTC(row.dueDate) === toISODateOnlyUTC(expected.dueDate) &&
+            cents(row.amount) === cents(expected.amount) &&
+            cents(Number(row.scheduledPrincipal)) === cents(Number(expected.scheduledPrincipal)) &&
+            cents(Number(row.scheduledInterest)) === cents(Number(expected.scheduledInterest));
+        });
+      if (!scheduleMatches) throw new Error('O cronograma do contrato difere da simulação.');
       await contractsService.saveLoan(loanPayload, activeUser, sources, null);
       showToast('Contrato criado com sucesso!', 'success');
       await fetchFullData(activeUser.id);
@@ -194,56 +228,39 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       console.error('Falha ao criar contrato', error);
       showToast('Não foi possível concluir a operação. Confira seus contratos antes de tentar novamente.', 'error');
     } finally {
+      savingRef.current = false;
       setIsSavingContract(false);
     }
   };
 
   const inputClass =
-    'w-full h-12 rounded-lg border border-slate-800 bg-[#050b18] px-4 text-sm font-bold text-white outline-none transition focus:border-blue-500/80 focus:ring-2 focus:ring-blue-500/10';
-  const labelClass = 'mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-slate-500';
+    'w-full min-w-0 h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-base font-medium text-white outline-none focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400/30';
+  const labelClass = 'mb-1.5 block text-xs font-medium text-slate-300';
   const selectedClient = clients.find((item) => item.id === selectedClientId);
   const selectedSource = sources.find((item) => item.id === selectedSourceId);
   const installmentCount = calculation.installmentList.length;
-  const modalityLabel =
-    selectedModality === 'MONTHLY'
-      ? 'Mensal'
-      : selectedModality === 'INSTALLMENT_FIXED'
-        ? 'Parcelado'
-        : selectedModality === 'DAILY_FREE'
-          ? 'Diário livre'
-          : 'Prazo fixo';
+  const rateLabel = selectedModality==='WEEKLY'?'Taxa (%) por semana':selectedModality==='BIWEEKLY'?'Taxa (%) por quinzena':selectedModality==='DAILY_FIXED_TERM'?'Taxa (%) pelo prazo total':'Taxa (%) por 30 dias';
+  const funding = selectedModality==='INSTALLMENT_FIXED' && calculation.valid ? deriveFundingValues(principal,fundingInstallmentsCount,fundingCalculationMode,fundingCalculationMode==='TOTAL'?fundingTotalPayable:fundingCalculationMode==='INSTALLMENT'?fundingInstallmentValue:fundingMonthlyRate) : null;
 
-  const MetricRow = ({
-    icon,
-    label,
-    value,
-    tone,
-  }: {
-    icon: React.ReactNode;
-    label: string;
-    value: string;
-    tone: string;
-  }) => (
-    <div className="flex items-center gap-4 border-b border-slate-800/70 py-4 last:border-b-0">
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${tone}`}>{icon}</div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
-        <p className="mt-1 truncate text-lg font-black text-white">{value}</p>
-      </div>
-    </div>
-  );
-
+  const summaryRows = [
+    ['Capital liberado',formatMoney(calculation.principal,isStealthMode)],
+    ['Juros totais',formatMoney(calculation.interest,isStealthMode)],
+    ...(selectedModality === 'INSTALLMENT_FIXED' ? [['Primeira parcela',formatMoney(calculation.installmentValue,isStealthMode)]] : []),
+    ...(funding ? [['Custo da captação',formatMoney(funding.total-principal,isStealthMode)],['Resultado após custo',formatMoney(calculation.total-funding.total,isStealthMode)]] : []),
+  ];
+  const lastDue = calculation.installmentList[calculation.installmentList.length-1]?.dueDate;
+  const [showDateComparison,setShowDateComparison] = useState(false);
   return (
-    <div className="animate-in fade-in pb-28 font-sans duration-300">
+    <div className="pb-28 font-sans">
       <PageHeader iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30"
         icon={<AppIcon name="simulator" size={28} />}
-        title={<>Simulador <span className="text-blue-500">Financeiro</span></>}
-        subtitle="Cálculos e projeções"
+        title="Simulador financeiro"
+        subtitle="Calcule e compare condições de crédito"
       />
 
-      <div className="grid gap-3 min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
-          <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-blue-400"><SlidersHorizontal size={18} /> Parâmetros do empréstimo</h2>
+      <div className="grid gap-4 min-w-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-start">
+        <section className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/40 p-3 sm:p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-100"><SlidersHorizontal size={18} /> Condições do empréstimo</h2>
 
           {selectedModality !== 'INSTALLMENT_FIXED' && (
             <div className="mb-4">
@@ -257,8 +274,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     onClick={() => setCalculationMode(mode)}
                     className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-semibold transition ${
                       calculationMode === mode
-                        ? 'border-blue-500 bg-blue-600 text-white shadow-[0_0_18px_rgba(37,99,235,0.22)]'
-                        : 'border-slate-700 bg-[#050b18] text-slate-300'
+                        ? 'border-blue-400/60 bg-blue-500/15 text-blue-200'
+                        : 'border-slate-800 bg-slate-950 text-slate-300'
                     }`}
                   >
                     {mode === 'NORMAL' ? <ArrowRight size={17} /> : <ArrowRightLeft size={17} />}
@@ -276,29 +293,226 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               { value: 'INSTALLMENT_FIXED', label: 'Parcelado', Icon: ListChecks, description: 'Parcelas programadas' },
               { value: 'DAILY_FREE', label: 'Diário livre', Icon: CalendarRange, description: 'Cobrança diária' },
               { value: 'DAILY_FIXED_TERM', label: 'Prazo fixo', Icon: CalendarClock, description: 'Duração definida' },
+              { value: 'WEEKLY', label: 'Semanal', Icon: CalendarDays, description: 'Ciclo de 7 dias' },
+              { value: 'BIWEEKLY', label: 'Quinzenal', Icon: CalendarRange, description: 'Ciclo de 15 dias' },
+              { value: 'DAILY_30_INTEREST', label: 'Ciclo 30 · saldo total', Icon: Clock3, description: 'Encargos sobre capital e juros' },
+              { value: 'DAILY_30_CAPITAL', label: 'Ciclo 30 · capital', Icon: Coins, description: 'Encargos somente sobre capital' },
             ].map(({value, label, Icon, description}) => (
               <button
                 key={value}
                 type="button"
-                aria-pressed={selectedModality === value}
+                aria-pressed={selectedModality === value} title={description}
                 onClick={() => {
                   setSelectedModality(value as LoanBillingModality);
+                  setManualDueDate('');
                   if (value === 'INSTALLMENT_FIXED') setCalculationMode('NORMAL');
                 }}
-                className={`flex min-h-[64px] min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition ${
+                className={`flex min-h-11 min-w-0 touch-manipulation items-center gap-2 rounded-lg border px-2 py-2 text-left active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
                   selectedModality === value
-                    ? 'border-blue-500 bg-blue-600 text-white shadow-[0_0_18px_rgba(37,99,235,0.22)]'
-                    : 'border-slate-700 bg-[#050b18] text-slate-300'
+                    ? 'border-blue-400/60 bg-blue-500/15 text-blue-200'
+                    : 'border-slate-800 bg-slate-950 text-slate-300'
                 }`}
               >
-                <Icon size={20} className="shrink-0" />
-                <span className="min-w-0"><span className="block text-xs font-bold">{label}</span><span className="block text-[10px] opacity-80">{description}</span></span>
+                <Icon size={17} className="shrink-0" />
+                <span className="min-w-0 text-xs font-semibold leading-snug">{label}</span>
               </button>
             ))}
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div>
+              <label className={labelClass}>Data do contrato</label>
+              <div className="relative">
+                <CalendarIcon className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
+                <input
+                  type="date"
+                  value={startDateStr}
+                  onChange={(event) => setStartDateStr(event.target.value)}
+                  className={`${inputClass} pl-11`}
+                />
+              </div>
+            </div>
+
+            {selectedModality !== 'INSTALLMENT_FIXED' ? (
+              <>
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label className={labelClass}>
+                      {calculationMode === 'REVERSE' ? (selectedModality==='DAILY_FREE'?'Capital desejado (R$)':'Pagamento desejado (R$)') : 'Valor do capital (R$)'}
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-blue-500">R$</span>
+                      <input
+                        type="number"
+                        value={calculationMode === 'REVERSE' ? targetInstallment : principal}
+                        onChange={(event) => {
+                          const value = cleanNumberInput(event.target.value);
+                          calculationMode === 'REVERSE' ? setTargetInstallment(value) : setPrincipal(value);
+                        }}
+                        className={`${inputClass} pl-11 text-base`}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className={labelClass}>
+                      {rateLabel}
+                    </label>
+                    <div className="relative">
+                      <Percent className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-500" size={16} />
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={interestRate}
+                        onChange={(event) => setInterestRate(cleanNumberInput(event.target.value))}
+                        className={`${inputClass} pl-10 text-base`}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {calculationMode === 'REVERSE' && (
+                  <div>
+                    <label className={labelClass}>Capital que pode ser liberado</label>
+                    <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3 text-base font-semibold text-blue-400">
+                      {formatMoney(calculation.principal, isStealthMode)}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className={labelClass}>Valor do capital (R$)</label>
+                  <input
+                    type="number"
+                    value={principal}
+                    onChange={(event) => setPrincipal(cleanNumberInput(event.target.value))}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <label className={labelClass}>Margem do cliente (%)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={customerMarginPercent}
+                      onChange={(event) => setCustomerMarginPercent(cleanNumberInput(event.target.value))}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className={labelClass}>Parcelas do banco</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={fundingInstallmentsCount}
+                      onChange={(event) => setFundingInstallmentsCount(cleanNumberInput(event.target.value))}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['TOTAL', 'INSTALLMENT', 'RATE'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={fundingCalculationMode === mode}
+                      onClick={() => setFundingCalculationMode(mode)}
+                      className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border text-xs font-semibold ${
+                        fundingCalculationMode === mode
+                          ? 'border-blue-400/60 bg-blue-500/15 text-blue-200'
+                          : 'border-slate-800 bg-slate-950 text-slate-300'
+                      }`}
+                    >
+                      {mode === 'TOTAL' ? <Wallet size={16} /> : <Percent size={16} />}
+                      {mode === 'TOTAL' ? 'Valor final' : mode === 'INSTALLMENT' ? 'Valor da parcela' : 'Taxa mensal'}
+                    </button>
+                  ))}
+                </div>
+                {fundingCalculationMode === 'RATE' ? (
+                  <div>
+                    <label className={labelClass}>Juros do banco (% ao mês)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fundingMonthlyRate}
+                      onChange={(event) => setFundingMonthlyRate(cleanNumberInput(event.target.value))}
+                      className={inputClass}
+                    />
+                  </div>
+                ) : fundingCalculationMode === 'INSTALLMENT' ? (
+                  <div><label className={labelClass}>Valor de cada parcela do banco</label><input type="number" min="0" step="0.01" value={fundingInstallmentValue} onChange={e=>setFundingInstallmentValue(cleanNumberInput(e.target.value))} className={inputClass}/></div>
+                ) : (
+                  <div>
+                    <label className={labelClass}>Total a pagar ao banco</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={fundingTotalPayable}
+                      onChange={(event) => setFundingTotalPayable(cleanNumberInput(event.target.value))}
+                      className={inputClass}
+                    />
+                  </div>
+                )}
+                <label className="flex gap-2 text-xs text-slate-300"><input type="checkbox" checked={operatorAbsorbsInterest} onChange={e=>setOperatorAbsorbsInterest(e.target.checked)}/> Operador absorve juros do banco</label>
+                <label className="flex gap-2 text-xs text-slate-300"><input type="checkbox" checked={interestFreeInstallment} onChange={e=>setInterestFreeInstallment(e.target.checked)}/> Cliente paga sem juros</label>
+              </div>
+            )}
+            {selectedModality !== 'MONTHLY' && <details className="rounded-lg border border-slate-800 px-3 py-2"><summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-slate-300">Encargos por atraso</summary><div className="grid grid-cols-2 gap-2 pb-2"><label className={labelClass}>Multa (%)<input className={inputClass} type="number" min="0" step="0.01" value={finePercent} onChange={e=>setFinePercent(cleanNumberInput(e.target.value))}/></label><label className={labelClass}>Mora diária (%)<input className={inputClass} type="number" min="0" step="0.01" value={dailyInterestPercent} onChange={e=>setDailyInterestPercent(cleanNumberInput(e.target.value))}/></label></div></details>}
+            {supportsManualDate && <label className="block"><span className={labelClass}>Vencimento negociado (opcional)</span><input type="date" value={manualDueDate} onChange={e=>setManualDueDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">A data escolhida será o vencimento real do contrato. A taxa informada permanece fixa.</span></label>}
+            {selectedModality==='DAILY_FREE' && <label className="block"><span className={labelClass}>Data estimada de pagamento</span><input type="date" value={dailyReference} onChange={e=>setDailyProjectionDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">Projeção pelo motor de diária livre; não altera o primeiro vencimento.</span></label>}
+
+            {selectedModality === 'DAILY_FIXED_TERM' && (
+              <div>
+                <label className={labelClass}>Prazo total (dias)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={fixedDuration}
+                  onChange={(event) => setFixedDuration(String(cleanNumberInput(event.target.value)))}
+                  className={inputClass}
+                />
+              </div>
+            )}
+
+            {(selectedModality === 'DAILY_FREE' || selectedModality === 'DAILY_FIXED_TERM' || selectedModality==='WEEKLY') && (
+              <label className="block"><span className={labelClass}>Dias de cobrança</span><select value={collectionDaysMode} onChange={e=>setCollectionDaysMode(e.target.value as CollectionDaysMode)} className={inputClass}><option value="ALL_DAYS">Todos os dias</option><option value="SKIP_SUNDAY">Exceto domingo</option><option value="SKIP_WEEKEND">Exceto sábado e domingo</option></select></label>
+            )}
+          </div>
+        </section>
+
+        <section className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-slate-100">Resultado da simulação</h2>
+          {!calculation.valid ? <p role="alert" className="mt-3 text-sm text-amber-300">Revise os valores e as datas.</p> : <>
+            <div className="mt-4" aria-live="polite">
+              <p className="text-sm text-slate-400">{selectedModality === 'DAILY_FREE' ? 'Total projetado' : 'Total a receber'}</p>
+              <p className="mt-1 break-words text-3xl font-bold tracking-tight text-white tabular-nums">{formatMoney(calculation.total,isStealthMode)}</p>
+            </div>
+            <dl className="mt-4 divide-y divide-slate-800 border-t border-slate-800">
+              {summaryRows.map(([label,value])=><div key={label} className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">{label}</dt><dd className="text-right font-medium tabular-nums text-slate-100">{value}</dd></div>)}
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">Juros sobre o capital</dt><dd className="font-medium tabular-nums text-slate-100">{calculation.cet.toFixed(2)}%</dd></div>
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">{selectedModality === 'DAILY_FREE' ? 'Primeira cobrança' : 'Vencimento final'}</dt><dd className="font-medium tabular-nums text-slate-100">{lastDue?formatBRDate(lastDue):'—'}</dd></div>
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">Prazo</dt><dd className="font-medium text-slate-100">{selectedModality === 'INSTALLMENT_FIXED' ? installmentCount+' parcelas' : lastDue?civilDaysBetween(startDateStr,toISODateOnlyUTC(lastDue))+' dias corridos':'—'}</dd></div>
+            </dl>
+          </>}
+          {selectedModality === 'MONTHLY' && <button type="button" aria-expanded={showDateComparison} onClick={()=>setShowDateComparison(v=>!v)} className="mt-3 flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-slate-100 active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"><span className="flex items-center gap-2"><CalendarClock size={17}/> Comparar outra data</span><ChevronDown size={17} className={showDateComparison?'rotate-180':''}/></button>}
+        </section>
+      </div>
+
+      {selectedModality === 'MONTHLY' && showDateComparison && <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercent} dailyInterestPercent={dailyInterestPercent} onFineChange={setFinePercent} onDailyInterestChange={setDailyInterestPercent} stealth={isStealthMode} onUseNegotiated={(date,days,capital,interest)=>{
+        const rate = interest / capital * 100;
+        if (!Number.isFinite(rate) || rate < 0 || rate > 1000) { showToast('Taxa total fora do limite da simulação.', 'error'); return; }
+        setCalculationMode('NORMAL'); setPrincipal(capital); setInterestRate(rate);
+        setSelectedModality('DAILY_FIXED_TERM'); setCollectionDaysMode('ALL_DAYS');
+        setFixedDuration(String(days)); setManualDueDate(date); setShowDateComparison(false);
+        showToast('Prazo e juros negociados aplicados. Confira o resumo antes de gerar o contrato.', 'success');
+      }}/>}
+      <section className="mt-4 rounded-xl border border-slate-800 bg-slate-900/40 p-3 sm:p-5">
+        <h2 className="mb-1 text-base font-semibold text-slate-100">Criar contrato</h2>
+        <p className="mb-3 text-xs text-slate-400">Vincule cliente e origem somente para registrar.</p>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">            <div>
               <label className={labelClass}>Vincular ao cliente</label>
               <div className="relative">
                 <UserRound className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
@@ -336,269 +550,17 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className={labelClass}>Data do contrato</label>
-              <div className="relative">
-                <CalendarIcon className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
-                <input
-                  type="date"
-                  value={startDateStr}
-                  onChange={(event) => setStartDateStr(event.target.value)}
-                  className={`${inputClass} pl-11`}
-                />
-              </div>
-            </div>
-
-            {selectedModality !== 'INSTALLMENT_FIXED' ? (
-              <>
-                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <label className={labelClass}>
-                      {calculationMode === 'REVERSE' ? 'Pagamento desejado (R$)' : 'Valor do capital (R$)'}
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-blue-500">R$</span>
-                      <input
-                        type="number"
-                        value={calculationMode === 'REVERSE' ? targetInstallment : principal}
-                        onChange={(event) => {
-                          const value = cleanNumberInput(event.target.value);
-                          calculationMode === 'REVERSE' ? setTargetInstallment(value) : setPrincipal(value);
-                        }}
-                        className={`${inputClass} pl-11 text-base`}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="min-w-0">
-                    <label className={labelClass}>
-                      {selectedModality === 'MONTHLY' ? 'Juros (%) mensal' : 'Taxa (%) mensal'}
-                    </label>
-                    <div className="relative">
-                      <Percent className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-500" size={16} />
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={interestRate}
-                        onChange={(event) => setInterestRate(cleanNumberInput(event.target.value))}
-                        className={`${inputClass} pl-10 text-base`}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {calculationMode === 'REVERSE' && (
-                  <div>
-                    <label className={labelClass}>Capital que pode ser liberado</label>
-                    <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3 text-base font-black text-blue-400">
-                      {formatMoney(calculation.principal, isStealthMode)}
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="space-y-5 border-t border-slate-800/70 pt-5">
-                <div>
-                  <label className={labelClass}>Valor do capital (R$)</label>
-                  <input
-                    type="number"
-                    value={principal}
-                    onChange={(event) => setPrincipal(cleanNumberInput(event.target.value))}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="min-w-0">
-                    <label className={labelClass}>Margem do cliente (%)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={customerMarginPercent}
-                      onChange={(event) => setCustomerMarginPercent(cleanNumberInput(event.target.value))}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <label className={labelClass}>Parcelas do banco</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={fundingInstallmentsCount}
-                      onChange={(event) => setFundingInstallmentsCount(cleanNumberInput(event.target.value))}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['TOTAL', 'RATE'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-pressed={fundingCalculationMode === mode}
-                      onClick={() => setFundingCalculationMode(mode)}
-                      className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border text-xs font-semibold ${
-                        fundingCalculationMode === mode
-                          ? 'border-fuchsia-500/50 bg-fuchsia-500/15 text-fuchsia-300'
-                          : 'border-slate-700 bg-[#050b18] text-slate-300'
-                      }`}
-                    >
-                      {mode === 'TOTAL' ? <Wallet size={16} /> : <Percent size={16} />}
-                      {mode === 'TOTAL' ? 'Valor final' : 'Taxa mensal'}
-                    </button>
-                  ))}
-                </div>
-                {fundingCalculationMode === 'RATE' ? (
-                  <div>
-                    <label className={labelClass}>Juros do banco (% ao mês)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={fundingMonthlyRate}
-                      onChange={(event) => setFundingMonthlyRate(cleanNumberInput(event.target.value))}
-                      className={inputClass}
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <label className={labelClass}>Total a pagar ao banco</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={fundingTotalPayable}
-                      onChange={(event) => setFundingTotalPayable(cleanNumberInput(event.target.value))}
-                      className={inputClass}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {selectedModality === 'DAILY_FIXED_TERM' && (
-              <div>
-                <label className={labelClass}>Prazo total (dias)</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={fixedDuration}
-                  onChange={(event) => setFixedDuration(String(cleanNumberInput(event.target.value)))}
-                  className={inputClass}
-                />
-              </div>
-            )}
-
-            {(selectedModality === 'DAILY_FREE' || selectedModality === 'DAILY_FIXED_TERM') && (
-              <button
-                type="button"
-                aria-pressed={skipWeekends}
-                onClick={() => setSkipWeekends((current) => !current)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-[#050b18] px-4 py-3 text-left"
-              >
-                <span className="flex items-center gap-3">
-                  <CalendarX size={18} className={skipWeekends ? 'text-blue-400' : 'text-slate-500'} />
-                  <span>
-                    <span className="block text-xs font-black text-white">Pular fins de semana</span>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Apenas dias úteis</span>
-                  </span>
-                </span>
-                <span className={`relative h-6 w-11 rounded-full transition ${skipWeekends ? 'bg-blue-600' : 'bg-slate-700'}`}>
-                  <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${skipWeekends ? 'left-6' : 'left-1'}`} />
-                </span>
-              </button>
-            )}
-          </div>
-        </section>
-
-        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
-          <h2 className="mb-3 text-xs font-black uppercase tracking-[0.08em] text-blue-500">2. Resumo do cálculo</h2>
-          {!calculation.valid && <p role="alert" className="mb-3 text-sm text-amber-300">Revise os parâmetros para obter uma simulação válida.</p>}
-
-          <div>
-            <MetricRow
-              icon={<Coins size={20} />}
-              label="Capital base"
-              value={formatMoney(calculation.principal, isStealthMode)}
-              tone="border-blue-500/25 bg-blue-500/10 text-blue-400"
-            />
-            <MetricRow
-              icon={<Percent size={20} />}
-              label="Juros totais"
-              value={formatMoney(calculation.interest, isStealthMode)}
-              tone="border-violet-500/25 bg-violet-500/10 text-violet-400"
-            />
-            <MetricRow
-              icon={<Calculator size={20} />}
-              label={selectedModality === 'INSTALLMENT_FIXED' ? 'Valor da parcela' : 'Valor da cobrança'}
-              value={formatMoney(calculation.installmentValue || calculation.total, isStealthMode)}
-              tone="border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-            />
-            <MetricRow
-              icon={<TrendingUp size={20} />}
-              label="Juros mensal (equiv.)"
-              value={`${calculation.monthlyRate.toFixed(1)}%`}
-              tone="border-amber-500/25 bg-amber-500/10 text-amber-400"
-            />
-            <MetricRow
-              icon={<TrendingUp size={20} />}
-              label="Juros totais sobre o capital"
-              value={`+${calculation.cet.toFixed(1)}%`}
-              tone="border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-            />
-          </div>
-
-          <div className="mt-6 rounded-lg border border-blue-500/60 bg-blue-500/[0.04] px-5 py-5 text-center shadow-[inset_0_0_28px_rgba(37,99,235,0.05)]">
-            <p className="text-[10px] font-black uppercase tracking-[0.12em] text-blue-500">Valor final total</p>
-            <p className="mt-2 text-3xl font-black text-white">{formatMoney(calculation.total, isStealthMode)}</p>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 divide-x divide-slate-800 rounded-lg border border-slate-800 bg-[#050b18]">
-            <div className="flex items-center gap-3 px-4 py-4">
-              <CalendarIcon size={18} className="text-blue-500" />
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Vencimento final</p>
-                <p className="mt-1 text-xs font-black text-white">{calculation.valid ? formatDate(calculation.dueDate) : '—'}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 px-4 py-4">
-              <Clock3 size={18} className="text-blue-500" />
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Prazo</p>
-                <p className="mt-1 text-xs font-black text-white">
-                  {selectedModality === 'INSTALLMENT_FIXED'
-                    ? `${installmentCount} parcelas`
-                    : selectedModality === 'MONTHLY'
-                      ? '1 mês'
-                      : `${Math.max(1, Number(fixedDuration || 1))} dias`}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-2 border-t border-slate-800/70 pt-5 text-[10px] font-bold text-slate-500">
-            <div className="flex justify-between gap-4"><span>Modalidade</span><span className="text-slate-300">{modalityLabel}</span></div>
-            <div className="flex justify-between gap-4"><span>Cliente</span><span className="truncate text-slate-300">{selectedClient?.name || 'Não selecionado'}</span></div>
-            <div className="flex justify-between gap-4"><span>Fonte</span><span className="truncate text-slate-300">{selectedSource?.name || 'Não selecionada'}</span></div>
-            {selectedModality === 'INSTALLMENT_FIXED' && (
-              <div className="flex justify-between gap-4"><span>Custo bancário</span><span className="text-fuchsia-300">{formatMoney(Math.max(0, (fundingCalculationMode === 'RATE' ? pmt(principal, fundingMonthlyRate, fundingInstallmentsCount) * fundingInstallmentsCount : fundingTotalPayable) - principal), isStealthMode)}</span></div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {selectedModality === "MONTHLY" && <CustomDateSimulation start={startDateStr} capital={calculation.principal} monthly={interestRate} stealth={isStealthMode}/>}
-      <section className="border-b border-slate-800/70 px-3 py-7 sm:px-5">
-        <h2 className="mb-5 text-xs font-black uppercase tracking-[0.08em] text-blue-500">3. Finalizar operação</h2>
+</div>
         <button
           type="button"
           onClick={handleCreateContract}
           disabled={!calculation.valid || isSavingContract || !selectedClient || !selectedSource || !activeUser}
-          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-emerald-400/60 bg-gradient-to-r from-emerald-700 to-emerald-600 text-sm font-black uppercase tracking-[0.05em] text-white shadow-[0_0_28px_rgba(5,150,105,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-semibold text-white active:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isSavingContract ? <Loader2 size={21} className="animate-spin" /> : <CheckCircle2 size={21} />}
-          {isSavingContract ? 'Gerando contrato...' : 'Gerar contrato real'}
+          {isSavingContract ? 'Gerando contrato...' : 'Criar contrato'}
         </button>
-        <p className="mt-3 text-center text-[9px] font-bold uppercase tracking-wider text-slate-600">
-          Selecione cliente e fonte para habilitar a criação do contrato
-        </p>
+
       </section>
     </div>
   );

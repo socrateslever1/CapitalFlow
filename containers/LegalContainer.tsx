@@ -1,8 +1,8 @@
+import { confirmAgreementReceipt } from '../features/agreements/services/agreementReceiptFlow';
 
 import React from 'react';
 import { LegalPage } from '../pages/LegalPage';
 import { Loan, CapitalSource, UserProfile, Agreement, AgreementInstallment } from '../types';
-import { agreementService } from '../features/agreements/services/agreementService';
 
 interface LegalContainerProps {
   loans: Loan[];
@@ -25,7 +25,7 @@ export const LegalContainer: React.FC<LegalContainerProps> = ({
       if (!activeUser) return;
       const paidAmount = Number(amount ?? inst.amount) || 0;
       try {
-          await agreementService.processPayment(agreement, inst, paidAmount, loan.sourceId, activeUser, forgiveLateFee);
+          if (!await confirmAgreementReceipt(agreement, inst, paidAmount, forgiveLateFee)) return;
           showToast("Parcela do acordo recebida!", "success");
           ui.setShowReceipt({ loan, inst: { ...inst, agreementId: agreement.id }, amountPaid: paidAmount, type: 'AGREEMENT_PAYMENT' });
           ui.openModal('RECEIPT');

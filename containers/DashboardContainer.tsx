@@ -1,3 +1,4 @@
+import { confirmAgreementReceipt } from '../features/agreements/services/agreementReceiptFlow';
 import React, { useMemo, useState } from 'react';
 import { DashboardPage } from '../pages/DashboardPage';
 import { Loan, CapitalSource, UserProfile, Agreement, AgreementInstallment, Installment } from '../types';
@@ -77,7 +78,7 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
       if (!activeUser) return;
       const paidAmount = Number(amount ?? inst.amount) || 0;
       try {
-          await agreementService.processPayment(agreement, inst, paidAmount, loan.sourceId, activeUser, forgiveLateFee);
+          if (!await confirmAgreementReceipt(agreement, inst, paidAmount, forgiveLateFee)) return;
           showToast("Parcela do acordo recebida!", "success");
           ui.setShowReceipt({ loan, inst: { ...inst, agreementId: agreement.id }, amountPaid: paidAmount, type: 'AGREEMENT_PAYMENT' });
           ui.openModal('RECEIPT');

@@ -4,7 +4,7 @@ import type { FinancialMovement } from '../../domain/finance/monthlyBalance';
 
 const PAGE_SIZE = 800;
 const MAX_ROWS = 80000;
-const FIELDS = 'id, profile_id, loan_id, source_id, date, type, category, amount, principal_delta, interest_delta, late_fee_delta, notes, idempotency_key';
+const FIELDS = 'id, profile_id, loan_id, source_id, date, type, category, amount, principal_delta, interest_delta, late_fee_delta, notes, idempotency_key, meta';
 
 /**
  * Fetch the complete authorized history, not a truncated "last 5000" snapshot.

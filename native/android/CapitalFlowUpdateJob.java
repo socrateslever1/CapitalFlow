@@ -18,7 +18,6 @@ public final class CapitalFlowUpdateJob extends JobService {
             if (scheduler != null && scheduler.getPendingJob(JOB) == null) {
                 scheduler.schedule(new JobInfo.Builder(JOB, new ComponentName(context, CapitalFlowUpdateJob.class))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPersisted(true)
                     .setPeriodic(15 * 60 * 1000L)
                     .build());
             }

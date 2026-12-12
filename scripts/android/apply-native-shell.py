@@ -108,9 +108,6 @@ update_job = '''
 '''
 if 'android:name=".CapitalFlowUpdateJob"' not in text:
     text = text.replace(application_close, update_job + application_close, 1)
-if 'android.permission.RECEIVE_BOOT_COMPLETED' not in text:
-    text = text.replace('<application',
-        '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application', 1)
 # Android system binds only after the user manually approves notification access.
 bank_listener = '''
         <service

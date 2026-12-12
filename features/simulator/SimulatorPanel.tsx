@@ -234,47 +234,33 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   };
 
   const inputClass =
-    'w-full h-12 rounded-lg border border-slate-800 bg-[#050b18] px-4 text-sm font-bold text-white outline-none transition focus:border-blue-500/80 focus:ring-2 focus:ring-blue-500/10';
-  const labelClass = 'mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-slate-500';
+    'w-full min-w-0 h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-base font-medium text-white outline-none focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400/30';
+  const labelClass = 'mb-1.5 block text-xs font-medium text-slate-300';
   const selectedClient = clients.find((item) => item.id === selectedClientId);
   const selectedSource = sources.find((item) => item.id === selectedSourceId);
   const installmentCount = calculation.installmentList.length;
-  const modalityLabels: Partial<Record<LoanBillingModality,string>> = { MONTHLY:'Mensal', WEEKLY:'Semanal', BIWEEKLY:'Quinzenal', INSTALLMENT_FIXED:'Parcelado', DAILY_FREE:'Diário livre', DAILY_FIXED_TERM:'Prazo fixo', DAILY_30_INTEREST:'Ciclo 30 · saldo total', DAILY_30_CAPITAL:'Ciclo 30 · capital' };
-  const modalityLabel = modalityLabels[selectedModality] || selectedModality;
   const rateLabel = selectedModality==='WEEKLY'?'Taxa (%) por semana':selectedModality==='BIWEEKLY'?'Taxa (%) por quinzena':selectedModality==='DAILY_FIXED_TERM'?'Taxa (%) pelo prazo total':'Taxa (%) por 30 dias';
   const funding = selectedModality==='INSTALLMENT_FIXED' && calculation.valid ? deriveFundingValues(principal,fundingInstallmentsCount,fundingCalculationMode,fundingCalculationMode==='TOTAL'?fundingTotalPayable:fundingCalculationMode==='INSTALLMENT'?fundingInstallmentValue:fundingMonthlyRate) : null;
 
-  const MetricRow = ({
-    icon,
-    label,
-    value,
-    tone,
-  }: {
-    icon: React.ReactNode;
-    label: string;
-    value: string;
-    tone: string;
-  }) => (
-    <div className="flex items-center gap-4 border-b border-slate-800/70 py-4 last:border-b-0">
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${tone}`}>{icon}</div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
-        <p className="mt-1 truncate text-lg font-black text-white">{value}</p>
-      </div>
-    </div>
-  );
-
+  const summaryRows = [
+    ['Capital liberado',formatMoney(calculation.principal,isStealthMode)],
+    ['Juros totais',formatMoney(calculation.interest,isStealthMode)],
+    ...(selectedModality === 'INSTALLMENT_FIXED' ? [['Primeira parcela',formatMoney(calculation.installmentValue,isStealthMode)]] : []),
+    ...(funding ? [['Custo da captação',formatMoney(funding.total-principal,isStealthMode)],['Resultado após custo',formatMoney(calculation.total-funding.total,isStealthMode)]] : []),
+  ];
+  const lastDue = calculation.installmentList[calculation.installmentList.length-1]?.dueDate;
+  const [showDateComparison,setShowDateComparison] = useState(false);
   return (
-    <div className="animate-in fade-in pb-28 font-sans duration-300">
+    <div className="pb-28 font-sans">
       <PageHeader iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30"
         icon={<AppIcon name="simulator" size={28} />}
-        title={<>Simulador <span className="text-blue-500">Financeiro</span></>}
-        subtitle="Cálculos e projeções"
+        title="Simulador financeiro"
+        subtitle="Calcule e compare condições de crédito"
       />
 
-      <div className="grid gap-3 min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
-          <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-blue-400"><SlidersHorizontal size={18} /> Parâmetros do empréstimo</h2>
+      <div className="grid gap-4 min-w-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-start">
+        <section className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/40 p-3 sm:p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-slate-100"><SlidersHorizontal size={18} /> Condições do empréstimo</h2>
 
           {selectedModality !== 'INSTALLMENT_FIXED' && (
             <div className="mb-4">
@@ -288,8 +274,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     onClick={() => setCalculationMode(mode)}
                     className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-semibold transition ${
                       calculationMode === mode
-                        ? 'border-blue-500 bg-blue-600 text-white shadow-[0_0_18px_rgba(37,99,235,0.22)]'
-                        : 'border-slate-700 bg-[#050b18] text-slate-300'
+                        ? 'border-blue-400/60 bg-blue-500/15 text-blue-200'
+                        : 'border-slate-800 bg-slate-950 text-slate-300'
                     }`}
                   >
                     {mode === 'NORMAL' ? <ArrowRight size={17} /> : <ArrowRightLeft size={17} />}
@@ -315,63 +301,25 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               <button
                 key={value}
                 type="button"
-                aria-pressed={selectedModality === value}
+                aria-pressed={selectedModality === value} title={description}
                 onClick={() => {
                   setSelectedModality(value as LoanBillingModality);
                   setManualDueDate('');
                   if (value === 'INSTALLMENT_FIXED') setCalculationMode('NORMAL');
                 }}
-                className={`flex min-h-[64px] min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition ${
+                className={`flex min-h-11 min-w-0 touch-manipulation items-center gap-2 rounded-lg border px-2 py-2 text-left active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
                   selectedModality === value
-                    ? 'border-blue-500 bg-blue-600 text-white shadow-[0_0_18px_rgba(37,99,235,0.22)]'
-                    : 'border-slate-700 bg-[#050b18] text-slate-300'
+                    ? 'border-blue-400/60 bg-blue-500/15 text-blue-200'
+                    : 'border-slate-800 bg-slate-950 text-slate-300'
                 }`}
               >
-                <Icon size={20} className="shrink-0" />
-                <span className="min-w-0"><span className="block text-xs font-bold">{label}</span><span className="block text-[10px] opacity-80">{description}</span></span>
+                <Icon size={17} className="shrink-0" />
+                <span className="min-w-0 text-xs font-semibold leading-snug">{label}</span>
               </button>
             ))}
           </div>
 
-          <div className="space-y-4">
-            <div>
-              <label className={labelClass}>Vincular ao cliente</label>
-              <div className="relative">
-                <UserRound className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
-                <select
-                  value={selectedClientId}
-                  onChange={(event) => setSelectedClientId(event.target.value)}
-                  className={`${inputClass} appearance-none pl-11 pr-10`}
-                >
-                  <option value="">Selecione um cliente...</option>
-                  {clients.map((client) => (
-                    <option key={client.id} value={client.id}>{client.name}</option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={17} />
-              </div>
-            </div>
-
-            <div>
-              <label className={labelClass}>Fonte de capital</label>
-              <div className="relative">
-                <Building2 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
-                <select
-                  value={selectedSourceId}
-                  onChange={(event) => setSelectedSourceId(event.target.value)}
-                  className={`${inputClass} appearance-none pl-11 pr-10`}
-                >
-                  <option value="">Selecione uma fonte...</option>
-                  {sources.map((source) => (
-                    <option key={source.id} value={source.id}>
-                      {source.name} ({formatMoney(source.balance, isStealthMode)})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={17} />
-              </div>
-            </div>
-
+          <div className="space-y-3">
             <div>
               <label className={labelClass}>Data do contrato</label>
               <div className="relative">
@@ -393,7 +341,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                       {calculationMode === 'REVERSE' ? (selectedModality==='DAILY_FREE'?'Capital desejado (R$)':'Pagamento desejado (R$)') : 'Valor do capital (R$)'}
                     </label>
                     <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-blue-500">R$</span>
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-blue-500">R$</span>
                       <input
                         type="number"
                         value={calculationMode === 'REVERSE' ? targetInstallment : principal}
@@ -426,14 +374,14 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                 {calculationMode === 'REVERSE' && (
                   <div>
                     <label className={labelClass}>Capital que pode ser liberado</label>
-                    <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3 text-base font-black text-blue-400">
+                    <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3 text-base font-semibold text-blue-400">
                       {formatMoney(calculation.principal, isStealthMode)}
                     </div>
                   </div>
                 )}
               </>
             ) : (
-              <div className="space-y-5 border-t border-slate-800/70 pt-5">
+              <div className="space-y-3">
                 <div>
                   <label className={labelClass}>Valor do capital (R$)</label>
                   <input
@@ -474,8 +422,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                       onClick={() => setFundingCalculationMode(mode)}
                       className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border text-xs font-semibold ${
                         fundingCalculationMode === mode
-                          ? 'border-fuchsia-500/50 bg-fuchsia-500/15 text-fuchsia-300'
-                          : 'border-slate-700 bg-[#050b18] text-slate-300'
+                          ? 'border-blue-400/60 bg-blue-500/15 text-blue-200'
+                          : 'border-slate-800 bg-slate-950 text-slate-300'
                       }`}
                     >
                       {mode === 'TOTAL' ? <Wallet size={16} /> : <Percent size={16} />}
@@ -534,79 +482,25 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
           </div>
         </section>
 
-        <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
-          <h2 className="mb-3 text-xs font-black uppercase tracking-[0.08em] text-blue-500">2. Resumo do cálculo</h2>
-          {!calculation.valid && <p role="alert" className="mb-3 text-sm text-amber-300">Revise os parâmetros para obter uma simulação válida.</p>}
-
-          <div>
-            <MetricRow
-              icon={<Coins size={20} />}
-              label="Capital base"
-              value={formatMoney(calculation.principal, isStealthMode)}
-              tone="border-blue-500/25 bg-blue-500/10 text-blue-400"
-            />
-            <MetricRow
-              icon={<Percent size={20} />}
-              label="Juros totais"
-              value={formatMoney(calculation.interest, isStealthMode)}
-              tone="border-violet-500/25 bg-violet-500/10 text-violet-400"
-            />
-            <MetricRow
-              icon={<Calculator size={20} />}
-              label={selectedModality === 'INSTALLMENT_FIXED' ? 'Valor da primeira parcela' : selectedModality==='DAILY_FREE'?'Capital inicial':'Valor no vencimento'}
-              value={formatMoney(calculation.installmentValue || calculation.total, isStealthMode)}
-              tone="border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-            />
-            <MetricRow
-              icon={<TrendingUp size={20} />}
-              label={selectedModality==='INSTALLMENT_FIXED'?'Taxa mensal do banco':'Taxa contratada'}
-              value={`${(funding?.monthlyRate ?? calculation.monthlyRate).toFixed(2)}%`}
-              tone="border-amber-500/25 bg-amber-500/10 text-amber-400"
-            />
-            <MetricRow
-              icon={<TrendingUp size={20} />}
-              label="Juros totais sobre o capital"
-              value={`+${calculation.cet.toFixed(1)}%`}
-              tone="border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-            />
-          </div>
-
-          <div className="mt-6 rounded-lg border border-blue-500/60 bg-blue-500/[0.04] px-5 py-5 text-center shadow-[inset_0_0_28px_rgba(37,99,235,0.05)]">
-            <p className="text-[10px] font-black uppercase tracking-[0.12em] text-blue-500">Valor final total</p>
-            <p className="mt-2 text-3xl font-black text-white">{formatMoney(calculation.total, isStealthMode)}</p>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 divide-x divide-slate-800 rounded-lg border border-slate-800 bg-[#050b18]">
-            <div className="flex items-center gap-3 px-4 py-4">
-              <CalendarIcon size={18} className="text-blue-500" />
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Vencimento final</p>
-                <p className="mt-1 text-xs font-black text-white">{calculation.valid ? formatBRDate(calculation.installmentList[calculation.installmentList.length-1]?.dueDate) : '—'}</p>
-              </div>
+        <section className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-slate-100">Resultado da simulação</h2>
+          {!calculation.valid ? <p role="alert" className="mt-3 text-sm text-amber-300">Revise os valores e as datas.</p> : <>
+            <div className="mt-4" aria-live="polite">
+              <p className="text-sm text-slate-400">{selectedModality === 'DAILY_FREE' ? 'Total projetado' : 'Total a receber'}</p>
+              <p className="mt-1 break-words text-3xl font-bold tracking-tight text-white tabular-nums">{formatMoney(calculation.total,isStealthMode)}</p>
             </div>
-            <div className="flex items-center gap-3 px-4 py-4">
-              <Clock3 size={18} className="text-blue-500" />
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Prazo</p>
-                <p className="mt-1 text-xs font-black text-white">
-                  {selectedModality === 'INSTALLMENT_FIXED'
-                    ? `${installmentCount} parcelas`
-                    : calculation.valid ? `${civilDaysBetween(startDateStr,toISODateOnlyUTC(calculation.installmentList[calculation.installmentList.length-1].dueDate))} dias corridos` : '—'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-2 border-t border-slate-800/70 pt-5 text-[10px] font-bold text-slate-500">
-            <div className="flex justify-between gap-4"><span>Modalidade</span><span className="text-slate-300">{modalityLabel}</span></div>
-            <div className="flex justify-between gap-4"><span>Cliente</span><span className="truncate text-slate-300">{selectedClient?.name || 'Não selecionado'}</span></div>
-            <div className="flex justify-between gap-4"><span>Fonte</span><span className="truncate text-slate-300">{selectedSource?.name || 'Não selecionada'}</span></div>
-            {funding && <><div className="flex justify-between gap-4"><span>Custo bancário</span><span className="text-fuchsia-300">{formatMoney(funding.total-principal,isStealthMode)}</span></div><div className="flex justify-between gap-4"><span>Resultado após custo bancário</span><span className="text-slate-300">{formatMoney(calculation.total-funding.total,isStealthMode)}</span></div></>}
-          </div>
+            <dl className="mt-4 divide-y divide-slate-800 border-t border-slate-800">
+              {summaryRows.map(([label,value])=><div key={label} className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">{label}</dt><dd className="text-right font-medium tabular-nums text-slate-100">{value}</dd></div>)}
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">Juros sobre o capital</dt><dd className="font-medium tabular-nums text-slate-100">{calculation.cet.toFixed(2)}%</dd></div>
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">{selectedModality === 'DAILY_FREE' ? 'Primeira cobrança' : 'Vencimento final'}</dt><dd className="font-medium tabular-nums text-slate-100">{lastDue?formatBRDate(lastDue):'—'}</dd></div>
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm"><dt className="text-slate-400">Prazo</dt><dd className="font-medium text-slate-100">{selectedModality === 'INSTALLMENT_FIXED' ? installmentCount+' parcelas' : lastDue?civilDaysBetween(startDateStr,toISODateOnlyUTC(lastDue))+' dias corridos':'—'}</dd></div>
+            </dl>
+          </>}
+          {selectedModality === 'MONTHLY' && <button type="button" aria-expanded={showDateComparison} onClick={()=>setShowDateComparison(v=>!v)} className="mt-3 flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-slate-100 active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"><span className="flex items-center gap-2"><CalendarClock size={17}/> Comparar outra data</span><ChevronDown size={17} className={showDateComparison?'rotate-180':''}/></button>}
         </section>
       </div>
 
-      {selectedModality === 'MONTHLY' && <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercent} dailyInterestPercent={dailyInterestPercent} onFineChange={setFinePercent} onDailyInterestChange={setDailyInterestPercent} stealth={isStealthMode} onUseNegotiated={(date,days,capital,interest)=>{
+      {selectedModality === 'MONTHLY' && showDateComparison && <PaymentDateComparison principal={calculation.principal} monthlyRate={interestRate} startDate={startDateStr} finePercent={finePercent} dailyInterestPercent={dailyInterestPercent} onFineChange={setFinePercent} onDailyInterestChange={setDailyInterestPercent} stealth={isStealthMode} onUseNegotiated={(date,days,capital,interest)=>{
         const rate = interest / capital * 100;
         if (!Number.isFinite(rate) || rate < 0 || rate > 1000) { showToast('Taxa total fora do limite da simulação.', 'error'); return; }
         setCalculationMode('NORMAL'); setPrincipal(capital); setInterestRate(rate);
@@ -614,20 +508,58 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         setFixedDuration(String(days)); setManualDueDate(date);
         showToast('Prazo e juros negociados aplicados. Confira o resumo antes de gerar o contrato.', 'success');
       }}/>}
-      <section className="border-b border-slate-800/70 px-3 py-7 sm:px-5">
-        <h2 className="mb-5 text-xs font-black uppercase tracking-[0.08em] text-blue-500">3. Finalizar operação</h2>
+      <section className="mt-4 rounded-xl border border-slate-800 bg-slate-900/40 p-3 sm:p-5">
+        <h2 className="mb-1 text-base font-semibold text-slate-100">Criar contrato</h2>
+        <p className="mb-3 text-xs text-slate-400">Vincule cliente e origem somente para registrar.</p>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">            <div>
+              <label className={labelClass}>Vincular ao cliente</label>
+              <div className="relative">
+                <UserRound className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
+                <select
+                  value={selectedClientId}
+                  onChange={(event) => setSelectedClientId(event.target.value)}
+                  className={`${inputClass} appearance-none pl-11 pr-10`}
+                >
+                  <option value="">Selecione um cliente...</option>
+                  {clients.map((client) => (
+                    <option key={client.id} value={client.id}>{client.name}</option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={17} />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>Fonte de capital</label>
+              <div className="relative">
+                <Building2 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
+                <select
+                  value={selectedSourceId}
+                  onChange={(event) => setSelectedSourceId(event.target.value)}
+                  className={`${inputClass} appearance-none pl-11 pr-10`}
+                >
+                  <option value="">Selecione uma fonte...</option>
+                  {sources.map((source) => (
+                    <option key={source.id} value={source.id}>
+                      {source.name} ({formatMoney(source.balance, isStealthMode)})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={17} />
+              </div>
+            </div>
+
+</div>
         <button
           type="button"
           onClick={handleCreateContract}
           disabled={!calculation.valid || isSavingContract || !selectedClient || !selectedSource || !activeUser}
-          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-emerald-400/60 bg-gradient-to-r from-emerald-700 to-emerald-600 text-sm font-black uppercase tracking-[0.05em] text-white shadow-[0_0_28px_rgba(5,150,105,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-semibold text-white active:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isSavingContract ? <Loader2 size={21} className="animate-spin" /> : <CheckCircle2 size={21} />}
-          {isSavingContract ? 'Gerando contrato...' : 'Gerar contrato real'}
+          {isSavingContract ? 'Gerando contrato...' : 'Criar contrato'}
         </button>
-        <p className="mt-3 text-center text-[9px] font-bold uppercase tracking-wider text-slate-600">
-          Selecione cliente e fonte para habilitar a criação do contrato
-        </p>
+
       </section>
     </div>
   );

@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WalletBankNotificationsPlugin.class);
         registerPlugin(WalletQuickAccessPlugin.class);
         super.onCreate(savedInstanceState);
+        CapitalFlowUpdateJob.schedule(getApplicationContext());
 
         configureSystemBarInsets();
 

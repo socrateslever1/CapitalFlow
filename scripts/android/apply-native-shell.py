@@ -66,6 +66,7 @@ target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(source, target)
 shutil.copyfile(root / "native/android/WalletFileInboxPlugin.java", target.with_name("WalletFileInboxPlugin.java"))
 shutil.copyfile(root / "native/android/CapitalFlowApkInstallerPlugin.java", target.with_name("CapitalFlowApkInstallerPlugin.java"))
+shutil.copyfile(root / "native/android/CapitalFlowUpdateJob.java", target.with_name("CapitalFlowUpdateJob.java"))
 shutil.copyfile(root / "native/android/CapitalFlowInstallStatusReceiver.java", target.with_name("CapitalFlowInstallStatusReceiver.java"))
 shutil.copyfile(root / "native/android/WalletBankNotificationStore.java", target.with_name("WalletBankNotificationStore.java"))
 shutil.copyfile(root / "native/android/WalletBankNotificationListenerService.java", target.with_name("WalletBankNotificationListenerService.java"))
@@ -99,6 +100,17 @@ receiver = '''
 '''
 if 'android:name=".CapitalFlowInstallStatusReceiver"' not in text:
     text = text.replace(application_close, receiver + application_close, 1)
+update_job = '''
+        <service
+            android:name=".CapitalFlowUpdateJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"/>
+'''
+if 'android:name=".CapitalFlowUpdateJob"' not in text:
+    text = text.replace(application_close, update_job + application_close, 1)
+if 'android.permission.RECEIVE_BOOT_COMPLETED' not in text:
+    text = text.replace('<application',
+        '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application', 1)
 # Android system binds only after the user manually approves notification access.
 bank_listener = '''
         <service

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Download, RefreshCw } from 'lucide-react';
-import { dismissReleaseNotice, isReleaseNoticeDismissed } from '../../utils/releaseNotice';
 import { friendlyAndroidUpdateError } from '../../utils/androidUpdateMessages';
 import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { localDiagnostics } from '../../services/localDiagnostics';
@@ -13,13 +12,13 @@ const RELEASE_ASSET_PATH = '/socrateslever1/CapitalFlow/releases/download/androi
 type Update = { versionCode: number; downloadUrl: string };
 type NativeInstallStatus = { stage: string; message?: string };
 type InAppInstaller = {
-  downloadAndInstall: () => Promise<{ stage: string }>;
+  prepareUpdate: (options: { versionCode: number }) => Promise<{ stage: string; versionCode: number }>;
+  downloadAndInstall: (options: { versionCode: number }) => Promise<{ stage: string }>;
   consumeInstallStatus: () => Promise<NativeInstallStatus>;
 };
 const apkInstaller = registerPlugin<InAppInstaller>('CapitalFlowApkInstaller');
 
 let sharedUpdate: Update | null = null;
-let sharedCheckFailed = false;
 const updateSubscribers = new Set<(next: Update | null) => void>();
 function publishSharedUpdate(next: Update | null) {
   sharedUpdate = next;
@@ -77,14 +76,14 @@ function checkRelease(force = false): Promise<void> {
         return release ? [release] : [];
       });
       if (!releases.length) throw new Error('Não foi possível consultar a versão oficial.');
-      sharedCheckFailed = false;
       const latest = releases.reduce((best, release) => release.versionCode > best.versionCode ? release : best);
       // A stale endpoint must not remove an already known newer release.
       const best = sharedUpdate && sharedUpdate.versionCode > latest.versionCode ? sharedUpdate : latest;
-      publishSharedUpdate(best.versionCode > installedCode ? best : null);
+      if (best.versionCode <= installedCode) { publishSharedUpdate(null); return; }
+      if (sharedUpdate?.versionCode === best.versionCode) return;
+      const prepared = await apkInstaller.prepareUpdate({ versionCode: best.versionCode });
+      if (prepared.stage === 'READY' && prepared.versionCode === best.versionCode) publishSharedUpdate(best);
     } catch (error) {
-      sharedCheckFailed = true;
-      publishSharedUpdate(sharedUpdate);
       localDiagnostics.record('interface', error);
     }
   })().finally(() => { if (releaseRequest === request) releaseRequest = null; });
@@ -93,14 +92,14 @@ function checkRelease(force = false): Promise<void> {
 }
 export function useAndroidNativeUpdateAvailable(): boolean {
   const [available, setAvailable] = useState<boolean>(() =>
-    Boolean(sharedUpdate && !isReleaseNoticeDismissed('android-update', String(sharedUpdate.versionCode)))
+    Boolean(sharedUpdate)
   );
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
     let active = true;
     let resumeListener: { remove: () => Promise<void> } | null = null;
     const syncFromShared = (next: Update | null) => {
-      if (active) setAvailable(Boolean(next && !isReleaseNoticeDismissed('android-update', String(next.versionCode))));
+      if (active) setAvailable(Boolean(next));
     };
     updateSubscribers.add(syncFromShared);
     syncFromShared(sharedUpdate);
@@ -126,13 +125,7 @@ export function useAndroidNativeUpdateAvailable(): boolean {
 /** Native APK update discovery: compare the signed release versionCode with App.getInfo().build. */
 export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }> = () => {
   const [update, setUpdate] = useState<Update | null>(() => sharedUpdate);
-  const [hidden, setHidden] = useState<boolean>(() =>
-    sharedUpdate ? isReleaseNoticeDismissed('android-update', String(sharedUpdate.versionCode)) : false
-  );
   const [installing, setInstalling] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [checkFailed, setCheckFailed] = useState(sharedCheckFailed);
-  const [revealDismissed, setRevealDismissed] = useState(false);
   const [installError, setInstallError] = useState<string|null>(null);
   const [installNotice, setInstallNotice] = useState<string|null>(null);
   useEffect(() => {
@@ -144,8 +137,6 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
     const onSharedUpdate = (next: Update | null) => {
       if (!active) return;
       setUpdate(next);
-      setCheckFailed(sharedCheckFailed);
-      setHidden(next ? isReleaseNoticeDismissed('android-update', String(next.versionCode)) : false);
     };
     updateSubscribers.add(onSharedUpdate);
     onSharedUpdate(sharedUpdate);
@@ -199,9 +190,9 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
     setInstallError(null);
     setInstallNotice(null);
     try {
-      // Native Plugin verifies SHA, cert, version, then stages via PackageInstaller.Session.
+      // Reuse the prepared APK and revalidate SHA, cert and version before installation.
       // Starting a system session is not proof that Android installed anything.
-      await apkInstaller.downloadAndInstall();
+      await apkInstaller.downloadAndInstall({ versionCode: update.versionCode });
       setInstallNotice('O Android vai concluir a atualização. Confirme se for solicitado.');
     } catch (error) {
       setInstallError(friendlyAndroidUpdateError(error));
@@ -210,28 +201,7 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
     }
   };
 
-  const dismiss = () => {
-    if (!update) return;
-    dismissReleaseNotice('android-update', String(update.versionCode));
-    setHidden(true);
-    setRevealDismissed(false);
-    publishSharedUpdate(sharedUpdate);
-  };
-
-  const checkNow = async () => {
-    if (checking) return;
-    setChecking(true);
-    try { await checkRelease(true); setCheckFailed(sharedCheckFailed); setRevealDismissed(true); }
-    finally { setChecking(false); }
-  };
-
-  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return null;
-  if (!update || (hidden && !revealDismissed)) return <section aria-label="Consultar atualização Android" className="mx-2 mb-2 rounded-lg border border-slate-800 px-3 py-2">
-    <button type="button" disabled={checking} onClick={()=>{void checkNow();}} className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-medium text-blue-300 disabled:opacity-60">
-      {checking ? 'Consultando atualização…' : update ? 'Ver atualização disponível' : 'Verificar atualizações'}<RefreshCw size={16} className={checking?'animate-spin':''}/>
-    </button>
-    {checkFailed && <p role="status" className="text-xs text-amber-300">Consulta indisponível. Tente novamente.</p>}
-  </section>;
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android' || !update) return null;
 
   return <section aria-label="Atualização do aplicativo Android"
     className="mx-2 mb-2 min-w-0 max-w-full break-words rounded-xl border border-cyan-500/25 bg-cyan-950/20 p-3 [overflow-wrap:anywhere]">
@@ -239,7 +209,7 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
       <RefreshCw size={16}/> Atualização disponível
     </div>
     <p className="mt-1 text-xs leading-relaxed text-slate-300">
-      Versão {update.versionCode} disponível para instalar.
+      Atualização baixada e verificada. Pronta para instalar.
     </p>
     {installError && <p role="alert" className="mt-2 break-words text-xs leading-relaxed text-rose-300 [overflow-wrap:anywhere]">{installError}</p>}
     {installNotice && !installError && <p role="status" aria-live="polite" className="mt-2 break-words text-xs leading-relaxed text-cyan-100">{installNotice}</p>}
@@ -247,10 +217,8 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
       <button type="button" disabled={installing} onClick={() => { void install(); }}
         className="inline-flex min-h-10 min-w-0 max-w-full flex-wrap items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-center text-xs font-semibold text-white disabled:opacity-50">
         {installing ? <RefreshCw size={15} className="animate-spin"/> : <Download size={15}/>}
-        {installing ? 'Baixando atualização…' : installError ? 'Tentar novamente' : 'Atualizar aplicativo'}
+        {installing ? 'Preparando instalação…' : installError ? 'Tentar novamente' : 'Instalar atualização'}
       </button>
-      <button type="button" onClick={dismiss}
-        className="min-h-10 text-xs font-semibold text-slate-300">Agora não</button>
     </div>
   </section>;
 };

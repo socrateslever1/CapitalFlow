@@ -1,6 +1,9 @@
 package com.socrateslever.capitalflow;
 
 import android.app.PendingIntent;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -19,6 +22,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.PluginMethod;
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -26,6 +30,8 @@ import java.io.OutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import org.json.JSONObject;
+import org.json.JSONArray;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
@@ -47,7 +53,10 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         "https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk";
     private static final long MAX_BYTES = 150L * 1024L * 1024L;
     private static final int MAX_DOWNLOAD_ATTEMPTS = 3;
-    private final AtomicBoolean downloading = new AtomicBoolean(false);
+    private static final AtomicBoolean downloading = new AtomicBoolean(false);
+    private static final String CACHE_PREFS = "capitalflow-verified-update";
+    private static final int UPDATE_NOTICE = 17240;
+    private static final String UPDATE_CHANNEL = "capitalflow_app_updates";
 
     @PluginMethod
     public void consumeInstallStatus(PluginCall call) {
@@ -66,6 +75,196 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
 
     private void recordStatus(String stage, String message) {
         CapitalFlowInstallStatusReceiver.record(getContext(), stage, message);
+    }
+
+    private static SharedPreferences cachePrefs(Context context) {
+        return context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static File readyFile(Context context) {
+        return new File(new File(context.getCacheDir(), "capitalflow-apk"), "CapitalFlow-Android.apk");
+    }
+
+    private static long installedVersion(Context context) throws Exception {
+        PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    private static String fileDigest(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Transfer cancelled");
+                digest.update(buffer, 0, count);
+            }
+        }
+        return toHex(digest.digest());
+    }
+
+    // All callers hold the same process-wide lock. Only a verified APK replaces the cache.
+    private static File prepareVerified(Context context, int expectedVersion) throws Exception {
+        File verified = readyFile(context);
+        File directory = verified.getParentFile();
+        SharedPreferences prefs = cachePrefs(context);
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            throw new IOException("Update storage unavailable");
+        }
+        if (verified.isFile() && expectedVersion > 0 && prefs.getLong("code", 0) == expectedVersion) {
+            try {
+                String expectedHash = prefs.getString("sha", "");
+                if (expectedHash.matches("[a-f0-9]{64}") &&
+                    expectedHash.equals(fileDigest(verified)) &&
+                    verifyPackageAndCertificate(context, verified) == expectedVersion) {
+                    return verified;
+                }
+            } catch (Exception invalid) {
+                if (Thread.currentThread().isInterrupted()) throw invalid;
+                android.util.Log.w("CapitalFlowApk", "Cached update no longer valid", invalid);
+            }
+        }
+        String checksum = downloadChecksum();
+        File temp = downloadWithRetries(directory, checksum);
+        try {
+            long code = verifyPackageAndCertificate(context, temp);
+            if (expectedVersion > 0 && code != expectedVersion) {
+                throw new IOException("Release changed while downloading");
+            }
+            if (Thread.currentThread().isInterrupted()) throw new IOException("Transfer cancelled");
+            if (!temp.renameTo(verified)) throw new IOException("Could not prepare update");
+            if (!prefs.edit().putLong("code", code).putString("sha", checksum).commit()) {
+                throw new IOException("Could not save verified metadata");
+            }
+            return verified;
+        } finally {
+            if (temp.exists()) temp.delete();
+        }
+    }
+
+    private static void notifyReady(Context context, long code) {
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null || !manager.areNotificationsEnabled()) return;
+        SharedPreferences prefs = cachePrefs(context);
+        if (prefs.getLong("notified", 0) == code) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(new NotificationChannel(
+                    UPDATE_CHANNEL, "Atualizações do CapitalFlow", NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            Intent intent = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent tap = PendingIntent.getActivity(context, UPDATE_NOTICE, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(context, UPDATE_CHANNEL) : new Notification.Builder(context);
+            manager.notify(UPDATE_NOTICE, builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Atualização do CapitalFlow")
+                .setContentText("Atualização pronta. Abra o sino para instalar.")
+                .setContentIntent(tap).setOnlyAlertOnce(true).setAutoCancel(true).build());
+            prefs.edit().putLong("notified", code).apply();
+        } catch (RuntimeException unavailable) {
+            // The in-app bell remains available even when Android notifications are blocked.
+            android.util.Log.w("CapitalFlowApk", "Notification unavailable", unavailable);
+        }
+    }
+
+    private static JSONObject releaseJson(String url) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(12000);
+        connection.setReadTimeout(12000);
+        connection.setUseCaches(false);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "CapitalFlow-Android");
+        connection.setRequestProperty("Cache-Control", "no-cache");
+        try {
+            if (connection.getResponseCode() != 200) throw new IOException("Release unavailable");
+            try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192]; int count;
+                while ((count = in.read(buffer)) != -1) {
+                    if (Thread.currentThread().isInterrupted() || out.size() + count > 1024 * 1024)
+                        throw new IOException("Invalid release response");
+                    out.write(buffer, 0, count);
+                }
+                return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } finally { connection.disconnect(); }
+    }
+
+    private static int releaseCode(JSONObject release, boolean direct) throws Exception {
+        if (release.optBoolean("draft")) throw new IOException("Draft release");
+        Matcher version = Pattern.compile("versionCode:\\s*(\\d+)").matcher(release.optString("body"));
+        if (!version.find()) throw new IOException("Missing version");
+        int code = Integer.parseInt(version.group(1));
+        JSONArray assets = release.getJSONArray("assets");
+        boolean apk = false, checksum = !direct;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject item = assets.getJSONObject(i);
+            if ("CapitalFlow-Android.apk".equals(item.optString("name")) &&
+                RELEASE.equals(item.optString("browser_download_url")) &&
+                (!direct || ("uploaded".equals(item.optString("state")) && item.optLong("size") > 0))) apk = true;
+            if ("CapitalFlow-Android.apk.sha256".equals(item.optString("name")) &&
+                "uploaded".equals(item.optString("state"))) checksum = true;
+        }
+        if (code <= 0 || !apk || !checksum) throw new IOException("Incomplete release");
+        return code;
+    }
+
+    static boolean checkPublishedUpdate(Context context) {
+        if (!downloading.compareAndSet(false, true)) return true;
+        try {
+            long installed = installedVersion(context);
+            SharedPreferences prefs = cachePrefs(context);
+            if (prefs.getLong("code", 0) > 0 && prefs.getLong("code", 0) <= installed) {
+                readyFile(context).delete();
+                prefs.edit().clear().apply();
+                NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (manager != null) manager.cancel(UPDATE_NOTICE);
+            }
+            int latest = 0;
+            try {
+                latest = releaseCode(releaseJson("https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta"), true);
+            } catch (Exception unavailable) {
+                if (Thread.currentThread().isInterrupted()) return false;
+            }
+            try {
+                latest = Math.max(latest, releaseCode(releaseJson("https://capflow.pages.dev/api/android/version"), false));
+            } catch (Exception unavailable) {
+                if (Thread.currentThread().isInterrupted()) return false;
+            }
+            if (latest <= 0) return false;
+            if (latest > installed && !Thread.currentThread().isInterrupted()) {
+                prepareVerified(context, latest);
+                if (!Thread.currentThread().isInterrupted()) notifyReady(context, latest);
+            }
+            return true;
+        } catch (Exception failure) {
+            android.util.Log.w("CapitalFlowApk", "Automatic update deferred", failure);
+            return false;
+        } finally { downloading.set(false); }
+    }
+
+    @PluginMethod
+    public void prepareUpdate(PluginCall call) {
+        Integer expected = call.getInt("versionCode");
+        if (expected == null || expected <= 0) { call.reject("VALIDATION"); return; }
+        if (!downloading.compareAndSet(false, true)) { call.reject("BUSY"); return; }
+        final Context context = getContext().getApplicationContext();
+        Thread worker = new Thread(() -> {
+            try {
+                prepareVerified(context, expected);
+                notifyReady(context, expected);
+                JSObject response = new JSObject();
+                response.put("stage", "READY");
+                response.put("versionCode", expected);
+                call.resolve(response);
+            } catch (Exception e) {
+                android.util.Log.w("CapitalFlowApk", "Automatic preparation deferred", e);
+                call.reject(publicErrorCode(e), null, e);
+            } finally { downloading.set(false); }
+        }, "CapitalFlow-PrepareUpdate");
+        worker.start();
     }
 
     @PluginMethod
@@ -89,51 +288,26 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                 }
                 call.reject("PERMISSION");
             } catch (ActivityNotFoundException e) {
-                android.util.Log.w("CapitalFlowApk", "Installation permission activity unavailable", e);
                 call.reject("INSTALLATION_BLOCKED", null, e);
             }
             return;
         }
-        recordStatus("DOWNLOADING", "Baixando e verificando a atualização.");
+        Integer expected = call.getInt("versionCode");
         Thread worker = new Thread(() -> {
-            File temp = null;
             try {
-                File directory = new File(getContext().getCacheDir(), "capitalflow-apk");
-                if (!directory.isDirectory() && !directory.mkdirs()) {
-                    throw new IllegalStateException("Não foi possível preparar o espaço de atualização.");
-                }
-                String checksum = downloadChecksum();
-                temp = downloadWithRetries(directory, checksum);
-                verifyPackageAndCertificate(temp);
-                File verified = new File(directory, "CapitalFlow-Android.apk");
-                if (verified.exists() && !verified.delete()) {
-                    throw new IllegalStateException("Não foi possível substituir o pacote anterior.");
-                }
-                if (!temp.renameTo(verified)) throw new IllegalStateException("Não foi possível preparar o instalador.");
-                temp = null;
+                File verified = prepareVerified(getContext().getApplicationContext(), expected == null ? 0 : expected);
                 recordStatus("STAGING", "Preparando atualização validada no Android.");
-                try {
-                    stageAndCommit(verified);
-                    JSObject response = new JSObject();
-                    response.put("stage", "INSTALLING");
-                    call.resolve(response);
-                } finally {
-                    // The PackageInstaller session has its own sealed copy.
-                    if (verified.exists() && !verified.delete()) {
-                        android.util.Log.w("CapitalFlowApk", "Verified temporary APK could not be deleted.");
-                    }
-                }
+                stageAndCommit(verified);
+                JSObject response = new JSObject();
+                response.put("stage", "INSTALLING");
+                call.resolve(response);
             } catch (Exception e) {
                 String code = publicErrorCode(e);
                 android.util.Log.e("CapitalFlowApk", "Falha interna durante a atualização", e);
                 recordStatus("ERROR", code);
                 call.reject(code, null, e);
-            } finally {
-                if (temp != null) temp.delete();
-                downloading.set(false);
-            }
+            } finally { downloading.set(false); }
         }, "CapitalFlow-SignedApk");
-        worker.setDaemon(true);
         worker.start();
     }
 
@@ -218,6 +392,7 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                     byte[] buffer = new byte[64 * 1024];
                     int bytesRead;
                     while ((bytesRead = input.read(buffer)) != -1) {
+                        if (Thread.currentThread().isInterrupted()) throw new IOException("Transfer cancelled");
                         count += bytesRead;
                         if (count > MAX_BYTES) throw new SecurityException("Exceeded maximum permitted length");
                         output.write(buffer, 0, bytesRead);
@@ -239,7 +414,7 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                     android.util.Log.w("CapitalFlowApk", "Temporary download cleanup failed");
                 }
                 android.util.Log.w("CapitalFlowApk", "Transfer interrupted; attempt " + attempt, transientFailure);
-                if (attempt == MAX_DOWNLOAD_ATTEMPTS) throw transientFailure;
+                if (Thread.currentThread().isInterrupted() || attempt == MAX_DOWNLOAD_ATTEMPTS) throw transientFailure;
                 try {
                     Thread.sleep(1000L * attempt);
                 } catch (InterruptedException interrupted) {
@@ -284,6 +459,8 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
             connection.setConnectTimeout(15_000);
             connection.setReadTimeout(60_000);
             connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setRequestProperty("Cache-Control", "no-cache");
             connection.setRequestProperty("Accept", "application/octet-stream");
             int status = connection.getResponseCode();
             if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
@@ -310,15 +487,15 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         throw new IllegalStateException("Excesso de redirecionamentos ao baixar atualização.");
     }
 
-    private void verifyPackageAndCertificate(File apk) throws Exception {
-        PackageManager pm = getContext().getPackageManager();
+    private static long verifyPackageAndCertificate(Context context, File apk) throws Exception {
+        PackageManager pm = context.getPackageManager();
         int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo downloaded = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
-        if (downloaded == null || !getContext().getPackageName().equals(downloaded.packageName)) {
+        if (downloaded == null || !context.getPackageName().equals(downloaded.packageName)) {
             throw new IllegalStateException("O APK não pertence ao CapitalFlow instalado.");
         }
-        PackageInfo installed = pm.getPackageInfo(getContext().getPackageName(), flags);
+        PackageInfo installed = pm.getPackageInfo(context.getPackageName(), flags);
         long nextVersion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             ? downloaded.getLongVersionCode() : downloaded.versionCode;
         long currentVersion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
@@ -332,6 +509,7 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
             !MessageDigest.isEqual(original[0].toByteArray(), candidate[0].toByteArray())) {
             throw new IllegalStateException("O APK não possui o certificado oficial desta instalação.");
         }
+        return nextVersion;
     }
 
     private static Signature[] signingCertificates(PackageInfo info) {

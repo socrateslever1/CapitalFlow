@@ -109,7 +109,7 @@ test('updates only appear inside notification bell and never cover the screen', 
   assert(!shell.includes('<AndroidApkNotice placement="banner" />'));
   assert(!shell.includes('<AndroidNativeUpdateNotice />'));
   assert(!main.includes('<AppUpdateBanner />'));
-  for (const source of [browser, native, web]) {
+  for (const source of [browser, web]) {
     assert.match(source, /dismissReleaseNotice/, 'refusal must persist');
     assert.match(source, /isReleaseNoticeDismissed/, 'dismissed notices stay hidden');
     assert.match(source, /Agora não/, 'refusal action required');
@@ -146,16 +146,17 @@ test('public Android version endpoint validates signed-release metadata and fail
   } finally { globalThis.fetch = original; }
 });
 
-test('Android discovery checks both official sources and provides manual recovery when a notice is absent or dismissed', () => {
+test('Android discovery checks both official sources and prepares a verified update automatically without a search control', () => {
   const native = read('components/system/AndroidNativeUpdateNotice.tsx');
   const endpoint = read('functions/api/android/version.ts');
   assert.match(native, /Promise\.allSettled\(\[/);
   assert.match(native, /fetchRelease\(RELEASE_API\)/);
   assert.match(native, /release\.versionCode > best\.versionCode/);
   assert.match(native, /sharedUpdate\.versionCode > latest\.versionCode/);
-  assert.match(native, /setRevealDismissed\(true\)/);
-  assert.match(native, /Verificar atualizações/);
-  assert.match(native, /Consulta indisponível/);
+  assert.doesNotMatch(native, /Verificar atualizações|checkNow|Consultar atualização Android/);
+  assert.match(native, /apkInstaller\.prepareUpdate\(\{ versionCode: best\.versionCode \}\)/);
+  assert.match(native, /prepared\.stage === 'READY'/);
+  assert.match(native, /!update\) return null/);
   assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);
   assert.match(endpoint, /cache: 'no-store'/);
 });

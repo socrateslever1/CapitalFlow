@@ -20,7 +20,7 @@ test('APK update can only use the canonical GitHub signed release asset', () => 
   assert(source.includes("link.hostname !== 'github.com'"));
   assert(source.includes('link.pathname !== RELEASE_ASSET_PATH'));
   assert(source.includes("registerPlugin<InAppInstaller>('CapitalFlowApkInstaller')"));
-  assert(source.includes('await apkInstaller.downloadAndInstall()'));
+  assert(source.includes('await apkInstaller.downloadAndInstall({ versionCode: update.versionCode })'));
   assert(!source.includes('target="_blank"'),'native update must never launch external browser');
   assert(!source.includes('href={update.downloadUrl}'),'native update must not navigate to GitHub');
   const native = readFileSync('native/android/CapitalFlowApkInstallerPlugin.java','utf8');
@@ -79,7 +79,7 @@ test('native installer retries interrupted transfers and rechecks the downloaded
   assert(native.includes('getContentLengthLong()'));
   assert(native.includes('count != expectedLength'));
   assert(native.includes('actual.equals(checksum)'));
-  assert(native.includes('verifyPackageAndCertificate(temp)'));
+  assert(native.includes('verifyPackageAndCertificate(context, temp)'));
   assert(native.includes('MessageDigest.isEqual'));
   assert(native.includes('temp.delete()'));
 });
@@ -115,4 +115,21 @@ test('mobile notification panel stays within screen and lets long messages scrol
   const script = readFileSync('scripts/android/device-smoke.sh','utf8');
   assert.match(script,/adb install -r/);
   assert.match(script,/adb shell am start/);
+});
+
+test('automatic updates are staged before notice and installed only on explicit action', () => {
+  const native = readFileSync('native/android/CapitalFlowApkInstallerPlugin.java', 'utf8');
+  const job = readFileSync('native/android/CapitalFlowUpdateJob.java', 'utf8');
+  const shellScript = readFileSync('scripts/android/apply-native-shell.py', 'utf8');
+  assert.match(source, /apkInstaller\.prepareUpdate\(/);
+  assert.match(source, /prepared\.stage === 'READY' && prepared\.versionCode === best\.versionCode/);
+  assert.doesNotMatch(source, /Verificar atualizações|checkNow/);
+  assert.match(native, /private static final AtomicBoolean downloading/);
+  assert.match(native, /expectedHash\.equals\(fileDigest\(verified\)\)/);
+  assert.match(native, /code != expectedVersion/);
+  assert.match(native, /notifyReady\(context, expected\)/);
+  assert.match(job, /setPeriodic\(15 \* 60 \* 1000L\)/);
+  assert.match(shellScript, /android.permission.BIND_JOB_SERVICE/);
+  const prepare = native.slice(native.indexOf('public void prepareUpdate'), native.indexOf('public void downloadAndInstall'));
+  assert.doesNotMatch(prepare, /stageAndCommit/);
 });

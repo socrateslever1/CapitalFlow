@@ -27,7 +27,7 @@ test('payment condition keeps three real actions responsive, no forced 320px wid
 test('browser gets only web-refresh, Android web can download APK in site and native gets APK installer',()=>{
   assert.match(web,/Capacitor\.isNativePlatform\(\)/);
   assert.match(web,/Atualizar agora/);
-  assert.match(native,/await apkInstaller\.downloadAndInstall\(\)/);
+  assert.match(native,/await apkInstaller\.downloadAndInstall\(\{ versionCode: update\.versionCode \}\)/);
   assert.match(native,/Capacitor\.getPlatform\(\) !== 'android'/);
   assert.match(browser,/isAndroidSaaSBrowser/);
   assert.match(browser,/ANDROID_APK_DOWNLOAD_URL = '\/api\/android\/apk'/);

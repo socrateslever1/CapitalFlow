@@ -198,3 +198,34 @@ test('reversa rejeita cotação inválida inclusive no limite superior', async (
  assert.throws(()=>resolveReversePrincipal(100,()=>NaN));
  assert.equal(resolveReversePrincipal(100,p=>p),100);
 });
+
+test('cálculo extraído reproduz o cronograma e valor da extensão negociada', async () => {
+ const {calculateSimulatorQuote}=await import('../../features/simulator/calculateSimulatorQuote');
+ const args = {selectedModality:'MONTHLY' as const,principal:300,interestRate:30,startDateStr:'2026-12-12',fixedDuration:'30',fundingTotalPayable:0,fundingTotalPayableDraft:'',fundingInstallmentsCount:10,fundingMonthlyRate:4.49,fundingCalculationMode:'TOTAL' as const,customerMarginPercent:30,calculationMode:'NORMAL' as const,targetInstallment:0,collectionDaysMode:'ALL_DAYS' as const,manualDueDate:'2027-01-26',supportsManualDate:true,dailyReference:'2027-01-11',finePercent:2,dailyInterestPercent:0.1,fundingInstallmentValue:0,operatorAbsorbsInterest:false,interestFreeInstallment:false,cashOrigin:true,cardOrigin:false};
+ const quote=calculateSimulatorQuote(args);
+ assert.equal(quote.valid,true);
+ assert.equal(quote.principal,300);
+ assert.equal(quote.total,435);
+ assert.equal(quote.scheduledTotal,435);
+ assert.equal(quote.interest,135);
+ assert.equal(quote.baseInterest,90);
+ assert.equal(quote.extensionDays,15);
+ assert.equal(quote.contractModality,'DAILY_FIXED_TERM');
+ assert.equal(quote.contractRate,45);
+ assert.equal(quote.installmentList[0].dueDate.slice(0,10),'2027-01-26');
+ const reverse=calculateSimulatorQuote({...args,calculationMode:'REVERSE',principal:0,targetInstallment:435});
+ assert.equal(reverse.valid,true);
+ assert.equal(reverse.principal,300);
+ assert.equal(reverse.total,435);
+ assert.equal(calculateSimulatorQuote({...args,principal:0}).valid,false);
+ assert.equal(calculateSimulatorQuote({...args,manualDueDate:'2026-12-11'}).valid,false);
+ for(const selectedModality of ['MONTHLY','WEEKLY','BIWEEKLY','INSTALLMENT_FIXED','DAILY_FREE','DAILY_FIXED_TERM','DAILY_30_INTEREST','DAILY_30_CAPITAL'] as LoanBillingModality[]){
+   const supportsManualDate=selectedModality==='MONTHLY'||selectedModality==='DAILY_FIXED_TERM';
+   const normal=calculateSimulatorQuote({...args,selectedModality,supportsManualDate,manualDueDate:''});
+   assert.equal(normal.valid,true,selectedModality+': '+normal.error);
+   assert.equal(normal.principal,300);
+   const reversed=calculateSimulatorQuote({...args,selectedModality,supportsManualDate,manualDueDate:'',calculationMode:'REVERSE',targetInstallment:normal.total});
+   assert.equal(reversed.valid,true,selectedModality+': '+reversed.error);
+   assert.ok(reversed.total<=normal.total,selectedModality);
+ }
+});

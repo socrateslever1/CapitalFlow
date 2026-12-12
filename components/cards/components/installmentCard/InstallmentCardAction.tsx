@@ -1,6 +1,7 @@
 import { AppIcon } from '../../../icons/AppIcons';
 import React from 'react';
-import { CalendarClock, DollarSign, Lock, RefreshCcw, QrCode } from 'lucide-react';
+import { Lock, RefreshCcw } from 'lucide-react';
+import { contractActionGrid, contractActionNeutral, contractActionReceive } from '../../contractActionStyles';
 import { Loan, Installment } from '../../../../types';
 import { CalculationResult } from '../../../../domain/finance/modalities/types';
 import { isInstallmentPaidOrSettled } from '../../../../utils/loanStatus';
@@ -53,69 +54,69 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
 
         if (inlinePaymentEnabled && onPayInstallment) {
             return (
-                <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className={contractActionGrid}>
                     {onOpenPix && (
-                        <button
+                        <button type="button"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onOpenPix(loan, originalInst, debt);
                             }}
-                            className="flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-1.5 text-[9px] font-black uppercase text-cyan-400 hover:bg-cyan-500 hover:text-slate-950 transition-colors"
+                            className={contractActionNeutral}
                             title="Gerar QR Code Pix desta parcela"
                         >
-                            <AppIcon name="pix" size={16} /> Pix
+                            <span className="shrink-0"><AppIcon name="pix" size={16} /></span><span>Pix</span>
                         </button>
                     )}
                     {onPaymentOffer && (
-                        <button
+                        <button type="button"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onPaymentOffer(loan, originalInst);
                             }}
-                            className="flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[9px] font-black uppercase text-amber-400 hover:bg-amber-500 hover:text-slate-950"
+                            className={contractActionNeutral}
                             title="Criar ou alterar condição especial de pagamento"
                         >
-                            <AppIcon name="offer" size={16} /> Condição
+                            <span className="shrink-0"><AppIcon name="offer" size={16} /></span><span>Condição</span>
                         </button>
                     )}
-                    <button
+                    <button type="button"
                         onClick={handleReceive}
-                        className="text-[9px] font-black uppercase bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1.5 rounded-lg hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1.5"
+                        className={contractActionReceive}
                         title="Registrar recebimento da parcela"
                     >
-                        <AppIcon name="receive" size={16} /> Receber
+                        <span className="shrink-0"><AppIcon name="receive" size={16} /></span><span>Receber</span>
                     </button>
-                    <button
+                    <button type="button"
                         onClick={handleOpen}
-                        className="text-[9px] font-black uppercase bg-blue-600/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white transition-all"
+                        className={contractActionNeutral}
                         title={['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? "Detalhes da parcela" : "Abrir contrato"}
                     >
-                        {['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}
+                        <span className="shrink-0"><AppIcon name="details" size={16} /></span><span>{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
                     </button>
                 </div>
             );
         }
 
         return (
-            <div className="flex items-center gap-1.5">
+            <div className={contractActionGrid}>
                 {onOpenPix && (
-                    <button
+                    <button type="button"
                         onClick={(event) => {
                             event.stopPropagation();
                             onOpenPix(loan, originalInst, debt);
                         }}
-                        className="flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-[9px] font-black uppercase text-cyan-400 hover:bg-cyan-500 hover:text-slate-950 transition-colors"
+                        className={contractActionNeutral}
                         title="Gerar QR Code Pix desta parcela"
                     >
-                        <AppIcon name="pix" size={16} /> Pix
+                        <span className="shrink-0"><AppIcon name="pix" size={16} /></span><span>Pix</span>
                     </button>
                 )}
-                <button
+                <button type="button"
                     onClick={handleReceive}
-                    className="text-[9px] font-black uppercase bg-blue-600/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white transition-all flex items-center gap-1.5"
+                    className={contractActionNeutral}
                     title={['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? "Detalhes da parcela" : "Abrir contrato"}
                 >
-                    <AppIcon name="details" size={16} /> {['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}
+                    <span className="shrink-0"><AppIcon name="details" size={16} /></span><span>{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
                 </button>
             </div>
         );
@@ -130,7 +131,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                 <span className="text-[9px] font-black uppercase flex items-center gap-1 text-emerald-500">
                     <Lock size={10} /> Pago
                 </span>
-                <button
+                <button type="button"
                     onClick={(e) => {
                         e.stopPropagation();
                         onReverseInstallment?.(loan, originalInst);

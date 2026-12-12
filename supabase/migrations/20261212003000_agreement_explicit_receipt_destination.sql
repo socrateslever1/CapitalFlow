@@ -1,3 +1,11 @@
+CREATE OR REPLACE FUNCTION private.agreement_actor_can_access(p_profile uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO public,private,pg_temp AS $fn$
+ SELECT auth.uid() IS NOT NULL AND private.financial_actor_can_access(p_profile)
+ AND EXISTS (SELECT 1 FROM public.perfis actor WHERE actor.user_id=auth.uid()
+   AND (actor.id=p_profile OR actor.supervisor_id=p_profile));
+$fn$;
+REVOKE ALL ON FUNCTION private.agreement_actor_can_access(uuid) FROM PUBLIC,anon,authenticated;
+
 -- Recebimentos de acordo: destino obrigatório, independente da fonte histórica.
 -- Mantém a alocação de parcelas e o ledger de acordos existentes.
 CREATE OR REPLACE FUNCTION private.agreement_move_receipt_destination(
@@ -15,7 +23,7 @@ DECLARE
   v_reversal uuid := md5('agreement-reversal:'||p_key::text)::uuid;
   v_name text;
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.financial_actor_can_access(p_profile)
+  IF auth.uid() IS NULL OR NOT private.agreement_actor_can_access(p_profile)
     OR p_amount IS NULL OR p_amount::text IN ('NaN','Infinity','-Infinity')
     OR p_amount<=0 OR p_amount<>round(p_amount,2) OR p_amount>999999999999.99
     OR p_principal IS NULL OR p_late IS NULL OR p_principal<0 OR p_late<0
@@ -164,6 +172,7 @@ DECLARE
   v_route public.wallet_receipt_destinations%rowtype;
   v_key uuid;
   v_existing_amount numeric;
+  v_destination_name text;
 BEGIN
   IF p_agreement_id IS NULL OR p_installment_id IS NULL THEN
     RAISE EXCEPTION 'Acordo e parcela sao obrigatorios.';
@@ -191,7 +200,7 @@ BEGIN
     RAISE EXCEPTION 'Acordo nao encontrado.';
   END IF;
 
-  IF auth.uid() IS NULL OR NOT private.financial_actor_can_access(v_profile_id) THEN
+  IF auth.uid() IS NULL OR NOT private.agreement_actor_can_access(v_profile_id) THEN
     RAISE EXCEPTION 'Acesso negado ao perfil financeiro do acordo.';
   END IF;
   SELECT * INTO v_route FROM public.wallet_receipt_destinations
@@ -262,7 +271,7 @@ BEGIN
     v_days_late := greatest(0, p_payment_date - v_target.due_date);
   END IF;
 
-  IF NOT p_forgive_late_fee AND v_days_late > 0 THEN
+  IF NOT coalesce(p_forgive_late_fee,false) AND v_days_late > 0 THEN
     v_late_due := round(v_target_open * 0.01 * v_days_late, 2);
   END IF;
 
@@ -381,6 +390,11 @@ BEGIN
   v_source_id := private.agreement_move_receipt_destination(v_key,v_loan_id,v_profile_id,
     round(v_total_principal+v_late_paid,2),v_total_principal,v_late_paid,p_payment_date,false);
   v_profit_source_id := CASE WHEN v_late_paid>0 THEN v_source_id ELSE NULL END;
+  IF v_route.account_id IS NOT NULL THEN
+    SELECT nickname INTO v_destination_name FROM public.personal_wallet_accounts WHERE id=v_route.account_id;
+  ELSE
+    SELECT name INTO v_destination_name FROM public.fontes WHERE id=v_source_id;
+  END IF;
   UPDATE public.acordo_pagamentos SET source_id=v_source_id,profit_source_id=v_profit_source_id
     WHERE payment_group_id=v_group_id AND profile_id=v_profile_id;
 
@@ -401,6 +415,7 @@ BEGIN
         'payment_group_id', v_group_id,
         'allocations', v_allocations,
         'origem', 'process_agreement_payment_atomic',
+        'destination_name', v_destination_name,
         'destination_account_id', v_route.account_id,
         'destination_source_id', v_source_id,
         'receipt_payment_date', p_payment_date,
@@ -425,6 +440,7 @@ BEGIN
         'agreement_installment_id', p_installment_id,
         'payment_group_id', v_group_id,
         'origem', 'process_agreement_payment_atomic',
+        'destination_name', v_destination_name,
         'destination_account_id', v_route.account_id,
         'destination_source_id', v_source_id,
         'receipt_payment_date', p_payment_date,
@@ -585,7 +601,7 @@ BEGIN
         valor_pago = v_new_paid,
         status = CASE
           WHEN v_new_paid + 0.05 >= greatest(COALESCE(amount, 0), COALESCE(valor, 0), 0) THEN 'PAGO'
-          WHEN COALESCE(due_date, data_vencimento) < current_date THEN 'ATRASADO'
+          WHEN COALESCE(due_date, data_vencimento) < (now() AT TIME ZONE 'America/Manaus')::date THEN 'ATRASADO'
           WHEN v_new_paid > 0.05 THEN 'PARCIAL'
           ELSE 'PENDENTE'
         END,
@@ -651,12 +667,12 @@ BEGIN
     ) VALUES (
       gen_random_uuid(), v_profile_id, v_loan_id, v_source_id,
       'AGREEMENT_PAYMENT_REVERSED', -v_total_principal,
-      -v_total_principal, 0, 0, current_date,
+      -v_total_principal, 0, 0, (now() AT TIME ZONE 'America/Manaus')::date,
       'Estorno atomico de pagamento de acordo: ' || left(COALESCE(p_reason, ''), 300),
       'ESTORNO', 'agreement-reversal:' || v_group_id::text,
       COALESCE(private.financial_actor_profile_id(), v_profile_id), 'ACORDO',
       v_original_tx, v_original_tx,
-      jsonb_build_object('agreement_id', p_agreement_id, 'payment_group_id', v_group_id, 'reversal', true)
+      jsonb_build_object('agreement_id', p_agreement_id, 'payment_group_id', v_group_id, 'reversal', true, 'destination_account_id', v_route.account_id, 'destination_source_id', v_route.routed_source_id, 'destination_name', (SELECT t.meta->>'destination_name' FROM public.transacoes t WHERE t.id=v_original_tx))
     );
   END IF;
 
@@ -676,12 +692,12 @@ BEGIN
     ) VALUES (
       gen_random_uuid(), v_profile_id, v_loan_id, v_profit_source_id,
       'AGREEMENT_PAYMENT_REVERSED', -v_total_late,
-      0, 0, -v_total_late, current_date,
+      0, 0, -v_total_late, (now() AT TIME ZONE 'America/Manaus')::date,
       'Estorno de encargo de pagamento de acordo: ' || left(COALESCE(p_reason, ''), 300),
       'ESTORNO', 'agreement-reversal:' || v_group_id::text || ':lucro',
       COALESCE(private.financial_actor_profile_id(), v_profile_id), 'ACORDO',
       v_original_profit_tx, v_original_profit_tx,
-      jsonb_build_object('agreement_id', p_agreement_id, 'payment_group_id', v_group_id, 'reversal', true)
+      jsonb_build_object('agreement_id', p_agreement_id, 'payment_group_id', v_group_id, 'reversal', true, 'destination_account_id', v_route.account_id, 'destination_source_id', v_route.routed_source_id, 'destination_name', (SELECT t.meta->>'destination_name' FROM public.transacoes t WHERE t.id=v_original_tx))
     );
   END IF;
 
@@ -715,7 +731,7 @@ BEGIN
    RAISE EXCEPTION 'Selecione exatamente uma conta ou fonte para receber.';
  END IF;
  SELECT loan_id,profile_id INTO v_loan,v_profile FROM public.acordos_inadimplencia WHERE id=p_agreement_id;
- IF NOT FOUND OR NOT private.financial_actor_can_access(v_profile) THEN RAISE EXCEPTION 'Acordo não autorizado.'; END IF;
+ IF NOT FOUND OR NOT private.agreement_actor_can_access(v_profile) THEN RAISE EXCEPTION 'Acordo não autorizado.'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended(p_idempotency_key::text,0));
  SELECT * INTO v_route FROM public.wallet_receipt_destinations WHERE idempotency_key=p_idempotency_key FOR UPDATE;
  IF FOUND THEN
@@ -741,7 +757,7 @@ BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Sessão expirada.'; END IF;
  SELECT a.profile_id,coalesce(p.user_id,p.id) INTO v_profile,v_owner
    FROM public.acordos_inadimplencia a JOIN public.perfis p ON p.id=a.profile_id WHERE a.id=p_agreement_id;
- IF NOT FOUND OR NOT private.financial_actor_can_access(v_profile) THEN RAISE EXCEPTION 'Acordo não autorizado.'; END IF;
+ IF NOT FOUND OR NOT private.agreement_actor_can_access(v_profile) THEN RAISE EXCEPTION 'Acordo não autorizado.'; END IF;
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name) ORDER BY f.name,f.id),'[]'::jsonb)
    INTO v_sources FROM public.fontes f WHERE f.profile_id=v_profile AND f.archived_at IS NULL
    AND upper(coalesce(f.type,'')) NOT IN ('CARD','MISTO')

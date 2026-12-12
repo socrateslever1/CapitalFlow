@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { Loan } from '../../types';
 import { computeLoanRemainingBalance, getLoanPrincipalReconciliationDelta, rebuildLoanStateFromLedger } from '../../domain/finance/calculations';
 import { getDisplayedLoanBalance } from '../../domain/finance/displayedBalance';
-import { currentManausDateISO, resolveBillingNotificationInstallments } from '../../domain/finance/billingNotificationSchedule';
+import { currentManausDateISO, resolveBillingNotificationInstallments, isCurrentBillingNotificationTarget } from '../../domain/finance/billingNotificationSchedule';
 
 const baseLoan = {
   id: 'loan-1',
@@ -100,4 +100,24 @@ test('superseded contract cannot recreate R$300 principal and R$90 interest', ()
 test('renegotiated parent with an active agreement preserves the current schedule', () => {
   const loan = { ...baseLoan, status: 'RENEGOCIADO' } as Loan;
   assert.equal(resolveBillingNotificationInstallments(loan).length, 2);
+});
+
+test('legacy installment-only alerts resolve against the current schedule, never against historical nominal balances', () => {
+  const loan = { ...baseLoan, status: 'ATIVO', activeAgreement: undefined } as Loan;
+  const historical = { ...loan, id: 'historic-loan', status: 'RENEGOCIADO', installments: [
+    { ...loan.installments[0], id: 'historic-installment', principalRemaining: 300, interestRemaining: 90 },
+  ] } as Loan;
+  const loans = [loan, historical, { ...baseLoan, id: 'agreement-loan' }];
+  assert.equal(isCurrentBillingNotificationTarget(loans, { installmentId: 'historic-installment' }), false);
+  assert.equal(isCurrentBillingNotificationTarget([loan], { installmentId: 'old-2026-11-11' }), true);
+  assert.equal(isCurrentBillingNotificationTarget(loans, { loanId: 'agreement-loan', installmentId: 'old-2026-11-11' }), false);
+  assert.equal(isCurrentBillingNotificationTarget(loans, { loanId: 'agreement-loan', installmentId: 'due-2026-11-17', dueDate: '2026-11-17' }), true);
+  assert.equal(isCurrentBillingNotificationTarget(loans, { loanId: 'agreement-loan', installmentId: 'due-2026-11-17', dueDate: '2026-11-18' }), false);
+  assert.equal(isCurrentBillingNotificationTarget(loans, { installmentId: 'unknown' }), false);
+});
+test('English legacy terminal aliases never generate a billing schedule', () => {
+  const loan = { ...baseLoan, status: 'CANCELED', activeAgreement: undefined } as Loan;
+  assert.deepEqual(resolveBillingNotificationInstallments(loan), []);
+  assert.deepEqual(resolveBillingNotificationInstallments({ ...loan, status: 'RENEGOTIATED' } as Loan), []);
+  assert.deepEqual(resolveBillingNotificationInstallments({ ...loan, status: 'ATIVO', installments: loan.installments.map(i => ({ ...i, status: 'CANCELLED' })) } as Loan), []);
 });

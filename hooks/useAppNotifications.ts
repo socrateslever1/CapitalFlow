@@ -6,7 +6,7 @@ import { getDaysDiff } from '../utils/dateHelpers';
 import { notificationService } from '../services/notification.service';
 import { nativeRemindersService } from '../services/nativeReminders.service';
 import { notificationCenterService } from '../services/notificationCenter.service';
-import { resolveBillingNotificationInstallments, currentManausDateISO } from '../domain/finance/billingNotificationSchedule';
+import { resolveBillingNotificationInstallments, currentManausDateISO, isCurrentBillingNotificationTarget } from '../domain/finance/billingNotificationSchedule';
 import { playNotificationSound } from '../utils/notificationSound';
 import { formatMoney } from '../utils/formatters';
 import { formatBRDate } from '../utils/dateHelpers';
@@ -195,6 +195,13 @@ export const useAppNotifications = ({
 
   const todayISO = () => currentManausDateISO();
 
+  const hasCurrentBillingTarget = (item: InAppNotification, currentLoans: readonly Loan[]) =>
+    isCurrentBillingNotificationTarget(currentLoans, {
+      loanId: item.metadata?.loan_id,
+      installmentId: item.metadata?.installment_id || item.item_id,
+      dueDate: item.metadata?.due_date,
+    });
+
   const isStaleLoadedNotification = (item: InAppNotification) => {
     if (
       item.item_type === 'carteira' ||
@@ -207,6 +214,7 @@ export const useAppNotifications = ({
     }
     const metadata = item.metadata || {};
     if (isWalletInvoiceNotification(item)) return !isCurrentInvoiceNotification(item, todayISO());
+    if (item.item_type === 'parcela' && !hasCurrentBillingTarget(item, loansRef.current)) return true;
     const targetLoanId = metadata.loan_id || (item.item_type === 'documento' ? item.item_id : null);
     if (targetLoanId && (item.item_type === 'parcela' || item.item_type === 'documento')) {
       const loan = loansRef.current.find((candidate) => candidate.id === targetLoanId);
@@ -513,6 +521,7 @@ export const useAppNotifications = ({
             }
           }
         }
+        if (item.item_type === 'parcela' && !hasCurrentBillingTarget(item, loans)) return false;
         if (item.metadata?.notification_rule !== BILLING_NOTIFICATION_RULE) return true;
         const loan = activeLoans.get(item.metadata?.loan_id);
         if (!loan) return false;

@@ -12,6 +12,7 @@ export function useModuleInstallations() {
   const [walletAvailability, setWalletAvailability] = useState<WalletAvailability>('unknown');
   const requestId = useRef(0);
   const authGeneration = useRef(0);
+  const sessionOwner = useRef<string | null | undefined>(undefined);
 
   const refresh = useCallback(async () => {
     const current = ++requestId.current;
@@ -26,9 +27,8 @@ export function useModuleInstallations() {
       }
     } catch (cause) {
       if (current === requestId.current) {
-        setInstalled(new Set());
-        setOwnerUserId(null);
-        setWalletAvailability('unknown');
+        // Keep the last verified preferences during transient refresh failures.
+        // Identity changes clear them in the auth listener below.
         setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os módulos.');
       }
     } finally {
@@ -38,7 +38,10 @@ export function useModuleInstallations() {
 
   useEffect(() => {
     void refresh();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextOwner = session?.user.id ?? null;
+      if (sessionOwner.current === nextOwner) return;
+      sessionOwner.current = nextOwner;
       authGeneration.current += 1;
       requestId.current += 1;
       setOwnerUserId(null);

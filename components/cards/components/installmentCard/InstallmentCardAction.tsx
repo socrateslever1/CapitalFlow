@@ -1,6 +1,6 @@
 import { AppIcon } from '../../../icons/AppIcons';
 import React from 'react';
-import { CalendarClock, DollarSign, Lock, RefreshCcw, QrCode } from 'lucide-react';
+import { Lock, RefreshCcw } from 'lucide-react';
 import { Loan, Installment } from '../../../../types';
 import { CalculationResult } from '../../../../domain/finance/modalities/types';
 import { isInstallmentPaidOrSettled } from '../../../../utils/loanStatus';
@@ -33,6 +33,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
     onOpenPix,
     onNavigate
 }) => {
+    const actionContentClass = 'inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[9px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
     const isRenegotiated = originalInst.status === 'RENEGOCIADO';
     const isArchived = isLoanArchived(loan);
 
@@ -55,42 +56,42 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
             return (
                 <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
                     {onOpenPix && (
-                        <button
+                        <button type="button"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onOpenPix(loan, originalInst, debt);
                             }}
-                            className="flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-1.5 text-[9px] font-black uppercase text-cyan-400 hover:bg-cyan-500 hover:text-slate-950 transition-colors"
+                            className={actionContentClass + ' border-cyan-500/30 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500 hover:text-slate-950'}
                             title="Gerar QR Code Pix desta parcela"
                         >
-                            <AppIcon name="pix" size={16} /> Pix
+                            <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="pix" size={16} /></span><span className="min-w-0 leading-none">Pix</span>
                         </button>
                     )}
                     {onPaymentOffer && (
-                        <button
+                        <button type="button"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onPaymentOffer(loan, originalInst);
                             }}
-                            className="flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[9px] font-black uppercase text-amber-400 hover:bg-amber-500 hover:text-slate-950"
+                            className={actionContentClass + ' border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500 hover:text-slate-950'}
                             title="Criar ou alterar condição especial de pagamento"
                         >
-                            <AppIcon name="offer" size={16} /> Condição
+                            <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="offer" size={16} /></span><span className="min-w-0 leading-none">Condição</span>
                         </button>
                     )}
-                    <button
+                    <button type="button"
                         onClick={handleReceive}
-                        className="text-[9px] font-black uppercase bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1.5 rounded-lg hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1.5"
+                        className={actionContentClass + ' bg-emerald-600/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-600 hover:text-white'}
                         title="Registrar recebimento da parcela"
                     >
-                        <AppIcon name="receive" size={16} /> Receber
+                        <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="receive" size={16} /></span><span className="min-w-0 leading-none">Receber</span>
                     </button>
-                    <button
+                    <button type="button"
                         onClick={handleOpen}
-                        className="text-[9px] font-black uppercase bg-blue-600/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white transition-all"
+                        className={actionContentClass + ' bg-blue-600/20 text-blue-400 border-blue-500/30 hover:bg-blue-600 hover:text-white'}
                         title={['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? "Detalhes da parcela" : "Abrir contrato"}
                     >
-                        {['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}
+                        <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="details" size={16} /></span><span className="min-w-0 leading-none">{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
                     </button>
                 </div>
             );
@@ -99,23 +100,23 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
         return (
             <div className="flex items-center gap-1.5">
                 {onOpenPix && (
-                    <button
+                    <button type="button"
                         onClick={(event) => {
                             event.stopPropagation();
                             onOpenPix(loan, originalInst, debt);
                         }}
-                        className="flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-[9px] font-black uppercase text-cyan-400 hover:bg-cyan-500 hover:text-slate-950 transition-colors"
+                        className={actionContentClass + ' border-cyan-500/30 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500 hover:text-slate-950'}
                         title="Gerar QR Code Pix desta parcela"
                     >
-                        <AppIcon name="pix" size={16} /> Pix
+                        <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="pix" size={16} /></span><span className="min-w-0 leading-none">Pix</span>
                     </button>
                 )}
-                <button
+                <button type="button"
                     onClick={handleReceive}
-                    className="text-[9px] font-black uppercase bg-blue-600/20 text-blue-400 border border-blue-500/30 px-3 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white transition-all flex items-center gap-1.5"
+                    className={actionContentClass + ' bg-blue-600/20 text-blue-400 border-blue-500/30 hover:bg-blue-600 hover:text-white'}
                     title={['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? "Detalhes da parcela" : "Abrir contrato"}
                 >
-                    <AppIcon name="details" size={16} /> {['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}
+                    <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="details" size={16} /></span><span className="min-w-0 leading-none">{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
                 </button>
             </div>
         );
@@ -130,7 +131,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                 <span className="text-[9px] font-black uppercase flex items-center gap-1 text-emerald-500">
                     <Lock size={10} /> Pago
                 </span>
-                <button
+                <button type="button"
                     onClick={(e) => {
                         e.stopPropagation();
                         onReverseInstallment?.(loan, originalInst);

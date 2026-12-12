@@ -107,6 +107,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Configure Android SDK
         uses: android-actions/setup-android@v4
       - name: Install locked dependencies
@@ -227,7 +231,23 @@ jobs:
           PY
       - name: Assemble Android debug APK
         working-directory: android
-        run: bash gradlew assembleDebug --no-daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            log="$(mktemp)"
+            if bash gradlew assembleDebug --no-daemon 2>&1 | tee "$log"; then
+              rm -f "$log"
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code (429|502|503|504)|Read timed out|Connection reset' "$log"; then
+              rm -f "$log"
+              exit 1
+            fi
+            rm -f "$log"
+            echo "::warning::Temporary dependency server failure; retrying Gradle (attempt $attempt)"
+            sleep "$((attempt * 30))"
+          done
       - name: Validate APK structure, signature and SHA-256
         working-directory: android
         shell: bash
@@ -311,7 +331,23 @@ jobs:
       - name: Compile Android release package
         if: ${{ steps.signing.outputs.enabled == 'true' }}
         working-directory: android
-        run: bash gradlew assembleRelease --no-daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            log="$(mktemp)"
+            if bash gradlew assembleRelease --no-daemon 2>&1 | tee "$log"; then
+              rm -f "$log"
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code (429|502|503|504)|Read timed out|Connection reset' "$log"; then
+              rm -f "$log"
+              exit 1
+            fi
+            rm -f "$log"
+            echo "::warning::Temporary dependency server failure; retrying Gradle (attempt $attempt)"
+            sleep "$((attempt * 30))"
+          done
 
       - name: Sign and verify Android release APK with permanent certificate
         if: ${{ steps.signing.outputs.enabled == 'true' }}

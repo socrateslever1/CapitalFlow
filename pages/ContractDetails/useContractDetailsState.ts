@@ -1,3 +1,4 @@
+import type { AgreementReceiptDestination } from '../../features/agreements/components/AgreementReceiptDestinationDialog';
 /**
  * Hook customizado useContractDetailsState.
  * Responsável por gerenciar o estado interno, cálculos financeiros de atraso,
@@ -35,7 +36,7 @@ interface UseContractDetailsStateProps {
         contextOverride?: { loan: Loan; inst: Installment; calculations: any },
         lateFeeForgiven?: number
     ) => Promise<void>;
-    onAgreementPayment?: (loan: Loan, agreement: any, inst: any, amount?: number, forgiveLateFee?: boolean) => void;
+    onAgreementPayment?: (loan: Loan, agreement: any, inst: any, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
 }
 
 export const useContractDetailsState = ({ loanId, loans, onPayment, onAgreementPayment }: UseContractDetailsStateProps) => {

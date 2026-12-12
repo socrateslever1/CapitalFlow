@@ -1,3 +1,4 @@
+import type { AgreementReceiptDestination } from '../../../features/agreements/components/AgreementReceiptDestinationDialog';
 import React from 'react';
 import { Loan, CapitalSource, UserProfile, Installment, Agreement, AgreementInstallment, LedgerEntry } from '../../../types';
 import type { InstallmentPaymentHandler } from '../components/InstallmentReceiptModel';
@@ -27,7 +28,7 @@ export interface LoanCardProps {
   onOpenReceipt?: (transaction: LedgerEntry, loan: Loan) => void;
   onRenegotiate: (loan: Loan) => void;
   onActivate: (loan: Loan) => void;
-  onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => void;
+  onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
   onReverseAgreementPayment?: (loan: Loan, agreement: Agreement, inst: AgreementInstallment) => void;
   onInstallmentPayment?: InstallmentPaymentHandler;
   onReverseInstallmentPayment?: (loan: Loan, inst: Installment) => void;

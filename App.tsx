@@ -1,3 +1,5 @@
+import type { AgreementReceiptDestination } from './features/agreements/components/AgreementReceiptDestinationDialog';
+import { confirmAgreementReceipt } from './features/agreements/services/agreementReceiptFlow';
 // src/App.tsx
 import React, { useEffect, lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -883,17 +885,19 @@ return (
                         ui.openModal('RECEIPT');
                       }}
                       onActivate={loanCtrl.handleActivateLoan}
-                      onAgreementPayment={async (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => {
-                        if (!activeUser) return;
+                      onAgreementPayment={async (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => {
+                        if (!activeUser) return false;
                         const paidAmount = Number(amount ?? inst.amount) || 0;
                         try {
-                          await agreementService.processPayment(agreement, inst, paidAmount, loan.sourceId, activeUser, forgiveLateFee);
+                          if (!await confirmAgreementReceipt(agreement, inst, paidAmount, forgiveLateFee, destination)) return false;
                           showToast("Parcela do acordo recebida!", "success");
                           ui.setShowReceipt({ loan, inst: { ...inst, agreementId: agreement.id }, amountPaid: paidAmount, type: 'AGREEMENT_PAYMENT' });
                           ui.openModal('RECEIPT');
                           fetchFullData(activeUser?.id || '');
-                        } catch (e: any) {
+                        return true;
+                      } catch (e: any) {
                           showToast("Erro ao processar pagamento: " + e.message, "error");
+                      return false;
                         }
                       }}
                       onReverseAgreementPayment={async (loan: Loan, agreement: Agreement, inst: AgreementInstallment) => {

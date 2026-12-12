@@ -1,5 +1,6 @@
 import { formatBRDate } from '../../../utils/dateHelpers';
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { AgreementReceiptDestinationField, type AgreementReceiptDestination } from './AgreementReceiptDestinationDialog';
 import { Modal } from '../../../components/ui/Modal';
 import { Agreement, AgreementInstallment, Loan } from "../../../types";
 import { formatMoney } from "../../../utils/formatters";
@@ -13,7 +14,7 @@ interface AgreementViewProps {
     loan: Loan;
     activeUser: any;
     onUpdate: () => void;
-    onPayment: (inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => void;
+    onPayment: (inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
     onReversePayment?: (inst: AgreementInstallment) => void;
     isStealthMode?: boolean;
     onNavigate?: (path: string) => void;
@@ -53,6 +54,10 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
         handleScheduleUpdate
     } = useAgreementView({ agreement, onUpdate });
 
+    const [destination, setDestination] = useState<AgreementReceiptDestination | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+    const [receiptError, setReceiptError] = useState('');
+    const receiptLock = useRef(false);
     if (!agreement) return null;
     const isArchived = isLoanArchived(loan);
 
@@ -350,7 +355,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
 
             {confirmAction && (confirmAction === 'PAY' || confirmAction === 'REVERSE') && selectedInst && (() => {
                 const modalContent = (
-                <Modal onClose={() => { setConfirmAction(null); setSelectedInst(null); setPaymentAmount(''); setShowCustomAmount(false); setForgiveLateFee(false); }}
+                <Modal onClose={() => { if (receiptLock.current) return; setDestination(null); setReceiptError(''); setConfirmAction(null); setSelectedInst(null); setPaymentAmount(''); setShowCustomAmount(false); setForgiveLateFee(false); }}
                        title={confirmAction === 'PAY' ? 'Confirmar recebimento?' : 'Confirmar estorno?'} size="sm">
                     <div className="space-y-4">
                         <div className="text-center">
@@ -443,24 +448,38 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                             );
                         })()}
 
+                        {confirmAction === 'PAY' && <AgreementReceiptDestinationField key={selectedInst.id} agreementId={agreement.id} value={destination} onChange={setDestination} disabled={submitting}/>}
+                        {receiptError && <p role="alert" className="text-sm text-rose-300">{receiptError}</p>}
                         <div className="flex flex-col gap-2">
-                            <button
-                                onClick={() => {
-                                    if (confirmAction === 'PAY') onPayment(selectedInst, Number(paymentAmount) || selectedInst.amount, forgiveLateFee);
-                                    else onReversePayment?.(selectedInst);
+                            <button type="button"
+                                disabled={submitting || (confirmAction === 'PAY' && (!destination || !Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0))}
+                                onClick={async () => {
+                                    if (receiptLock.current) return;
+                                    if (confirmAction === 'PAY') {
+                                        const amount = Number(paymentAmount);
+                                        if (!destination || !Number.isFinite(amount) || amount <= 0) return;
+                                        receiptLock.current = true;
+                                        setSubmitting(true); setReceiptError('');
+                                        try {
+                                            const result = await onPayment(selectedInst, amount, forgiveLateFee, destination);
+                                            if (result === false) { setReceiptError('Recebimento não concluído. Confira os dados e tente novamente.'); return; }
+                                        } catch { setReceiptError('Não foi possível confirmar o recebimento. Confira o histórico antes de tentar novamente.'); return; }
+                                        finally { receiptLock.current = false; setSubmitting(false); }
+                                    } else onReversePayment?.(selectedInst);
+                                    setDestination(null); setReceiptError('');
                                     setConfirmAction(null);
                                     setSelectedInst(null);
                                     setPaymentAmount('');
                                     setShowCustomAmount(false);
                                     setForgiveLateFee(false);
                                 }}
-                                className={`w-full py-2.5 rounded-lg text-[10px] font-black uppercase text-white transition-all ${
+                                className={`w-full min-h-12 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                                     confirmAction === 'PAY'
                                         ? 'bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-900/20'
                                         : 'bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-900/20'
                                 }`}
                             >
-                                {confirmAction === 'PAY' ? 'Confirmar Recebimento' : 'Confirmar Estorno'}
+                                {submitting ? 'Registrando recebimento…' : confirmAction === 'PAY' ? 'Confirmar recebimento' : 'Confirmar estorno'}
                             </button>
 
                         </div>

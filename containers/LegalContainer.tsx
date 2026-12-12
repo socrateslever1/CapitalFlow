@@ -1,3 +1,5 @@
+import type { AgreementReceiptDestination } from '../features/agreements/components/AgreementReceiptDestinationDialog';
+import { confirmAgreementReceipt } from '../features/agreements/services/agreementReceiptFlow';
 
 import React from 'react';
 import { LegalPage } from '../pages/LegalPage';
@@ -21,17 +23,19 @@ export const LegalContainer: React.FC<LegalContainerProps> = ({
   loans, sources, activeUser, ui, loanCtrl, fileCtrl, showToast, onRefresh, goBack, onNavigate
 }) => {
 
-  const handleAgreementPayment = async (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => {
-      if (!activeUser) return;
+  const handleAgreementPayment = async (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => {
+      if (!activeUser) return false;
       const paidAmount = Number(amount ?? inst.amount) || 0;
       try {
-          await agreementService.processPayment(agreement, inst, paidAmount, loan.sourceId, activeUser, forgiveLateFee);
+          if (!await confirmAgreementReceipt(agreement, inst, paidAmount, forgiveLateFee, destination)) return false;
           showToast("Parcela do acordo recebida!", "success");
           ui.setShowReceipt({ loan, inst: { ...inst, agreementId: agreement.id }, amountPaid: paidAmount, type: 'AGREEMENT_PAYMENT' });
           ui.openModal('RECEIPT');
           onRefresh();
-      } catch (e: any) {
+      return true;
+                      } catch (e: any) {
           showToast("Erro ao processar pagamento: " + e.message, "error");
+                      return false;
       }
   };
 

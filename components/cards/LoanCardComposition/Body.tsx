@@ -1,3 +1,4 @@
+import type { AgreementReceiptDestination } from '../../../features/agreements/components/AgreementReceiptDestinationDialog';
 import React from 'react';
 import { Archive, BadgePercent, CalendarClock, CheckCircle2, Handshake, Info, Layers, FolderOpen, FileText, ExternalLink } from 'lucide-react';
 import { AgreementView } from '../../../features/agreements/components/AgreementView';
@@ -14,7 +15,7 @@ interface BodyProps {
     activeUser: UserProfile | null;
     activeAgreement?: Agreement;
     onRefresh: () => void;
-    onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => void;
+    onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
     onReverseAgreementPayment?: (loan: Loan, agreement: Agreement, inst: AgreementInstallment) => void;
     onInstallmentPayment?: InstallmentPaymentHandler;
     onReverseInstallmentPayment?: (loan: Loan, inst: Installment) => void;
@@ -207,7 +208,7 @@ export const Body: React.FC<BodyProps> = ({
                         loan={loan}
                         activeUser={activeUser}
                         onUpdate={onRefresh}
-                        onPayment={(inst, amount, forgiveLateFee) => onAgreementPayment(loan, activeAgreement!, inst, amount, forgiveLateFee)}
+                        onPayment={(inst, amount, forgiveLateFee, destination) => onAgreementPayment(loan, activeAgreement!, inst, amount, forgiveLateFee, destination)}
                         onReversePayment={(inst) => onReverseAgreementPayment?.(loan, activeAgreement!, inst)}
                         onNavigate={onLegalDocument}
                     />

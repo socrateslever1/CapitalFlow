@@ -3,6 +3,7 @@ import { generateUUID } from "../../../utils/generators";
 import { safeUUID } from "../../../utils/uuid";
 import { agreementService as legacyAgreementService } from "./agreementService.legacy";
 import { agreementPaymentDate } from "./agreementDates";
+import type { AgreementReceiptDestination } from "../components/AgreementReceiptDestinationDialog";
 
 const agreementPaymentInFlight = new Map<string, Promise<void>>();
 const STORAGE_PREFIX = "capitalflow:agreement-payment:";
@@ -30,31 +31,25 @@ function getRequestSignature(
   return `${agreementId}:${installmentId}:${amount.toFixed(2)}:${forgiveLateFee ? "1" : "0"}`;
 }
 
-function getStoredRequestKey(signature: string): { idempotencyKey: string; storageKey: string | null } {
-  if (typeof window === "undefined" || !window.sessionStorage) {
-    return { idempotencyKey: generateUUID(), storageKey: null };
+type PendingRequest = { idempotencyKey: string; paymentDate: string };
+const pendingRequests = new Map<string, PendingRequest>();
+function getStoredRequestKey(signature: string): PendingRequest & { storageKey: string } {
+  const storageKey = STORAGE_PREFIX + "v2:" + signature;
+  let stored = pendingRequests.get(storageKey);
+  if (!stored) {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(storageKey) || "null");
+      if (parsed && safeUUID(parsed.idempotencyKey) && /^\d{4}-\d{2}-\d{2}$/.test(parsed.paymentDate)) stored = parsed as PendingRequest;
+    } catch { /* Use the in-memory request journal when storage is inaccessible. */ }
   }
-
-  const storageKey = `${STORAGE_PREFIX}${signature}`;
-  try {
-    const current = window.sessionStorage.getItem(storageKey);
-    if (current) return { idempotencyKey: current, storageKey };
-
-    const idempotencyKey = generateUUID();
-    window.sessionStorage.setItem(storageKey, idempotencyKey);
-    return { idempotencyKey, storageKey };
-  } catch {
-    return { idempotencyKey: generateUUID(), storageKey: null };
-  }
+  if (!stored) stored = { idempotencyKey: generateUUID(), paymentDate: agreementPaymentDate() };
+  pendingRequests.set(storageKey, stored);
+  try { window.localStorage.setItem(storageKey, JSON.stringify(stored)); } catch { /* in-memory fallback */ }
+  return { ...stored, storageKey };
 }
-
-function clearStoredRequestKey(storageKey: string | null) {
-  if (!storageKey || typeof window === "undefined" || !window.sessionStorage) return;
-  try {
-    window.sessionStorage.removeItem(storageKey);
-  } catch {
-    // Storage is only an idempotency aid. A storage failure must not fail a payment.
-  }
+function clearStoredRequestKey(storageKey: string) {
+  pendingRequests.delete(storageKey);
+  try { window.localStorage.removeItem(storageKey); } catch { /* Server remains idempotent. */ }
 }
 
 function rpcErrorMessage(operation: string, error: any): string {
@@ -65,6 +60,10 @@ function rpcErrorMessage(operation: string, error: any): string {
   if (/permission|permiss[aã]o|access denied|acesso negado|jwt|auth/.test(detail)) {
     return "Sua sessão não tem permissão para concluir esta ação. Entre novamente ou procure o administrador.";
   }
+  if (/chave.*destino|requisicao.*processada|requisição.*processada/.test(detail)) {
+    return "Já existe uma tentativa vinculada a este recebimento. Confira o histórico e repita o destino original antes de tentar outro lançamento.";
+  }
+  if (/destino|fonte|conta/.test(detail)) return "Destino indisponível. Confira a conta ou fonte ativa e tente novamente.";
   if (/saldo|parcela|acordo|valor|mudou|inval/.test(detail)) {
     return "Os dados do acordo mudaram. Confira as informações e tente novamente.";
   }
@@ -79,34 +78,38 @@ async function processPaymentAtomic(
   agreement: any,
   installment: any,
   amount: number,
-  _sourceId: string,
-  activeUser: any,
+  destination: AgreementReceiptDestination,
+  expectedUserId: string,
   forgiveLateFee = false,
 ): Promise<void> {
   const agreementId = safeUUID(getAgreementId(agreement));
   const installmentId = safeUUID(getInstallmentId(installment));
   const paymentAmount = normalizeMoney(amount);
-  const operatorId = safeUUID(activeUser?.id) || safeUUID(activeUser?.profile_id) || null;
+  const destinationId = safeUUID(destination?.id);
+  if (!destinationId || !['account', 'source'].includes(destination?.kind)) throw new Error("Selecione uma conta ou fonte de destino.");
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError || !auth.user || auth.user.id !== expectedUserId) throw new Error("A sessão mudou. Abra novamente o recebimento.");
 
   if (!agreementId) throw new Error("Acordo inválido.");
   if (!installmentId) throw new Error("Parcela do acordo inválida.");
   if (paymentAmount <= 0) throw new Error("O valor do pagamento deve ser maior que zero.");
 
-  const signature = getRequestSignature(agreementId, installmentId, paymentAmount, forgiveLateFee);
+  const signature = expectedUserId + ":" + getRequestSignature(agreementId, installmentId, paymentAmount, forgiveLateFee);
   const existing = agreementPaymentInFlight.get(signature);
   if (existing) return existing;
 
-  const { idempotencyKey, storageKey } = getStoredRequestKey(signature);
+  const { idempotencyKey, storageKey, paymentDate } = getStoredRequestKey(signature);
 
   const request = (async () => {
-    const { error } = await supabase.rpc("process_agreement_payment_atomic", {
+    const { error } = await supabase.rpc("process_agreement_payment_routed", {
       p_idempotency_key: idempotencyKey,
       p_agreement_id: agreementId,
       p_installment_id: installmentId,
       p_amount: paymentAmount,
-      p_operator_id: operatorId,
+      p_destination_account_id: destination.kind === "account" ? destinationId : null,
+      p_destination_source_id: destination.kind === "source" ? destinationId : null,
       p_forgive_late_fee: !!forgiveLateFee,
-      p_payment_date: agreementPaymentDate(),
+      p_payment_date: paymentDate,
     });
 
     if (error) {
@@ -114,6 +117,7 @@ async function processPaymentAtomic(
     }
 
     clearStoredRequestKey(storageKey);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("capitalflow:wallet-updated"));
   })();
 
   agreementPaymentInFlight.set(signature, request);
@@ -146,6 +150,7 @@ async function reversePaymentAtomic(
   if (error) {
     throw new Error(rpcErrorMessage("Estorno de acordo", error));
   }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("capitalflow:wallet-updated"));
 }
 
 async function breakAgreementAtomic(agreementIdValue: string): Promise<void> {

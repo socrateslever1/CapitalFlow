@@ -1,3 +1,4 @@
+import type { AgreementReceiptDestination } from '../features/agreements/components/AgreementReceiptDestinationDialog';
 import { AppIcon } from '../components/icons/AppIcons';
 import { sanitizePrintableDocument } from '../utils/safeDocument';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -28,7 +29,7 @@ interface LegalPageProps {
   loanCtrl: any;
   fileCtrl: any;
   onRefresh: () => void;
-  onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => void;
+  onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
   onReviewSignal: (signalId: string, status: 'APROVADO' | 'NEGADO') => void;
   onReverseTransaction: (transaction: LedgerEntry, loan: Loan) => void;
   isStealthMode: boolean;

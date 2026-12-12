@@ -1,3 +1,4 @@
+import type { AgreementReceiptDestination } from '../features/agreements/components/AgreementReceiptDestinationDialog';
 
 import { AppIcon } from '../components/icons/AppIcons';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -131,7 +132,7 @@ interface DashboardPageProps {
   onRenegotiate: (loan: Loan | Loan[]) => void;
   onNewAporte: (loan: Loan) => void;
   onMarkAsBilled: (loan: Loan) => void | Promise<void>;
-  onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean) => void;
+  onAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
   onReverseAgreementPayment: (loan: Loan, agreement: Agreement, inst: AgreementInstallment) => void;
   onInstallmentPayment?: InstallmentPaymentHandler;
   onReverseInstallmentPayment?: (loan: Loan, inst: Installment) => void;

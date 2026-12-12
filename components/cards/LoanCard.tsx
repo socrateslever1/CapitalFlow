@@ -180,9 +180,9 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
               activeUser={activeUser}
               activeAgreement={activeAgreement}
               onRefresh={onRefresh}
-              onAgreementPayment={(loanArg, agreement, inst, amount, forgiveLateFee) => {
+              onAgreementPayment={(loanArg, agreement, inst, amount, forgiveLateFee, destination) => {
                 keepCardOpen();
-                onAgreementPayment(loanArg, agreement, inst, amount, forgiveLateFee);
+                return onAgreementPayment(loanArg, agreement, inst, amount, forgiveLateFee, destination);
               }}
               onReverseAgreementPayment={(loanArg, agreement, inst) => {
                 keepCardOpen();

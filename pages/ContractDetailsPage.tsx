@@ -1,3 +1,4 @@
+import type { AgreementReceiptDestination } from '../features/agreements/components/AgreementReceiptDestinationDialog';
 /**
  * Componente de Página ContractDetailsPage.
  * Exibe os detalhes de um empréstimo/contrato ativo no CapitalFlow.
@@ -61,7 +62,7 @@ interface ContractDetailsPageProps {
     onActivate: (loan: Loan) => void;
     onReverseTransaction: (transaction: LedgerEntry, loan: Loan) => void;
     onOpenReceipt?: (transaction: LedgerEntry, loan: Loan) => void;
-    onAgreementPayment?: (loan: Loan, agreement: any, inst: any, amount?: number, forgiveLateFee?: boolean) => void;
+    onAgreementPayment?: (loan: Loan, agreement: any, inst: any, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => boolean | void | Promise<boolean | void>;
     onReverseAgreementPayment?: (loan: Loan, agreement: any, inst: any) => void;
     onRefresh?: () => void;
     isStealthMode: boolean;
@@ -178,7 +179,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     {loan.activeAgreement ? (
                         <div className="space-y-4">
                             <h3 className="text-xs font-black uppercase text-indigo-400 tracking-widest flex items-center gap-2"><History size={16} /> Acordo Ativo</h3>
-                            <AgreementView agreement={loan.activeAgreement} loan={loan} activeUser={activeUser} onUpdate={onRefresh || (() => {})} onPayment={(inst, amount, forgiveLateFee) => onAgreementPayment?.(loan, loan.activeAgreement!, inst, amount, forgiveLateFee)} onReversePayment={(inst) => onReverseAgreementPayment?.(loan, loan.activeAgreement!, inst)} isStealthMode={isStealthMode} onNavigate={onNavigate} />
+                            <AgreementView agreement={loan.activeAgreement} loan={loan} activeUser={activeUser} onUpdate={onRefresh || (() => {})} onPayment={(inst, amount, forgiveLateFee, destination) => onAgreementPayment?.(loan, loan.activeAgreement!, inst, amount, forgiveLateFee, destination)} onReversePayment={(inst) => onReverseAgreementPayment?.(loan, loan.activeAgreement!, inst)} isStealthMode={isStealthMode} onNavigate={onNavigate} />
                         </div>
                     ) : (
                         <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-6">

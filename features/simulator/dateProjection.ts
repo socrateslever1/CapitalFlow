@@ -49,3 +49,21 @@ export function comparePaymentDates(input: DateProjectionInput) {
     agreed: { interest:money(agreedInterest), total:money(base+agreedInterest) },
     overdue };
 }
+
+/** A negotiated extension is remuneratory interest, not delinquency.
+ * Keep ordinary 30-day loans and existing short negotiated terms unchanged.
+ * Extended monthly simulations are issued as a single fixed-term contract
+ * so the period's total rate never becomes a recurring monthly rate.
+ */
+export function resolveMonthlyNegotiatedTerm(startDate: string, paymentDate: string, monthlyRate: number) {
+  if (!Number.isFinite(monthlyRate) || monthlyRate < 0 || monthlyRate > 1000) throw new RangeError('Taxa inválida.');
+  const days = paymentDate ? civilDaysBetween(startDate, paymentDate) : 30;
+  if (days < 1 || days > 36500) throw new RangeError('Prazo inválido.');
+  const extended = days > 30;
+  return { days, extended, totalRate: extended ? monthlyRate * days / 30 : monthlyRate };
+}
+
+/** Input is already in percentage points, not a fraction. */
+export function formatSimulatorPercent(value: number): string {
+  return value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+}

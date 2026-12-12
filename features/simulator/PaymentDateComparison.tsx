@@ -10,6 +10,7 @@ type Props = {
   principal: number;
   monthlyRate: number;
   startDate: string;
+  initialPaymentDate?: string;
   finePercent: string;
   dailyInterestPercent: string;
   onFineChange: (value: string) => void;
@@ -23,7 +24,7 @@ export function PaymentDateComparison(props: Props) {
   const [paymentDate, setPaymentDate] = useState('');
   const [additionalDailyRate, , additionalDailyRateDraft, changeAdditionalDailyRateDraft] = useNumericDraft();
   const [scenario, setScenario] = useState<Scenario>('proportional');
-  const effectiveDate = paymentDate || (() => {
+  const effectiveDate = paymentDate || props.initialPaymentDate || (() => {
     try { return addCivilDays(props.startDate, 40); } catch { return ''; }
   })();
   const result = useMemo(() => {

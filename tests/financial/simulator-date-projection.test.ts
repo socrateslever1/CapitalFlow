@@ -68,3 +68,36 @@ test('campos do simulador preservam vazio, centavos e zero digitado, sem zeros p
  assert.equal(numericDraftValue('300,50'),300.5);
  assert.equal(numericDraftValue('0,05'),0.05);
 });
+
+test('vencimento mensal negociado de 45 dias aplica 45% uma única vez e preserva a taxa mensal original', async () => {
+ const {resolveMonthlyNegotiatedTerm,formatSimulatorPercent}=await import('../../features/simulator/dateProjection');
+ const {mapFormToLoan}=await import('../../features/loans/domain/loanForm.mapper');
+ const term=resolveMonthlyNegotiatedTerm('2026-12-12','2027-01-26',30);
+ assert.deepEqual(term,{days:45,extended:true,totalRate:45});
+ assert.equal(formatSimulatorPercent(30),'30,00%');
+ assert.equal(formatSimulatorPercent(45),'45,00%');
+ assert.equal(formatSimulatorPercent(0.1),'0,10%');
+ assert.deepEqual(resolveMonthlyNegotiatedTerm('2026-12-12','',30),{days:30,extended:false,totalRate:30});
+ assert.deepEqual(resolveMonthlyNegotiatedTerm('2026-12-12','2027-01-11',30),{days:30,extended:false,totalRate:30});
+ assert.throws(()=>resolveMonthlyNegotiatedTerm('2026-12-12','2026-12-11',30));
+ assert.equal(435/(1+term.totalRate/100),300);
+ const id='3f2b8a1e-5c4d-4e7a-9b6f-1a2b3c4d5e6f';
+ const loan=mapFormToLoan({
+  clientId:id, debtorName:'Fixture', debtorPhone:'', debtorDocument:'', debtorAddress:'', sourceId:'',
+  preferredPaymentMethod:'PIX', pixKey:'', principal:'300', interestRate:String(term.totalRate), finePercent:'2',
+  dailyInterestPercent:'0.1', billingCycle:'DAILY_FIXED_TERM', notes:'', guaranteeDescription:'', startDate:'2026-12-12',
+  collectionDaysMode:'ALL_DAYS'
+ },String(term.days),null,[],[],[],id,'2027-01-26');
+ assert.equal(loan.billingCycle,'DAILY_FIXED_TERM');
+ assert.equal(loan.installments.length,1);
+ assert.equal(loan.installments[0].dueDate.slice(0,10),'2027-01-26');
+ assert.equal(loan.installments[0].scheduledInterest,135);
+ assert.equal(loan.installments[0].amount,435);
+ const strategy=modalityRegistry.get('DAILY_FIXED_TERM');
+ const due=strategy.calculate(loan,loan.installments[0],{interestRate:45,finePercent:2,dailyInterestPercent:0.1},'2027-01-26');
+ assert.equal(due.total,435);
+ assert.equal(due.lateFee,0);
+ const after=strategy.calculate(loan,loan.installments[0],{interestRate:45,finePercent:2,dailyInterestPercent:0.1},'2027-01-27');
+ assert.equal(after.daysLate,1);
+ assert.ok(after.lateFee>0);
+});

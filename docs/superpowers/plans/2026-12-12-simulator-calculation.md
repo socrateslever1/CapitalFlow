@@ -10,3 +10,9 @@
 - [ ] Integrar após aprovação dos gates, sem modificar main diretamente.
 **Rollback:** revert do merge, sem dados ou migração.
 **Decisão:** manter as dependências de useMemo existentes, inclusive skipWeekends, para evitar mudança de frequência de cálculo. Não corrigir regras de negócio durante esta extração.
+
+## Registro de execução
+- PR #158 integrado em e06fca75: Quality Gates 49038607000 (quatro jobs aprovados) e Codex sem achados no SHA ab52cb9.
+- PR #159: 675 → 558 linhas no painel; função extraída com 157 linhas. Comparação integral do corpo do cálculo e da seção de emissão/interface comprovou identidade textual.
+- Run 49040043728: RED funcional não comprovado (jobs cancelados). Run 49040098860: gate documental reprovou porque a descrição do PR não explicitava revisão; descrição corrigida, guardas mantidos. Nova execução exigida antes do merge.
+- Sem alteração de regra, schema, dados ou dependências. Revisão independente e validação integral permanecem obrigatórias.

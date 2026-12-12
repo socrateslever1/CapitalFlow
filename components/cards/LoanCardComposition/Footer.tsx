@@ -3,6 +3,7 @@ import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2, ShieldAlert } 
 import { Loan } from '../../../types';
 import { isCapitalOnlyRecoveryLoan } from '../../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
+import { contractActionGrid, contractActionNeutral } from '../contractActionStyles';
 
 interface FooterProps {
     loan: Loan;
@@ -52,21 +53,20 @@ export const Footer: React.FC<FooterProps> = ({
     const showCapitalOnly = !isArchived && !isFullyFinalized && !hasActiveAgreement && Boolean(onToggleCapitalOnly);
     const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly;
 
-    const actionBtn =
-        'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70';
+    const actionBtn = contractActionNeutral;
 
     return (
         <div className="border-t border-slate-800/60 pt-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2">
                 {hasPrimaryActions && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className={contractActionGrid}>
                         {showActivate && (
                             <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); onActivate(loan); }}
                                 className={actionBtn}
                             >
-                                <RotateCcw size={14} className="shrink-0 text-emerald-400" />
+                                <RotateCcw size={16} className="shrink-0 text-emerald-400" />
                                 <span>Ativar contrato</span>
                             </button>
                         )}
@@ -77,7 +77,7 @@ export const Footer: React.FC<FooterProps> = ({
                                 onClick={(e) => { e.stopPropagation(); onNewAporte(loan); }}
                                 className={actionBtn}
                             >
-                                <Upload size={14} className="shrink-0 text-blue-400" />
+                                <Upload size={16} className="shrink-0 text-blue-400" />
                                 <span>Novo aporte</span>
                             </button>
                         )}
@@ -88,7 +88,7 @@ export const Footer: React.FC<FooterProps> = ({
                                 onClick={onEdit}
                                 className={actionBtn}
                             >
-                                <FileEdit size={14} className="shrink-0 text-slate-400" />
+                                <FileEdit size={16} className="shrink-0 text-slate-400" />
                                 <span>Editar</span>
                             </button>
                         )}
@@ -99,7 +99,7 @@ export const Footer: React.FC<FooterProps> = ({
                                 onClick={(e) => { e.stopPropagation(); onRenegotiate(loan); }}
                                 className={actionBtn}
                             >
-                                <Handshake size={14} className="shrink-0 text-indigo-400" />
+                                <Handshake size={16} className="shrink-0 text-indigo-400" />
                                 <span>Renegociar</span>
                             </button>
                         )}
@@ -111,27 +111,27 @@ export const Footer: React.FC<FooterProps> = ({
                                 title={isCapitalOnlyRecovery ? 'Restaurar juros e encargos preservados' : 'Receber somente o capital'}
                                 className={
                                     isCapitalOnlyRecovery
-                                        ? 'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-600/90 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-rose-500 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300'
+                                        ? 'inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-rose-500/60 bg-rose-600/90 px-2 py-2 text-center text-xs font-semibold leading-tight text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300'
                                         : actionBtn
                                 }
                             >
-                                <ShieldAlert size={14} className={`shrink-0 ${isCapitalOnlyRecovery ? 'text-white' : 'text-rose-400'}`} />
+                                <ShieldAlert size={16} className={`shrink-0 ${isCapitalOnlyRecovery ? 'text-white' : 'text-rose-400'}`} />
                                 <span>{isCapitalOnlyRecovery ? 'Restaurar juros' : 'Só capital'}</span>
                             </button>
                         )}
                     </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                     {!isArchived ? (
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onArchive(); }}
                             aria-label="Arquivar contrato"
                             title="Arquivar contrato sem apagar o histórico."
-                            className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:border-amber-400/50 hover:bg-amber-500/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                            className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:border-amber-400/50 hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                         >
-                            <Archive size={14} aria-hidden="true" className="shrink-0 text-amber-400" />
+                            <Archive size={16} aria-hidden="true" className="shrink-0 text-amber-400" />
                             <span>Arquivar</span>
                         </button>
                     ) : (
@@ -140,9 +140,9 @@ export const Footer: React.FC<FooterProps> = ({
                             onClick={(e) => { e.stopPropagation(); onRestore(); }}
                             aria-label="Restaurar contrato arquivado"
                             title="Restaurar contrato arquivado"
-                            className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 transition-colors hover:bg-emerald-500/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                            className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 transition-colors hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                         >
-                            <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-emerald-400" />
+                            <RotateCcw size={16} aria-hidden="true" className="shrink-0 text-emerald-400" />
                             <span>Restaurar</span>
                         </button>
                     )}
@@ -153,7 +153,7 @@ export const Footer: React.FC<FooterProps> = ({
                             onClick={(e) => { e.stopPropagation(); onArchive(); }}
                             className={actionBtn}
                         >
-                            <FileEdit size={14} aria-hidden="true" className="shrink-0 text-slate-400" />
+                            <FileEdit size={16} aria-hidden="true" className="shrink-0 text-slate-400" />
                             <span>Classificar</span>
                         </button>
                     )}
@@ -164,9 +164,9 @@ export const Footer: React.FC<FooterProps> = ({
                             onClick={(e) => { e.stopPropagation(); onDelete(); }}
                             aria-label="Excluir contrato sem histórico"
                             title="Excluir definitivamente contrato sem movimentações"
-                            className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                            className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
                         >
-                            <Trash2 size={14} aria-hidden="true" className="shrink-0 text-rose-400" />
+                            <Trash2 size={16} aria-hidden="true" className="shrink-0 text-rose-400" />
                             <span>Excluir</span>
                         </button>
                     )}

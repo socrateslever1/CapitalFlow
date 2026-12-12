@@ -1,17 +1,24 @@
 import { AppIcon } from '../../components/icons/AppIcons';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PaymentDateComparison } from './PaymentDateComparison';
 import { addCivilDays, civilDaysBetween } from './dateProjection';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { formatBRDate, toISODateOnlyUTC, addDaysUTC } from '../../utils/dateHelpers';
 import { deriveFundingValues } from '../../domain/finance/installmentFunding';
 import { ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
-import { Building2, Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, Percent, UserRound } from '../../components/icons/brandIcons';
+import { Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, Percent, UserRound } from '../../components/icons/brandIcons';
 import { formatMoney } from '../../utils/formatters';
 import { modalityRegistry } from '../../domain/finance/modalities/registry';
 import { mapFormToLoan } from '../loans/domain/loanForm.mapper';
 import { LoanBillingModality, type CollectionDaysMode } from '../../types';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { SelectOptionList, type SelectOptionItem } from '../../components/ui/SelectOptionList';
+import { BankLogo } from '../../components/wallet/BankLogo';
+import { contractsService } from '../../services/contracts.service';
+import { supabase } from '../../lib/supabase';
+import { safeUUID } from '../../utils/uuid';
+import { advanceOriginKey, type CapitalAdvanceOrigin } from '../../domain/finance/capitalAdvanceOrigins';
+import { encodeWalletChoice, parseWalletChoice, isWalletOriginSelectable, walletOriginSubtitle, projectedAvailability, type ContractFundingOrigin } from '../../domain/finance/contractFundingOrigin';
 
 interface SimulatorPanelProps {
   onClose: () => void;
@@ -39,7 +46,69 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   isStealthMode,
 }) => {
   const [selectedClientId, setSelectedClientId] = useState('');
-  const [selectedSourceId, setSelectedSourceId] = useState('');
+  const [originChoice, setOriginChoice] = useState('');
+  const profileId = safeUUID(activeUser?.supervisor_id) || safeUUID(activeUser?.id);
+  const [catalog, setCatalog] = useState<{ profileId: string | null; status: 'loading' | 'ready' | 'error'; rows: CapitalAdvanceOrigin[]; mirrored: ReadonlySet<string> | null }>({profileId:null,status:'loading',rows:[],mirrored:null});
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const activeSourceIds = useMemo(() => new Set<string>(sources.map(source => source.id)), [sources]);
+  const sourceIdsRef = useRef(activeSourceIds);
+  sourceIdsRef.current = activeSourceIds;
+  useEffect(() => {
+    let alive = true, sequence = 0;
+    setOriginChoice('');
+    if (!profileId) { setCatalog({profileId:null,status:'error',rows:[],mirrored:null}); return; }
+    const load = async () => {
+      const request = ++sequence;
+      setCatalog({profileId,status:'loading',rows:[],mirrored:null});
+      try {
+        const [rows, mirrors] = await Promise.all([
+          contractsService.listAporteOrigins(profileId),
+          supabase.from('personal_wallet_accounts').select('id, capital_source_id').not('capital_source_id','is',null),
+        ]);
+        if (!alive || sequence !== request) return;
+        const unique = new Map<string, CapitalAdvanceOrigin>();
+        for (const row of rows) {
+          if (!safeUUID(row.origin_id) || !['ACCOUNT','CARD','SOURCE'].includes(row.kind)) continue;
+          const key = advanceOriginKey(row);
+          const previous = unique.get(key);
+          if (!previous) unique.set(key,row);
+          else if (previous.source_id !== row.source_id || previous.available !== row.available || previous.selectable !== row.selectable) unique.set(key,{...previous,available:null,selectable:false});
+        }
+        setCatalog({profileId,status:'ready',rows:[...unique.values()],mirrored:mirrors.error ? null : new Set((mirrors.data || []).filter(row=>sourceIdsRef.current.has(row.capital_source_id)).map(row=>row.id))});
+      } catch {
+        if (alive && sequence === request) setCatalog({profileId,status:'error',rows:[],mirrored:null});
+      }
+    };
+    void load();
+    window.addEventListener('capitalflow:wallet-updated',load);
+    window.addEventListener('capitalflow:source-origins-updated',load);
+    return () => { alive=false; window.removeEventListener('capitalflow:wallet-updated',load); window.removeEventListener('capitalflow:source-origins-updated',load); };
+  }, [profileId,catalogAttempt]);
+  const catalogStatus = catalog.profileId === profileId ? catalog.status : 'loading';
+  const walletRows = catalogStatus === 'ready' ? catalog.rows : [];
+  const walletChoice = parseWalletChoice(originChoice);
+  const selectedWallet = walletChoice ? walletRows.find(row=>row.kind===walletChoice.kind && row.origin_id===walletChoice.id && isWalletOriginSelectable(row,catalog.mirrored)) : undefined;
+  const selectedSourceId = originChoice && originChoice !== 'DEFAULT' && !walletChoice ? originChoice : '';
+  const selectedSource = sources.find(item=>item.id===selectedSourceId);
+  const originValid = originChoice === 'DEFAULT' || Boolean(selectedWallet || selectedSource);
+  const cardOrigin = selectedWallet?.kind === 'CARD' || selectedSource?.type === 'CARD' || selectedSource?.type === 'MISTO';
+  const cashOrigin = originValid && !cardOrigin;
+  const [cardPurchaseCount,setCardPurchaseCount] = useState(1);
+  const [cardChargeCost,setCardChargeCost] = useState(0);
+  const originOptions: SelectOptionItem[] = [
+    ...walletRows.filter(row=>row.kind==='ACCOUNT'||row.kind==='CARD').sort((a,b)=>a.kind.localeCompare(b.kind)||a.label.localeCompare(b.label,'pt-BR')).map(row=>{
+      const selectable=isWalletOriginSelectable(row,catalog.mirrored);
+      const available=row.available;
+      return {value:encodeWalletChoice(row.kind as 'ACCOUNT'|'CARD',row.origin_id),label:row.label||row.institution,group:row.kind==='CARD'?'Cartões de crédito':'Contas bancárias',subtitle:walletOriginSubtitle(row,selectable),disabled:!selectable,rightValue:available==null?'Indisponível':formatMoney(available,isStealthMode),rightTone:available==null?'slate' as const:available<0?'rose' as const:'emerald' as const,icon:<BankLogo name={row.institution} alternateName={row.label} customImage={row.logo_url} size="sm" variant={row.kind==='CARD'?'card':'default'}/>};
+    }),
+    {value:'DEFAULT',label:'Capital padrão',group:'Fontes de capital',subtitle:'Origem contábil padrão',icon:<Wallet size={20} className="shrink-0 text-blue-300"/>},
+    ...sources.filter(source=>!walletRows.some(row=>row.source_id===source.id&&isWalletOriginSelectable(row,catalog.mirrored))).map(source=>({value:source.id,label:source.name,group:'Fontes de capital',rightValue:formatMoney(source.balance,isStealthMode),rightTone:Number(source.balance)<0?'rose' as const:'emerald' as const,icon:<BankLogo name={source.name} customImage={source.logo_url} size="sm"/>})),
+  ];
+  const selectOrigin = (choice:string) => {
+    if (!originOptions.some(option=>option.value===choice&&!option.disabled)) return;
+    setOriginChoice(choice);
+    setCardChargeCost(0); setCardPurchaseCount(1);
+  };
   const [selectedModality, setSelectedModality] = useState<LoanBillingModality>('MONTHLY');
   const [startDateStr, setStartDateStr] = useState(() => businessDateInManaus());
   const [principal, setPrincipal] = useState(1000);
@@ -80,22 +149,23 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       if (!Number.isFinite(effectivePrincipal) || effectivePrincipal <= 0 || !Number.isFinite(interestRate) || interestRate < 0 || interestRate > 1000 || effectivePrincipal > 1e9 || !startDateStr || (selectedModality === 'DAILY_FIXED_TERM' && (!Number.isSafeInteger(Number(fixedDuration)) || Number(fixedDuration) < 1 || Number(fixedDuration) > 36500)) || (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isSafeInteger(fundingInstallmentsCount) || fundingInstallmentsCount < 1 || fundingInstallmentsCount > 1200))) throw new Error('Parâmetros inválidos');
       if (civilDaysBetween(startDateStr,startDateStr) !== 0 || [finePercent,dailyInterestPercent].some(n=>!Number.isFinite(n)||n<0||n>1000)) throw new Error('Data ou encargos inválidos');
       if (supportsManualDate && manualDueDate && civilDaysBetween(startDateStr,manualDueDate) <= 0) throw new Error('Vencimento inválido');
-      if (selectedModality === 'INSTALLMENT_FIXED' && ([customerMarginPercent,fundingMonthlyRate,fundingTotalPayable,fundingInstallmentValue].some(n=>!Number.isFinite(n)||n<0) || (fundingCalculationMode==='TOTAL' && fundingTotalPayable<effectivePrincipal) || (fundingCalculationMode==='INSTALLMENT' && fundingInstallmentValue*fundingInstallmentsCount<effectivePrincipal))) throw new Error('Origem do capital inválida');
+      if (selectedModality === 'INSTALLMENT_FIXED' && !cashOrigin && ([customerMarginPercent,fundingMonthlyRate,fundingTotalPayable,fundingInstallmentValue].some(n=>!Number.isFinite(n)||n<0) || (fundingCalculationMode==='TOTAL' && fundingTotalPayable<effectivePrincipal) || (fundingCalculationMode==='INSTALLMENT' && fundingInstallmentValue*fundingInstallmentsCount<effectivePrincipal))) throw new Error('Origem do capital inválida');
       effectivePrincipal = Math.round(effectivePrincipal*100)/100;
       if (effectivePrincipal<=0) throw new Error('Capital inválido');
+      if (selectedModality === 'INSTALLMENT_FIXED' && (!Number.isFinite(customerMarginPercent) || customerMarginPercent < 0)) throw new Error('Margem inválida');
       const strategy = modalityRegistry.get(selectedModality);
       const { installments: generated, totalToReceive } = strategy.generateInstallments({
         principal: effectivePrincipal,
         rate: interestRate,
         startDate: startDateStr,
         fixedDuration,
-        fundingTotalPayable,
+        fundingTotalPayable: cashOrigin ? effectivePrincipal : fundingTotalPayable,
         fundingInstallmentsCount,
-        fundingMonthlyRate,
-        fundingCalculationMode,
+        fundingMonthlyRate: cashOrigin ? 0 : fundingMonthlyRate,
+        fundingCalculationMode: cashOrigin ? 'TOTAL' : fundingCalculationMode,
         customerMarginPercent,
-        fundingInstallmentValue,
-        operatorAbsorbsInterest: operatorAbsorbsInterest || interestFreeInstallment,
+        fundingInstallmentValue: cashOrigin ? 0 : fundingInstallmentValue,
+        operatorAbsorbsInterest: cashOrigin || operatorAbsorbsInterest || interestFreeInstallment,
         interestFreeInstallment,
         initialData: { skipWeekends, collectionDaysMode },
       });
@@ -148,20 +218,27 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     customerMarginPercent,
     skipWeekends,
     calculationMode,
-    targetInstallment, collectionDaysMode, manualDueDate, supportsManualDate, dailyReference, finePercent, dailyInterestPercent, fundingInstallmentValue, operatorAbsorbsInterest, interestFreeInstallment,
+    targetInstallment, collectionDaysMode, manualDueDate, supportsManualDate, dailyReference, finePercent, dailyInterestPercent, fundingInstallmentValue, operatorAbsorbsInterest, interestFreeInstallment, cashOrigin,
   ]);
 
   const handleCreateContract = async () => {
     if (!calculation.valid) return showToast('Revise os parâmetros da simulação.', 'error');
     if (!activeUser) return showToast('Você precisa estar logado para criar um contrato.', 'error');
     if (!selectedClientId) return showToast('Selecione um cliente para criar o contrato.', 'error');
-    if (!selectedSourceId) return showToast('Selecione uma fonte de capital.', 'error');
+    if (!originValid) return showToast('Selecione uma conta, cartão ou fonte disponível.', 'error');
+    if (!cardTermsValid) return showToast('Revise o custo e o parcelamento do cartão.', 'error');
 
     if (savingRef.current) return;
     savingRef.current = true;
     setIsSavingContract(true);
     try {
-      const { contractsService } = await import('../../services/contracts.service');
+      const fundingOrigin: ContractFundingOrigin | undefined = selectedWallet
+        ? {kind:selectedWallet.kind as 'ACCOUNT'|'CARD',id:selectedWallet.origin_id}
+        : originChoice==='DEFAULT' ? {kind:'DEFAULT'} : undefined;
+      // Source-based issuance retains the existing legacy-safe path. Direct wallet resources use V2.
+      const available = selectedWallet?.available;
+      const projected = projectedAvailability(available,cardOrigin ? actualFundingTotal : calculation.principal);
+      if (projected != null && projected < 0 && !window.confirm('A disponibilidade da origem ficará negativa. O registro é contábil e não autoriza crédito bancário. Deseja continuar?')) return;
       const client = clients.find((item) => item.id === selectedClientId);
       const formState: any = {
         clientId: selectedClientId,
@@ -170,6 +247,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         debtorDocument: client?.document || '',
         debtorAddress: client?.address || '',
         sourceId: selectedSourceId,
+        fundingOrigin,
         preferredPaymentMethod: 'PIX',
         pixKey: activeUser?.pixKey || '',
         principal: String(calculation.principal),
@@ -182,19 +260,21 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         startDate: startDateStr,
         skipWeekends,
         collectionDaysMode,
-        fundingPaymentMethod: selectedModality === 'INSTALLMENT_FIXED' ? 'CREDIT_CARD' : undefined,
-        fundingInstallmentValue: String(fundingInstallmentValue),
-        fundingOperatorAbsorbsInterest: operatorAbsorbsInterest,
+        fundingPaymentMethod: cardOrigin ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT',
+        cardOriginInstallmentMode: cardOrigin && actualCardCount > 1 ? 'INSTALLMENTS' : 'SINGLE',
+        cardPurchaseInstallmentsCount: String(actualCardCount),
+        fundingInstallmentValue: String(cashOrigin ? 0 : fundingInstallmentValue),
+        fundingOperatorAbsorbsInterest: cashOrigin || operatorAbsorbsInterest,
         interestFreeInstallment,
         fundingTotalPayable:
-          selectedModality === 'INSTALLMENT_FIXED' && fundingCalculationMode === 'TOTAL' ? String(fundingTotalPayable) : undefined,
-        fundingProvider: selectedModality === 'INSTALLMENT_FIXED' ? 'Simulador' : undefined,
+          selectedModality === 'INSTALLMENT_FIXED' ? (cashOrigin ? String(calculation.principal) : fundingCalculationMode === 'TOTAL' ? String(fundingTotalPayable) : undefined) : cardOrigin ? String(actualFundingTotal) : undefined,
+        fundingProvider: selectedWallet?.label || selectedSource?.name || undefined,
         fundingCalculationMode:
-          selectedModality === 'INSTALLMENT_FIXED' ? fundingCalculationMode : undefined,
+          selectedModality === 'INSTALLMENT_FIXED' ? (cashOrigin ? 'TOTAL' : fundingCalculationMode) : undefined,
         fundingInstallmentsCount:
           selectedModality === 'INSTALLMENT_FIXED' ? String(fundingInstallmentsCount) : undefined,
         fundingMonthlyRate:
-          selectedModality === 'INSTALLMENT_FIXED' ? String(fundingMonthlyRate) : undefined,
+          selectedModality === 'INSTALLMENT_FIXED' ? String(cashOrigin ? 0 : fundingMonthlyRate) : undefined,
         customerMarginPercent:
           selectedModality === 'INSTALLMENT_FIXED' ? String(customerMarginPercent) : undefined,
       };
@@ -237,16 +317,19 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     'w-full min-w-0 h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-base font-medium text-white outline-none focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400/30';
   const labelClass = 'mb-1.5 block text-xs font-medium text-slate-300';
   const selectedClient = clients.find((item) => item.id === selectedClientId);
-  const selectedSource = sources.find((item) => item.id === selectedSourceId);
   const installmentCount = calculation.installmentList.length;
   const rateLabel = selectedModality==='WEEKLY'?'Taxa (%) por semana':selectedModality==='BIWEEKLY'?'Taxa (%) por quinzena':selectedModality==='DAILY_FIXED_TERM'?'Taxa (%) pelo prazo total':'Taxa (%) por 30 dias';
-  const funding = selectedModality==='INSTALLMENT_FIXED' && calculation.valid ? deriveFundingValues(principal,fundingInstallmentsCount,fundingCalculationMode,fundingCalculationMode==='TOTAL'?fundingTotalPayable:fundingCalculationMode==='INSTALLMENT'?fundingInstallmentValue:fundingMonthlyRate) : null;
+  const funding = selectedModality==='INSTALLMENT_FIXED' && calculation.valid
+    ? deriveFundingValues(calculation.principal,fundingInstallmentsCount,cashOrigin?'TOTAL':fundingCalculationMode,cashOrigin?calculation.principal:fundingCalculationMode==='TOTAL'?fundingTotalPayable:fundingCalculationMode==='INSTALLMENT'?fundingInstallmentValue:fundingMonthlyRate) : null;
+  const actualCardCount = cardOrigin ? (selectedModality==='INSTALLMENT_FIXED' ? fundingInstallmentsCount : cardPurchaseCount) : 1;
+  const actualFundingTotal = funding?.total ?? Math.round((calculation.principal+(cardOrigin?cardChargeCost:0))*100)/100;
+  const cardTermsValid = !cardOrigin || (Number.isSafeInteger(actualCardCount)&&actualCardCount>=1&&actualCardCount<=120&&Number.isFinite(actualFundingTotal)&&actualFundingTotal>=calculation.principal&&Number.isFinite(cardChargeCost)&&cardChargeCost>=0);
 
   const summaryRows = [
     ['Capital liberado',formatMoney(calculation.principal,isStealthMode)],
     ['Juros totais',formatMoney(calculation.interest,isStealthMode)],
     ...(selectedModality === 'INSTALLMENT_FIXED' ? [['Primeira parcela',formatMoney(calculation.installmentValue,isStealthMode)]] : []),
-    ...(funding ? [['Custo da captação',formatMoney(funding.total-principal,isStealthMode)],['Resultado após custo',formatMoney(calculation.total-funding.total,isStealthMode)]] : []),
+    ...((funding || cardOrigin) ? [['Custo da captação',formatMoney(actualFundingTotal-calculation.principal,isStealthMode)],['Resultado após custo',formatMoney(calculation.total-actualFundingTotal,isStealthMode)]] : []),
   ];
   const lastDue = calculation.installmentList[calculation.installmentList.length-1]?.dueDate;
   const [showDateComparison,setShowDateComparison] = useState(false);
@@ -403,7 +486,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className={labelClass}>Parcelas do banco</label>
+                    <label className={labelClass}>{cashOrigin?'Parcelas do cliente':'Parcelas do banco e do cliente'}</label>
                     <input
                       type="number"
                       min="1"
@@ -413,6 +496,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     />
                   </div>
                 </div>
+                {!cashOrigin && <>
                 <div className="grid grid-cols-2 gap-2">
                   {(['TOTAL', 'INSTALLMENT', 'RATE'] as const).map((mode) => (
                     <button
@@ -457,6 +541,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   </div>
                 )}
                 <label className="flex gap-2 text-xs text-slate-300"><input type="checkbox" checked={operatorAbsorbsInterest} onChange={e=>setOperatorAbsorbsInterest(e.target.checked)}/> Operador absorve juros do banco</label>
+                </>}
                 <label className="flex gap-2 text-xs text-slate-300"><input type="checkbox" checked={interestFreeInstallment} onChange={e=>setInterestFreeInstallment(e.target.checked)}/> Cliente paga sem juros</label>
               </div>
             )}
@@ -530,31 +615,26 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className={labelClass}>Fonte de capital</label>
-              <div className="relative">
-                <Building2 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={17} />
-                <select
-                  value={selectedSourceId}
-                  onChange={(event) => setSelectedSourceId(event.target.value)}
-                  className={`${inputClass} appearance-none pl-11 pr-10`}
-                >
-                  <option value="">Selecione uma fonte...</option>
-                  {sources.map((source) => (
-                    <option key={source.id} value={source.id}>
-                      {source.name} ({formatMoney(source.balance, isStealthMode)})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={17} />
-              </div>
+            <div className="min-w-0">
+              <label className={labelClass}>Origem dos recursos</label>
+              <SelectOptionList ariaLabel="Origem dos recursos" value={originChoice} options={originOptions} onChange={selectOrigin}
+                placeholder="Selecione conta, cartão ou fonte" triggerIcon={<Wallet size={20} className="shrink-0 text-blue-300"/>} disabled={isSavingContract}/>
+              {catalogStatus==='loading' && <p role="status" className="mt-2 text-xs text-slate-400">Consultando contas e cartões…</p>}
+              {catalogStatus==='error' && <div role="alert" className="mt-2 text-xs text-amber-300">Não foi possível consultar a Carteira.<button type="button" className="block min-h-11 text-blue-300" onClick={()=>setCatalogAttempt(n=>n+1)}>Tentar novamente</button></div>}
+              {catalogStatus==='ready' && !walletRows.some(row=>row.kind==='ACCOUNT'||row.kind==='CARD') && <p className="mt-2 text-xs text-slate-400">Nenhuma conta ou cartão autorizado neste perfil.</p>}
+              {cardOrigin && selectedModality!=='INSTALLMENT_FIXED' && <div className="mt-3 grid grid-cols-2 gap-2">
+                <label className={labelClass}>Parcelas na fatura<input className={inputClass} type="number" min="1" max="120" step="1" value={cardPurchaseCount} onChange={e=>setCardPurchaseCount(cleanNumberInput(e.target.value))}/></label>
+                <label className={labelClass}>Custo do cartão (R$)<input className={inputClass} type="number" min="0" step="0.01" value={cardChargeCost} onChange={e=>setCardChargeCost(cleanNumberInput(e.target.value))}/></label>
+              </div>}
+              {cardOrigin && !cardTermsValid && <p role="alert" className="mt-2 text-xs text-amber-300">Confira o custo e o número de parcelas (1 a 120).</p>}
+              {selectedWallet && calculation.valid && <p className="mt-2 text-xs text-slate-400">Disponibilidade após emissão: {formatMoney(projectedAvailability(selectedWallet.available,cardOrigin?actualFundingTotal:calculation.principal) ?? 0,isStealthMode)}</p>}
             </div>
 
 </div>
         <button
           type="button"
           onClick={handleCreateContract}
-          disabled={!calculation.valid || isSavingContract || !selectedClient || !selectedSource || !activeUser}
+          disabled={!calculation.valid || isSavingContract || !selectedClient || !originValid || !cardTermsValid || !activeUser}
           className="flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-semibold text-white active:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isSavingContract ? <Loader2 size={21} className="animate-spin" /> : <CheckCircle2 size={21} />}

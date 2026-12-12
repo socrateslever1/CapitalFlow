@@ -1,5 +1,5 @@
 import { addCollectionDaysUTC, addDaysUTC, adjustToCollectionDayUTC, normalizeCollectionDaysMode, parseDateOnlyUTC, toISODateOnlyUTC } from '../../utils/dateHelpers';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { AppIcon } from '../icons/AppIcons';
 import { SelectOptionList } from '../ui/SelectOptionList';
@@ -10,12 +10,12 @@ import { LoanTotalPreview } from './LoanFormFinancialSection.preview';
 import { LoanFundingCostFields } from './LoanFundingCostFields';
 import { FinancialCalculatorInput } from './FinancialCalculatorInput';
 import { CapitalAdvanceOriginFields } from './CapitalAdvanceOriginFields';
-import { advanceOriginKey, type CapitalAdvanceDraft, type CapitalAdvanceOrigin } from '../../domain/finance/capitalAdvanceOrigins';
+import { type CapitalAdvanceDraft } from '../../domain/finance/capitalAdvanceOrigins';
 import {
   choiceValueFor, DEFAULT_FUNDING_ORIGIN, encodeWalletChoice, isDirectWalletOrigin, isLegacyLinkedSource,
   isWalletOriginSelectable, originForSourceChoice, parseWalletChoice, projectedAvailability, walletOriginSubtitle,
 } from '../../domain/finance/contractFundingOrigin';
-import { contractsService } from '../../services/contracts.service';
+import { useContractFundingCatalog } from '../../features/loans/hooks/useContractFundingCatalog';
 import { supabase } from '../../lib/supabase';
 import { personalWalletService } from '../../services/personalWallet.service';
 import { buildSourceReferenceDisplay } from '../../domain/sources/sourceReferenceDisplay';
@@ -97,50 +97,10 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   const [cardCreditStatus, setCardCreditStatus] = useState<'loading' | 'ready' | 'restricted' | 'error'>('loading');
   const [linkedCardIdentityBySource, setLinkedCardIdentityBySource] = useState<Record<string, { institution: string; nickname: string }>>({});
   const [linkedAccountIdentityBySource, setLinkedAccountIdentityBySource] = useState<Record<string, { institution: string; nickname: string }>>({});
-  const [walletCatalog, setWalletCatalog] = useState<{ profileId: string; status: 'loading' | 'ready' | 'error'; origins: CapitalAdvanceOrigin[]; mirroredAccountIds: ReadonlySet<string> | null }>({ profileId: '', status: 'loading', origins: [], mirroredAccountIds: null });
+  const walletCatalog = useContractFundingCatalog(profileId, sources, 'loan-form');
   const walletOriginState = walletCatalog.profileId === profileId ? walletCatalog.status : 'loading';
   const walletOrigins = walletCatalog.profileId === profileId && walletCatalog.status === 'ready' ? walletCatalog.origins : [];
   const allSourceIdsKey = [...sources.map(source => source.id)].sort().join(',');
-  // Conta ligada a fonte arquivada ou inexistente não conta como espelhada: a fonte já não existe.
-  const sourceIdsRef = useRef(new Set<string>());
-  sourceIdsRef.current = new Set(sources.map(source => source.id));
-
-  // Consultar o catálogo real, com autorização no servidor; não inferir conta a partir de fontes.
-  useEffect(() => {
-    let active = true, sequence = 0;
-    if (!profileId) { setWalletCatalog({ profileId: '', status: 'error', origins: [], mirroredAccountIds: null }); return; }
-    const refresh = async () => {
-      const request = ++sequence;
-      setWalletCatalog({ profileId, status: 'loading', origins: [], mirroredAccountIds: null });
-      try {
-        const [rows, mirrored] = await Promise.all([
-          contractsService.listAporteOrigins(profileId),
-          supabase.from('personal_wallet_accounts').select('id, capital_source_id').not('capital_source_id', 'is', null),
-        ]);
-        if (!active || request !== sequence) return;
-        const byKey = new Map<string, CapitalAdvanceOrigin>();
-        for (const row of rows) {
-          const key = advanceOriginKey(row);
-          const previous = byKey.get(key);
-          if (!previous) byKey.set(key, row);
-          else if (previous.source_id !== row.source_id || previous.available !== row.available) {
-            byKey.set(key, { ...previous, source_id: null, available: null, selectable: false });
-          }
-        }
-        setWalletCatalog({ profileId, status: 'ready', origins: [...byKey.values()], mirroredAccountIds: mirrored.error ? null : new Set((mirrored.data || []).filter((row: { id: string; capital_source_id: string }) => sourceIdsRef.current.has(row.capital_source_id)).map((row: { id: string }) => row.id)) });
-      } catch {
-        if (active && request === sequence) setWalletCatalog({ profileId, status: 'error', origins: [], mirroredAccountIds: null });
-      }
-    };
-    void refresh();
-    window.addEventListener('capitalflow:wallet-updated', refresh);
-    window.addEventListener('capitalflow:source-origins-updated', refresh);
-    return () => {
-      active = false;
-      window.removeEventListener('capitalflow:wallet-updated', refresh);
-      window.removeEventListener('capitalflow:source-origins-updated', refresh);
-    };
-  }, [profileId]);
 
   useEffect(() => {
     let active = true;

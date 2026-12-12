@@ -25,7 +25,9 @@ test('LoanFormFinancialSection separa Contas, Cartões de crédito e Fontes de c
   assert.match(src, /SOURCE:\s*'Fontes de capital independentes'/);
   assert.match(src, /group:\s*groupLabel\[kind\]/);
   assert.match(src, /rightTone:\s*detail\.tone/);
-  assert.match(src, /contractsService\.listAporteOrigins\(profileId\)/);
+  assert.match(src, /useContractFundingCatalog\(profileId, sources, 'loan-form'\)/);
+  const catalogService = readFileSync('features/loans/services/contractFundingCatalog.service.ts', 'utf8');
+  assert.match(catalogService, /contractsService\.listAporteOrigins\(profileId\)/);
   // Conta e cartão são selecionáveis e carregam o tipo no valor (ACCOUNT:/CARD:); nunca o id de uma fonte.
   assert.match(src, /value:\s*encodeWalletChoice\(kind, origin\.origin_id\)/);
   assert.match(src, /group:\s*groupLabel\[kind\], disabled: !selectable/);

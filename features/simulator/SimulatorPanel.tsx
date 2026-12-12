@@ -19,9 +19,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { SelectOptionList, type SelectOptionItem } from '../../components/ui/SelectOptionList';
 import { BankLogo } from '../../components/wallet/BankLogo';
 import { contractsService } from '../../services/contracts.service';
-import { supabase } from '../../lib/supabase';
 import { safeUUID } from '../../utils/uuid';
-import { advanceOriginKey, type CapitalAdvanceOrigin } from '../../domain/finance/capitalAdvanceOrigins';
+import { useContractFundingCatalog } from '../loans/hooks/useContractFundingCatalog';
 import { encodeWalletChoice, parseWalletChoice, isWalletOriginSelectable, walletOriginSubtitle, projectedAvailability, type ContractFundingOrigin } from '../../domain/finance/contractFundingOrigin';
 
 interface SimulatorPanelProps {
@@ -46,43 +45,11 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const [selectedClientId, setSelectedClientId] = useState('');
   const [originChoice, setOriginChoice] = useState('');
   const profileId = safeUUID(activeUser?.supervisor_id) || safeUUID(activeUser?.id);
-  const [catalog, setCatalog] = useState<{ profileId: string | null; status: 'loading' | 'ready' | 'error'; rows: CapitalAdvanceOrigin[]; mirrored: ReadonlySet<string> | null }>({profileId:null,status:'loading',rows:[],mirrored:null});
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   useEffect(() => { setSelectedClientId(''); }, [profileId]);
-  const activeSourceIds = useMemo(() => new Set<string>(sources.map(source => source.id)), [sources]);
-  const sourceIdsRef = useRef(activeSourceIds);
-  sourceIdsRef.current = activeSourceIds;
-  useEffect(() => {
-    let alive = true, sequence = 0;
-    setOriginChoice('');
-    if (!profileId) { setCatalog({profileId:null,status:'error',rows:[],mirrored:null}); return; }
-    const load = async () => {
-      const request = ++sequence;
-      setCatalog({profileId,status:'loading',rows:[],mirrored:null});
-      try {
-        const [rows, mirrors] = await Promise.all([
-          contractsService.listAporteOrigins(profileId),
-          supabase.from('personal_wallet_accounts').select('id, capital_source_id').not('capital_source_id','is',null),
-        ]);
-        if (!alive || sequence !== request) return;
-        const unique = new Map<string, CapitalAdvanceOrigin>();
-        for (const row of rows) {
-          if (!safeUUID(row.origin_id) || !['ACCOUNT','CARD','SOURCE'].includes(row.kind)) continue;
-          const key = advanceOriginKey(row);
-          const previous = unique.get(key);
-          if (!previous) unique.set(key,row);
-          else if (previous.source_id !== row.source_id || previous.available !== row.available || previous.selectable !== row.selectable) unique.set(key,{...previous,available:null,selectable:false});
-        }
-        setCatalog({profileId,status:'ready',rows:[...unique.values()],mirrored:mirrors.error ? null : new Set((mirrors.data || []).filter(row=>sourceIdsRef.current.has(row.capital_source_id)).map(row=>row.id))});
-      } catch {
-        if (alive && sequence === request) setCatalog({profileId,status:'error',rows:[],mirrored:null});
-      }
-    };
-    void load();
-    window.addEventListener('capitalflow:wallet-updated',load);
-    window.addEventListener('capitalflow:source-origins-updated',load);
-    return () => { alive=false; window.removeEventListener('capitalflow:wallet-updated',load); window.removeEventListener('capitalflow:source-origins-updated',load); };
-  }, [profileId,catalogAttempt]);
+  useEffect(() => { setOriginChoice(''); }, [profileId, catalogAttempt]);
+  const sharedCatalog = useContractFundingCatalog(profileId, sources, 'simulator', catalogAttempt);
+  const catalog = { profileId: sharedCatalog.profileId, status: sharedCatalog.status, rows: sharedCatalog.origins, mirrored: sharedCatalog.mirroredAccountIds };
   const catalogStatus = catalog.profileId === profileId ? catalog.status : 'loading';
   const walletRows = catalogStatus === 'ready' ? catalog.rows : [];
   const walletChoice = parseWalletChoice(originChoice);

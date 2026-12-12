@@ -11,11 +11,11 @@
 ## Tarefas
 - [x] Inventariar dependências e preservar políticas atuais, inclusive discrepâncias legadas em linhas duplicadas.
 - [x] Criar testes de caracterização em contract-funding-origin.test.ts e guarda arquitetural contra duplicação.
-- [ ] Extrair normalizeFundingCatalogRows e resolveMirroredAccountIds em domain/finance/fundingCatalog.ts.
-- [ ] Extrair loadContractFundingCatalog em features/loans/services/contractFundingCatalog.service.ts, mantendo as duas consultas e o isolamento por perfil existentes.
-- [ ] Extrair useContractFundingCatalog em features/loans/hooks/useContractFundingCatalog.ts, mantendo descarte de respostas obsoletas, refresh por eventos, estado de erro e limpeza de listeners.
-- [ ] Reconectar ambos os consumidores; preservar reset do simulador por perfil/tentativa, seleção padrão, filtros e lógica de emissão.
-- [ ] Atualizar guardas arquiteturais para a nova localização da consulta sem reduzir as verificações.
+- [x] Extrair normalizeFundingCatalogRows e resolveMirroredAccountIds em domain/finance/fundingCatalog.ts.
+- [x] Extrair loadContractFundingCatalog em features/loans/services/contractFundingCatalog.service.ts, mantendo as duas consultas e o isolamento por perfil existentes.
+- [x] Extrair useContractFundingCatalog em features/loans/hooks/useContractFundingCatalog.ts, mantendo descarte de respostas obsoletas, refresh por eventos, estado de erro e limpeza de listeners.
+- [x] Reconectar ambos os consumidores; preservar reset do simulador por perfil/tentativa, seleção padrão, filtros e lógica de emissão.
+- [x] Atualizar guardas arquiteturais para a nova localização da consulta sem reduzir as verificações.
 - [ ] Validar testes direcionados, npm run test:quality, npm run test:wallet-visual-next, build e revisão independente. Não integrar com evidência incompleta.
 
 ## Decisões

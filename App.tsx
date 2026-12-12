@@ -1,3 +1,4 @@
+import { confirmAgreementReceipt } from './features/agreements/services/agreementReceiptFlow';
 // src/App.tsx
 import React, { useEffect, lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -887,7 +888,7 @@ return (
                         if (!activeUser) return;
                         const paidAmount = Number(amount ?? inst.amount) || 0;
                         try {
-                          await agreementService.processPayment(agreement, inst, paidAmount, loan.sourceId, activeUser, forgiveLateFee);
+                          if (!await confirmAgreementReceipt(agreement, inst, paidAmount, forgiveLateFee)) return;
                           showToast("Parcela do acordo recebida!", "success");
                           ui.setShowReceipt({ loan, inst: { ...inst, agreementId: agreement.id }, amountPaid: paidAmount, type: 'AGREEMENT_PAYMENT' });
                           ui.openModal('RECEIPT');

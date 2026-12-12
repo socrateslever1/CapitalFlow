@@ -27,7 +27,7 @@ export function useModuleInstallations() {
         sessionOwner.current = value.userId;
         setOwnerUserId(value.userId);
         setInstalled(value.installed);
-        setWalletAvailability(value.walletAvailability);
+        setWalletAvailability(previous => value.walletAvailability === 'unknown' && sessionOwner.current === value.userId ? previous : value.walletAvailability);
       }
     } catch (cause) {
       if (current === requestId.current) {

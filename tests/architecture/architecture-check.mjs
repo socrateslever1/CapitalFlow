@@ -62,7 +62,7 @@ for (const forbidden of forbiddenAgreementFallbacks) {
 }
 
 for (const requiredRpc of [
-  'process_agreement_payment_atomic',
+  'process_agreement_payment_routed',
   'reverse_agreement_payment_atomic',
   'break_agreement_atomic',
 ]) {

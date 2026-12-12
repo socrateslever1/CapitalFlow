@@ -145,3 +145,17 @@ test('public Android version endpoint validates signed-release metadata and fail
     assert.equal((await onRequestGet()).status, 503);
   } finally { globalThis.fetch = original; }
 });
+
+test('Android discovery checks both official sources and provides manual recovery when a notice is absent or dismissed', () => {
+  const native = read('components/system/AndroidNativeUpdateNotice.tsx');
+  const endpoint = read('functions/api/android/version.ts');
+  assert.match(native, /Promise\.allSettled\(\[/);
+  assert.match(native, /fetchRelease\(RELEASE_API\)/);
+  assert.match(native, /release\.versionCode > best\.versionCode/);
+  assert.match(native, /sharedUpdate\.versionCode > latest\.versionCode/);
+  assert.match(native, /setRevealDismissed\(true\)/);
+  assert.match(native, /Verificar atualizações/);
+  assert.match(native, /Consulta indisponível/);
+  assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);
+  assert.match(endpoint, /cache: 'no-store'/);
+});

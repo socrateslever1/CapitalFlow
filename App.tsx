@@ -146,7 +146,7 @@ export const App: React.FC = () => {
     const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab;
     const requiredModule = OPTIONAL_TAB_MODULE[resolvedTab as AppTab] ?? LEGACY_TAB_MODULE[resolvedTab as AppTab];
     const moduleUnavailable = requiredModule && (!moduleInstallations.installed.has(requiredModule) || (requiredModule === 'wallet' && moduleInstallations.walletAvailability !== 'available'));
-    if (requiredModule && (moduleInstallations.loading || moduleUnavailable)) {
+    if (requiredModule && moduleUnavailable) {
       if (!moduleInstallations.loading) setActiveTab('MODULE_STORE');
       return;
     }
@@ -163,7 +163,7 @@ export const App: React.FC = () => {
       routerNavigate('/', { replace: true });
     }
     setActiveTab(resolvedTab);
-  }, [moduleInstallations.loading, moduleInstallations.installed, setActiveTab, routerNavigate]);
+  }, [moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability, setActiveTab, routerNavigate]);
 
   const openNavHub = useCallback(() => ui.setShowNavHub(true), [ui.setShowNavHub]);
   const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
@@ -294,7 +294,8 @@ const getTabModule = (tab: AppTab): ModulePreferenceKey | null =>
   OPTIONAL_TAB_MODULE[tab] ?? LEGACY_TAB_MODULE[tab] ?? null;
 const filterTabByInstallation = (tab: AppTab) => {
   const moduleKey = getTabModule(tab);
-  return !moduleKey || (!moduleInstallations.loading && moduleInstallations.installed.has(moduleKey) && (moduleKey !== 'wallet' || moduleInstallations.walletAvailability === 'available'));
+  // Keep confirmed modules visible during background revalidation; the hook clears them on identity changes.
+  return !moduleKey || (moduleInstallations.installed.has(moduleKey) && (moduleKey !== 'wallet' || moduleInstallations.walletAvailability === 'available'));
 };
 const visibleMobileNavOrder = mobileNavOrder.filter(filterTabByInstallation);
 const visibleDesktopNavOrder = visibleNavOrder.filter(filterTabByInstallation);

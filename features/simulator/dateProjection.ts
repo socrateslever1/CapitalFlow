@@ -24,12 +24,13 @@ export interface DateProjectionInput {
   dailyInterestPercent: number;
   startDate: string;
   paymentDate: string;
+  additionalDailyRate?: number;
 }
 
 export function comparePaymentDates(input: DateProjectionInput) {
-  const { principal, monthlyRate, finePercent, dailyInterestPercent, startDate, paymentDate } = input;
+  const { principal, monthlyRate, finePercent, dailyInterestPercent, startDate, paymentDate, additionalDailyRate = 0 } = input;
   if (!Number.isFinite(principal) || principal <= 0 || principal > 1e9 ||
-      [monthlyRate, finePercent, dailyInterestPercent].some(value => !Number.isFinite(value) || value < 0 || value > 1000)) {
+      [monthlyRate, finePercent, dailyInterestPercent, additionalDailyRate].some(value => !Number.isFinite(value) || value < 0 || value > 1000)) {
     throw new RangeError('Capital ou taxas inválidos.');
   }
   const days = civilDaysBetween(startDate,paymentDate);
@@ -39,10 +40,12 @@ export function comparePaymentDates(input: DateProjectionInput) {
   const base = money(principal);
   const fixedInterest = money(base * monthlyRate / 100);
   const proportionalInterest = money(base * monthlyRate / 100 * days / 30);
+  const agreedInterest = money(base * monthlyRate / 100 * Math.min(days,30)/30) + money(base * additionalDailyRate / 100 * extraDays);
   const overdue = calculateMonthlyCycleLatePolicy({ principal:base, currentInterest:fixedInterest,
     monthlyInterestPercent:monthlyRate, finePercent, dailyInterestPercent, daysLate:extraDays });
   return { days, dueDate, extraDays, principal:base,
     fixed: { interest:fixedInterest, total:money(base+fixedInterest) },
     proportional: { interest:proportionalInterest, total:money(base+proportionalInterest) },
+    agreed: { interest:money(agreedInterest), total:money(base+agreedInterest) },
     overdue };
 }

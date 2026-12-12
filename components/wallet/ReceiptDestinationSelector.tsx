@@ -22,7 +22,8 @@ interface SourceSelectorProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  sources: ReceiptDestinationSourceOption[];
+  sources: Array<Omit<ReceiptDestinationSourceOption, 'balance'> & { balance?: number }>;
+  requiredSelection?: boolean;
   contractSourceId?: string | null;
   disabled?: boolean;
   isStealthMode?: boolean;
@@ -36,6 +37,7 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
   contractSourceId,
   disabled = false,
   isStealthMode = false,
+  requiredSelection = false,
 }) => {
   if (!sources.length) return null;
 
@@ -48,7 +50,7 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
           <RotateCcw size={13} /> Limpar
         </button>}
       </div>
-      {!value && <p className="text-[11px] text-slate-400">Sem seleção: mantém as fontes originais.</p>}
+      {!value && !requiredSelection && <p className="text-[11px] text-slate-400">Sem seleção: mantém as fontes originais.</p>}
       <div role="radiogroup" aria-label={label} className="grid gap-1.5">
         {sources.map(source => {
           const selected = value === source.id;
@@ -60,7 +62,7 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
               aria-checked={selected}
               disabled={disabled}
               onClick={() => onChange(source.id)}
-              className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors disabled:opacity-50 ${
+              className={`flex ${requiredSelection ? 'min-h-11' : 'min-h-9'} w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
                 selected
                   ? 'border-blue-500/70 bg-blue-500/15 text-white'
                   : 'border-slate-800 bg-slate-950/70 text-slate-200 hover:border-slate-700 hover:bg-slate-900'
@@ -76,9 +78,7 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
-                <span className="tabular-nums text-[11px] font-semibold text-emerald-300">
-                  {formatMoney(source.balance, isStealthMode)}
-                </span>
+                {typeof source.balance === 'number' && Number.isFinite(source.balance) && <span className="tabular-nums text-[11px] font-semibold text-emerald-300">{formatMoney(source.balance, isStealthMode)}</span>}
                 {selected && <Check size={14} className="text-blue-300" />}
               </span>
             </button>
@@ -93,7 +93,8 @@ interface AccountSelectorProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  accounts: ReceiptDestinationAccountOption[];
+  accounts: Array<Omit<ReceiptDestinationAccountOption, 'balance'> & { balance?: number }>;
+  requiredSelection?: boolean;
   disabled?: boolean;
   isStealthMode?: boolean;
   errorMessage?: string;
@@ -106,6 +107,7 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
   accounts,
   disabled = false,
   isStealthMode = false,
+  requiredSelection = false,
   errorMessage,
 }) => (
   <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-2">
@@ -116,7 +118,7 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
         <RotateCcw size={13} /> Limpar
       </button>}
     </div>
-    {!value && <p className="text-[11px] text-slate-400">Sem seleção: nenhuma conta adicional.</p>}
+    {!value && !requiredSelection && <p className="text-[11px] text-slate-400">Sem seleção: nenhuma conta adicional.</p>}
     <div role="radiogroup" aria-label={label} className="grid gap-1.5">
       {accounts.map(account => {
         const selected = value === account.id;
@@ -129,7 +131,7 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
             aria-checked={selected}
             disabled={disabled}
             onClick={() => onChange(account.id)}
-            className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors disabled:opacity-50 ${
+            className={`flex ${requiredSelection ? 'min-h-11' : 'min-h-9'} w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
               selected
                 ? 'border-blue-500/70 bg-blue-500/15 text-white'
                 : 'border-slate-800 bg-slate-950/70 text-slate-200 hover:border-slate-700 hover:bg-slate-900'
@@ -149,9 +151,7 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
-              <span className="tabular-nums text-[11px] font-semibold text-emerald-300">
-                {formatMoney(account.balance, isStealthMode)}
-              </span>
+              {typeof account.balance === 'number' && Number.isFinite(account.balance) && <span className="tabular-nums text-[11px] font-semibold text-emerald-300">{formatMoney(account.balance, isStealthMode)}</span>}
               {selected && <Check size={14} className="text-blue-300" />}
             </span>
           </button>

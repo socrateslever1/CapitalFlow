@@ -356,7 +356,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
             {confirmAction && (confirmAction === 'PAY' || confirmAction === 'REVERSE') && selectedInst && (() => {
                 const modalContent = (
                 <Modal onClose={() => { if (receiptLock.current) return; setDestination(null); setReceiptError(''); setConfirmAction(null); setSelectedInst(null); setPaymentAmount(''); setShowCustomAmount(false); setForgiveLateFee(false); }}
-                       title={confirmAction === 'PAY' ? 'Confirmar recebimento?' : 'Confirmar estorno?'} size="sm">
+                       title={confirmAction === 'PAY' ? 'Confirmar recebimento' : 'Confirmar estorno?'} size="sm" busy={submitting}>
                     <div className="space-y-4">
                         <div className="text-center">
                             <p className="text-slate-400 text-[10px] mt-1">
@@ -419,7 +419,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                                                 className="rounded border-slate-700 bg-slate-900 text-blue-500 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer"
                                             />
                                             <span className="text-[9px] text-slate-300 font-bold uppercase tracking-tight">
-                                                Receber sem juros (Perdoar {formatMoney(lf, isStealthMode)})
+                                                Perdoar encargos de atraso ({formatMoney(lf, isStealthMode)})
                                             </span>
                                         </label>
                                     )}

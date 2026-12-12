@@ -71,3 +71,22 @@ test('quick receipt uses cents mask in all monetary entries, without changing de
   assert.match(screen,/receiptDestinationAccountId: walletReceiptAllowed/);
   assert.match(screen,/receiptDestinationSourceId: receiptDestinationSourceId \|\| null/);
 });
+
+test('agreement receipt uses the wallet design rather than the Android native select', () => {
+  const picker = read('features/agreements/components/AgreementReceiptDestinationDialog.tsx');
+  const view = read('features/agreements/components/AgreementView.tsx');
+  const shared = read('components/wallet/ReceiptDestinationSelector.tsx');
+  assert.doesNotMatch(picker, /<select\b|<option\b|<optgroup\b/);
+  assert.match(picker, /<ReceiptAccountDestinationList/);
+  assert.match(picker, /<ReceiptSourceDestinationList/);
+  assert.match(picker, /<BankLogo name=\{selected.bank\}/);
+  assert.match(picker, /aria-expanded=\{expanded\}/);
+  assert.match(picker, /onChange\(next \? \{ kind: next.kind, id: next.id \} : null\)/);
+  assert.match(picker, /list_agreement_receipt_destinations/);
+  assert.match(shared, /!value && !requiredSelection/);
+  assert.match(shared, /typeof account.balance === 'number'/);
+  assert.match(shared, /typeof source.balance === 'number'/);
+  assert.match(view, /<AgreementReceiptDestinationField/);
+  assert.match(view, /!destination \|\| !Number.isFinite/);
+  assert.match(view, /onPayment\(selectedInst, amount, forgiveLateFee, destination\)/);
+});

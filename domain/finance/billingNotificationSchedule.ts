@@ -33,11 +33,14 @@ const asFiniteNonnegative = (value: unknown): number | null => {
 export function resolveBillingNotificationInstallments(
   loan: Loan | null | undefined,
 ): BillingNotificationInstallment[] {
-  if (!loan || loan.isArchived || isLoanSettledByStatus(loan) || ['ARCHIVED', 'ARQUIVADO', 'ENCERRADO', 'CANCELADO'].includes(String(loan.status).toUpperCase().trim())) return [];
+  if (!loan || loan.isArchived || isLoanSettledByStatus(loan) || ['ARCHIVED', 'ARQUIVADO', 'ENCERRADO', 'CANCELADO', 'CANCELED', 'CANCELLED', 'CLOSED', 'SETTLED'].includes(String(loan.status).toUpperCase().trim())) return [];
+
+  const status = String(loan.status || '').trim().toUpperCase();
+  if (status === 'RENEGOTIATED' && !hasActiveAgreement(loan)) return [];
 
   // O registro pode carregar antes das parcelas do acordo. Nunca reativar
   // avisos do contrato antigo durante esse intervalo.
-  if (String(loan.status).toUpperCase() === 'EM_ACORDO' && !loan.activeAgreement) return [];
+  if (status === 'EM_ACORDO' && !loan.activeAgreement) return [];
 
   if (hasActiveAgreement(loan)) {
     const agreement = loan.activeAgreement;
@@ -45,7 +48,7 @@ export function resolveBillingNotificationInstallments(
 
     return agreement.installments.flatMap((inst): BillingNotificationInstallment[] => {
       if (!inst?.id || !inst.dueDate || !isValidDate(inst.dueDate)) return [];
-      if (isAgreementInstallmentPaid(inst, loan.status)) return [];
+      if (isAgreementInstallmentPaid(inst, loan.status) || ['RENEGOCIADO', 'RENEGOTIATED', 'CANCELADO', 'CANCELED', 'CANCELLED', 'ARCHIVED', 'ARQUIVADO', 'ENCERRADO'].includes(String(inst.status || '').trim().toUpperCase())) return [];
       const amount = asFiniteNonnegative(inst.amount);
       const paid = asFiniteNonnegative(inst.paidAmount);
       if (amount === null || paid === null) return [];
@@ -64,7 +67,7 @@ export function resolveBillingNotificationInstallments(
 
   return (loan.installments || []).flatMap((inst): BillingNotificationInstallment[] => {
     if (!inst?.id || !inst.dueDate || !isValidDate(inst.dueDate)) return [];
-    if (isInstallmentPaid(inst, loan.status)) return [];
+    if (isInstallmentPaid(inst, loan.status) || ['RENEGOTIATED', 'CANCELED', 'CANCELLED', 'ARCHIVED', 'ARQUIVADO', 'ENCERRADO'].includes(String(inst.status || '').trim().toUpperCase())) return [];
     const principal = asFiniteNonnegative(inst.principalRemaining);
     const interest = asFiniteNonnegative(inst.interestRemaining);
     const lateFee = asFiniteNonnegative(inst.lateFeeAccrued);
@@ -88,4 +91,19 @@ export function currentManausDateISO(now: Date = new Date()): string {
   const day = parts.find((part) => part.type === 'day')?.value;
   if (!year || !month || !day) throw new Error('Não foi possível determinar a data de Manaus.');
   return `${year}-${month}-${day}`;
+}
+
+/** Resolve old notifications by installment ID even when they lack loan metadata. */
+export function isCurrentBillingNotificationTarget(
+  loans: readonly Loan[],
+  target: { loanId?: string; installmentId?: string; dueDate?: string },
+): boolean {
+  if (!target.installmentId) return false;
+  return loans.some(loan =>
+    (!target.loanId || loan.id === target.loanId) &&
+    resolveBillingNotificationInstallments(loan).some(inst =>
+      inst.id === target.installmentId &&
+      (!target.dueDate || inst.dueDate === target.dueDate)
+    )
+  );
 }

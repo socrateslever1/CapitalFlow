@@ -99,11 +99,11 @@ test('simulator uses authorized wallet origins and the standard selector for dir
   assert.match(simulator, /<SelectOptionList ariaLabel="Origem dos recursos"/);
   assert.match(simulator, /Cartões de crédito/);
   assert.match(simulator, /Contas bancárias/);
-  assert.match(simulator, /fundingOrigin,/);
+  assert.match(read('features/simulator/prepareSimulatorContract.ts'), /fundingOrigin,/);
   assert.match(simulator, /!originValid \|\| !cardTermsValid/);
   assert.match(read('features/simulator/calculateSimulatorQuote.ts'), /fundingTotalPayable: cashOrigin \? effectivePrincipal/);
-  assert.match(simulator, /fundingPaymentMethod: cardOrigin \? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT'/);
-  assert.match(simulator, /cardPurchaseInstallmentsCount: String\(actualCardCount\)/);
+  assert.match(read('features/simulator/prepareSimulatorContract.ts'), /fundingPaymentMethod: cardOrigin \? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT'/);
+  assert.match(read('features/simulator/prepareSimulatorContract.ts'), /cardPurchaseInstallmentsCount: String\(actualCardCount\)/);
   assert.doesNotMatch(simulator, /<select\s+value=\{selectedSourceId\}/);
 });
 

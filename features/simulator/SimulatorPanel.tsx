@@ -5,8 +5,8 @@ import { addCivilDays, civilDaysBetween } from './dateProjection';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { formatBRDate, toISODateOnlyUTC, addDaysUTC } from '../../utils/dateHelpers';
 import { deriveFundingValues } from '../../domain/finance/installmentFunding';
-import { CalendarX, ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
-import { Building2, Calculator, Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, CreditCard, Percent, TrendingUp, UserRound } from '../../components/icons/brandIcons';
+import { ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
+import { Building2, Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, Percent, UserRound } from '../../components/icons/brandIcons';
 import { formatMoney } from '../../utils/formatters';
 import { modalityRegistry } from '../../domain/finance/modalities/registry';
 import { mapFormToLoan } from '../loans/domain/loanForm.mapper';
@@ -460,6 +460,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                 <label className="flex gap-2 text-xs text-slate-300"><input type="checkbox" checked={interestFreeInstallment} onChange={e=>setInterestFreeInstallment(e.target.checked)}/> Cliente paga sem juros</label>
               </div>
             )}
+            {selectedModality !== 'MONTHLY' && <details className="rounded-lg border border-slate-800 px-3 py-2"><summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium text-slate-300">Encargos por atraso</summary><div className="grid grid-cols-2 gap-2 pb-2"><label className={labelClass}>Multa (%)<input className={inputClass} type="number" min="0" step="0.01" value={finePercent} onChange={e=>setFinePercent(cleanNumberInput(e.target.value))}/></label><label className={labelClass}>Mora diária (%)<input className={inputClass} type="number" min="0" step="0.01" value={dailyInterestPercent} onChange={e=>setDailyInterestPercent(cleanNumberInput(e.target.value))}/></label></div></details>}
             {supportsManualDate && <label className="block"><span className={labelClass}>Vencimento negociado (opcional)</span><input type="date" value={manualDueDate} onChange={e=>setManualDueDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">A data escolhida será o vencimento real do contrato. A taxa informada permanece fixa.</span></label>}
             {selectedModality==='DAILY_FREE' && <label className="block"><span className={labelClass}>Data estimada de pagamento</span><input type="date" value={dailyReference} onChange={e=>setDailyProjectionDate(e.target.value)} className={inputClass}/><span className="mt-1 block text-xs text-slate-400">Projeção pelo motor de diária livre; não altera o primeiro vencimento.</span></label>}
 
@@ -505,7 +506,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         if (!Number.isFinite(rate) || rate < 0 || rate > 1000) { showToast('Taxa total fora do limite da simulação.', 'error'); return; }
         setCalculationMode('NORMAL'); setPrincipal(capital); setInterestRate(rate);
         setSelectedModality('DAILY_FIXED_TERM'); setCollectionDaysMode('ALL_DAYS');
-        setFixedDuration(String(days)); setManualDueDate(date);
+        setFixedDuration(String(days)); setManualDueDate(date); setShowDateComparison(false);
         showToast('Prazo e juros negociados aplicados. Confira o resumo antes de gerar o contrato.', 'success');
       }}/>}
       <section className="mt-4 rounded-xl border border-slate-800 bg-slate-900/40 p-3 sm:p-5">

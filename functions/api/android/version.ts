@@ -4,7 +4,9 @@ const APK = 'https://github.com/socrateslever1/CapitalFlow/releases/download/and
 const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' };
 export const onRequestGet = async (): Promise<Response> => {
   try {
-    const upstream = await fetch(API, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CapitalFlow-release-check' }, signal: AbortSignal.timeout(8000), redirect: 'error' });
+    const requestUrl = new URL(API);
+    requestUrl.searchParams.set('_cf_check', String(Date.now()));
+    const upstream = await fetch(requestUrl.toString(), { cache: 'no-store', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CapitalFlow-release-check' }, signal: AbortSignal.timeout(8000), redirect: 'error' });
     if (!upstream.ok) throw new Error('upstream');
     const release = await upstream.json() as { body?: string; draft?: boolean; assets?: Array<{ name: string; browser_download_url: string; state?: string; size?: number }> };
     const version = /versionCode:\s*(\d+)/.exec(release.body || '');

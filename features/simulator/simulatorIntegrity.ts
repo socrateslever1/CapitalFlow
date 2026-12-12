@@ -14,7 +14,9 @@ export function resolveReversePrincipal(target: number, quote: (capital: number)
   const minimum = Math.max(1,toCents(bounds.min ?? 0.01));
   let lo = minimum-1, hi = Math.min(budget, toCents(MAX_SIMULATOR_PRINCIPAL), toCents(bounds.max ?? MAX_SIMULATOR_PRINCIPAL));
   if (!Number.isSafeInteger(hi) || hi < minimum) throw new RangeError('O pagamento desejado é insuficiente para as condições informadas.');
-  if (toCents(quote(hi/100)) <= budget) return hi/100;
+  const upperTotal = toCents(quote(hi/100));
+  if (!Number.isSafeInteger(upperTotal) || upperTotal < hi) throw new RangeError('Projeção reversa inválida.');
+  if (upperTotal <= budget) return hi/100;
   while (lo < hi) {
     const middle = Math.ceil((lo + hi) / 2);
     const total = toCents(quote(middle / 100));

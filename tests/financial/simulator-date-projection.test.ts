@@ -188,3 +188,10 @@ test('projeção posterior distingue os dois ciclos 30 sem alterar parcelas cont
  const before=projectSimulatorBalance('DAILY_30_CAPITAL',capital.installments,300,policy,params.startDate,'2027-01-10');
  assert.equal(before.due,0); assert.equal(before.future,390);
 });
+
+test('reversa rejeita cotação inválida inclusive no limite superior', async () => {
+ const {resolveReversePrincipal}=await import('../../features/simulator/simulatorIntegrity');
+ assert.throws(()=>resolveReversePrincipal(100,()=>0));
+ assert.throws(()=>resolveReversePrincipal(100,()=>NaN));
+ assert.equal(resolveReversePrincipal(100,p=>p),100);
+});

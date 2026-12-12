@@ -72,9 +72,9 @@ export function PaymentDateComparison(props: Props) {
         </div>
       </fieldset>
       <div className="mt-3 border-t border-slate-800 pt-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-medium text-slate-200"><AlertTriangle size={16} className="text-amber-400"/> Após o vencimento original</h3><strong className="text-sm tabular-nums text-slate-100">{money(result.overdue.total)}</strong></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-medium text-slate-200"><AlertTriangle size={16} className="text-amber-400"/> {result.extraDays > 0 ? 'Após o vencimento original' : 'No vencimento original'}</h3><strong className="text-sm tabular-nums text-slate-100">{money(result.overdue.total)}</strong></div>
         <p className="mt-1 text-xs leading-relaxed text-slate-400">Juros {money(result.overdue.interest)} · multa {money(result.overdue.finePart)} · mora {money(result.overdue.moraPart)}</p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-400">Atraso é apenas uma projeção comparativa, não uma condição contratual nova.</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-400">{result.extraDays > 0 ? 'Atraso é apenas uma projeção comparativa, não uma condição contratual nova.' : 'Esta referência mantém os juros do ciclo original de 30 dias.'}</p>
       </div>
       <button type="button" onClick={()=>props.onUseNegotiated(effectiveDate,result.days,result.principal,result[scenario].interest)} className="mt-4 flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white active:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400">Aplicar condição ao contrato <ArrowRight size={16}/></button>
       <p className="mt-2 text-xs leading-relaxed text-slate-400">A multa e a mora dependem de atraso efetivo e previsão válida. Os cálculos não validam juridicamente as taxas.</p>

@@ -12,6 +12,7 @@ export interface FinancialMovement {
   interest_delta: number | string | null;
   late_fee_delta: number | string | null;
   notes?: string | null;
+  meta?: Record<string, unknown> | null;
   idempotency_key?: string | null;
 }
 export interface BalanceLine {
@@ -19,6 +20,7 @@ export interface BalanceLine {
   date: string;
   loanId: string | null;
   sourceId: string | null;
+  destinationName?: string;
   type: string;
   category: 'RECEBIMENTO' | 'APLICACAO' | 'RETIRADA' | 'PERDA' | 'PENDENCIA';
   principal: number;
@@ -59,6 +61,10 @@ const money = (cents: number): number => Math.round(cents) / 100;
 
 /** Accounting month follows the business timezone, not UTC midnight. */
 export const localAccountingMonth = (value: string): string | null => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const civil = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(civil.valueOf()) && civil.toISOString().slice(0,10) === value ? value.slice(0,7) : null;
+  }
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return null;
   const parts = new Intl.DateTimeFormat('pt-BR', {
@@ -140,6 +146,7 @@ export function buildMonthlyBalances(
     bucket.lines.push({
       id: movement.id, date: movement.date, loanId: movement.loan_id,
       sourceId: movement.source_id, type, category,
+      destinationName: typeof movement.meta?.destination_name === 'string' ? movement.meta.destination_name.slice(0,160) : undefined,
       principal: money(capitalCents), profit: money(profitCents),
       unclassified: money(unknownCents), lent: money(lentCents),
       withdrawal: money(withdrawalCents), loss: money(lossCents), expense: money(expenseCents),

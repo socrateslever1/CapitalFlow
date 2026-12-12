@@ -229,3 +229,22 @@ test('cálculo extraído reproduz o cronograma e valor da extensão negociada', 
    assert.ok(reversed.total<=normal.total,selectedModality);
  }
 });
+
+test('preparação da emissão preserva prazo negociado, origem e impressão digital da operação', async () => {
+ const {calculateSimulatorQuote}=await import('../../features/simulator/calculateSimulatorQuote');
+ const {prepareSimulatorContract}=await import('../../features/simulator/prepareSimulatorContract');
+ const id='3f2b8a1e-5c4d-4e7a-9b6f-1a2b3c4d5e6f';
+ const quote=calculateSimulatorQuote({selectedModality:'MONTHLY',principal:300,interestRate:30,startDateStr:'2026-12-12',fixedDuration:'30',fundingTotalPayable:0,fundingTotalPayableDraft:'',fundingInstallmentsCount:10,fundingMonthlyRate:4.49,fundingCalculationMode:'TOTAL',customerMarginPercent:30,calculationMode:'NORMAL',targetInstallment:0,collectionDaysMode:'ALL_DAYS',manualDueDate:'2027-01-26',supportsManualDate:true,dailyReference:'2027-01-11',finePercent:2,dailyInterestPercent:0.1,fundingInstallmentValue:0,operatorAbsorbsInterest:false,interestFreeInstallment:false,cashOrigin:true,cardOrigin:false});
+ assert.equal(quote.valid,true);
+ const input={calculation:quote,selectedClientId:id,client:{name:'Fixture',phone:'',document:'',address:''},pixKey:'',selectedSourceId:'',selectedWallet:{kind:'ACCOUNT' as const,origin_id:id,label:'Conta fixture'},selectedSource:undefined,originChoice:'ACCOUNT:'+id,profileId:id,selectedModality:'MONTHLY' as const,interestFreeInstallment:false,customerMarginPercent:30,finePercent:2,dailyInterestPercent:0.1,interestRate:30,startDateStr:'2026-12-12',cardOrigin:false,cashOrigin:true,actualCardCount:1,fundingInstallmentValue:0,operatorAbsorbsInterest:false,fundingCalculationMode:'TOTAL' as const,actualFundingTotal:300,fundingInstallmentsCount:10,fundingMonthlyRate:4.49,supportsManualDate:true,manualDueDate:'2027-01-26'};
+ const first=prepareSimulatorContract(input);
+ const retry=prepareSimulatorContract(input);
+ assert.equal(first.candidate.totalToReceive,435);
+ assert.equal(first.candidate.installments[0].dueDate.slice(0,10),'2027-01-26');
+ assert.deepEqual(first.candidate.fundingOrigin,{kind:'ACCOUNT',id});
+ assert.equal(first.fingerprint,retry.fingerprint);
+ const different=prepareSimulatorContract({...input,originChoice:'DEFAULT',selectedWallet:undefined});
+ assert.notEqual(different.fingerprint,first.fingerprint);
+ assert.throws(()=>prepareSimulatorContract({...input,calculation:{...quote,scheduledTotal:434}}),/cronograma/);
+ assert.throws(()=>prepareSimulatorContract({...input,calculation:{...quote,installmentList:quote.installmentList.map(row=>({...row,scheduledInterest:134}))}}),/cronograma/);
+});

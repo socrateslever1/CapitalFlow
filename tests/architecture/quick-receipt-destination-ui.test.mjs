@@ -115,3 +115,16 @@ test('simulator delegates financial quotation to a React-independent function', 
   assert.doesNotMatch(quote,/from ['"]react['"]|supabase|contractsService/);
   assert.match(quote,/inspectSimulatorSchedule\(installmentList,effectivePrincipal,startDateStr\)/);
 });
+
+test('simulator delegates contract issuance without importing persistence into its visual panel', () => {
+  const panel=read('features/simulator/SimulatorPanel.tsx');
+  assert.match(panel,/useSimulatorContractIssuance\(/);
+  assert.doesNotMatch(panel,/contractsService\.saveLoan\(|mapFormToLoan\(/);
+  const hook=read('features/simulator/useSimulatorContractIssuance.ts');
+  assert.match(hook,/prepareSimulatorContract\(/);
+  assert.match(hook,/contractsService\.saveLoan\(/);
+  assert.match(hook,/pendingIssue\.current\?\.loan \?\? candidate/);
+  const prep=read('features/simulator/prepareSimulatorContract.ts');
+  assert.match(prep,/mapFormToLoan\(/);
+  assert.doesNotMatch(prep,/from ['"]react['"]|contractsService|supabase/);
+});

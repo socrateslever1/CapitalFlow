@@ -40,7 +40,9 @@ test('datas digitadas são mantidas literalmente; inválidas usam o vencimento p
 test('serviços de acordo usam a regra de Manaus para a data enviada à RPC', () => {
   const service = readFileSync('features/agreements/services/agreementService.ts', 'utf8');
   const legacy = readFileSync('features/agreements/services/agreementService.legacy.ts', 'utf8');
-  assert.match(service, /p_payment_date: agreementPaymentDate\(\)/);
+  assert.match(service, /paymentDate: agreementPaymentDate\(\)/);
+  assert.match(service, /p_payment_date: paymentDate/);
+  assert.match(service, /getStoredRequestKey\(signature\)/);
   assert.match(legacy, /isAgreementDueDateOverdue\(/);
   assert.match(legacy, /defaultAgreementFirstDueDate\(\)/);
   for (const source of [service, legacy]) assert.doesNotMatch(source, /new Date\(\)\.toISOString\(\)\.slice\(0,\s?10\)/);

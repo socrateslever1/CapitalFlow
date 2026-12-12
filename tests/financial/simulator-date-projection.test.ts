@@ -101,3 +101,42 @@ test('vencimento mensal negociado de 45 dias aplica 45% uma única vez e preserv
  assert.equal(after.daysLate,1);
  assert.ok(after.lateFee>0);
 });
+
+test('auditoria do simulador: reversa não ultrapassa pagamento desejado e respeita centavos', async () => {
+ const {resolveReversePrincipal,toCents}=await import('../../features/simulator/simulatorIntegrity');
+ const quote=(capital:number)=>(toCents(capital)+toCents(capital*0.45))/100;
+ assert.equal(resolveReversePrincipal(435,quote),300);
+ const capital=resolveReversePrincipal(100,quote);
+ assert.ok(quote(capital)<=100);
+ assert.ok(quote(capital+0.01)>100);
+ assert.throws(()=>resolveReversePrincipal(0,quote));
+ assert.throws(()=>resolveReversePrincipal(NaN,quote));
+ const daily=modalityRegistry.get('DAILY_FREE');
+ const first=daily.generateInstallments({principal:1,rate:30,startDate:'2026-12-12'}).installments[0];
+ const policy={interestRate:30,finePercent:0,dailyInterestPercent:0};
+ const dailyQuote=(p:number)=>daily.calculate({principal:p,interestRate:30} as any,{...first,principalRemaining:p},policy,'2027-01-11').total;
+ const dailyCapital=resolveReversePrincipal(390,dailyQuote);
+ assert.ok(dailyCapital<390);
+ assert.ok(dailyQuote(dailyCapital)<=390);
+ assert.ok(dailyQuote(dailyCapital+0.01)>390);
+});
+
+test('auditoria do simulador: as oito modalidades conservam capital e cronograma em centavos', async () => {
+ const {inspectSimulatorSchedule,isLegacySimulatorModality}=await import('../../features/simulator/simulatorIntegrity');
+ for(const key of ['MONTHLY','WEEKLY','BIWEEKLY','INSTALLMENT_FIXED','DAILY_FREE','DAILY_FIXED_TERM','DAILY_30_INTEREST','DAILY_30_CAPITAL'] as LoanBillingModality[]){
+  for(const principal of [0.11,100,300.01,1234.56]){
+   const strategy=modalityRegistry.get(key);
+   const result=strategy.generateInstallments({principal,rate:30,startDate:'2026-12-12',fixedDuration:'30',fundingTotalPayable:principal,fundingInstallmentsCount:3,fundingCalculationMode:'TOTAL',customerMarginPercent:0,operatorAbsorbsInterest:true});
+   const inspected=inspectSimulatorSchedule(result.installments,principal,'2026-12-12');
+   assert.equal(inspected.principal,principal);
+   assert.equal(Math.round(inspected.total*100),Math.round(result.totalToReceive*100));
+  }
+ }
+ assert.equal(isLegacySimulatorModality('DAILY_30_CAPITAL'),true);
+ assert.equal(isLegacySimulatorModality('MONTHLY'),false);
+ const result=modalityRegistry.get('INSTALLMENT_FIXED').generateInstallments({principal:100,rate:0,startDate:'2026-12-12',fundingInstallmentsCount:3,fundingTotalPayable:100,fundingCalculationMode:'TOTAL',customerMarginPercent:0,operatorAbsorbsInterest:true});
+ assert.equal(result.totalToReceive,100);
+ assert.deepEqual(result.installments.map(row=>row.amount),[33.34,33.33,33.33]);
+ assert.equal(inspectSimulatorSchedule(result.installments,100,'2026-12-12').interest,0);
+ assert.throws(()=>inspectSimulatorSchedule([{...result.installments[0],scheduledInterest:-1}],100,'2026-12-12'));
+});

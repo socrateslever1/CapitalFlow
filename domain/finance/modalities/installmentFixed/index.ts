@@ -91,20 +91,28 @@ export const installmentFixedStrategy: ModalityStrategy = {
         const customerInstallmentValue = interestFreeInstallment
             ? round(principal / count)
             : round(baseForClient * (1 + (marginPercent / 100)));
-        const totalToReceive = interestFreeInstallment ? round(principal) : round(customerInstallmentValue * count);
+        let totalToReceive = interestFreeInstallment ? round(principal) : round(customerInstallmentValue * count);
         const principalPart = round(principal / count);
 
+        // Existing valid schedules remain unchanged. New loans must never allocate
+        // a negative final principal/interest because of equal-installment rounding.
+        const principalCents = Math.round(principal * 100);
+        const lastPrincipal = round(principal - principalPart * (count - 1));
+        const repair = !params.initialData?.id && (lastPrincipal < 0 || (!interestFreeInstallment && lastPrincipal > customerInstallmentValue) || principalPart === 0);
+        const totalCents = repair ? Math.max(principalCents, Math.round(totalToReceive * 100)) : Math.round(totalToReceive * 100);
+        if (repair) totalToReceive = totalCents / 100;
+        const split = (cents: number, index: number) => Math.floor(cents/count) + (index <= cents % count ? 1 : 0);
         const baseDate = parseDateOnlyUTC(params.startDate);
         const installments: Installment[] = [];
         let principalAllocated = 0;
 
         for (let index = 1; index <= count; index++) {
             const isLast = index === count;
-            const scheduledPrincipal = isLast ? round(principal - principalAllocated) : principalPart;
+            const scheduledPrincipal = repair ? split(principalCents,index)/100 : isLast ? round(principal - principalAllocated) : principalPart;
             principalAllocated = round(principalAllocated + scheduledPrincipal);
-            const scheduledInterest = interestFreeInstallment ? 0 : round(customerInstallmentValue - scheduledPrincipal);
+            const scheduledInterest = interestFreeInstallment ? 0 : repair ? split(totalCents-principalCents,index)/100 : round(customerInstallmentValue - scheduledPrincipal);
             const dueDate = addMonthsUTC(baseDate, index);
-            const installmentAmount = interestFreeInstallment ? scheduledPrincipal : customerInstallmentValue;
+            const installmentAmount = interestFreeInstallment ? scheduledPrincipal : repair ? round(scheduledPrincipal+scheduledInterest) : customerInstallmentValue;
 
             installments.push({
                 id: generateUUID(),

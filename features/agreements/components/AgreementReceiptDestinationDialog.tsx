@@ -63,9 +63,9 @@ const DestinationDialog: React.FC<Props> = ({ agreementId, finish }) => {
   }, [agreementId, attempt]);
   const available = selection && choices.some(choice => choice.id === selection.id && choice.kind === selection.kind);
   return (
-    <dialog ref={dialogRef} aria-labelledby="agreement-receipt-destination-title"
+    <dialog ref={dialogRef} aria-labelledby="agreement-receipt-destination-title" role="dialog"
       onCancel={event => { event.preventDefault(); finish(null); }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-700 bg-slate-950 p-4 text-slate-100 shadow-2xl backdrop:bg-black/70">
+      className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl border border-slate-700 bg-slate-950 p-4 text-slate-100 shadow-2xl backdrop:bg-black/70">
       <form onSubmit={event => { event.preventDefault(); if (available && selection && !loading) finish(selection); }}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="agreement-receipt-destination-title" className="text-base font-bold">Destino do recebimento</h2>

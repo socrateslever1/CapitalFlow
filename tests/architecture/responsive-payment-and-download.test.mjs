@@ -8,21 +8,15 @@ const web=readFileSync('components/system/AppUpdateBanner.tsx','utf8');
 const native=readFileSync('components/system/AndroidNativeUpdateNotice.tsx','utf8');
 const browser=readFileSync('components/system/AndroidApkNotice.tsx','utf8');
 
-test('payment condition keeps three real actions responsive, no forced 320px width',()=>{
-  assert.match(offer,/size="lg" busy=\{isSaving\}/);
+test('payment condition uses shared header and one responsive primary action',()=>{
+  assert.match(offer,/title="Condição de recebimento"/);
   assert.match(offer,/footerMode="custom"/);
-  assert.match(offer,/grid-cols-2 gap-2 sm:grid-cols-3/);
-  assert.match(offer,/col-span-2.*sm:col-span-1/);
-  assert.match(offer,/min-h-12/);
-  for(const label of ['Voltar','Enviar para o portal','Cancelar condição ativa']){
-    assert.ok(offer.includes(label),label);
-  }
-  assert.match(modal,/footerMode\?: 'default' \| 'custom'/);
+  assert.match(offer,/Quitar por/);
+  assert.match(offer,/BrazilianCentsInput/);
+  assert.match(offer,/Cancelar condição ativa/);
+  assert.doesNotMatch(offer,/Voltar|<Calendar size=/);
+  assert.match(modal,/SystemBackButton/);
   assert.match(modal,/footerMode === 'default'/);
-  assert.match(modal,/sm:max-h-\[min\(90dvh,960px\)\]/);
-  assert.match(modal,/min-h-0/);
-  assert.match(modal,/\[padding-bottom:max\(0\.875rem,env\(safe-area-inset-bottom\)\)\]/);
-  assert.ok(!modal.includes("sm: 'max-w-[320px]'"));
 });
 test('browser gets only web-refresh, Android web can download APK in site and native gets APK installer',()=>{
   assert.match(web,/Capacitor\.isNativePlatform\(\)/);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Condição e recebimento por valor negociado (candidato)
+- Condição de recebimento compacta, datas atuais para nova condição, valor final editável, opções e histórico recolhidos; quitação negociada no recebimento rápido com revisão SETTLE e desconto separado do caixa. Sem alteração de RPC ou dados existentes.
+
 ## 13/12/2026 — Restaurar animação do carregamento existente (candidato)
 - Removida a introdução independente, desenho de moedas, vídeo, temporizadores e botão Pular abertura. Restaurada a sequência histórica CapitalFlow → CF diretamente no LoadingScreen, com transição suave e movimento reduzido. Sem atraso artificial, alteração de autenticação, marca, FAB ou regras financeiras.
 

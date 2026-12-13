@@ -361,6 +361,12 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                             </button>
                                         )}
 
+                                        <button type="button" aria-pressed={quickMode === 'NEGOTIATED_SETTLEMENT'} disabled={!isOnline}
+                                            onClick={() => { setQuickMode('NEGOTIATED_SETTLEMENT'); setManualReceiptMode(true); setShowCustomAmount(true); setReceiptAmount(''); setTargetBalance(''); setTargetPrincipalBalance(''); setBusinessAction('AUTOMATIC'); }}
+                                            className={`min-h-12 rounded-lg border px-2.5 py-2 text-left disabled:opacity-40 ${quickMode === 'NEGOTIATED_SETTLEMENT' ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 bg-slate-950/70'}`}>
+                                            <span className="block text-xs font-bold text-emerald-300">Quitar por outro valor</span>
+                                            <span className="text-[10px] text-slate-400">Com desconto</span>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -479,7 +485,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                             )}
                                         </div>
                                     )}
-                                    {quickMode !== 'PRINCIPAL_REDUCTION' && !hasActiveOffer && (
+                                    {quickMode !== 'PRINCIPAL_REDUCTION' && quickMode !== 'NEGOTIATED_SETTLEMENT' && !hasActiveOffer && (
                                         <div className="rounded-lg border border-slate-800/80 bg-slate-950/55 p-2.5">
                                             <div className="flex items-center justify-between gap-3">
                                                 <label className="text-[8px] font-black uppercase tracking-wider text-slate-400">Saldo total que deve ficar</label>
@@ -551,7 +557,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                     <div className="text-right">
                                         <span className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Saldo Restante</span>
                                         <p className={`text-xs font-black ${remainingAfterInput <= ZERO_BALANCE_THRESHOLD ? 'text-emerald-400' : 'text-slate-200'}`}>
-                                            {remainingAfterInput <= ZERO_BALANCE_THRESHOLD ? 'R$ 0,00 (Quitado)' : formatMoney(remainingAfterInput, isStealthMode)}
+                                            {quickMode === 'NEGOTIATED_SETTLEMENT' ? 'A confirmar' : remainingAfterInput <= ZERO_BALANCE_THRESHOLD ? 'R$ 0,00 (Quitado)' : formatMoney(remainingAfterInput, isStealthMode)}
                                         </p>
                                     </div>
                                 </div>
@@ -563,7 +569,8 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                     </div>
                                 </div>
 
-                                {displayedAmount > ZERO_BALANCE_THRESHOLD && (
+                                {quickMode === 'NEGOTIATED_SETTLEMENT' && displayedAmount > 0.05 && displayedAmount <= totalAmount && <div className="flex justify-between text-xs text-emerald-300"><span>Desconto estimado</span><strong>{formatMoney(Math.max(0,totalAmount - displayedAmount) + appliedLateFeeForgiveness, isStealthMode)}</strong></div>}
+                                {quickMode !== 'NEGOTIATED_SETTLEMENT' && displayedAmount > ZERO_BALANCE_THRESHOLD && (
                                     <div className="grid grid-cols-2 gap-2 text-[8px]">
                                         <div className="rounded-lg bg-slate-900/50 border border-slate-800/70 p-2 flex items-center justify-between">
                                             <span className="font-semibold text-slate-400">Abate no Capital:</span>
@@ -710,12 +717,13 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                 </button>
                             )}
                             <button
-                                disabled={isPreparingReview || isSubmittingReceipt || displayedAmount <= 0.05 || (needsBusinessChoice && businessAction === 'AUTOMATIC') || (hasActiveOffer && displayedAmount > activeOfferAmount + ZERO_BALANCE_THRESHOLD) || (quickMode === 'PRINCIPAL_REDUCTION' && displayedAmount > principal + ZERO_BALANCE_THRESHOLD)}
+                                disabled={isPreparingReview || isSubmittingReceipt || (quickMode === 'NEGOTIATED_SETTLEMENT' && (!isOnline || hasActiveOffer || displayedAmount > totalAmount)) || displayedAmount <= 0.05 || (needsBusinessChoice && businessAction === 'AUTOMATIC') || (hasActiveOffer && displayedAmount > activeOfferAmount + ZERO_BALANCE_THRESHOLD) || (quickMode === 'PRINCIPAL_REDUCTION' && displayedAmount > principal + ZERO_BALANCE_THRESHOLD)}
                                 onClick={async () => {
-                                    const amount = quickMode === 'CUSTOM' || quickMode === 'PRINCIPAL_REDUCTION'
+                                    const amount = quickMode === 'CUSTOM' || quickMode === 'PRINCIPAL_REDUCTION' || quickMode === 'NEGOTIATED_SETTLEMENT'
                                         ? Number(receiptAmount)
                                         : displayedAmount;
                                     if (!Number.isFinite(amount) || amount <= 0.05 || (hasActiveOffer && amount > activeOfferAmount + ZERO_BALANCE_THRESHOLD)) return;
+                                    if (quickMode === 'NEGOTIATED_SETTLEMENT' && (!isOnline || hasActiveOffer || amount > totalAmount)) { setReceiptError('Confira o valor e a conexão antes de quitar.'); return; }
                                     if (needsBusinessChoice && businessAction === 'AUTOMATIC') {
                                         setReceiptError('Escolha como tratar a diferença dos juros antes de continuar.');
                                         return;
@@ -761,7 +769,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                                 businessAction,
                                             })
                                             : automaticDecision;
-                                    const effectiveOperation = hasActiveOffer ? 'KEEP_PENDING' : finalDecision.operationType;
+                                    const effectiveOperation = hasActiveOffer ? 'KEEP_PENDING' : quickMode === 'NEGOTIATED_SETTLEMENT' ? 'SETTLE' : finalDecision.operationType;
                                     const paymentDate = parseDateOnlyUTC(paymentDateStr);
                                     const advancesDueDate = ['RENEW_KEEP_PENDING', 'CAPITALIZE_RENEWAL', 'DISCOUNT_RENEWAL'].includes(effectiveOperation);
                                     const automaticMonthlyRenewal = effectiveOperation === 'RENEW_KEEP_PENDING' && ['MONTHLY', 'GIRO', 'REVOLVING'].includes(String(loan.billingCycle || '').toUpperCase());
@@ -793,6 +801,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                                     requestedLateFeeForgiven: appliedLateFeeForgiveness,
                                                     manualDueDate: suggestedRenewalDate ? toISODateOnlyUTC(suggestedRenewalDate) : null,
                                                 });
+                                                if (effectiveOperation === 'SETTLE' && (!Number.isFinite(Number(preview.after?.total)) || Number(preview.after?.total) > ZERO_BALANCE_THRESHOLD || Math.round(Number(preview.amount_received) * 100) !== Math.round(amount * 100))) throw new Error('A revisão não confirmou a quitação pelo valor informado.');
                                                 setReviewPreview(preview);
                                             }
                                             setIsReviewReady(true);
@@ -803,6 +812,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                         }
                                         return;
                                     }
+                                    if (effectiveOperation === 'SETTLE' && (!reviewPreview || !Number.isFinite(Number(reviewPreview.after?.total)) || Number(reviewPreview.after?.total) > ZERO_BALANCE_THRESHOLD || Math.round(Number(reviewPreview.amount_received) * 100) !== Math.round(amount * 100))) { setIsReviewReady(false); setReceiptError('Revise a quitação antes de confirmar.'); return; }
                                     const paymentOptions: QuickPaymentOptions = {
                                         forgivenessMode,
                                         lateFeeForgiven: appliedLateFeeForgiveness,

@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Recebimento negociado (candidato)
+- Escopo: PaymentOfferModal e recebimento rápido de parcela. Valor final convertido em desconto existente; SETTLE explícito com prévia do servidor; condições ativas preservam datas; novas/vencidas iniciam hoje. Testes adicionados, CI e revisão independente pendentes; sem dados reais, sem alteração de RPC, rollback por revert.
+
 ## 13/12/2026 — Conexões IA compactas
 - Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda. PR #168 integrado; candidato combinado #170 inclui #169 (Perfil independente, URL na hidratação, ordem da declaração corrigida), recebimento compacto com BrazilianCentsInput, dispensa compartilhada e retorno da intro durante MFA. Sem alteração de dados ou regras; PASS estrutural RED/GREEN, arquitetura financeira, AI Routing e configuração do servidor; FAIL gate documental por snapshot anterior à atualização do PR; nova execução com descrição completa, suíte funcional, revisão e APK pendentes; sem alteração de banco ou regras financeiras. Rollback por revert.
 

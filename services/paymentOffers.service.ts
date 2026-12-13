@@ -148,3 +148,11 @@ export const calculatePaymentOfferPreview = (
       : roundMoney(Math.max(0, subtotal - discountApplied)),
   };
 };
+
+/** Converts an explicitly negotiated final amount to the existing absolute discount. */
+export function resolveSettlementTargetDiscount(subtotal: number, target: string): number | null {
+  if (!Number.isFinite(subtotal) || !/^\d+(\.\d{1,2})?$/.test(target)) return null;
+  const total = Math.round(subtotal * 100), cents = Math.round(Number(target) * 100);
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(cents) || cents <= 5 || cents > total) return null;
+  return (total - cents) / 100;
+}

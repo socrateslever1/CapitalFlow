@@ -1,11 +1,13 @@
 import React from 'react';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import { ArrowRight, Calendar, CalendarClock, Check, Percent, RefreshCcw, Tag, XCircle } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, RefreshCcw } from 'lucide-react';
+import { BrazilianCentsInput } from '../../forms/BrazilianCentsInput';
 import { Modal, modalPrimaryActionClass } from '../../ui/Modal';
 import type { Installment, Loan } from '../../../types';
 import { formatMoney } from '../../../utils/formatters';
 import {
   calculatePaymentOfferPreview,
+  resolveSettlementTargetDiscount,
   isPaymentOfferActive,
   paymentOffersService,
   type PaymentOfferHistoryItem,
@@ -24,24 +26,24 @@ const dateKey = (value?: string) => value ? String(value).slice(0, 10) : '';
 export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, installment, onClose, onSaved }) => {
   const active = isPaymentOfferActive(installment);
   const currentMode: PaymentOfferInput['discountMode'] =
-    Number(installment.paymentOfferDiscountPercent || 0) > 0
+    !active ? 'NONE' : Number(installment.paymentOfferDiscountPercent || 0) > 0
       ? 'PERCENT'
       : Number(installment.paymentOfferDiscountValue || 0) > 0 ? 'VALUE' : 'NONE';
   const today = businessDateInManaus();
   const [form, setForm] = React.useState<PaymentOfferInput>({
-    offerType: installment.paymentOfferType === 'INTEREST_RENEWAL' ? 'INTEREST_RENEWAL' : 'SETTLEMENT',
-    agreedDate: dateKey(installment.paymentOfferAgreedDate) || today,
-    validUntil: dateKey(installment.paymentOfferValidUntil) || today,
+    offerType: active && installment.paymentOfferType === 'INTEREST_RENEWAL' ? 'INTEREST_RENEWAL' : 'SETTLEMENT',
+    agreedDate: (active && dateKey(installment.paymentOfferAgreedDate)) || today,
+    validUntil: (active && dateKey(installment.paymentOfferValidUntil)) || today,
     discountMode: currentMode,
-    discount: currentMode === 'PERCENT'
+    discount: !active ? 0 : currentMode === 'PERCENT'
       ? Number(installment.paymentOfferDiscountPercent || 0)
       : Number(installment.paymentOfferDiscountValue || 0),
-    waiveFine: installment.paymentOfferWaiveFine ?? installment.paymentOfferWaiveLateFee ?? false,
-    waiveDailyInterest: installment.paymentOfferWaiveDailyInterest ?? installment.paymentOfferWaiveLateFee ?? false,
-    note: installment.paymentOfferNote || '',
+    waiveFine: active && (installment.paymentOfferWaiveFine ?? installment.paymentOfferWaiveLateFee ?? false),
+    waiveDailyInterest: active && (installment.paymentOfferWaiveDailyInterest ?? installment.paymentOfferWaiveLateFee ?? false),
+    note: active ? installment.paymentOfferNote || '' : '',
   });
   const [discountInput, setDiscountInput] = React.useState(() => {
-    const currentDiscount = currentMode === 'PERCENT'
+    const currentDiscount = !active ? 0 : currentMode === 'PERCENT'
       ? Number(installment.paymentOfferDiscountPercent || 0)
       : Number(installment.paymentOfferDiscountValue || 0);
     return currentDiscount > 0 ? String(currentDiscount) : '';
@@ -50,10 +52,18 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   const [error, setError] = React.useState('');
   const [history, setHistory] = React.useState<PaymentOfferHistoryItem[]>([]);
   const [historyError, setHistoryError] = React.useState('');
-  const preview = React.useMemo(
-    () => calculatePaymentOfferPreview(loan, installment, form),
-    [loan, installment, form]
-  );
+  const [targetAmount, setTargetAmount] = React.useState<string | null>(null);
+  const subtotal = calculatePaymentOfferPreview(loan, installment, { ...form, discountMode: 'NONE', discount: 0 }).finalAmount;
+  const targetDiscount = targetAmount === null ? null : resolveSettlementTargetDiscount(subtotal, targetAmount);
+  const invalidTarget = form.offerType === 'SETTLEMENT' && targetAmount !== null && targetDiscount === null;
+  const effectiveForm: PaymentOfferInput = form.offerType === 'SETTLEMENT' && targetDiscount !== null
+    ? { ...form, discountMode: 'VALUE', discount: targetDiscount } : form;
+  const preview = calculatePaymentOfferPreview(loan, installment, effectiveForm);
+  const changeDiscount = (mode: PaymentOfferInput['discountMode'], value: string) => {
+    setTargetAmount(null);
+    setDiscountInput(value);
+    setForm(current => ({ ...current, discountMode: mode, discount: value === '' ? 0 : Number(value) }));
+  };
   const otherOpenInstallments = (loan.installments || []).filter(item =>
     item.id !== installment.id && !['PAID','PAGO','QUITADO','QUITADA','FINALIZADO'].includes(String(item.status || '').toUpperCase())
   ).length;
@@ -92,7 +102,8 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
       setError('Confira a data combinada e a validade.');
       return;
     }
-    if (!Number.isFinite(form.discount) || form.discount < 0 || (form.discountMode === 'PERCENT' && form.discount > 100)) {
+    if (invalidTarget) { setError('Informe um valor válido até o saldo da parcela.'); return; }
+    if (!Number.isFinite(effectiveForm.discount) || effectiveForm.discount < 0 || (effectiveForm.discountMode === 'PERCENT' && effectiveForm.discount > 100)) {
       setError('Informe um desconto válido.');
       return;
     }
@@ -106,7 +117,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
     }
     setIsSaving(true);
     try {
-      await paymentOffersService.save(loan, installment, form);
+      await paymentOffersService.save(loan, installment, effectiveForm);
       await onSaved();
       onClose();
     } catch (reason: any) {
@@ -158,186 +169,69 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   );
 
   return (
-    <Modal onClose={onClose} title="Condição de pagamento" subtitle="Defina o que acontecerá após o pagamento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving}
+    <Modal onClose={onClose} title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving}
       footerMode="custom"
-      footer={<div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
-        <button type="button" onClick={onClose} disabled={isSaving}
-          className="order-2 flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 sm:order-1">
-          <XCircle size={16} className="shrink-0" /> Voltar
-        </button>
-        <button type="button" onClick={submit} disabled={isSaving}
-          className={`order-1 col-span-2 min-w-0 whitespace-normal break-words rounded-xl transition-all duration-150 motion-reduce:transition-none sm:order-2 sm:col-span-1 ${modalPrimaryActionClass}`}>
-          {isSaving ? 'Enviando…' : 'Enviar para o portal'}
-        </button>
-        {active ? <button type="button" onClick={cancelOffer} disabled={isSaving}
-          className="order-3 flex min-h-12 min-w-0 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-950/30 px-2 py-2 text-center text-xs font-semibold leading-snug text-rose-200 transition-colors hover:bg-rose-950/50 focus-visible:outline-2 focus-visible:outline-rose-400 disabled:opacity-50">
-          Cancelar condição ativa
-        </button> : <div className="order-3 hidden sm:block" aria-hidden="true" />}
-      </div>}>
+      footer={<button type="button" onClick={submit} disabled={isSaving || invalidTarget || preview.finalAmount <= 0.05}
+        className={`w-full min-h-12 ${modalPrimaryActionClass}`}>
+        {isSaving ? 'Enviando…' : 'Enviar para o portal'}
+      </button>}>
       <div className="space-y-3">
-          <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">Tipo da condição</p>
-            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-              <button type="button" onClick={() => update('offerType', 'SETTLEMENT')} className={`min-h-14 rounded-md border px-3 text-left ${form.offerType === 'SETTLEMENT' ? 'border-blue-500 bg-blue-500/10' : 'border-slate-700 bg-slate-950'}`}>
-                <span className="block text-xs font-black text-white">Quitar ou abater a parcela</span>
-                <span className="block text-[11px] text-slate-500">Reduz o saldo da parcela</span>
-              </button>
-              <button type="button" disabled={!canRenewInterest} onClick={() => { update('offerType', 'INTEREST_RENEWAL'); update('discountMode', 'NONE'); update('discount', 0); setDiscountInput(''); }} className={`min-h-14 rounded-md border px-3 text-left disabled:cursor-not-allowed disabled:opacity-40 ${form.offerType === 'INTEREST_RENEWAL' ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 bg-slate-950'}`}>
-                <span className="flex items-center gap-1 text-xs font-black text-white"><RefreshCcw size={11} /> Renovar com juros</span>
-                <span className="block text-[11px] text-slate-500">Mantém o capital e avança 1 mês</span>
-              </button>
-            </div>
-          </section>
-          {form.offerType === 'SETTLEMENT' && <p className="rounded-md border border-blue-500/25 bg-blue-500/5 p-2.5 text-xs leading-relaxed text-blue-200">
-            Esta condição vale para a parcela selecionada.
-            {otherOpenInstallments > 0
-              ? ` Existem mais ${otherOpenInstallments} parcela(s) em aberto neste contrato; pagar esta condição não quita as demais.`
-              : ' A quitação do contrato será reconhecida somente após o recebimento integral do valor combinado.'}
-          </p>}
-          <section className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
-            <div>
-              <p className="text-[11px] font-black uppercase text-slate-500">Valor atual</p>
-              <p className="mt-1 text-sm font-bold text-slate-400 line-through">{formatMoney(preview.originalAmount)}</p>
-            </div>
-            <ArrowRight size={16} className="mx-2 shrink-0 text-blue-400 sm:mx-4" />
-            <div className="text-right">
-              <p className="text-[11px] font-black uppercase text-blue-400">{form.offerType === 'INTEREST_RENEWAL' ? 'Juros e encargos' : 'Valor para quitar a parcela'}</p>
-              <p className="break-words text-base font-black leading-tight text-white sm:text-xl">{formatMoney(preview.finalAmount)}</p>
-            </div>
-            {(preview.chargesForgiven + preview.discountApplied) > 0.05 && (
-              <p className="col-span-3 mt-2 border-t border-slate-800 pt-2 text-xs font-bold text-emerald-400">
-                Economia total: {formatMoney(preview.chargesForgiven + preview.discountApplied)}
-              </p>
-            )}
-          </section>
-
-          {form.offerType === 'INTEREST_RENEWAL' && (
-            <p className="rounded-md border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-bold leading-relaxed text-emerald-300">
-              Após a confirmação online, o capital permanecerá em aberto, o vencimento avançará um mês e os juros do novo ciclo serão gerados automaticamente.
-            </p>
-          )}
-
-          {(form.offerType === 'SETTLEMENT' || preview.fine > 0.05 || preview.dailyInterest > 0.05) && <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">1. Encargos do atraso</p>
-            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-              <ChargeToggle checked={form.waiveFine} onChange={(value) => update('waiveFine', value)} title="Retirar multa" amount={preview.fine} />
-              <ChargeToggle checked={form.waiveDailyInterest} onChange={(value) => update('waiveDailyInterest', value)} title="Retirar mora diária" amount={preview.dailyInterest} />
-            </div>
-          </section>}
-
-          {form.offerType === 'SETTLEMENT' && <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">2. Desconto sobre o valor negociado</p>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
-              {([['NONE', 'Sem desconto'], ['PERCENT', 'Percentual'], ['VALUE', 'Valor em R$']] as const).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    update('discountMode', mode);
-                    if (mode === 'NONE') {
-                      setDiscountInput('');
-                      update('discount', 0);
-                    }
-                  }}
-                  className={`min-h-11 min-w-0 rounded-lg px-1 py-2 text-xs font-semibold uppercase leading-snug transition-colors ${form.discountMode === mode ? 'bg-blue-600 text-white' : 'text-slate-500 hover:text-slate-300'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-              {form.discountMode !== 'NONE' && (
-                <label className="mt-2 flex h-11 w-full items-center gap-2 rounded-md border border-slate-700 bg-slate-950 px-3 focus-within:border-blue-500">
-                  {form.discountMode === 'PERCENT' ? <Percent size={12} className="text-blue-400" /> : <Tag size={12} className="text-blue-400" />}
-                  <input
-                    type="number"
-                    min="0"
-                    max={form.discountMode === 'PERCENT' ? 100 : undefined}
-                    step="0.01"
-                    value={discountInput}
-                    placeholder="Informe o desconto"
-                    onChange={(event) => {
-                      const rawValue = event.target.value;
-                      setDiscountInput(rawValue);
-                      update('discount', rawValue === '' ? 0 : Number(rawValue));
-                    }}
-                    className="min-w-0 flex-1 bg-transparent text-sm font-bold text-white outline-none placeholder:text-slate-600"
-                  />
-                  <span className="text-[11px] font-black uppercase text-slate-500">
-                    {form.discountMode === 'PERCENT' ? '%' : 'reais'}
-                  </span>
-                </label>
-              )}
-            {form.discountMode !== 'NONE' && (
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-                O desconto reduz todo o valor negociado, incluindo encargos que não foram retirados. O pagamento integral do valor oferecido será necessário se houver desconto sobre encargos.
-              </p>
-            )}
-            {preview.discountApplied > 0.05 && (
-              <p className="mt-1.5 text-[11px] font-bold text-emerald-400">
-                Desconto aplicado: {form.discountMode === 'PERCENT' ? `${Number(form.discount)}% (${formatMoney(preview.discountApplied)})` : formatMoney(preview.discountApplied)}
-              </p>
-            )}
-          </section>}
-
-          <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">3. Período da condição</p>
-          <div className="grid grid-cols-2 gap-2">
-            <label>
-              <span className="mb-1 block text-[11px] font-bold text-slate-400">Data combinada</span>
-              <span className="relative block">
-                <input type="date" value={form.agreedDate} onChange={(event) => update('agreedDate', event.target.value)} className="h-11 w-full rounded-md border border-slate-700 bg-slate-950 px-3 pr-10 text-xs font-bold text-white outline-none [color-scheme:dark] focus:border-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" />
-                <Calendar size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-blue-400" />
-              </span>
-            </label>
-            <label>
-              <span className="mb-1 block text-[11px] font-bold text-slate-400">Válida até</span>
-              <span className="relative block">
-                <input type="date" value={form.validUntil} onChange={(event) => update('validUntil', event.target.value)} className="h-11 w-full rounded-md border border-slate-700 bg-slate-950 px-3 pr-10 text-xs font-bold text-white outline-none [color-scheme:dark] focus:border-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" />
-                <Calendar size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-blue-400" />
-              </span>
-            </label>
-          </div>
-          </section>
-
-          <details className="rounded-md border border-slate-800 bg-slate-950">
-            <summary className="cursor-pointer px-3 py-2 text-[11px] font-black uppercase text-slate-500">Adicionar observação</summary>
-            <textarea value={form.note} onChange={(event) => update('note', event.target.value)} maxLength={500} rows={2} className="w-full resize-none border-t border-slate-800 bg-transparent p-3 text-xs text-white outline-none" />
-          </details>
-
-          {error && <p className="rounded-md border border-rose-500/20 bg-rose-500/10 p-2 text-xs font-bold text-rose-400">{error}</p>}
-
-          <section className="rounded-md border border-slate-800 bg-slate-950/70">
-            <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
-              <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Historico da condicao</p>
-              {active && <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-400">Ativa</span>}
-            </div>
-            <div className="max-h-32 overflow-y-auto p-2">
-              {historyError ? (
-                <p className="px-1 py-2 text-[11px] font-bold text-rose-400">{historyError}</p>
-              ) : history.length === 0 ? (
-                <p className="px-1 py-2 text-[11px] font-bold text-slate-500">Nenhum historico registrado para esta parcela.</p>
-              ) : history.map((item) => (
-                <div key={item.id} className="mb-1 rounded border border-slate-800 bg-slate-900/70 px-2 py-1.5 last:mb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-black uppercase text-slate-300">
-                      {actionLabel(item.action)} · {item.offerType === 'INTEREST_RENEWAL' ? 'Renovacao' : 'Condicao'}
-                    </span>
-                    <span className="text-[11px] font-bold text-slate-500">
-                      {new Date(item.createdAt).toLocaleDateString('pt-BR')}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] font-bold text-white">
-                    {formatMoney(item.offeredAmount)}
-                    {(item.discountApplied + item.lateFeeForgiven) > 0.05 && (
-                      <span className="text-emerald-400"> · abatido {formatMoney(item.discountApplied + item.lateFeeForgiven)}</span>
-                    )}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de condição">
+          <button type="button" aria-pressed={form.offerType === 'SETTLEMENT'} onClick={() => { setTargetAmount(null); update('offerType', 'SETTLEMENT'); }}
+            className={`min-h-12 rounded-xl border px-3 text-sm font-bold ${form.offerType === 'SETTLEMENT' ? 'border-blue-500 bg-blue-500/10 text-blue-200' : 'border-slate-700 text-slate-300'}`}>Quitar parcela</button>
+          <button type="button" aria-pressed={form.offerType === 'INTEREST_RENEWAL'} disabled={!canRenewInterest}
+            onClick={() => { setTargetAmount(null); changeDiscount('NONE', ''); update('offerType', 'INTEREST_RENEWAL'); }}
+            className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-bold disabled:opacity-40 ${form.offerType === 'INTEREST_RENEWAL' ? 'border-blue-500 bg-blue-500/10 text-blue-200' : 'border-slate-700 text-slate-300'}`}><RefreshCcw size={14}/> Renovar juros</button>
         </div>
+        <section className="rounded-2xl border border-slate-700 bg-slate-950/65 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-400"><span>Saldo atual</span><strong className="text-slate-200">{formatMoney(preview.originalAmount)}</strong></div>
+          {form.offerType === 'SETTLEMENT' ? <>
+            <label htmlFor="offer-target" className="mt-4 block text-xs font-semibold text-blue-300">Quitar por</label>
+            <div className="mt-1 flex items-center gap-2 rounded-xl border border-blue-500/40 bg-slate-900 px-3 text-white focus-within:border-blue-400">
+              <span className="text-sm text-slate-400">R$</span>
+              <BrazilianCentsInput id="offer-target" aria-invalid={invalidTarget} value={targetAmount ?? preview.finalAmount.toFixed(2)}
+                onValueChange={setTargetAmount} disabled={isSaving} className="min-h-14 w-full min-w-0 bg-transparent text-2xl font-black tabular-nums outline-none" />
+            </div>
+            {invalidTarget ? <p role="alert" className="mt-2 text-xs text-rose-300">Informe um valor entre R$ 0,06 e {formatMoney(subtotal)}.</p>
+              : <div className="mt-3 flex justify-between text-xs font-semibold text-emerald-400"><span>Desconto total</span><span>{formatMoney(preview.originalAmount - preview.finalAmount)}</span></div>}
+            {otherOpenInstallments > 0 && <p className="mt-2 text-xs text-amber-300">Somente esta parcela. Outras parcelas permanecem em aberto.</p>}
+          </> : <div className="mt-3"><div className="flex items-center justify-between text-sm text-slate-300"><span>Juros e encargos</span><strong className="text-xl text-white">{formatMoney(preview.finalAmount)}</strong></div><p className="mt-1 text-xs text-slate-400">Capital mantido; próximo ciclo.</p></div>}
+        </section>
+        <details className="group rounded-xl border border-slate-700 bg-slate-950/40">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-slate-200 [&::-webkit-details-marker]:hidden">Descontos e encargos <ChevronDown size={15} className="text-slate-400 group-open:rotate-180"/></summary>
+          <div className="space-y-3 border-t border-slate-800 p-3">
+            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+              <ChargeToggle title="Multa" amount={preview.fine} checked={form.waiveFine} onChange={value => update('waiveFine', value)}/>
+              <ChargeToggle title="Mora" amount={preview.dailyInterest} checked={form.waiveDailyInterest} onChange={value => update('waiveDailyInterest', value)}/>
+            </div>
+            {form.offerType === 'SETTLEMENT' && <>
+              <div role="group" aria-label="Tipo de desconto" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-900 p-1">
+                {(['NONE','PERCENT','VALUE'] as const).map(mode => <button type="button" key={mode} aria-pressed={effectiveForm.discountMode === mode}
+                  onClick={() => changeDiscount(mode, '')} className={`min-h-10 rounded-md text-xs font-bold ${effectiveForm.discountMode === mode ? 'bg-blue-500/20 text-blue-200' : 'text-slate-400'}`}>{mode === 'NONE' ? 'Sem desconto' : mode === 'PERCENT' ? '%' : 'R$'}</button>)}
+              </div>
+              {effectiveForm.discountMode === 'VALUE' && <BrazilianCentsInput aria-label="Desconto em reais" value={targetAmount !== null && targetDiscount !== null ? targetDiscount.toFixed(2) : discountInput}
+                onValueChange={value => changeDiscount('VALUE', value)} className="min-h-12 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-white" />}
+              {effectiveForm.discountMode === 'PERCENT' && <input aria-label="Desconto percentual" type="number" min="0" max="100" step="0.01" value={discountInput}
+                onChange={event => changeDiscount('PERCENT', event.target.value)} className="min-h-12 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"/>}
+            </>}
+          </div>
+        </details>
+        <div className="grid grid-cols-2 gap-2">
+          {([{key:'agreedDate',label:'Data combinada'},{key:'validUntil',label:'Válida até'}] as const).map(({key,label}) => <label key={key} className="min-w-0 text-xs font-semibold text-slate-400">{label}
+            <input type="date" value={form[key]} onChange={event => update(key,event.target.value)} className="mt-1 block min-h-12 w-full min-w-0 appearance-none rounded-lg border border-slate-700 bg-slate-950 px-2 text-sm text-white [color-scheme:dark] [&::-webkit-inner-spin-button]:hidden [&::-webkit-clear-button]:hidden" />
+          </label>)}
+        </div>
+        <details className="group rounded-xl border border-slate-700">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3 text-sm text-slate-300 [&::-webkit-details-marker]:hidden">Observações e histórico <ChevronDown size={15} className="group-open:rotate-180"/></summary>
+          <div className="space-y-2 border-t border-slate-800 p-3">
+            <textarea aria-label="Observação" placeholder="Observação (opcional)" value={form.note || ''} onChange={event => update('note',event.target.value)} className="min-h-16 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white"/>
+            {historyError && <p className="text-xs text-rose-300">{historyError}</p>}
+            {history.map(item => <div key={item.id} className="flex justify-between gap-2 border-b border-slate-800 py-2 text-xs text-slate-300"><span>{actionLabel(item.action)} · {String(item.createdAt || '').slice(0,10).split('-').reverse().join('/')}</span><strong>{formatMoney(item.offeredAmount)}</strong></div>)}
+          </div>
+        </details>
+        {active && <button type="button" onClick={cancelOffer} disabled={isSaving} className="min-h-11 w-full text-xs font-semibold text-rose-300">Cancelar condição ativa</button>}
+        {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
+      </div>
     </Modal>
   );
 };

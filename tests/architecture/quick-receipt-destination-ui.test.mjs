@@ -128,3 +128,13 @@ test('simulator delegates contract issuance without importing persistence into i
   assert.match(prep,/mapFormToLoan\(/);
   assert.doesNotMatch(prep,/from ['"]react['"]|contractsService|supabase/);
 });
+
+test('negotiated receipt explicitly reviews SETTLE and confirms actual received amount',()=>{
+ const grid=read('components/cards/components/InstallmentGrid.tsx');
+ const model=read('components/cards/components/InstallmentReceiptModel.ts');
+ assert.ok(grid.includes('Quitar por outro valor'));
+ assert.ok(grid.includes("quickMode === 'NEGOTIATED_SETTLEMENT' ? 'SETTLE'"));
+ assert.ok(grid.includes('expectedPreview: reviewPreview || undefined'));
+ assert.ok(grid.includes('reviewPreview.after?.total'));
+ assert.ok(model.includes("quickMode !== 'NEGOTIATED_SETTLEMENT'"));
+});

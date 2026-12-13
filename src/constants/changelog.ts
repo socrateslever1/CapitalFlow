@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Recebimento negociado', summary: 'Valor final editável e condições mais compactas.', items: [{kind:'MELHORIA',text:'Condição de recebimento com data atual e opções recolhidas; quitação por valor negociado após revisão.'}] },
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Animação de carregamento restaurada',

@@ -1,5 +1,11 @@
 # Changelog
 
+## 12/12/2026 — Ações rápidas e importação de WhatsApp (código em validação)
+
+- FAB independente com atalhos, contadores, ícones e fechamento ao tocar fora/voltar; preserva callbacks e restrições de módulo.
+- Cadastro e formulário de empréstimo usam seleção explícita de um contato, incluindo ponte Android e alternativa manual quando indisponível; sem acesso geral à agenda, gateway ou envio de mensagens.
+- Testes estruturais adicionados; RED estrutural observado, suíte completa e compilação Android ainda não executadas. Sem alterações no banco ou nas regras financeiras.
+
 ## 11/12/2026 — Navegação web e carregamento dos módulos
 
 - A barra superior do desktop volta a incluir abas padrão ausentes em preferências antigas, mantendo a ordem personalizada. A lista de módulos distingue “Carregando” de “Salvando”; sessão, acesso, consulta e gravação sem resposta encerram após 15 segundos e apresentam orientação para tentar novamente.

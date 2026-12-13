@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.19', codeOnly: true, date: '12/12/2026',
+    title: 'Ações rápidas e importação de WhatsApp',
+    summary: 'Atalhos com identidade visual e importação de um contato selecionado.',
+    items: [
+      { kind: 'MELHORIA', text: 'Ações rápidas com ícones, descrições e contadores; fecham ao tocar fora ou voltar.' },
+      { kind: 'CORRECAO', text: 'Cadastro e empréstimos usam a agenda do dispositivo quando disponível; falhas orientam a digitação manual.' },
+    ],
+  },
+  {
     version: '3.7.19', codeOnly: true, date: '11/12/2026',
     title: 'Navegação web e carregamento dos módulos',
     summary: 'As abas padrão voltam à barra superior e o carregamento dos módulos fica claro.',

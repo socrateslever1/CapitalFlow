@@ -1,4 +1,6 @@
 import type React from 'react';
+import { useContactSelectionScope } from '../../hooks/useContactSelectionScope';
+import { pickPhoneContact } from '../../utils/contactPicker';
 import { supabase } from '../../lib/supabase';
 import { demoService } from '../../services/demo.service';
 import { Client, UserProfile } from '../../types';
@@ -20,6 +22,25 @@ export const useClientController = (
   fetchFullData: (id: string) => Promise<void>,
   showToast: (msg: string, type?: 'success' | 'error') => void
 ) => {
+  const contactScope = activeUser && ui.activeModal?.type === 'CLIENT_FORM'
+    ? JSON.stringify([activeUser.id, activeUser.supervisor_id ?? '', ui.editingClient?.id || ui.clientDraftAccessCode || ''])
+    : '';
+  const latestContactScope = useContactSelectionScope(contactScope);
+  const handlePickContact = async () => {
+    if (!contactScope) return;
+    const token = latestContactScope.current;
+    try {
+      const contact = await pickPhoneContact();
+      if (!contact || latestContactScope.current !== token) return;
+      ui.setClientForm((previous: { name: string; phone: string }) => ({
+        ...previous,
+        name: previous.name.trim() ? previous.name : contact.name,
+        phone: contact.phone,
+      }));
+    } catch (error) {
+      if (latestContactScope.current === token) showToast(error instanceof Error ? error.message : 'Não foi possível importar o contato.', 'error');
+    }
+  };
   const openClientModal = (client?: Client) => {
     ui.setEditingClient(client || null);
 
@@ -216,6 +237,7 @@ export const useClientController = (
 
   return {
     openClientModal,
+    handlePickContact,
     handleAvatarUpload,
     handleSaveClient,
     toggleBulkDeleteMode,

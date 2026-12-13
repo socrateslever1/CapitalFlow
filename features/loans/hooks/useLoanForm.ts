@@ -5,6 +5,7 @@ import { generateUUID } from '../../../utils/generators';
 import { maskDocument, maskPhone, normalizeBrazilianPhone, parseCurrency } from '../../../utils/formatters';
 import { safeFileFirst } from '../utils/formHelpers';
 import { pickPhoneContact } from '../../../utils/contactPicker';
+import { useContactSelectionScope } from '../../../hooks/useContactSelectionScope';
 import { toStorageReference } from '../../../utils/storageUrl';
 import { isTestSource } from '../../../utils/testSource';
 import { validateLoanForm } from '../domain/loanForm.validators';
@@ -187,20 +188,19 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setShowCamera({ ...showCamera, active: false });
   };
 
-  const contactFormScope = useRef({ profile: userProfile?.id, loan: initialData?.id });
-  contactFormScope.current = { profile: userProfile?.id, loan: initialData?.id };
+  const contactFormScope = useContactSelectionScope(JSON.stringify([userProfile?.id ?? '', userProfile?.supervisor_id ?? '', initialData?.id ?? '']));
   const handlePickContact = async () => {
     const scope = contactFormScope.current;
     try {
       const contact = await pickPhoneContact();
-      if (!contact || scope.profile !== contactFormScope.current.profile || scope.loan !== contactFormScope.current.loan) return;
+      if (!contact || scope !== contactFormScope.current) return;
       setFormData((prev: any) => ({
         ...prev,
         debtorName: prev.clientId || initialData || prev.debtorName?.trim() ? prev.debtorName : contact.name,
         debtorPhone: contact.phone,
       }));
     } catch (error) {
-      if (scope.profile === contactFormScope.current.profile && scope.loan === contactFormScope.current.loan) {
+      if (scope === contactFormScope.current) {
         setFormNotice({ type: 'error', message: error instanceof Error ? error.message : 'Não foi possível importar o contato.' });
       }
     }

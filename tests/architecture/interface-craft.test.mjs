@@ -55,3 +55,18 @@ test('importação de WhatsApp reconecta cadastro e contrato à seleção explí
   assert.match(activity, /registerPlugin\(ContactPickerPlugin.class\)/);
   assert.ok(build.includes('ContactPickerPlugin.java'));
 });
+
+test('seleção pendente não cruza perfil, formulário ou desmontagem', () => {
+  const client = readFileSync('hooks/controllers/useClientController.ts', 'utf8');
+  const loan = readFileSync('features/loans/hooks/useLoanForm.ts', 'utf8');
+  const scope = readFileSync('hooks/useContactSelectionScope.ts', 'utf8');
+  assert.match(client, /JSON.stringify\(\[activeUser.id, activeUser.supervisor_id/);
+  assert.match(client, /latestContactScope.current !== token/);
+  assert.match(client, /latestContactScope.current === token/);
+  assert.match(loan, /userProfile\?\.id.*userProfile\?\.supervisor_id.*initialData\?\.id/);
+  assert.match(loan, /scope !== contactFormScope.current/);
+  assert.match(loan, /scope === contactFormScope.current/);
+  assert.match(scope, /useLayoutEffect/);
+  assert.match(scope, /return \(\) => \{ token.current = Symbol\(\); \}/);
+  assert.match(scope, /\[key\]/);
+});

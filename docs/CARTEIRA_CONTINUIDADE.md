@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Ações rápidas e WhatsApp (PR #163)
+- FAB e seletor de contato compartilhados; ponte Android por seleção explícita. Revisão Codex do fc9d3a6: P2 de troca de perfil; tokens invalidados ao trocar perfil/formulário ou desmontar. CI anterior: build financeiro e carga PASS; navegação, documentação e contrato de PR FAIL, Android não compilado. Asserções reconectadas sem remover proteção; nova revisão e CI pendentes. Sem gateway, banco ou regra financeira; rollback por revert.
+
 ## 11/12/2026 — Barra superior e módulos: corrige aba única “Extrato” completando destinos padrão sem reordenar; Hub/Loja distinguem “Carregando” e “Salvando”; sessão, acesso, leitura e gravação expiram em 15s. Navegação 4/4, `test:module-store`, Quality Gates, TypeScript, APK assinado e smoke Android passaram. Cloudflare Pages publicou o bundle correspondente. Sem mudança de banco/regra financeira. Rollback por revert do código e logs.
 - **11/12/2026 — Conexões de IA:** link criado tem um único botão que copia endereço com chave, orientações e regras; alerta de segredo e limites das conversas comuns do ChatGPT/Gemini preservado; links revogados somem da lista. `test:chat-integration` (14/14), `test:ui-copy` (420 arquivos), `test:wallet` (596 testes), `test:wallet-visual-next` (77/77), `npx tsc --noEmit -p .`, `npm run test:quality` e `git diff --check` aprovados. Revisão independente sem bloqueadores. Sem mudança no banco ou em regras financeiras. Rollback: reverter este commit.
 ## 10/12/2026 — Bloqueio de leitura remota sem sessão
@@ -47,36 +50,24 @@
 - Evidências: `npm run lint`; `npm run test:quality` (concluído sem falhas); `npm run test:wallet-visual-next` (77/77); `npm run test:architecture`; `npm run test:ui-copy`. Revisão independente: aprovada, sem P0/P1; P2 tratado no atalho com módulo em foco. Validação visual em dispositivo físico não realizada.
 
 ## 08/12/2026 — Central financeira no Perfil
-
 - A seção Financeiro & Metas ganhou indicadores read-only, gráfico e metas a partir de `sources`, `loans.installments` e `loans.ledger`, com aviso sobre projeções e atalhos `DASHBOARD`, `DOSSIER`, `REPORTS` e `MY_WALLET`; sem mudança de RPC/migration/RLS/ledger/saldos.
 - Evidências: `npm run lint`; `npm run test:financial`; `npm run test:quality` (concluído sem falhas); `npm run test:wallet-visual-next` (77/77). Revisão independente final: aprovada quanto aos critérios funcionais e de segurança, sem bloqueador funcional identificado. `git diff --check` ainda acusa trailing whitespace em linhas novas do `ProfileContainer.tsx` por finais de linha mistos; não foi normalizado para evitar alteração ampla de formatação. Validação visual em dispositivo físico não realizada.
 - Rollback: reverter as alterações em `pages/ProfilePage.tsx`, `containers/ProfileContainer.tsx`, `App.tsx` e os registros desta entrada.
-
 ## 08/12/2026 — WhatsApp gateway removido
-
 - Branch `fix/revert-whatsapp-gateway-20261208`, base `origin/main` (`976de2df`). Revert do commit `878ccd73` por decisão do proprietário (08/12/2026): função nova durante o congelamento de estabilização (nenhuma função nova até a Fase 4 concluir) e cliente Baileys não oficial.
 - Mudanças: removidos os 12 arquivos criados pelo commit — a skill `.agents/skills/claude-automation-recommender/` (SKILL.md + 5 referências) e `automation/whatsapp-gateway/` (servidor, núcleo, testes, instalador, README e `package.json`). O gateway era código dormente, sem importação ou referência no aplicativo; nenhuma funcionalidade, teste ou dependência do app foi alterada. Os demais commits diretos da madrugada (`9a08d1a3`, `819a85cf`, `47c7f205`, `976de2df`) permanecem intactos.
 - Gates: `npm run test:quality` (código 0, 1.403 passagens, 10 TODOs preexistentes de auditoria, 0 falhas) e `npm run test:wallet-visual-next` (77/77), `git diff --check` (0 ocorrências).
 - Limitações e rollback: sem validação visual em aparelho físico (não aplicável — remoção de código dormente, sem UI). Revisão independente: Claude Code via npx (08/12/2026) — APROVADO, sem P0/P1. Rollback por `git revert` deste commit (reaplicar `878ccd73`), sem reversão de dados ou migration. Observação: a versão `3.7.13` nunca existiu (salto pré-existente 3.7.12 → 3.7.14 vindo do `976de2df`); a `3.7.15` deste revert segue corretamente a `3.7.14`.
-
 ## 08/12/2026 — Mensagem de acesso não enumera contas
-
 - O login converte `email not confirmed` para a mesma mensagem neutra usada em credenciais incorretas, evitando revelar se o e-mail existe; teste arquitetural dedicado adicionado.
-
 ## 07/12/2026 — Limite de cadastro traduzido
-
 - O cadastro e a recuperação de acesso convertem o rate limit do Supabase para mensagem localizada e preservam o tempo informado pelo servidor; não há bypass do bloqueio antiabuso.
-
 ## 07/12/2026 — Vencimento de fatura corrigido
-
 - Escopo: corrigir uma fatura pendente para o ciclo `2027-01-01`, vencimento `2027-01-07` e fechamento `2026-12-30`.
 - Dados: somente a parcela pendente foi reposicionada; a parcela paga de dezembro permaneceu intacta. Nenhum valor, pagamento ou saldo foi alterado.
 - Código: o ciclo canônico permanece mensal; migrations `20261207140000_allow_next_month_invoice_due_date.sql` e `20261207150000_restore_invoice_due_month_guard.sql` foram aplicadas, com a guarda final restaurada. O ajuste foi feito movendo a parcela pendente para janeiro.
-
 ## 07/12/2026 — Mensagem de login esclarecida
-
 - O texto de credenciais inválidas foi substituído por uma orientação neutra nos três idiomas, sem enumeração de contas; o fluxo Auth e o controle de acesso permanecem inalterados.
-
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > Histórico de 29/11/2026 (dois blocos mais antigos) arquivado em 08/12/2026 em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
@@ -397,11 +388,3 @@
 
 ---
 > Blocos de 29/11/2026 sobre o hook pre-commit, conversão de seletores, Novo Aporte, separação de modalidades e redução de tráfego foram arquivados em `docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md` para manter este arquivo abaixo de 400 linhas.
-
-
-## 12/12/2026 — Ações rápidas e WhatsApp: etapa 4 inicial
-
-- Solicitação: continuar a refatoração, recuperar a importação do WhatsApp e melhorar o FAB.
-- Escopo: interface e seletor compartilhado de contatos; sem mudança de gateway, regras financeiras, RPC, migration ou dados. A refatoração do formulário começa pela extração do seletor; demais responsabilidades permanecem no hook.
-- Causa: ClientModals referenciava método ausente de useClientController; useLoanForm dependia exclusivamente de ContactsManager e silenciava exceções.
-- Evidência: quatro verificações estruturais falharam na base por ausência da reconexão, componente e plugin. Suíte Node, build, revisão independente e validação física não executados neste ambiente sem checkout. Não integrar antes dos gates. Rollback: revert do commit, sem rollback de schema.

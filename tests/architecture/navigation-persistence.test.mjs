@@ -70,7 +70,8 @@ test('busca de contratos no APK não fica encoberta por FAB, mascote ou navegaç
    assert.ok(css.includes('body:has(input[data-dashboard-contract-search]:focus) .' + className));
  }
  assert.match(css, /visibility: hidden;\s*pointer-events: none;/);
- assert.match(shell, /fab-action-container fixed/);
+ assert.match(shell, /<QuickActionsFab/);
+ assert.match(read('layout/QuickActionsFab.tsx'), /fab-action-container fixed/);
  assert.match(shell, /<BottomNav/);
  assert.match(shell, /<MasterMascot/);
 });

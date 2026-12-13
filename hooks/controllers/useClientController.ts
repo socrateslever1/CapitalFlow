@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useRef } from 'react';
+import { useContactSelectionScope } from '../../hooks/useContactSelectionScope';
 import { pickPhoneContact } from '../../utils/contactPicker';
 import { supabase } from '../../lib/supabase';
 import { demoService } from '../../services/demo.service';
@@ -22,21 +22,23 @@ export const useClientController = (
   fetchFullData: (id: string) => Promise<void>,
   showToast: (msg: string, type?: 'success' | 'error') => void
 ) => {
-  const contactScope = ui.activeModal?.type === 'CLIENT_FORM' ? String(ui.editingClient?.id || ui.clientDraftAccessCode || '') : '';
-  const latestContactScope = useRef(contactScope);
-  latestContactScope.current = contactScope;
+  const contactScope = activeUser && ui.activeModal?.type === 'CLIENT_FORM'
+    ? JSON.stringify([activeUser.id, activeUser.supervisor_id ?? '', ui.editingClient?.id || ui.clientDraftAccessCode || ''])
+    : '';
+  const latestContactScope = useContactSelectionScope(contactScope);
   const handlePickContact = async () => {
     if (!contactScope) return;
+    const token = latestContactScope.current;
     try {
       const contact = await pickPhoneContact();
-      if (!contact || latestContactScope.current !== contactScope) return;
+      if (!contact || latestContactScope.current !== token) return;
       ui.setClientForm((previous: { name: string; phone: string }) => ({
         ...previous,
         name: previous.name.trim() ? previous.name : contact.name,
         phone: contact.phone,
       }));
     } catch (error) {
-      if (latestContactScope.current === contactScope) showToast(error instanceof Error ? error.message : 'Não foi possível importar o contato.', 'error');
+      if (latestContactScope.current === token) showToast(error instanceof Error ? error.message : 'Não foi possível importar o contato.', 'error');
     }
   };
   const openClientModal = (client?: Client) => {

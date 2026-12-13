@@ -123,3 +123,36 @@ test('catálogo compartilhado preserva as políticas de compatibilidade dos dois
   assert.equal(resolveMirroredAccountIds([], new Set(), true), null);
   assert.deepEqual(resolveMirroredAccountIds(null, new Set(), false), new Set());
 });
+
+test('rascunho de captação sincroniza campos sem sobrescrever o campo editado', async () => {
+ const {synchronizeFundingValues,getFundingSourceValue,parseFundingInput}=await import('../../features/loans/domain/loanFundingDraft');
+ const base={principal:'1000',fundingInstallmentsCount:'10',fundingTotalPayable:'1200',fundingInstallmentValue:'120',fundingMonthlyRate:'4',notes:'fixture'};
+ const total=synchronizeFundingValues(base,'TOTAL','1200');
+ assert.equal(total.fundingTotalPayable,'1200');
+ assert.equal(total.fundingInstallmentValue,'120.00');
+ assert.equal(total.notes,'fixture');
+ assert.equal(getFundingSourceValue(total,'INSTALLMENT'),'120.00');
+ assert.equal(synchronizeFundingValues(base,'TOTAL','').fundingInstallmentValue,'120');
+ assert.equal(synchronizeFundingValues(base,'TOTAL','').fundingTotalPayable,'');
+ assert.equal(parseFundingInput('0,05'),0.05);
+ assert.equal(base.fundingInstallmentValue,'120');
+});
+
+test('prévia do formulário conserva as regras de repasse, absorção e isenção de juros', async () => {
+ const {calculateLoanFundingDisplay}=await import('../../features/loans/domain/loanFundingDraft');
+ const base={principal:'1000',fundingInstallmentsCount:'10',fundingTotalPayable:'1200',fundingMonthlyRate:'0',fundingInstallmentValue:'120',customerMarginPercent:'30',fundingCalculationMode:'TOTAL' as const};
+ const card=calculateLoanFundingDisplay(base,'CREDIT_CARD',false);
+ assert.equal(card.bankTotal,1200);
+ assert.equal(card.customerTotal,1560);
+ assert.equal(card.profit,360);
+ const absorbed=calculateLoanFundingDisplay({...base,fundingOperatorAbsorbsInterest:true},'CREDIT_CARD',false);
+ assert.equal(absorbed.customerTotal,1300);
+ assert.equal(absorbed.profit,100);
+ const free=calculateLoanFundingDisplay(base,'CREDIT_CARD',true);
+ assert.equal(free.customerTotal,1000);
+ assert.equal(free.profit,-200);
+ const debit=calculateLoanFundingDisplay(base,'BANK_ACCOUNT_DEBIT',false);
+ assert.equal(debit.customerTotal,1300);
+ assert.equal(debit.bankTotal,1000);
+ assert.equal(debit.profit,300);
+});

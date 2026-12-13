@@ -4,6 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { installKeyboardAwareFocus } from './utils/keyboardAwareFocus';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './brand.css';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { App } from './App';
 import { PlatformAdminMfaGate } from './features/auth/PlatformAdminMfa';

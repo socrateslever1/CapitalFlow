@@ -1,5 +1,7 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Marca CF e FAB (candidato combinado)
+- Marca estática derivada da referência final e FAB circular do PR #166; vídeo isolado no PR #165 com gate de hash intacto, pois o binário não foi incluído. Ícones e SVGs compartilhados, login e dados preservados, cache de marca renovado. CI e revisão da árvore combinada pendentes. Rollback por revert.
 ## 13/12/2026 — Restauração do FAB
 - Pedido: restaurar integralmente os atalhos anteriores ao menu, referência c4a67c2. Componente independente conserva conjunto circular, ReminderFAB e controle X/+ original; estado no AppShell preserva recolhimento durante navegação. Back Android e restrições atuais preservados. RED/GREEN estrutural, CI e revisão pendentes; sem alterações financeiras, WhatsApp ou marca. Rollback por revert.
 

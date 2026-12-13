@@ -1,5 +1,11 @@
 # Changelog
 
+## 13/12/2026 — Identidade visual CF (candidato)
+
+- Monograma da referência final com terminal superior côncavo do C e folha verde-esmeralda, aplicado ao login, cabeçalho, carregamento, favicon, PWA e geração Android. FAB circular original preservado.
+- Abertura estática com fundo #060D1A. O vídeo original continua isolado no PR #165 com teste obrigatório de integridade, pois o MP4 ainda não está no GitHub. Esta entrega não inclui nem promete reprodução do vídeo.
+- Revisão e CI da árvore combinada pendentes. Sem alteração de dados, autenticação, pacote ou certificado.
+
 ## 13/12/2026 — Restauração integral dos atalhos flutuantes (candidato)
 
 - Restaurado o FAB circular vertical do commit c4a67c2, com três atalhos, cores, contadores e controle discreto X/+; recolhido deixa apenas o botão pequeno, sem menu ou rótulo visível. Estado preservado enquanto a tela troca dentro do AppShell, com retorno Android e condições de exibição atuais mantidos.

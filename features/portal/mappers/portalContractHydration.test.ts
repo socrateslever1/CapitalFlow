@@ -36,3 +36,16 @@ test('agreement details stay with their matching header; missing agreement fails
   assert.equal(data[1].parcelas_acordo.length,0);
   assert.throws(()=>assemblePortalContracts([a,b],b,[row('b','p2',50)],[],[]));
 });
+
+test('each monthly card keeps its own due date even with installments out of order', () => {
+  const headers = ['a','b','c','d'].map(id=>header(id));
+  const data = assemblePortalContracts(headers, headers[3], [
+    {...row('d','p4',321), due_date:'2099-12-29'},
+    {...row('b','p2',456), due_date:'2099-12-12'},
+    {...row('a','p1',123), due_date:'2099-12-02'},
+    {...row('c','p3',789), due_date:'2099-12-19'},
+  ], [], []);
+  assert.deepEqual(data.map(c=>[c.id,c.installments[0].due_date]), [
+    ['a','2099-12-02'], ['b','2099-12-12'], ['c','2099-12-19'], ['d','2099-12-29'],
+  ]);
+});

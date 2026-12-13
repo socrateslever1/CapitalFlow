@@ -41,10 +41,25 @@ export const LoadingScreen: React.FC = () => {
     <div className="cf-launch-screen fixed inset-0 flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#060D1A] px-6 py-10 text-white">
 
       <main className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
-        <div className="cf-launch-sequence" >
+        <div className="cf-launch-sequence" role="img" aria-label="CapitalFlow">
+          <span className="sr-only">CapitalFlow</span>
 
-          <LogoCF className="cf-launch-logo h-44 w-44" />
+          <div className="cf-launch-stage" aria-hidden="true">
+            <div className="cf-launch-ambient" />
+
+            <div className="cf-launch-wordmark">
+              <span>Capital</span><span className="cf-launch-word-flow">Flow</span>
+            </div>
+
+            <div className="cf-launch-flow-line" />
+
+            <div className="cf-launch-logo-shell">
+              <span className="cf-launch-logo-halo" />
+              <LogoCF className="cf-launch-logo" />
+            </div>
+          </div>
         </div>
+
 
         <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500">
           Capital em movimento

@@ -210,7 +210,7 @@ Vocabulário observado, preservado em `.impeccable/design.json`:
 
 A escala global de camadas em `index.css` é: base 0, cabeçalho 100, navegação 200, FAB 500, drawer 1000, modal 2000, suporte 2500, toast 3000 e loading 9999. Existem números locais adicionais; a escala não descreve todos os overlays.
 
-Movimento existente: transições de cor do Tailwind, entradas e expansões com Framer Motion, revelações de cartões e pulsos de alerta. A abertura nativa usa o monograma CF estático; a intro React apresenta transição vetorial local enquanto o MP4 original não estiver presente e validado por hash. Essa cobertura não foi verificada globalmente; não inferir conformidade de todas as animações.
+Movimento existente: transições de cor do Tailwind, entradas e expansões com Framer Motion, revelações de cartões e pulsos de alerta. A abertura nativa usa o monograma CF estático; a tela de carregamento existente anima o nome CapitalFlow em direção ao monograma, sem introdução independente, vídeo ou tempo artificial. Essa cobertura não foi verificada globalmente; não inferir conformidade de todas as animações.
 
 ## Shapes
 
@@ -254,7 +254,7 @@ O modal é renderizado em portal para `document.body`; não recriar essas garant
 
 ### Brand / Loading
 
-O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O fundo oficial de abertura é #060D1A. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O carregamento usa o símbolo estático. A introdução em vídeo permanece no PR #165, sem publicação enquanto o MP4 original não estiver no repositório.
+O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O fundo oficial de abertura é #060D1A. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O carregamento preserva a sequência histórica nome → monograma, adaptada à marca oficial. A animação não interfere na autenticação ou no tempo real de carregamento.
 
 ## Do's and Don'ts
 

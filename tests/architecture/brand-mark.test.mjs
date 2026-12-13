@@ -50,25 +50,17 @@ test('launch surface remains opaque and native icons retain safe canvas', () => 
   }
   assert.match(screen, /__CAPITALFLOW_BUILD_ID__/);
 });
-test('intro uses approved video when packaged and local animated vector otherwise', () => {
+test('existing loading surface animates the wordmark into the canonical CF without a second intro', () => {
   const main = read('main.tsx');
-  const intro = read('components/branding/LaunchSplash.tsx');
-  const vector = read('components/branding/LaunchFinancialMark.tsx');
+  const screen = read('components/ui/LoadingScreen.tsx');
+  const css = read('brand.css');
   const vite = read('vite.config.ts');
-  assert.match(main, /<\/PlatformAdminMfaGate>\s*<LaunchSplash \/>\s*<\/BrowserRouter>/);
-  for (const token of ['HAS_VIDEO ? \'waiting\' : \'vector\'','HAS_VIDEO && phase !== \'vector\'','muted autoPlay playsInline','onEnded={dismiss}','Pular abertura','registerDialogBack(dismiss)','prefers-reduced-motion: reduce','location.pathname !== \'/\'','HARD_LIMIT_MS = 12000','clearTimeout']) assert.ok(intro.includes(token), token);
-  assert.match(vector, /<LogoCF/);
-  assert.ok(vector.includes(paths(read('components/branding/LogoCF.tsx'))[0]));
-  assert.match(vector, /R\$/);
-  assert.match(read('brand.css'), /@keyframes cf-financial-dissolve/);
-  assert.match(vite, /fs.existsSync\(splashPath\)/);
-  assert.ok(vite.includes('8c2dd7590d1a41f538b510c46c096a20e56d1dcbd80f0648300f8d68851a353e'));
-  assert.match(read('public/service-worker.js'), /pathname === '\/assets\/splash-cf\.mp4'\) return/);
-});
-
-test('intro consumes native Android return even while App is unmounted for MFA', () => {
-  const intro = read('components/branding/LaunchSplash.tsx');
-  assert.ok(intro.includes("addEventListener('capitalflow:android-back', onNativeBack, true)"));
-  assert.ok(intro.includes("removeEventListener('capitalflow:android-back', onNativeBack, true)"));
-  assert.match(intro, /if \(!element.open\) return;\s*event.preventDefault\(\);\s*event.stopImmediatePropagation\(\);\s*dismiss\(\)/);
+  assert.doesNotMatch(main, /LaunchSplash/);
+  assert.doesNotMatch(css, /cf-video-splash|cf-intro-financial/);
+  assert.doesNotMatch(vite, /__CF_SPLASH_VIDEO_PRESENT__|splash-cf\.mp4/);
+  assert.doesNotMatch(screen, /<dialog|<video|Pular abertura|setTimeout/);
+  for (const token of ['cf-launch-wordmark','cf-launch-flow-line','cf-launch-logo-shell','<LogoCF className="cf-launch-logo"','Voltar ao login','Sincronizando sistema']) assert.ok(screen.includes(token), token);
+  for (const name of ['cf-wordmark-fold','cf-energy-converge','cf-logo-reveal']) assert.ok(css.includes('@keyframes ' + name), name);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /\.cf-launch-logo-shell \{ animation: none; opacity: 1; transform: none; \}/);
 });

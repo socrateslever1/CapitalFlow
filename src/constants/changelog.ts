@@ -23,6 +23,12 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Animação de carregamento restaurada',
+    summary: 'Transição suave do nome CapitalFlow para o monograma oficial.',
+    items: [{ kind: 'CORRECAO', text: 'Retirada a introdução separada; efeito integrado ao carregamento existente.' }],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Recebimentos e conexões de IA',
     summary: 'Formulário compacto, máscara monetária e navegação corrigida.',
     items: [{ kind: 'MELHORIA', text: 'Recebimento com valores em reais e opções de dispensa mais claras.' }, { kind: 'CORRECAO', text: 'Conexões de IA no Perfil e retorno Android da abertura durante autenticação.' }],

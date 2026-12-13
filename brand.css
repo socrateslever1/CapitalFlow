@@ -11,7 +11,8 @@
   z-index: 2147483647;
   isolation: isolate;
   contain: paint;
-  background-color: #060D1A;
+  background-color: #111B30;
+  background-image: radial-gradient(ellipse at 50% 38%, rgba(34,90,157,.22), transparent 60%);
 }
 .cf-launch-sequence {
   position: relative;

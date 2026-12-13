@@ -145,7 +145,7 @@ test('official CapitalFlow CF icon is packaged into Android installer on every b
   assert(mark.includes('viewBox="0 0 240 240"'), 'approved scalable CF vector must exist');
   assert(mark.includes('fill="url(#cfLeafBase)"'), 'official CF emerald base must be present');
   assert(mark.includes('fill="url(#cfLeafHighlight)"'), 'official CF emerald highlight must be present');
-  assert(mark.includes('fill="#060D1A"'), 'official background must be present');
+  assert(mark.includes('fill="url(#cfLauncherBlue)"'), 'independent blue launcher background must be present');
   const glyph = readFileSync('public/brand/capitalflow-mark-dark.svg', 'utf8');
   const paths = svg => [...svg.matchAll(/<path[^>]*\bd="([^"]+)"/g)].map(match => match[1]);
   assert.equal(paths(mark).length, 4, 'all approved curves must be present');

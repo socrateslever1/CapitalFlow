@@ -1,6 +1,6 @@
 import React from 'react';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import { ArrowRight, Calendar, CalendarClock, Check, Percent, RefreshCcw, Tag, XCircle } from 'lucide-react';
+import { ArrowRight, Calendar, CalendarClock, Check, Percent, RefreshCcw, Tag } from 'lucide-react';
 import { Modal, modalPrimaryActionClass } from '../../ui/Modal';
 import type { Installment, Loan } from '../../../types';
 import { formatMoney } from '../../../utils/formatters';
@@ -30,8 +30,8 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   const today = businessDateInManaus();
   const [form, setForm] = React.useState<PaymentOfferInput>({
     offerType: installment.paymentOfferType === 'INTEREST_RENEWAL' ? 'INTEREST_RENEWAL' : 'SETTLEMENT',
-    agreedDate: dateKey(installment.paymentOfferAgreedDate) || today,
-    validUntil: dateKey(installment.paymentOfferValidUntil) || today,
+    agreedDate: (active && dateKey(installment.paymentOfferAgreedDate)) || today,
+    validUntil: (active && dateKey(installment.paymentOfferValidUntil)) || today,
     discountMode: currentMode,
     discount: currentMode === 'PERCENT'
       ? Number(installment.paymentOfferDiscountPercent || 0)
@@ -158,21 +158,16 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   );
 
   return (
-    <Modal onClose={onClose} title="Condição de pagamento" subtitle="Defina o que acontecerá após o pagamento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving}
+    <Modal onClose={onClose} title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving} variant="wallet"
       footerMode="custom"
-      footer={<div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
-        <button type="button" onClick={onClose} disabled={isSaving}
-          className="order-2 flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-2 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 sm:order-1">
-          <XCircle size={16} className="shrink-0" /> Voltar
-        </button>
-        <button type="button" onClick={submit} disabled={isSaving}
-          className={`order-1 col-span-2 min-w-0 whitespace-normal break-words rounded-xl transition-all duration-150 motion-reduce:transition-none sm:order-2 sm:col-span-1 ${modalPrimaryActionClass}`}>
+      footer={<div className="grid w-full min-w-0 gap-2">
+        <button type="button" onClick={submit} disabled={isSaving} className={modalPrimaryActionClass}>
           {isSaving ? 'Enviando…' : 'Enviar para o portal'}
         </button>
-        {active ? <button type="button" onClick={cancelOffer} disabled={isSaving}
-          className="order-3 flex min-h-12 min-w-0 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-950/30 px-2 py-2 text-center text-xs font-semibold leading-snug text-rose-200 transition-colors hover:bg-rose-950/50 focus-visible:outline-2 focus-visible:outline-rose-400 disabled:opacity-50">
+        {active && <button type="button" onClick={cancelOffer} disabled={isSaving}
+          className="min-h-11 rounded-lg border border-rose-500/30 px-3 text-xs font-semibold text-rose-300 disabled:opacity-50">
           Cancelar condição ativa
-        </button> : <div className="order-3 hidden sm:block" aria-hidden="true" />}
+        </button>}
       </div>}>
       <div className="space-y-3">
           <section>
@@ -188,12 +183,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
               </button>
             </div>
           </section>
-          {form.offerType === 'SETTLEMENT' && <p className="rounded-md border border-blue-500/25 bg-blue-500/5 p-2.5 text-xs leading-relaxed text-blue-200">
-            Esta condição vale para a parcela selecionada.
-            {otherOpenInstallments > 0
-              ? ` Existem mais ${otherOpenInstallments} parcela(s) em aberto neste contrato; pagar esta condição não quita as demais.`
-              : ' A quitação do contrato será reconhecida somente após o recebimento integral do valor combinado.'}
-          </p>}
+          {form.offerType === 'SETTLEMENT' && otherOpenInstallments > 0 && <p className="text-xs text-amber-300">Somente esta parcela. As demais permanecem em aberto.</p>}
           <section className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
             <div>
               <p className="text-[11px] font-black uppercase text-slate-500">Valor atual</p>
@@ -213,12 +203,12 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
 
           {form.offerType === 'INTEREST_RENEWAL' && (
             <p className="rounded-md border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-bold leading-relaxed text-emerald-300">
-              Após a confirmação online, o capital permanecerá em aberto, o vencimento avançará um mês e os juros do novo ciclo serão gerados automaticamente.
+              Capital mantido; vencimento avança um mês após a confirmação.
             </p>
           )}
 
           {(form.offerType === 'SETTLEMENT' || preview.fine > 0.05 || preview.dailyInterest > 0.05) && <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">1. Encargos do atraso</p>
+            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">Encargos do atraso</p>
             <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
               <ChargeToggle checked={form.waiveFine} onChange={(value) => update('waiveFine', value)} title="Retirar multa" amount={preview.fine} />
               <ChargeToggle checked={form.waiveDailyInterest} onChange={(value) => update('waiveDailyInterest', value)} title="Retirar mora diária" amount={preview.dailyInterest} />
@@ -226,7 +216,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
           </section>}
 
           {form.offerType === 'SETTLEMENT' && <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">2. Desconto sobre o valor negociado</p>
+            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">Desconto</p>
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
               {([['NONE', 'Sem desconto'], ['PERCENT', 'Percentual'], ['VALUE', 'Valor em R$']] as const).map(([mode, label]) => (
                 <button
@@ -269,7 +259,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
               )}
             {form.discountMode !== 'NONE' && (
               <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-                O desconto reduz todo o valor negociado, incluindo encargos que não foram retirados. O pagamento integral do valor oferecido será necessário se houver desconto sobre encargos.
+                Desconto sobre o total. Quitação após recebimento integral.
               </p>
             )}
             {preview.discountApplied > 0.05 && (
@@ -280,19 +270,19 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
           </section>}
 
           <section>
-            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">3. Período da condição</p>
+            <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400">Período da condição</p>
           <div className="grid grid-cols-2 gap-2">
             <label>
               <span className="mb-1 block text-[11px] font-bold text-slate-400">Data combinada</span>
               <span className="relative block">
-                <input type="date" value={form.agreedDate} onChange={(event) => update('agreedDate', event.target.value)} className="h-11 w-full rounded-md border border-slate-700 bg-slate-950 px-3 pr-10 text-xs font-bold text-white outline-none [color-scheme:dark] focus:border-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" />
+                <input type="date" value={form.agreedDate} onChange={(event) => update('agreedDate', event.target.value)} className="h-11 w-full min-w-0 appearance-none rounded-md border border-slate-700 bg-slate-950 px-3 pr-10 text-xs font-bold text-white outline-none [color-scheme:dark] focus:border-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" />
                 <Calendar size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-blue-400" />
               </span>
             </label>
             <label>
               <span className="mb-1 block text-[11px] font-bold text-slate-400">Válida até</span>
               <span className="relative block">
-                <input type="date" value={form.validUntil} onChange={(event) => update('validUntil', event.target.value)} className="h-11 w-full rounded-md border border-slate-700 bg-slate-950 px-3 pr-10 text-xs font-bold text-white outline-none [color-scheme:dark] focus:border-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" />
+                <input type="date" value={form.validUntil} onChange={(event) => update('validUntil', event.target.value)} className="h-11 w-full min-w-0 appearance-none rounded-md border border-slate-700 bg-slate-950 px-3 pr-10 text-xs font-bold text-white outline-none [color-scheme:dark] focus:border-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" />
                 <Calendar size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-blue-400" />
               </span>
             </label>

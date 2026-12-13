@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Condição de recebimento', summary: 'Janela flutuante, calendário e navegação simplificados.', items: [{kind:'CORRECAO',text:'Removido retorno redundante do rodapé, datas atuais para condições novas e vencidas e campos de calendário sem aparência de seletor.'}] },
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Contratos no portal do cliente',

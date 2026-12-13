@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Condição de recebimento: correção visual independente
+- Modal flutuante padrão wallet, rodapé sem retorno duplicado, calendário nativo preservado sem aparência de seletor, datas atuais para condição nova/vencida, título e textos compactados. Sem alteração de cálculos, RPC ou dados. RED estrutural anterior; GREEN estrutural candidato; CI, revisão independente e inspeção em aparelho pendentes. Rollback por revert.
+
 ## 13/12/2026 — Portal: parcelas por contrato (PR #173)
 - Associação por loan_id, cache antigo descartado, seleção compartilhada e checkout revalidado. Quality Gates, AI Routing e Android aprovados em 801f133; Codex sem apontamentos em abfeaa5. Conflitos documentais reconciliados com a identidade visual da main. Novos gates e revisão necessários; checkout real não executado. Sem alteração de RPC, ledger ou dados; rollback por revert.
 

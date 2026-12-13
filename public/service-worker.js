@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capitalflow-v19-full-app-precache';
+const CACHE_NAME = 'capitalflow-v20-full-app-precache';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/brand/capitalflow-mark-dark.svg', '/brand/capitalflow-app-icon.svg', '/brand/capitalflow-loader.svg', '/brand/capitalflow-splash.svg'];
 
 const isCacheableAsset = (href) => {
@@ -132,6 +132,8 @@ const fetchFreshNavigation = async (request) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  // Let the browser handle video byte ranges. Offline startup uses the vector fallback.
+  if (new URL(request.url).pathname === '/assets/splash-cf.mp4') return;
 
   const isNavigate = request.mode === 'navigate';
   const url = new URL(request.url);

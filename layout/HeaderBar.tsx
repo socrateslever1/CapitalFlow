@@ -1,4 +1,5 @@
 import { AppIcon } from '../components/icons/AppIcons';
+import { LogoCF } from '../components/branding/LogoCF';
 import React, { useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -560,14 +561,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <div
                 id="logo-wrapper"
                 className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: primaryColor }}
+                style={{ backgroundColor: activeUser?.logoUrl ? primaryColor : '#060D1A' }}
               >
-                <img
-                  src={activeUser?.logoUrl || '/brand/capitalflow-app-icon.svg'}
-                  alt="CapitalFlow"
-                  className="h-full w-full rounded-lg object-contain"
-                  referrerPolicy="no-referrer"
-                />
+                {activeUser?.logoUrl ? (
+                  <img src={activeUser.logoUrl} alt="CapitalFlow" className="h-full w-full rounded-lg object-contain" referrerPolicy="no-referrer" />
+                ) : <LogoCF className="h-full w-full" showBackground />}
               </div>
               <div id="title-wrapper">
                 <h1 id="app-title" className="text-base sm:text-xl font-semibold tracking-tight leading-none text-white">

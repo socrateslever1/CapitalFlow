@@ -204,6 +204,12 @@ export const App: React.FC = () => {
       routerNavigate('/?secao=integracoes&conexao=ia', { replace: true });
       return;
     }
+    const profileQuery = new URLSearchParams(location.search);
+    if (CHAT_INTEGRATION_ENABLED && !isPublicView && activeUser && location.pathname === '/' && profileQuery.get('secao') === 'integracoes' && profileQuery.get('conexao') === 'ia') {
+      processedPathRef.current = location.pathname;
+      if (activeTab !== 'PROFILE') setActiveTab('PROFILE');
+      return;
+    }
     const restrictedWalletPath = isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available');
     const restrictedLegalPath = !!legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal');
     if (location.pathname === processedPathRef.current && !restrictedWalletPath && !restrictedLegalPath) return;
@@ -236,7 +242,7 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
+}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const navigate = (path: string) => {
   routerNavigate(path);

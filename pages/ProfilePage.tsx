@@ -120,6 +120,7 @@ const PARAM_TO_SECTION: Record<string, ProfileSection> = {
 };
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({
+  activeUser,
   handleLogout,
   showToast,
   setResetDataModal,

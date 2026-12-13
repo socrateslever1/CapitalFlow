@@ -273,6 +273,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <QuickActionsFab
           key={`${activeUser.id}:${activeTab}:${location.pathname}`}
           fabCollapsed={fabCollapsed}
+          suspended={remindersState.isManagerOpen || remindersState.isFormOpen || !!remindersState.activeAlertReminder}
           setFabCollapsed={setFabCollapsed}
           brandColor={activeUser.brandColor}
           onNewLoan={onNewLoan}

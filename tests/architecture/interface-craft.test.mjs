@@ -114,3 +114,12 @@ test('ações rápidas do contrato preservam os quatro callbacks e estados indis
   assert.match(page, /disabled:opacity-50/);
   assert.match(page, /motion-reduce:transition-none/);
 });
+
+test('FAB não consome Escape nem muda o foco enquanto um diálogo está sobreposto', () => {
+  const shell = readFileSync('layout/AppShell.tsx', 'utf8');
+  const fab = readFileSync('layout/QuickActionsFab.tsx', 'utf8');
+  assert.match(shell, /suspended=\{remindersState.isManagerOpen \|\| remindersState.isFormOpen \|\| !!remindersState.activeAlertReminder\}/);
+  assert.match(fab, /if \(fabCollapsed \|\| suspended\) return;/);
+  assert.match(fab, /if \(event.defaultPrevented \|\| document.body.hasAttribute\('data-hide-fab'\)\) return;\s*event.preventDefault\(\);\s*setFabCollapsed\(true\)/);
+  assert.match(fab, /\[fabCollapsed, suspended, setFabCollapsed\]/);
+});

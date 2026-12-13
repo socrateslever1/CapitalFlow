@@ -4,6 +4,7 @@ import { ReminderFAB } from '../features/reminders/components/ReminderFAB';
 
 interface QuickActionsFabProps {
   fabCollapsed: boolean;
+  suspended: boolean;
   setFabCollapsed: (collapsed: boolean) => void;
   brandColor?: string;
   onNewLoan: () => void;
@@ -14,13 +15,14 @@ interface QuickActionsFabProps {
   unreadCount: number;
 }
 
-export function QuickActionsFab({ fabCollapsed, setFabCollapsed, brandColor, onNewLoan, onReminders, onSupport, remindersCount, overdueCount, unreadCount }: QuickActionsFabProps) {
+export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, brandColor, onNewLoan, onReminders, onSupport, remindersCount, overdueCount, unreadCount }: QuickActionsFabProps) {
   const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (fabCollapsed) return;
+    if (fabCollapsed || suspended) return;
     const closeAndFocus = (event: Event) => {
-      if (event.defaultPrevented) return;
+      // Shared Modal owns Escape and restores focus to its trigger on close.
+      if (event.defaultPrevented || document.body.hasAttribute('data-hide-fab')) return;
       event.preventDefault();
       setFabCollapsed(true);
       trigger.current?.focus();
@@ -34,7 +36,7 @@ export function QuickActionsFab({ fabCollapsed, setFabCollapsed, brandColor, onN
       document.removeEventListener('keydown', onEscape);
       window.removeEventListener('capitalflow:back', closeAndFocus);
     };
-  }, [fabCollapsed, setFabCollapsed]);
+  }, [fabCollapsed, suspended, setFabCollapsed]);
 
   return (
     <div className="fab-action-container fixed bottom-22 md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col gap-2.5 items-center mb-safe">

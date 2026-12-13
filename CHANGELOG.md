@@ -3,6 +3,7 @@
 ## 13/12/2026 — Identidade visual CF (candidato)
 
 - Monograma da referência final com terminal superior côncavo do C e folha verde-esmeralda, aplicado ao login, cabeçalho, carregamento, favicon, PWA e geração Android. FAB circular original preservado.
+- O FAB não consome Escape nem altera o foco quando há modal de lembretes ou diálogo compartilhado sobreposto.
 - Abertura estática com fundo #060D1A. O vídeo original continua isolado no PR #165 com teste obrigatório de integridade, pois o MP4 ainda não está no GitHub. Esta entrega não inclui nem promete reprodução do vídeo.
 - Revisão e CI da árvore combinada pendentes. Sem alteração de dados, autenticação, pacote ou certificado.
 

@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Detalhes do contrato mais legíveis',
+    summary: 'Resumo financeiro compacto e ações rápidas padronizadas.',
+    items: [
+      { kind: 'MELHORIA', text: 'Saldo total destacado e composição da dívida com ícones e valores alinhados.' },
+      { kind: 'MELHORIA', text: 'Cobrar, Pix, Editar e Extrato com botões maiores e melhor leitura.' },
+    ],
+  },
+  {
     version: '3.7.19', codeOnly: true, date: '12/12/2026',
     title: 'Ações rápidas e importação de WhatsApp',
     summary: 'Atalhos com identidade visual e importação de um contato selecionado.',

@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Detalhes do contrato
+- Ajuste visual restrito ao resumo e ações rápidas: saldo total em destaque, linhas compactas, ícones sem decoração excessiva, componente de botão comum. Valores e privacidade permanecem via formatMoney; callbacks e bloqueios preservados. Verificação estrutural; CI, revisão e validação visual em aparelho pendentes. Sem alterações financeiras; rollback por revert.
+
 ## 13/12/2026 — Ações rápidas e WhatsApp (PR #163)
 - FAB e seletor de contato compartilhados; ponte Android por seleção explícita. Revisão Codex do fc9d3a6: P2 de troca de perfil; tokens invalidados ao trocar perfil/formulário ou desmontar. CI anterior: build financeiro e carga PASS; navegação, documentação e contrato de PR FAIL, Android não compilado. Asserções reconectadas sem remover proteção; nova revisão e CI pendentes. Sem gateway, banco ou regra financeira; rollback por revert.
 

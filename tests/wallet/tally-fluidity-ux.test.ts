@@ -108,7 +108,7 @@ test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab s
   assert.doesNotMatch(statCard, /text-\$\{colorBase\}/);
   assert.doesNotMatch(appShell, /animate-bounce/);
   assert.match(appShell, /<QuickActionsFab/);
-  assert.match(readFileSync('layout/QuickActionsFab.tsx', 'utf8'), /fab-action-container fixed/);
+  assert.match(read('layout/QuickActionsFab.tsx'), /fab-action-container fixed/);
   assert.doesNotMatch(walletFab, /from-emerald-600 to-teal-500/);
   assert.match(navHub, /Módulos/);
   assert.doesNotMatch(navHub, /DRE Financeiro|Painel Geral|Inteligência|Administração/);

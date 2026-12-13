@@ -30,6 +30,7 @@ import { usePortalPushNotifications } from '../../features/portal/hooks/usePorta
 import { notificationService } from '../../services/notification.service';
 import { PortalChatDrawer } from '../../features/portal/components/PortalChatDrawer';
 import { resolveDebtSummary, resolveInstallmentDebt, resolvePaymentOptions, getPortalDueLabel, isPortalInstallmentPaid } from '../../features/portal/mappers/portalDebtRules';
+import { togglePortalInstallmentPrefix, replacePortalInstallmentSelection, togglePortalNormalSelection, refreshPortalPaymentSelections, validatePortalCheckout } from '../../features/portal/mappers/portalPaymentSelection';
 import { PortalEducationalAI } from '../../features/portal/components/PortalEducationalAI';
 import { formatMoney } from '../../utils/formatters';
 import { legalDocumentService } from '../../services/legalDocument.service';
@@ -82,20 +83,8 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
   );
   const visibleInstallments = showAllInstallments ? openInstallments : openInstallments.slice(0, 3);
   const toggleInstallment = (id: string) => {
-    const targetIndex = openInstallments.findIndex((item: any) => String(item.id) === id);
-    if (targetIndex < 0) return;
-
-    const nextIds = selectedInstallmentIds.includes(id)
-      ? openInstallments
-          .slice(0, targetIndex)
-          .map((item: any) => String(item.id))
-      : openInstallments
-          .slice(0, targetIndex + 1)
-          .map((item: any) => String(item.id));
-    const nextTotal = openInstallments
-      .filter((item: any) => nextIds.includes(String(item.id)))
-      .reduce((sum: number, item: any) => sum + resolvePaymentOptions(loan, item).totalToPay, 0);
-    onInstallmentSelectionChange(nextIds, nextTotal);
+    const next=togglePortalInstallmentPrefix(loan,selectedInstallmentIds,id);
+    if(next) onInstallmentSelectionChange(next.installmentIds,next.amount);
   };
   const statusInfo = nextInst
     ? getPortalDueLabel(resolveInstallmentDebt(loan, nextInst).daysLate, nextInst.dueDate)
@@ -506,20 +495,21 @@ const ClientPortalViewContent: React.FC<ClientPortalViewProps> = ({ initialPorta
 
   const handleInfinitePay = useCallback(async () => {
     if (!navigator.onLine) { setPaymentError('Conecte-se à internet e atualize os contratos antes de pagar.'); return; }
-    const amount = paymentSelections.reduce((sum, selection) => sum + selection.amount, 0);
-    if (paymentSelections.length === 0 || !Number.isFinite(amount) || amount <= 0.05) {
+    const verified = validatePortalCheckout(clientContracts,paymentSelections);
+    const amount = verified?.reduce((sum, selection) => sum + selection.amount, 0) || 0;
+    if (!verified || !Number.isFinite(amount) || amount <= 0.05) {
       setPaymentError('Selecione ao menos uma parcela valida para pagamento.');
       return;
     }
 
     setPaymentError(null);
-    setProcessingPaymentLoanId(paymentSelections.map((selection) => selection.loan.id).join(','));
+    setProcessingPaymentLoanId(verified.map((selection) => selection.loan.id).join(','));
 
     try {
       const checkout = await portalService.createInfinitePayCheckoutForTargets(
         initialPortalToken,
         initialPortalCode,
-        paymentSelections.map((selection) => ({
+        verified.map((selection) => ({
           loanId: selection.loan.id,
           installmentIds: selection.installmentIds,
         })),
@@ -538,22 +528,11 @@ const ClientPortalViewContent: React.FC<ClientPortalViewProps> = ({ initialPorta
       setPaymentError(error?.message || 'Falha ao gerar pagamento InfinitePay.');
       setProcessingPaymentLoanId(null);
     }
-  }, [initialPortalCode, initialPortalToken, loggedClient, paymentSelections]);
+  }, [initialPortalCode, initialPortalToken, loggedClient, paymentSelections, clientContracts]);
 
   useEffect(() => {
     setPaymentSelections((current) => {
-      const validCurrent = current.flatMap(selection => {
-        const loan = clientContracts.find(contract => contract.id === selection.loan.id);
-        if (!loan) return [];
-        const installments = loan.activeAgreement && ['ACTIVE','ATIVO'].includes(String(loan.activeAgreement.status).toUpperCase())
-          ? loan.activeAgreement.installments : loan.installments;
-        const open = (installments || []).filter(item => !isPortalInstallmentPaid(item));
-        const selected = open.filter(item => selection.installmentIds.includes(String(item.id)));
-        if (!selected.length || selected.length !== selection.installmentIds.length) return [];
-        if (selection.mode === 'INSTALLMENT' && selected.some((item, index) => String(item.id) !== String(open[index]?.id))) return [];
-        const amount = selected.reduce((sum, item) => sum + resolvePaymentOptions(loan, item).totalToPay, 0);
-        return [{...selection, loan, amount}];
-      });
+      const validCurrent = refreshPortalPaymentSelections(clientContracts,current);
       if (initialSelectionRef.current) return validCurrent;
       if (!clientContracts.length) return [];
       initialSelectionRef.current = true;
@@ -815,26 +794,10 @@ const ClientPortalViewContent: React.FC<ClientPortalViewProps> = ({ initialPorta
                   isPaymentActive={paymentSelections.some((selection) => selection.loan.id === contract.id)}
                   selectedInstallmentIds={paymentSelections.find(selection => selection.loan.id === contract.id)?.installmentIds ?? []}
                   onToggleNormalContract={(installmentId, amount) => {
-                    setPaymentSelections((current) => {
-                      const exists = current.some((selection) => selection.loan.id === contract.id);
-                      const normalSelections = current.filter((selection) => selection.mode === 'NORMAL');
-                      return exists
-                        ? normalSelections.filter((selection) => selection.loan.id !== contract.id)
-                        : [...normalSelections, {
-                            loan: contract,
-                            installmentIds: [installmentId],
-                            amount,
-                            mode: 'NORMAL',
-                          }];
-                    });
+                    setPaymentSelections(current=>togglePortalNormalSelection(current,contract,installmentId,amount));
                   }}
                   onInstallmentSelectionChange={(installmentIds, amount) => {
-                    setPaymentSelections(installmentIds.length ? [{
-                      loan: contract,
-                      installmentIds,
-                      amount,
-                      mode: 'INSTALLMENT',
-                    }] : []);
+                    setPaymentSelections(replacePortalInstallmentSelection(contract,installmentIds,amount));
                   }}
                 />
               ))

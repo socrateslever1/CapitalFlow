@@ -49,3 +49,22 @@ test('each monthly card keeps its own due date even with installments out of ord
     ['a','2099-12-02'], ['b','2099-12-12'], ['c','2099-12-19'], ['d','2099-12-29'],
   ]);
 });
+
+import {togglePortalInstallmentPrefix, replacePortalInstallmentSelection, togglePortalNormalSelection, refreshPortalPaymentSelections, validatePortalCheckout} from './portalPaymentSelection';
+test('prefix, deselection, contract switching and stale checkout selection',()=>{
+ const headers=[header('a','INSTALLMENT_FIXED'),header('b')];
+ const data=assemblePortalContracts(headers,headers[1],[row('a','a1',17),row('a','a2',23,2),row('b','b1',71)],[],[]);
+ const loans=data.map(c=>mapLoanFromDB(c,c.installments));const [a,b]=loans;
+ const prefix=togglePortalInstallmentPrefix(a,[],'a2')!;
+ assert.deepEqual(prefix,{installmentIds:['a1','a2'],amount:40});
+ assert.deepEqual(togglePortalInstallmentPrefix(a,prefix.installmentIds,'a1'),{installmentIds:[],amount:0});
+ const fixed=replacePortalInstallmentSelection(a,prefix.installmentIds,prefix.amount);
+ assert.equal(validatePortalCheckout(loans,fixed)?.[0].amount,40);
+ const normal=togglePortalNormalSelection(fixed,b,'b1',71);
+ assert.deepEqual(normal.map(s=>s.installmentIds),[['b1']]);
+ assert.deepEqual(togglePortalNormalSelection(normal,b,'b1',71),[]);
+ assert.deepEqual(refreshPortalPaymentSelections([b],fixed),[]);
+ assert.equal(validatePortalCheckout([b],fixed),null);
+ assert.equal(validatePortalCheckout(loans,[{...fixed[0],amount:39}]),null);
+ assert.equal(validatePortalCheckout(loans,[{...fixed[0],installmentIds:['a2']}]),null);
+});

@@ -13,8 +13,8 @@ GLYPH = ROOT / 'public/brand/capitalflow-mark-dark.svg'
 SPLASH = ROOT / 'public/brand/capitalflow-splash.svg'
 RES = ROOT / 'android/app/src/main/res'
 MANIFEST = ROOT / 'android/app/src/main/AndroidManifest.xml'
-NAVY = '#060D1A'
-SPLASH_BACKGROUND = '#060D1A'
+NAVY = '#0B3B6F'
+SPLASH_BACKGROUND = '#111B30'
 DENSITIES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 def render(svg: str, size: int) -> Image.Image:
@@ -67,7 +67,7 @@ def install():
 
     xml = '''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-  <background android:drawable="@color/cf_icon_background" />
+  <background android:drawable="@drawable/cf_launcher_background" />
   <foreground android:drawable="@drawable/cf_launcher_foreground" />
   <monochrome android:drawable="@drawable/cf_launcher_monochrome" />
 </adaptive-icon>
@@ -76,6 +76,15 @@ def install():
     xml_dir.mkdir(parents=True, exist_ok=True)
     for name in ('cf_launcher.xml', 'cf_launcher_round.xml'):
         (xml_dir / name).write_text(xml, encoding='utf-8')
+    drawable_dir = RES / 'drawable'
+    drawable_dir.mkdir(parents=True, exist_ok=True)
+    (drawable_dir / 'cf_launcher_background.xml').write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">'
+        '<gradient android:angle="315" android:startColor="#225A9D" '
+        'android:centerColor="#0B3B6F" android:endColor="#102D59" />'
+        '</shape>\n', encoding='utf-8'
+    )
     values_dir = RES / 'values'
     values_dir.mkdir(parents=True, exist_ok=True)
     (values_dir / 'capitalflow_icon_colors.xml').write_text(

@@ -123,7 +123,7 @@ components:
 
 Registro descritivo da implementação existente, extraído do código em 28/10/2026. A referência é o painel financeiro atual: superfícies escuras, cartões compactos, valores em destaque e ações delimitadas por cor e forma. Os nomes neste documento identificam papéis existentes; não estabelecem uma nova direção estética.
 
-A interface combina Inter, títulos frequentemente em caixa alta e pesos fortes, bordas discretas e acentos cromáticos por ação, módulo ou estado. A marca utiliza monograma CF branco e folha verde-esmeralda sobre fundo #060D1A; as ações principais continuam predominantemente azuis. A clareza dos valores e o uso no celular são prioridades confirmadas em `PRODUCT.md`.
+A interface combina Inter, títulos frequentemente em caixa alta e pesos fortes, bordas discretas e acentos cromáticos por ação, módulo ou estado. A marca utiliza monograma CF branco e folha verde-esmeralda sem fundo embutido; as ações principais continuam predominantemente azuis. A clareza dos valores e o uso no celular são prioridades confirmadas em `PRODUCT.md`.
 
 A extração foi feita em `index.css`, `index.html`, `brand.css`, `components/ui/`, `components/StatCard.tsx`, `components/cards/ClientGroupCard.tsx`, `features/auth/AuthScreen.tsx`, `layout/` e nas páginas de clientes e extrato. Os valores Tailwind vêm de `node_modules/tailwindcss/theme.css`, da versão instalada. O servidor local iniciou, mas o acesso ao navegador falhou; não houve inspeção renderizada ou amostragem de estilos computados. Este documento não certifica responsividade, contraste ou acessibilidade.
 
@@ -142,7 +142,7 @@ O frontmatter mantém as cores hexadecimais da marca e os valores OKLCH normativ
 ### Primary
 
 - **Azul de ação** (`action`, Tailwind `blue-600`): botões principais e seleção. O botão compartilhado escurece para `action-hover`; login e ações primárias de modal clareiam para `action-bright` no hover.
-- **Azul Capital** (`capital`, variável `--cf-capital`): cor institucional mantida para ações existentes; o invólucro padrão do novo logotipo usa #060D1A.
+- **Azul Capital** (`capital`, variável `--cf-capital`): cor institucional mantida para ações existentes; o símbolo interno é transparente; o launcher usa gradiente azul próprio.
 - **Azul de foco** (`action-focus`, `blue-400`): destaque de foco nas ações compartilhadas de modal e acentos selecionados.
 
 ### Secondary
@@ -254,7 +254,7 @@ O modal é renderizado em portal para `document.body`; não recriar essas garant
 
 ### Brand / Loading
 
-O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O fundo oficial de abertura é #060D1A. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O carregamento preserva a sequência histórica nome → monograma, adaptada à marca oficial. A animação não interfere na autenticação ou no tempo real de carregamento.
+O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O carregamento usa fundo azul-marinho #111B30, sem caixa no símbolo. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O carregamento preserva a sequência histórica nome → monograma, adaptada à marca oficial. A animação não interfere na autenticação ou no tempo real de carregamento.
 
 ## Do's and Don'ts
 

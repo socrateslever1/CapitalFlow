@@ -129,7 +129,7 @@ test('APK launcher draws the provided white/emerald CF from the same vector as w
   assert(icon.includes('fill="url(#cfLeafHighlight)"'));
   assert(icon.includes('stop-color="#26A96C"'));
   assert(icon.includes('stop-color="#0E5A38"'));
-  assert(icon.includes('fill="#060D1A"'));
+  assert(icon.includes('fill="url(#cfLauncherBlue)"'));
   assert(generator.includes("SOURCE = ROOT / 'public/brand/capitalflow-app-icon.svg'"));
   assert(generator.includes('cf_launcher_foreground.png'));
   assert(generator.includes('cf_launcher_round.png'));

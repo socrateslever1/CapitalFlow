@@ -35,7 +35,7 @@ type PortalOutboxItem = {
 
 const DB_NAME = 'capitalflow_offline';
 const DB_VERSION = 1;
-const SNAPSHOT_SCHEMA_VERSION = 1;
+const SNAPSHOT_SCHEMA_VERSION = 2;
 const SNAPSHOT_STORE = 'portal_snapshots';
 const OUTBOX_STORE = 'portal_outbox';
 const SNAPSHOT_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
@@ -101,7 +101,7 @@ export async function loadPortalSnapshot(token: string, code: string): Promise<P
   const store = tx.objectStore(SNAPSHOT_STORE);
   const key = getSnapshotKey(token, code);
   const data = await requestToPromise<any>(store.get(key));
-  if (!data) return null;
+  if (!data || data.schemaVersion !== SNAPSHOT_SCHEMA_VERSION) return null;
   const savedAtMs = new Date(String(data.savedAt || 0)).getTime();
   if (Number.isFinite(savedAtMs) && Date.now() - savedAtMs > SNAPSHOT_MAX_AGE_MS) {
     const cleanupTx = db.transaction(SNAPSHOT_STORE, 'readwrite');

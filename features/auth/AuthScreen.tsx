@@ -733,8 +733,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         ) : (
           <>
             <div className="cf-auth-heading relative z-10 mb-6 flex flex-col items-center text-center sm:mb-7">
-              <div className="cf-auth-logo mb-3 flex h-14 w-14 items-center justify-center rounded-xl sm:h-16 sm:w-16">
-                <LogoCF className="h-full w-full" showBackground />
+              <div className="cf-auth-logo mb-3 flex h-14 w-14 items-center justify-center bg-transparent sm:h-16 sm:w-16">
+                <LogoCF className="h-full w-full scale-[1.22]" />
               </div>
               <h1 className="cf-auth-title mb-1 text-[26px] font-black uppercase leading-tight tracking-tight text-white sm:text-2xl">
                 Capital<span className="text-[#26A96C]">Flow</span>

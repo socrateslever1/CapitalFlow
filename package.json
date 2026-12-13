@@ -65,7 +65,7 @@
     "test:wallet-native-inbox": "tsx --test tests/wallet/wallet-native-file-inbox.test.ts",
     "test:wallet-receipts": "tsx --test tests/wallet/wallet-quick-receipts.test.ts tests/financial/wallet-route-integration.test.ts tests/financial/agreement-receipt-routing.test.ts && node --test tests/architecture/quick-receipt-destination-ui.test.mjs && node --test tests/architecture/historical-receipt-reconciliation.test.mjs tests/financial/historical-receipt-reconciliation.test.mjs",
     "test:android-release-resilience": "node --test tests/architecture/android-release-resilience.test.mjs",
-    "test:public-app-links": "tsx --test tests/portal/public-app-url.test.ts",
+    "test:public-app-links": "tsx --test tests/portal/public-app-url.test.ts features/portal/mappers/portalContractHydration.test.ts features/portal/mappers/portalDebtRules.test.ts",
     "test:monthly-balance": "tsx --test tests/financial/monthly-balance.test.ts",
     "test:partial-payment-display": "tsx --test tests/financial/partial-payment-display.test.ts tests/financial/contract-total.test.ts tests/financial/contract-presentation-regression.test.tsx",
     "test:android-update-messages": "tsx --test tests/architecture/android-update-messages.test.ts",

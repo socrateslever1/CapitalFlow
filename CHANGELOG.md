@@ -1,7 +1,16 @@
 # Changelog
 
 ## 13/12/2026 — Condição e recebimento por valor negociado (candidato)
-- Condição de recebimento compacta, datas atuais para nova condição, valor final editável, opções e histórico recolhidos; quitação negociada no recebimento rápido com revisão SETTLE e desconto separado do caixa. Sem alteração de RPC ou dados existentes.
+- Valor final editável, quitação negociada com revisão SETTLE, opções compactas e proteção transacional de divergência de saldo por nova RPC compatível. Migration e testes de execução ainda pendentes de homologação; não altera dados históricos.
+
+## 13/12/2026 — Restaurar janela da condição de recebimento (candidato)
+- Modal flutuante, sem Voltar redundante no rodapé, campos de data com aparência nativa removida e calendário preservado, novas condições com datas atuais e textos compactos. Sem alteração do motor financeiro ou RPC.
+
+## 13/12/2026 — Portal do cliente: integridade dos contratos (candidato)
+- Corrigida associação de parcelas pelo loan_id; seleção e saldo de cada contrato independentes, inclusive parcelados. Dados incompletos não aparecem como liquidados. Cache financeiro antigo invalidado. Sem alteração de dados ou cálculos financeiros. Fixtures sintéticas e changelog interno alinhados; Quality Gates e Android aprovados no candidato 801f133; revisão do código abfeaa5 sem apontamentos. Reconciliação com a main exige novos gates.
+
+## 13/12/2026 — Marca integrada às superfícies (candidato)
+- Símbolo CF transparente no login, cabeçalho e carregamento, sem quadrado escuro. Ícone Android/PWA com gradiente azul próprio e máscara adaptativa. Carregamento original preservado em azul-marinho, sem intro adicional. Geometria oficial, logotipos personalizados, dados e assinatura preservados.
 
 ## 13/12/2026 — Restaurar animação do carregamento existente (candidato)
 - Removida a introdução independente, desenho de moedas, vídeo, temporizadores e botão Pular abertura. Restaurada a sequência histórica CapitalFlow → CF diretamente no LoadingScreen, com transição suave e movimento reduzido. Sem atraso artificial, alteração de autenticação, marca, FAB ou regras financeiras.

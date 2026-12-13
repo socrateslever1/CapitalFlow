@@ -20,7 +20,10 @@ test('all official surfaces share the exact four approved CF paths', () => {
   assert.match(logo, /useId\(\)/);
   assert.doesNotMatch(mark, /<(?:image|rect|clipPath|mask|use|foreignObject)\b|data:image|href=/i);
   for (const path of paths(mark)) assert.match(path, /C\s*(?=\d)/);
-  assert.match(read('features/auth/AuthScreen.tsx'), /<LogoCF className="h-full w-full" showBackground/);
+  assert.match(read('features/auth/AuthScreen.tsx'), /<LogoCF className="h-full w-full scale-\[1\.22\]" \/>/);
+  assert.doesNotMatch(logo, /<rect\b|showBackground/);
+  assert.doesNotMatch(read('features/auth/AuthScreen.tsx'), /showBackground/);
+  assert.match(read('layout/HeaderBar.tsx'), /activeUser\?\.logoUrl \? primaryColor : 'transparent'/);
   assert.match(read('layout/HeaderBar.tsx'), /activeUser\?\.logoUrl \? \(/);
   assert.match(read('components/ui/LoadingScreen.tsx'), /<LogoCF/);
 });
@@ -28,7 +31,7 @@ test('launch surface remains opaque and native icons retain safe canvas', () => 
   const screen = read('components/ui/LoadingScreen.tsx');
   const css = read('brand.css');
   assert.match(screen, /cf-launch-screen fixed inset-0/);
-  assert.match(css, /\.cf-launch-screen\s*\{[^}]*isolation: isolate;[^}]*contain: paint;[^}]*background-color: #060D1A;/);
+  assert.match(css, /\.cf-launch-screen\s*\{[^}]*isolation: isolate;[^}]*contain: paint;[^}]*background-color: #111B30;/);
   assert.match(css, /\.cf-launch-sequence\s*\{[^}]*width: min\(100%, 390px\);[^}]*overflow: hidden;/);
   assert.doesNotMatch(css, /mix-blend-mode|cf-launch-logo-shine/);
   const splash = read('public/brand/capitalflow-splash.svg');
@@ -63,4 +66,13 @@ test('existing loading surface animates the wordmark into the canonical CF witho
   for (const name of ['cf-wordmark-fold','cf-energy-converge','cf-logo-reveal']) assert.ok(css.includes('@keyframes ' + name), name);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /\.cf-launch-logo-shell \{ animation: none; opacity: 1; transform: none; \}/);
+});
+
+test('launcher blue gradient is independent of transparent monogram and shared with native background', () => {
+  const icon = read('public/brand/capitalflow-app-icon.svg');
+  const generator = read('scripts/android/install_launcher_icon.py');
+  assert.match(icon, /<rect width="240" height="240" fill="url\(#cfLauncherBlue\)"\/>/);
+  for (const color of ['#225A9D','#0B3B6F','#102D59']) assert.ok(icon.includes(color) && generator.includes(color));
+  assert.match(generator, /@drawable\/cf_launcher_background/);
+  assert.match(generator, /SPLASH_BACKGROUND = '#111B30'/);
 });

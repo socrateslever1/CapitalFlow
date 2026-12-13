@@ -139,3 +139,9 @@ test('recebimento do contrato usa máscara canônica, opções selecionáveis e 
   assert.match(waiver, /formatMoney\(amount, isStealthMode\)/);
   assert.match(waiver, /calculateTotalDue\(loan, installment, cutoff\)/);
 });
+
+test('portal selection shares prefix, refresh and checkout validation',()=>{
+ const view=readFileSync('containers/ClientPortal/ClientPortalView.tsx','utf8');
+ for(const name of ['togglePortalInstallmentPrefix','replacePortalInstallmentSelection','togglePortalNormalSelection','refreshPortalPaymentSelections','validatePortalCheckout']) assert.ok(view.includes(name+'('),name);
+ assert.ok(view.includes('verified.map((selection) => ({'));
+});

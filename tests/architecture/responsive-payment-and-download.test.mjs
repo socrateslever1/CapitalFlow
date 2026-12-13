@@ -8,15 +8,30 @@ const web=readFileSync('components/system/AppUpdateBanner.tsx','utf8');
 const native=readFileSync('components/system/AndroidNativeUpdateNotice.tsx','utf8');
 const browser=readFileSync('components/system/AndroidApkNotice.tsx','utf8');
 
-test('payment condition uses shared header and one responsive primary action',()=>{
-  assert.match(offer,/title="Condição de recebimento"/);
+test('payment condition uses floating modal and no redundant footer navigation',()=>{
+  assert.match(offer,/variant="wallet"/);
   assert.match(offer,/footerMode="custom"/);
+  assert.match(offer,/title="Condição de recebimento"/);
   assert.match(offer,/Quitar por/);
   assert.match(offer,/BrazilianCentsInput/);
-  assert.match(offer,/Cancelar condição ativa/);
-  assert.doesNotMatch(offer,/Voltar|<Calendar size=/);
-  assert.match(modal,/SystemBackButton/);
+  const footer = offer.slice(offer.indexOf('footer={'),offer.indexOf('</div>}>'));
+  assert.doesNotMatch(footer,/Voltar|onClick=\{onClose\}/);
+  assert.match(footer,/Enviar para o portal/);
+  assert.match(footer,/Cancelar condição ativa/);
+  assert.match(modal,/h-auto max-h-full rounded-2xl/);
   assert.match(modal,/footerMode === 'default'/);
+});
+test('date controls remove native appearance while preserving calendar indicator and custom calendar',()=>{
+  const css=readFileSync('index.css','utf8');
+  assert.match(css,/input\[type="date"\][^{]*\{[^}]*-webkit-appearance: none;[^}]*appearance: none;/);
+  assert.match(css,/input\[type="date"\]::-webkit-calendar-picker-indicator/);
+  assert.match(offer,/<Calendar size=\{16\}/);
+  assert.match(offer,/key:'agreedDate'/);
+  assert.match(offer,/key:'validUntil'/);
+  assert.match(offer,/appearance-none rounded-md/);
+  assert.match(offer,/\[&::-webkit-calendar-picker-indicator\]:opacity-0/);
+  const dates = offer.slice(offer.indexOf("key:'agreedDate'"), offer.indexOf('Observações e histórico'));
+  assert.doesNotMatch(dates,/<ChevronDown/);
 });
 test('browser gets only web-refresh, Android web can download APK in site and native gets APK installer',()=>{
   assert.match(web,/Capacitor\.isNativePlatform\(\)/);

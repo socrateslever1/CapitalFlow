@@ -36,6 +36,8 @@ for (const device of devices) {
       );
       assert.equal(markup.includes('aria-label="Voltar"'), device.expected);
       assert.ok(markup.includes('Condição de recebimento'));
+      assert.ok(markup.includes('data-modal-variant="wallet"'));
+      assert.ok(!markup.includes('> Voltar</button>'));
       assert.ok(markup.includes('Enviar para o portal'));
     } finally {
       if (previous) Object.defineProperty(globalThis, 'navigator', previous);
@@ -49,7 +51,7 @@ import { resolveSettlementTargetDiscount } from '../../../services/paymentOffers
 test('expired offer starts both dates today and supports final amount', () => {
  const markup = renderToStaticMarkup(<PaymentOfferModal loan={loan} installment={{...installment, paymentOfferStatus:'ACTIVE', paymentOfferValidUntil:'2000-01-02', paymentOfferAgreedDate:'2000-01-01', paymentOfferAmount:100}} onClose={()=>{}} onSaved={()=>{}}/>);
  assert.equal((markup.match(new RegExp('value="'+businessDateInManaus()+'"','g'))||[]).length,2);
- assert.ok(markup.includes('Quitar por')); assert.ok(!markup.includes('2000-01-01'));
+ assert.ok(markup.includes('Quitar por')); assert.ok(!markup.includes('2000-01-01')); assert.ok(!markup.includes('2000-01-02'));
 });
 test('target discount validates cents and rejects invalid targets',()=>{
  assert.equal(resolveSettlementTargetDiscount(999.99,'123.45'),876.54);

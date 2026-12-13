@@ -21,7 +21,20 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
-  { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Recebimento negociado', summary: 'Valor final editável e condições mais compactas.', items: [{kind:'MELHORIA',text:'Condição de recebimento com data atual e opções recolhidas; quitação por valor negociado após revisão.'}] },
+  { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Recebimento negociado', summary: 'Valor final editável e condições mais compactas.', items: [{kind:'MELHORIA',text:'Quitação por valor negociado após revisão, com rejeição de divergência de saldo.'}] },
+  { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Condição de recebimento', summary: 'Janela flutuante, calendário e navegação simplificados.', items: [{kind:'CORRECAO',text:'Removido retorno redundante do rodapé, datas atuais para condições novas e vencidas e campos de calendário sem aparência de seletor.'}] },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Contratos no portal do cliente',
+    summary: 'Parcelas e valores separados por contrato, inclusive os parcelados.',
+    items: [{ kind: 'CORRECAO', text: 'Associação de parcelas, seleção de pagamento e cache do portal corrigidos; dados incompletos não indicam quitação.' }],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Identidade visual integrada',
+    summary: 'Símbolo transparente e ícone azul próprio.',
+    items: [{ kind: 'CORRECAO', text: 'Retirado fundo escuro do símbolo interno; ícones Android e PWA redesenhados com gradiente azul.' }],
+  },
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Animação de carregamento restaurada',

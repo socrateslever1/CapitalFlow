@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { startDemoSession } from './demoSession';
 import {
   HelpCircle,
-  TrendingUp,
   User,
   KeyRound,
   Loader2,
@@ -18,6 +17,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
+import { LogoCF } from '../../components/branding/LogoCF';
 import { supabase } from '../../lib/supabase';
 import { maskDocument, onlyDigits } from '../../utils/formatters';
 import { normalizeEmailAddress, isEmailAddressValid } from '../../utils/authEmail';
@@ -733,11 +733,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         ) : (
           <>
             <div className="cf-auth-heading relative z-10 mb-6 flex flex-col items-center text-center sm:mb-7">
-              <div className="cf-auth-logo mb-3 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-600 shadow-lg shadow-blue-600/20 sm:h-16 sm:w-16">
-                <TrendingUp className="h-7 w-7 text-white sm:h-8 sm:w-8" />
+              <div className="cf-auth-logo mb-3 flex h-14 w-14 items-center justify-center rounded-xl sm:h-16 sm:w-16">
+                <LogoCF className="h-full w-full" showBackground />
               </div>
               <h1 className="cf-auth-title mb-1 text-[26px] font-black uppercase leading-tight tracking-tight text-white sm:text-2xl">
-                Capital<span className="text-blue-500">Flow</span>
+                Capital<span className="text-[#26A96C]">Flow</span>
               </h1>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{t('auth.restrictedAccess')}</p>
             </div>

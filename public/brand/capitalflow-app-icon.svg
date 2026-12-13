@@ -1,7 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CapitalFlow">
-  <defs><linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#082f6b"/><stop offset="1" stop-color="#061e49"/></linearGradient><linearGradient id="flow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18edaf"/><stop offset="1" stop-color="#03d8bf"/></linearGradient></defs>
-  <rect width="512" height="512" rx="112" fill="url(#navy)"/>
-  <path fill="#fff" d="M287 137C264 124 239 118 213 118C137 118 76 179 76 255C76 331 137 392 213 392H230V342H213C165 342 126 303 126 255C126 207 165 168 213 168H252Z"/>
-  <path fill="#fff" d="M407 230H315C280 230 249 255 249 290V392H269C285 392 298 379 298 363V276H345C374 276 397 258 407 230Z"/>
-  <path fill="url(#flow)" d="M436 150H336C292 150 253 186 249 251C265 216 286 201 320 201H377C407 201 427 179 436 150Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="CapitalFlow">
+  <defs>
+  <linearGradient id="cfLeafBase" x1="118" y1="108" x2="205" y2="68" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#0E5A38"/>
+    <stop offset="50%" stop-color="#1B8A5A"/>
+    <stop offset="100%" stop-color="#26A96C"/>
+  </linearGradient>
+  <linearGradient id="cfLeafHighlight" x1="125" y1="68" x2="205" y2="92" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#34D399" stop-opacity="0.45"/>
+    <stop offset="65%" stop-color="#1B8A5A" stop-opacity="0.1"/>
+    <stop offset="100%" stop-color="#0B462B" stop-opacity="0.35"/>
+  </linearGradient>
+</defs>
+  <rect width="240" height="240" rx="48" fill="#060D1A"/>
+  <path d="M134.4 66.88 C124.16 60.16 112.64 56.64 100.16 56.64 C65.168 56.64 36.8 85.008 36.8 120 C36.8 154.992 65.168 183.36 100.16 183.36 C102.4 183.36 104.64 183.264 106.88 182.944 L106.88 159.68 C104.64 160.096 102.4 160.32 100.16 160.32 C77.888 160.32 59.84 142.272 59.84 120 C59.84 97.728 77.888 79.68 100.16 79.68 C105.92 79.68 111.68 80.96 116.8 83.2 C121.28 76.16 127.68 70.72 134.4 66.88 Z" fill="#FFFFFF"/>
+  <path d="M116.8 183.36 L116.8 136.96 C116.8 120.96 129.28 108.16 145.92 108.16 L187.52 108.16 C187.52 120.32 178.24 129.92 166.08 129.92 L146.88 129.92 C142.72 129.92 139.52 133.12 139.52 137.28 L139.52 160 C139.52 172.8 129.28 183.36 116.8 183.36 Z" fill="#FFFFFF"/>
+  <path d="M116.8 116.16 C117.12 90.56 134.08 71.36 156.48 71.36 L203.2 71.36 C199.36 86.08 189.76 95.04 176.96 95.04 L154.24 95.04 C135.36 95.04 123.52 102.72 116.8 116.16 Z" fill="url(#cfLeafBase)"/>
+  <path d="M116.8 116.16 C121.92 96.64 136 83.52 156.48 83.52 L177.28 83.52 C188.8 83.52 197.44 78.4 203.2 71.36 L156.48 71.36 C134.4 71.36 117.12 91.84 116.8 116.16 Z" fill="url(#cfLeafHighlight)"/>
 </svg>

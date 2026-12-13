@@ -13,8 +13,8 @@ GLYPH = ROOT / 'public/brand/capitalflow-mark-dark.svg'
 SPLASH = ROOT / 'public/brand/capitalflow-splash.svg'
 RES = ROOT / 'android/app/src/main/res'
 MANIFEST = ROOT / 'android/app/src/main/AndroidManifest.xml'
-NAVY = '#08295d'
-SPLASH_BACKGROUND = '#020617'
+NAVY = '#060D1A'
+SPLASH_BACKGROUND = '#060D1A'
 DENSITIES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 def render(svg: str, size: int) -> Image.Image:
@@ -29,14 +29,14 @@ def install():
     if not SOURCE.is_file() or not GLYPH.is_file() or not SPLASH.is_file() or not MANIFEST.is_file():
         raise SystemExit('Official SVG or native AndroidManifest is missing')
     full_svg = SOURCE.read_text(encoding='utf-8')
-    if full_svg.count('<rect') != 1 or full_svg.count('<path') != 3:
+    if full_svg.count('<rect') != 1 or full_svg.count('<path') != 4:
         raise SystemExit('Unexpected official icon geometry')
-    # Adaptive launcher: the white-and-turquoise CF is independent of its background.
+    # Adaptive launcher: the white-and-emerald CF is independent of its background.
     glyph_svg = GLYPH.read_text(encoding='utf-8')
-    if '<rect' in glyph_svg or '<image' in glyph_svg or glyph_svg.count('<path') != 3:
+    if '<rect' in glyph_svg or '<image' in glyph_svg or glyph_svg.count('<path') != 4:
         raise SystemExit('Invalid independent brand symbol')
     splash_svg = SPLASH.read_text(encoding='utf-8')
-    if '<image' in splash_svg or '<rect' in splash_svg or splash_svg.count('<path') != 3:
+    if '<image' in splash_svg or '<rect' in splash_svg or splash_svg.count('<path') != 4:
         raise SystemExit('Invalid independent splash vector')
     for density, scale in DENSITIES.items():
         size = round(48 * scale)

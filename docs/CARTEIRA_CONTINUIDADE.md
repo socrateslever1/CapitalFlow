@@ -1,7 +1,10 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
 ## 13/12/2026 — Conexões IA compactas
-- Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda e fallback para visão geral. CI e revisão pendentes; sem alteração de banco ou regras financeiras. Rollback por revert.
+- Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda e fallback para visão geral. PR #168 integrado após CI e revisão aprovados; sem alteração de banco ou regras financeiras. Rollback por revert.
+
+## 13/12/2026 — Marca CF e FAB
+- FAB histórico c4a67c2 com recolhimento total, estado e contadores preservados; revisão P2 corrigida também para notificações e diálogos fora de Modal. Marca estática canônica (quatro curvas, dois gradientes), teste Android atualizado do antigo vetor 512 para 240 e igualdade dos caminhos; densidades, assinatura e empacotamento mantidos. PR #168 integrado (31bc46e; gates e Codex aprovados), arquivos e changelog reconciliados. MP4 isolado no PR #165 com hash obrigatório. CI/revisão final pendentes; sem banco ou regra financeira; rollback por revert.
 
 ## 13/12/2026 — Detalhes do contrato
 - Ajuste visual restrito ao resumo e ações rápidas: saldo total em destaque, linhas compactas, ícones sem decoração excessiva, componente de botão comum. Valores e privacidade permanecem via formatMoney; callbacks e bloqueios preservados. Verificação estrutural; CI, revisão e validação visual em aparelho pendentes. Sem alterações financeiras; rollback por revert.

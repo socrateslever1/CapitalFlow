@@ -23,6 +23,12 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Contratos no portal do cliente',
+    summary: 'Parcelas e valores separados por contrato, inclusive os parcelados.',
+    items: [{ kind: 'CORRECAO', text: 'Associação de parcelas, seleção de pagamento e cache do portal corrigidos; dados incompletos não indicam quitação.' }],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Identidade visual integrada',
     summary: 'Símbolo transparente e ícone azul próprio.',
     items: [{ kind: 'CORRECAO', text: 'Retirado fundo escuro do símbolo interno; ícones Android e PWA redesenhados com gradiente azul.' }],

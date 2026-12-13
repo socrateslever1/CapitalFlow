@@ -23,6 +23,12 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Identidade visual integrada',
+    summary: 'Símbolo transparente e ícone azul próprio.',
+    items: [{ kind: 'CORRECAO', text: 'Retirado fundo escuro do símbolo interno; ícones Android e PWA redesenhados com gradiente azul.' }],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Animação de carregamento restaurada',
     summary: 'Transição suave do nome CapitalFlow para o monograma oficial.',
     items: [{ kind: 'CORRECAO', text: 'Retirada a introdução separada; efeito integrado ao carregamento existente.' }],

@@ -561,11 +561,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <div
                 id="logo-wrapper"
                 className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: activeUser?.logoUrl ? primaryColor : '#060D1A' }}
+                style={{ backgroundColor: activeUser?.logoUrl ? primaryColor : 'transparent' }}
               >
                 {activeUser?.logoUrl ? (
                   <img src={activeUser.logoUrl} alt="CapitalFlow" className="h-full w-full rounded-lg object-contain" referrerPolicy="no-referrer" />
-                ) : <LogoCF className="h-full w-full" showBackground />}
+                ) : <LogoCF className="h-full w-full scale-[1.22]" />}
               </div>
               <div id="title-wrapper">
                 <h1 id="app-title" className="text-base sm:text-xl font-semibold tracking-tight leading-none text-white">

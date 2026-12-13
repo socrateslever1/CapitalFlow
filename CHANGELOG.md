@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Restaurar janela da condição de recebimento (candidato)
+- Modal flutuante, sem Voltar redundante no rodapé, campos de data com aparência nativa removida e calendário preservado, novas condições com datas atuais e textos compactos. Sem alteração do motor financeiro ou RPC.
+
 ## 13/12/2026 — Portal do cliente: integridade dos contratos (candidato)
 - Corrigida associação de parcelas pelo loan_id; seleção e saldo de cada contrato independentes, inclusive parcelados. Dados incompletos não aparecem como liquidados. Cache financeiro antigo invalidado. Sem alteração de dados ou cálculos financeiros. Fixtures sintéticas e changelog interno alinhados; Quality Gates e Android aprovados no candidato 801f133; revisão do código abfeaa5 sem apontamentos. Reconciliação com a main exige novos gates.
 

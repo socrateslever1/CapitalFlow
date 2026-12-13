@@ -29,6 +29,14 @@
     color-scheme: dark;
   }
 
+  /* Retira a seta nativa do campo de data sem remover o seletor de calendário. */
+  input[type="date"],
+  input[type="month"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="month"]::-webkit-calendar-picker-indicator,
   input[type="datetime-local"]::-webkit-calendar-picker-indicator,

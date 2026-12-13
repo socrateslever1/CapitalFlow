@@ -2,6 +2,7 @@ import React from 'react';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { businessDateInManaus } from '../../../utils/businessDate';
 import { PaymentOfferModal } from './PaymentOfferModal';
 import type { Installment, Loan } from '../../../types';
 
@@ -35,7 +36,9 @@ for (const device of devices) {
         <PaymentOfferModal loan={loan} installment={installment} onClose={() => {}} onSaved={() => {}} />
       );
       assert.equal(markup.includes('aria-label="Voltar"'), device.expected);
-      assert.ok(markup.includes('Condição de pagamento'));
+      assert.ok(markup.includes('Condição de recebimento'));
+      assert.ok(markup.includes('data-modal-variant="wallet"'));
+      assert.ok(!markup.includes('> Voltar</button>'));
       assert.ok(markup.includes('Enviar para o portal'));
     } finally {
       if (previous) Object.defineProperty(globalThis, 'navigator', previous);
@@ -43,3 +46,11 @@ for (const device of devices) {
     }
   });
 }
+
+test('expired conditions default to today without changing historical dates', () => {
+ const markup = renderToStaticMarkup(<PaymentOfferModal loan={loan} installment={{...installment,paymentOfferStatus:'ACTIVE',paymentOfferAmount:100,paymentOfferAgreedDate:'2000-01-01',paymentOfferValidUntil:'2000-01-02'}} onClose={()=>{}} onSaved={()=>{}}/>);
+ const today = businessDateInManaus();
+ assert.equal((markup.match(new RegExp('value="'+today+'"','g'))||[]).length,2);
+ assert.ok(!markup.includes('value="2000-01-01"'));
+ assert.ok(!markup.includes('value="2000-01-02"'));
+});

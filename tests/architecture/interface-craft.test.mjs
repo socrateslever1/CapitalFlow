@@ -70,3 +70,28 @@ test('seleção pendente não cruza perfil, formulário ou desmontagem', () => {
   assert.match(scope, /return \(\) => \{ token.current = Symbol\(\); \}/);
   assert.match(scope, /\[key\]/);
 });
+
+test('detalhes do contrato hierarquizam o saldo sem alterar sua fonte ou privacidade', () => {
+  const page = readFileSync('pages/ContractDetailsPage.tsx', 'utf8');
+  assert.ok(page.includes('data-contract-balance-total'));
+  assert.ok(page.indexOf('data-contract-balance-total') < page.indexOf('Principal restante'));
+  for (const field of ['totalRemaining', 'principalRemaining', 'interestRemaining', 'lateFeeRemaining']) {
+    assert.ok(page.includes('formatMoney(summaryBalance.' + field + ', isStealthMode)'));
+  }
+  assert.ok(page.includes("!isStealthMode && summaryBalance.lateFeeRemaining > 0 ? 'text-rose-400' : 'text-slate-200'"));
+  assert.match(page, /<dl className="mt-2 divide-y divide-slate-800"/);
+  assert.match(page, /\{delayDetails && \(/);
+});
+test('ações rápidas do contrato preservam os quatro callbacks e estados indisponíveis', () => {
+  const page = readFileSync('pages/ContractDetailsPage.tsx', 'utf8');
+  assert.match(page, /data-contract-quick-actions/);
+  assert.match(page, /label="Cobrar" tone="collection" disabled=\{!data\} onClick=\{\(\) => onOpenMessage\(loan\)\}/);
+  assert.match(page, /label="Pix" tone="pix" disabled=\{!data\} onClick=\{\(\) => setIsPixModalOpen\(true\)\}/);
+  assert.match(page, /label="Editar" tone="edit" onClick=\{\(\) => onEdit\(loan\)\}/);
+  assert.match(page, /label="Extrato" tone="statement" onClick=\{\(\) => onExportExtrato\(loan\)\}/);
+  assert.match(page, /type="button" disabled=\{disabled\} onClick=\{onClick\}/);
+  assert.match(page, /min-h-14/);
+  assert.match(page, /focus-visible:ring-2/);
+  assert.match(page, /disabled:opacity-50/);
+  assert.match(page, /motion-reduce:transition-none/);
+});

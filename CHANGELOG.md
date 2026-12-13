@@ -1,5 +1,11 @@
 # Changelog
 
+## 13/12/2026 — Detalhes do contrato: resumo e ações rápidas (código em validação)
+
+- Saldo total em destaque, composição da dívida em linhas compactas com ícones e tipografia numérica; multa sem destaque de alerta quando zerada ou em modo de privacidade.
+- Cobrar, Pix, Editar e Extrato usam o mesmo componente de ação, com alvos maiores, contraste, foco e estados indisponíveis preservados. Sem mudanças nos cálculos, histórico, callbacks ou banco.
+- Verificações estruturais sobre fontes; CI, revisão independente e inspeção em dispositivo pendentes. Rollback por revert.
+
 ## 12/12/2026 — Ações rápidas e importação de WhatsApp (código em validação)
 
 - FAB independente com atalhos, contadores, ícones e fechamento ao tocar fora/voltar; preserva callbacks e restrições de módulo.

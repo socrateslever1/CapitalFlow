@@ -16,7 +16,7 @@ import { SystemBackButton } from '../components/ui/SystemBackButton';
 import { resolveAuthenticatedStorageUrl } from '../utils/storageUrl';
 import {
     TrendingUp, AlertTriangle, MessageSquare, ShieldCheck,
-    FileText, Download, RefreshCcw, Loader2, User, FileEdit, History, ArrowLeft, QrCode
+    FileText, Download, RefreshCcw, Loader2, User, FileEdit, History, ArrowLeft, QrCode, Coins, Percent
 } from 'lucide-react';
 import { Loan, LedgerEntry, UserProfile, CapitalSource } from '../types';
 import { formatMoney } from '../utils/formatters';
@@ -32,6 +32,33 @@ import { InstallmentPixModal } from '../components/modals/InstallmentPixModal';
 import { useContractDetailsState } from './ContractDetails/useContractDetailsState';
 import { LedgerTimeline } from './ContractDetails/LedgerTimeline';
 import { PaymentRegistrationForm } from './ContractDetails/PaymentRegistrationForm';
+
+type QuickActionTone = 'collection' | 'pix' | 'edit' | 'statement';
+
+const quickActionIconTone: Record<QuickActionTone, string> = {
+    collection: 'bg-emerald-500/10 text-emerald-400',
+    pix: 'bg-cyan-500/10 text-cyan-400',
+    edit: 'bg-blue-500/10 text-blue-400',
+    statement: 'bg-slate-800 text-slate-300',
+};
+
+interface ContractQuickActionProps {
+    icon: typeof MessageSquare;
+    label: string;
+    tone: QuickActionTone;
+    disabled?: boolean;
+    onClick: () => void;
+}
+
+function ContractQuickAction({ icon: Icon, label, tone, disabled = false, onClick }: ContractQuickActionProps) {
+    return (
+        <button type="button" disabled={disabled} onClick={onClick}
+            className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950 px-2.5 py-2 text-left text-sm font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 active:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-700/70 disabled:hover:bg-slate-950 motion-reduce:transition-none sm:gap-3 sm:px-3">
+            <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${quickActionIconTone[tone]}`}><Icon size={18} aria-hidden="true" /></span>
+            <span className="min-w-0 break-words leading-tight">{label}</span>
+        </button>
+    );
+}
 
 interface ContractDetailsPageProps {
     loanId: string;
@@ -174,40 +201,52 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="space-y-6">
+            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+                <div className="min-w-0 space-y-4 lg:space-y-6">
                     {loan.activeAgreement ? (
                         <div className="space-y-4">
                             <h3 className="text-xs font-black uppercase text-indigo-400 tracking-widest flex items-center gap-2"><History size={16} /> Acordo Ativo</h3>
                             <AgreementView agreement={loan.activeAgreement} loan={loan} activeUser={activeUser} onUpdate={onRefresh || (() => {})} onPayment={(inst, amount, forgiveLateFee, destination) => onAgreementPayment?.(loan, loan.activeAgreement!, inst, amount, forgiveLateFee, destination)} onReversePayment={(inst) => onReverseAgreementPayment?.(loan, loan.activeAgreement!, inst)} isStealthMode={isStealthMode} onNavigate={onNavigate} />
                         </div>
                     ) : (
-                        <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-6">
-                            <h3 className="text-xs font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><TrendingUp size={16} className="text-blue-500"/> Resumo Financeiro</h3>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Principal Restante</p><p className="text-xl font-black text-white">{formatMoney(summaryBalance.principalRemaining, isStealthMode)}</p></div>
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Juros Acumulados</p><p className="text-xl font-black text-blue-400">{formatMoney(summaryBalance.interestRemaining, isStealthMode)}</p></div>
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg"><p className="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Multa/Mora</p><p className="text-xl font-black text-rose-400">{formatMoney(summaryBalance.lateFeeRemaining, isStealthMode)}</p></div>
-                                <div className="bg-slate-950 border border-slate-800 p-4 rounded-lg ring-2 ring-emerald-500/20"><p className="text-[9px] font-black text-emerald-500 uppercase tracking-widest mb-1">Total Atual</p><p className="text-xl font-black text-emerald-400">{formatMoney(summaryBalance.totalRemaining, isStealthMode)}</p></div>
+                        <section aria-label="Resumo financeiro" className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+                            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-100"><TrendingUp size={18} className="shrink-0 text-blue-400" aria-hidden="true" /> Resumo financeiro</h3>
+                            <div data-contract-balance-total className="rounded-xl bg-slate-950 px-4 py-3.5">
+                                <p className="text-xs font-medium text-slate-300">Total atual</p>
+                                <p className="mt-1 break-words text-2xl font-semibold leading-tight tracking-tight text-emerald-400 tabular-nums sm:text-3xl">{formatMoney(summaryBalance.totalRemaining, isStealthMode)}</p>
                             </div>
+                            <dl className="mt-2 divide-y divide-slate-800">
+                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                                    <dt className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-slate-300"><span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-slate-300"><Coins size={17} aria-hidden="true" /></span>Principal restante</dt>
+                                    <dd className="ml-auto min-w-0 break-words text-right text-base font-semibold text-slate-100 tabular-nums">{formatMoney(summaryBalance.principalRemaining, isStealthMode)}</dd>
+                                </div>
+                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                                    <dt className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-slate-300"><span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400"><Percent size={17} aria-hidden="true" /></span>Juros acumulados</dt>
+                                    <dd className="ml-auto min-w-0 break-words text-right text-base font-semibold text-blue-400 tabular-nums">{formatMoney(summaryBalance.interestRemaining, isStealthMode)}</dd>
+                                </div>
+                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3">
+                                    <dt className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-slate-300"><span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${!isStealthMode && summaryBalance.lateFeeRemaining > 0 ? 'bg-rose-500/10 text-rose-400' : 'bg-slate-800 text-slate-400'}`}><AlertTriangle size={17} aria-hidden="true" /></span>Multa/Mora</dt>
+                                    <dd className={`ml-auto min-w-0 break-words text-right text-base font-semibold tabular-nums ${!isStealthMode && summaryBalance.lateFeeRemaining > 0 ? 'text-rose-400' : 'text-slate-200'}`}>{formatMoney(summaryBalance.lateFeeRemaining, isStealthMode)}</dd>
+                                </div>
+                            </dl>
                             {delayDetails && (
                                 <div className="mt-6 pt-6 border-t border-slate-800 animate-in fade-in slide-in-from-top-2 duration-500">
                                     <div className="flex items-center justify-between mb-4"><h4 className="text-[10px] font-black uppercase text-rose-500 tracking-widest flex items-center gap-2"><AlertTriangle size={12} /> Detalhamento de Atraso</h4><span className="px-2 py-0.5 bg-rose-500/10 text-rose-500 text-[9px] font-bold rounded-full border border-rose-500/20">{delayDetails.totalDaysLate} {delayDetails.totalDaysLate === 1 ? 'dia' : 'dias'} em atraso</span></div>
                                     <div className="space-y-3">{delayDetails.items.map((item, idx) => <div key={idx} className="flex items-center justify-between p-3 bg-slate-950/50 border border-slate-800 rounded-lg group hover:border-rose-500/30 transition-all"><div className="flex flex-col"><span className="text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Parcela {item.number} • {formatBRDate(item.dueDate)}</span><span className="text-[11px] font-black text-white uppercase leading-none italic">Vencimento {formatBRDate(item.dueDate)}</span></div><div className="text-right"><p className="text-sm font-black text-rose-400">{formatMoney(item.total, isStealthMode)}</p><p className="text-[9px] font-bold text-slate-600 uppercase tracking-tighter">Prin: {formatMoney(item.principal, isStealthMode)} + Enc: {formatMoney(item.interest, isStealthMode)}</p></div></div>)}</div>
                                 </div>
                             )}
-                        </div>
+                        </section>
                     )}
 
-                    <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-4">
-                        <h3 className="text-xs font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><ShieldCheck size={16} className="text-purple-500"/> Ações Rápidas</h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <button disabled={!data} onClick={() => onOpenMessage(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-emerald-400"><MessageSquare size={14} className="mx-auto mb-1"/> Cobrar</button>
-                            <button disabled={!data} onClick={() => setIsPixModalOpen(true)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-colors"><QrCode size={14} className="mx-auto mb-1 text-cyan-400"/> Pix</button>
-                            <button onClick={() => onEdit(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-blue-400"><FileEdit size={14} className="mx-auto mb-1"/> Editar</button>
-                            <button onClick={() => onExportExtrato(loan)} className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[9px] font-black uppercase text-slate-400 hover:text-white"><Download size={14} className="mx-auto mb-1"/> Extrato</button>
+                    <section data-contract-quick-actions aria-label="Ações rápidas" className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+                        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-100"><ShieldCheck size={18} className="shrink-0 text-violet-400" aria-hidden="true" /> Ações rápidas</h3>
+                        <div className="grid grid-cols-2 gap-2">
+                            <ContractQuickAction icon={MessageSquare} label="Cobrar" tone="collection" disabled={!data} onClick={() => onOpenMessage(loan)} />
+                            <ContractQuickAction icon={QrCode} label="Pix" tone="pix" disabled={!data} onClick={() => setIsPixModalOpen(true)} />
+                            <ContractQuickAction icon={FileEdit} label="Editar" tone="edit" onClick={() => onEdit(loan)} />
+                            <ContractQuickAction icon={Download} label="Extrato" tone="statement" onClick={() => onExportExtrato(loan)} />
                         </div>
-                    </div>
+                    </section>
 
                     {(clientPortalFiles.length > 0 || clientVisibleFiles.length > 0) && (
                         <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 space-y-4"><h3 className="text-xs font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><FileText size={16}/> Arquivos do Portal</h3><div className="grid gap-2">{[...clientPortalFiles, ...clientVisibleFiles].map((file: any) => <button key={file.id} onClick={() => void openPortalFile(file.file_url)} className="w-full flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-left hover:border-emerald-500/40 transition-colors"><span className="text-[10px] font-bold text-white truncate">{file.file_name || 'Documento'}</span><Download size={12} className="shrink-0 text-slate-500" /></button>)}</div></div>

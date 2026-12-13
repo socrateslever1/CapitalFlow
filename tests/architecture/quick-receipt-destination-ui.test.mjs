@@ -128,3 +128,32 @@ test('simulator delegates contract issuance without importing persistence into i
   assert.match(prep,/mapFormToLoan\(/);
   assert.doesNotMatch(prep,/from ['"]react['"]|contractsService|supabase/);
 });
+
+test('Android contact picker and both customer forms share one explicit selection boundary', () => {
+  const native=read('native/android/CapitalFlowContactPickerPlugin.java');
+  assert.match(native,/Intent.ACTION_PICK/);
+  assert.match(native,/Phone.CONTENT_TYPE/);
+  assert.match(native,/@ActivityCallback/);
+  assert.doesNotMatch(native,/Manifest.permission.READ_CONTACTS/);
+  assert.match(read('native/android/MainActivity.java'),/registerPlugin\(CapitalFlowContactPickerPlugin.class\)/);
+  assert.match(read('scripts/android/apply-native-shell.py'),/CapitalFlowContactPickerPlugin.java/);
+  const bridge=read('features/clients/contactPicker.ts');
+  assert.match(bridge,/registerPlugin/);
+  assert.match(bridge,/normalizePickedPhone/);
+  assert.match(read('features/loans/hooks/useLoanForm.ts'),/useContactPicker\(/);
+  assert.match(read('components/modals/ModalGroups.tsx'),/useContactPicker\(/);
+  assert.doesNotMatch(read('components/modals/ModalGroups.tsx'),/clientCtrl.handlePickContact/);
+});
+
+test('global quick actions are isolated from AppShell and preserve all three callbacks', () => {
+  const shell=read('layout/AppShell.tsx');
+  const fab=read('layout/GlobalQuickActions.tsx');
+  assert.match(shell,/<GlobalQuickActions/);
+  assert.match(shell,/fab-action-container fixed/);
+  assert.match(fab,/onNewLoan/);
+  assert.match(fab,/onReminders/);
+  assert.match(fab,/onSupport/);
+  assert.match(fab,/aria-expanded/);
+  assert.match(fab,/Escape/);
+  assert.match(fab,/pointerdown/);
+});

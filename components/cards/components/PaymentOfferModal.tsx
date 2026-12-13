@@ -117,7 +117,9 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
     }
     setIsSaving(true);
     try {
-      await paymentOffersService.save(loan, installment, effectiveForm);
+      await paymentOffersService.save(loan, installment, effectiveForm,
+        form.offerType === 'SETTLEMENT' && targetAmount !== null
+          ? { subtotal, amount: Number(targetAmount) } : undefined);
       await onSaved();
       onClose();
     } catch (reason: any) {
@@ -169,7 +171,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   );
 
   return (
-    <Modal onClose={onClose} title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving}
+    <Modal onClose={onClose} title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving} variant="wallet"
       footerMode="custom"
       footer={<button type="button" onClick={submit} disabled={isSaving || invalidTarget || preview.finalAmount <= 0.05}
         className={`w-full min-h-12 ${modalPrimaryActionClass}`}>

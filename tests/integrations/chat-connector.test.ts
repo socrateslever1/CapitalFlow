@@ -100,7 +100,7 @@ test('tela: rota própria, entrada pelo Perfil, textos sem termos técnicos e se
   const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
   const fab = fs.readFileSync('features/wallet/components/WalletExpenseFab.tsx', 'utf8');
   assert.match(routes, /'integracoes'/);
-  assert.match(profile, /<ChatIntegrationEntry \/>/);
+  assert.match(profile, /<ChatIntegrationEntry onConnect=\{openConnections\} \/>/);
   assert.equal((fab.match(/<button role="menuitem"/g) || []).length, 7); // seis ações existentes e movimentação entre contas
   assert.doesNotMatch(page, /\bMCP\b|\bOAuth\b|\bJSON\b/);
   assert.match(page, /chatIntegrationService\.decide\(item\.id, true\)/);

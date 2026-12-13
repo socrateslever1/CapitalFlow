@@ -21,8 +21,8 @@ test('Perfil mantém menu lateral uniforme, sem "Outras configurações" em Inte
   const interfaceBlock = profile.slice(interfaceStart, securityStart);
 
   assert.match(paymentsBlock, /<InfinitePayConfig/);
-  assert.match(paymentsBlock, /<ChatIntegrationEntry \/>/);
-  assert.doesNotMatch(interfaceBlock, /<ChatIntegrationEntry \/>/);
+  assert.match(paymentsBlock, /<ChatIntegrationEntry onConnect=\{openConnections\} \/>/);
+  assert.doesNotMatch(interfaceBlock, /<ChatIntegrationEntry\b/);
 });
 
 test('Perfil sincroniza seção com ?secao= e respeita histórico de voltar', () => {
@@ -44,4 +44,35 @@ test('WalletIntegrationsPage oferece botão Voltar pelo histórico do roteador',
   assert.match(page, /<SystemBackButton onClick=\{handleGoBack\} \/>/);
   assert.ok(page.indexOf('<SystemBackButton') < page.indexOf('<WalletPageFrame'));
   assert.match(page, /else onNavigate\('visao-geral'\)/);
+});
+
+test('conexões IA abrem no Perfil, com retorno local e compatibilidade de endereço antigo', () => {
+  const profile = read('pages/ProfilePage.tsx');
+  const entry = read('components/settings/ChatIntegrationEntry.tsx');
+  const app = read('App.tsx');
+  const access = read('features/profile/components/ProfileChatConnections.tsx');
+  const shell = read('layout/AppShell.tsx');
+  assert.match(entry, /onClick=\{onConnect\}/);
+  assert.doesNotMatch(entry, /\/carteira\/integracoes/);
+  assert.match(profile, /params.set\('conexao', 'ia'\)/);
+  assert.match(profile, /if \(connectionsOpen\) return <ProfileChatConnections/);
+  assert.match(profile, /params.delete\('conexao'\)/);
+  assert.match(app, /routerNavigate\('\/\?secao=integracoes&conexao=ia', \{ replace: true \}\)/);
+  assert.match(access, /access.status === 'active' && access.userId === userId/);
+  assert.match(access, /<Connections onNavigate=\{onBack\} onBack=\{onBack\}/);
+  assert.match(shell, /!isSimulator && !isProfileConnections/);
+});
+
+test('URL explícita das conexões não é apagada durante hidratação da sessão', () => {
+  const app = read('App.tsx');
+  const restore = read('hooks/usePersistedTab.ts');
+  assert.match(app, /const isProfileConnectionPath = CHAT_INTEGRATION_ENABLED/);
+  assert.match(app, /if \(isProfileConnectionPath\) \{\s*if \(!activeUser\) return;/);
+  assert.match(app, /usePersistedTab\(activeTab, handleSetActiveTab, isProfileConnectionPath\)/);
+  assert.ok(restore.indexOf('if (skipInitialRestore) return;') < restore.indexOf("localStorage.getItem('cm_last_tab')"));
+});
+
+test('public-view state is initialized before profile connection route is evaluated', () => {
+  const app = read('App.tsx');
+  assert.ok(app.indexOf('const isPublicView =') < app.indexOf('const isProfileConnectionPath ='));
 });

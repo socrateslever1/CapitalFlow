@@ -30,7 +30,7 @@ const SCOPE_HELP: Record<IntegrationScope, string> = {
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50';
 const disclosureClass = 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-medium text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 [&::-webkit-details-marker]:hidden';
 
-export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void }> = ({ onNavigate }) => {
+export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void; onBack?: () => void }> = ({ onNavigate, onBack }) => {
   const routerNavigate = useNavigate();
   const [tokens, setTokens] = useState<IntegrationToken[]>([]);
   const [pending, setPending] = useState<IntegrationPending[]>([]);
@@ -110,6 +110,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const visibleTokens = tokens.filter(token => !token.revoked_at);
 
   const handleGoBack = () => {
+    if (onBack) { onBack(); return; }
     const idx = Number(window.history.state?.idx ?? 0);
     if (idx > 0) routerNavigate(-1);
     else onNavigate('visao-geral');

@@ -35,6 +35,15 @@ export function LaunchSplash() {
     if (!element || typeof element.showModal !== 'function') { dismiss(); return; }
     try { if (!element.open) element.showModal(); } catch { dismiss(); return; }
     const back = registerDialogBack(dismiss);
+    // MainActivity also emits this event while the MFA gate has unmounted App.
+    // Capture it before the regular App listener so one gesture closes only the intro.
+    const onNativeBack = (event: Event) => {
+      if (!element.open) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      dismiss();
+    };
+    window.addEventListener('capitalflow:android-back', onNativeBack, true);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotion = (event: MediaQueryListEvent) => { if (event.matches) dismiss(); };
     const onHidden = () => { if (document.visibilityState === 'hidden') dismiss(); };
@@ -42,6 +51,7 @@ export function LaunchSplash() {
     document.addEventListener('visibilitychange', onHidden);
     const hardTimer = window.setTimeout(dismiss, HARD_LIMIT_MS);
     return () => {
+      window.removeEventListener('capitalflow:android-back', onNativeBack, true);
       back.dispose();
       window.clearTimeout(hardTimer);
       motion.removeEventListener('change', onMotion);

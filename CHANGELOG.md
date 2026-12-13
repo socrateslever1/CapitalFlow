@@ -1,5 +1,10 @@
 # Changelog
 
+## 13/12/2026 — Finalização de recebimento, conexões IA e abertura (candidato)
+- Recebimento compactado, máscara pt-BR com estado decimal canônico, impacto legível e seleção de encargos explícita. Dispensa compartilhada mais compacta, valores e cálculos preservados.
+- Conector em Perfil → Integrações, rota explícita preservada na hidratação e corrigida a ordem da declaração da visão pública.
+- Abertura animada local com retorno Android independente da montagem do App durante MFA. MP4 original permanece pendente; sem alteração de marca, FAB, assinatura, dados ou regras financeiras.
+
 ## 13/12/2026 — Abertura animada CF (candidato)
 
 - Intro local de aproximadamente 4 segundos: arco financeiro com moedas e gráfico dissolve no monograma oficial. Alternativa vetorial explícita enquanto o MP4 original não está no GitHub; não representa reprodução do vídeo original.

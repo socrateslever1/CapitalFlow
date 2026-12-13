@@ -11,6 +11,7 @@ import { Banknote, TrendingUp, ShieldCheck, CheckCircle2, Loader2, QrCode } from
 import { Loan, Installment } from '../../types';
 import { LateFeeWaiverOptions } from '../../components/modals/payment/LateFeeWaiverOptions';
 import { formatMoney } from '../../utils/formatters';
+import { BrazilianCentsInput } from '../../components/forms/BrazilianCentsInput';
 import { ForgivenessMode, InterestHandling } from '../../components/modals/payment/hooks/usePaymentManagerState';
 import { FlexibleDailyScreen } from '../../components/modals/payment/FlexibleDailyScreen';
 import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
@@ -143,50 +144,49 @@ export const PaymentRegistrationForm: React.FC<PaymentRegistrationFormProps> = (
     }
 
     return (
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-8 shadow-2xl relative overflow-hidden group focus-within:border-blue-500 transition-all">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 blur-[60px] rounded-full"></div>
-
-            <div className="relative z-10">
-                <div className="flex items-center justify-between mb-8">
-                    <h2 className="text-xs font-black uppercase tracking-[0.2em] text-slate-500 flex items-center gap-2">
-                        <Banknote size={16} className="text-blue-500" />
-                        Registrar Recebimento
+        <section data-receipt-registration aria-label="Registrar recebimento" className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
+            <div className="space-y-4">
+                <header className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                        <Banknote size={18} className="shrink-0 text-blue-400" aria-hidden="true" />
+                        Registrar recebimento
                     </h2>
-                    <div className="flex items-center gap-2 px-3 py-1 bg-slate-950 border border-slate-800 rounded-full">
-                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></div>
-                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                            Detecção Automática
-                        </span>
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+                        <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        Automático
+                    </span>
+                </header>
+                <div className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 focus-within:border-blue-500">
+                    <label htmlFor="contract-receipt-amount" className="block text-xs font-medium text-slate-300">Valor a receber</label>
+                    <div className="mt-1 flex min-w-0 items-baseline gap-2">
+                        <span className="shrink-0 text-xl font-semibold text-blue-400" aria-hidden="true">R$</span>
+                        <BrazilianCentsInput
+                            id="contract-receipt-amount"
+                            value={avAmount || ''}
+                            onValueChange={next => {
+                                setAvAmount(next);
+                                setAutoFillMode('NONE');
+                                previousAutoFillRef.current = null;
+                            }}
+                            disabled={isProcessing}
+                            className="w-full min-w-0 bg-transparent text-2xl font-semibold tabular-nums text-white outline-none placeholder:text-slate-500 sm:text-3xl"
+                            placeholder="0,00"
+                        />
                     </div>
                 </div>
 
-                <div className="flex items-baseline gap-4 mb-8">
-                    <span className="text-4xl font-black text-blue-500">R$</span>
-                    <input
-                        type="text"
-                        inputMode="decimal"
-                        value={avAmount || ''}
-                        onChange={(e) => {
-                            setAvAmount(e.target.value.replace(/[^0-9.,]/g, ''));
-                            setAutoFillMode('NONE');
-                            previousAutoFillRef.current = null;
-                        }}
-                        className="w-full min-w-0 bg-transparent text-3xl sm:text-5xl font-black text-white outline-none placeholder:text-slate-800 tracking-tighter"
-                        placeholder="0,00"
-                    />
-                </div>
-
                 {hasActiveAgreement(loan) ? (
-                    <div className="flex gap-2 mb-8">
+                    <div className="flex flex-wrap gap-2">
                         <button
                             type="button"
+                            aria-pressed={autoFillMode === 'TOTAL'}
                             onClick={() => {
                                 setAutoFillMode('TOTAL');
                                 setAvAmount(debtBreakdown.total - lateFeeForgiven > 0 ? (debtBreakdown.total - lateFeeForgiven).toFixed(2) : '');
                             }}
-                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all flex flex-col items-center justify-center gap-0.5 ${
+                            className={`min-h-11 min-w-[120px] flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                                 autoFillMode === 'TOTAL'
-                                    ? 'bg-blue-600 border-blue-500 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]'
+                                    ? 'bg-blue-500/15 border-blue-500 text-blue-200'
                                     : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-white'
                             }`}
                         >
@@ -195,11 +195,12 @@ export const PaymentRegistrationForm: React.FC<PaymentRegistrationFormProps> = (
                         {totalInterestDue > 0 && (
                             <button
                                 type="button"
+                                aria-pressed={autoFillMode === 'INTEREST'}
                                 onClick={toggleInterestAutoFill}
-                                className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all flex flex-col items-center justify-center gap-0.5 ${
+                                className={`min-h-11 min-w-[120px] flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                                     autoFillMode === 'INTEREST'
-                                        ? 'bg-orange-600 border-orange-500 text-white shadow-[0_0_15px_rgba(234,88,12,0.5)]'
-                                        : 'border-orange-900/50 bg-orange-900/20 text-orange-400 hover:bg-orange-800 hover:text-white'
+                                        ? 'bg-amber-500/15 border-amber-500 text-amber-200'
+                                        : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-amber-500/60'
                                 }`}
                             >
                                 <span>Somente Atraso ({formatMoney(Math.max(0, totalInterestDue - lateFeeForgiven), isStealthMode)})</span>
@@ -207,29 +208,28 @@ export const PaymentRegistrationForm: React.FC<PaymentRegistrationFormProps> = (
                         )}
                     </div>
                 ) : (
-                    <div className="flex gap-2 mb-8">
+                    <div className="flex flex-wrap gap-2">
                         <button
+                            type="button"
+                            aria-pressed={autoFillMode === 'INTEREST'}
                             onClick={toggleInterestAutoFill}
-                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all flex flex-col items-center justify-center gap-0.5 ${
+                            className={`min-h-11 min-w-[120px] flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
                                 autoFillMode === 'INTEREST'
-                                    ? 'bg-orange-600 border-orange-500 text-white shadow-[0_0_15px_rgba(234,88,12,0.5)]'
-                                    : 'border-orange-900/50 bg-orange-900/20 text-orange-400 hover:bg-orange-800 hover:text-white'
+                                    ? 'bg-amber-500/15 border-amber-500 text-amber-200'
+                                    : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-amber-500/60'
                             }`}
                         >
-                            <span>Somente Juros/Encargos</span>
+                            <span>{autoFillMode === 'INTEREST' ? 'Juros e encargos selecionados' : 'Receber apenas juros e encargos'}</span>
                         </button>
                     </div>
                 )}
 
                 {safeParse(avAmount) > 0 && (
-                    <div className="bg-slate-950/50 border border-slate-800/50 p-6 rounded-lg space-y-4 animate-in zoom-in-95 duration-300 mb-8">
-                        <div className="flex items-start gap-4">
-                            <div className="w-10 h-10 bg-blue-600/20 rounded-lg flex items-center justify-center text-blue-500 shrink-0">
-                                <TrendingUp size={20} />
-                            </div>
-                            <div>
-                                <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-1">Impacto do Recebimento</p>
-                                <p className="text-sm text-slate-200 font-bold leading-relaxed">
+                    <div className="flex items-start gap-2.5 rounded-lg border border-blue-500/20 bg-blue-500/[0.06] px-3 py-3" aria-live="polite">
+                            <TrendingUp size={18} className="mt-0.5 shrink-0 text-blue-400" aria-hidden="true" />
+                            <div className="min-w-0">
+                                <p className="mb-1 text-xs font-medium text-blue-300">Impacto do recebimento</p>
+                                <p className="text-sm leading-relaxed text-slate-100">
                                     {(() => {
                                         const val = safeParse(avAmount);
                                         const totalDue = Math.max(0, debtBreakdown.total - lateFeeForgiven);
@@ -261,31 +261,30 @@ export const PaymentRegistrationForm: React.FC<PaymentRegistrationFormProps> = (
                                     })()}
                                 </p>
                             </div>
-                        </div>
                     </div>
                 )}
 
                 <LateFeeWaiverOptions loan={loan} installment={installment} lateFee={debtBreakdown.fine + debtBreakdown.dailyMora} referenceDate={realPaymentDateStr} value={lateFeeForgiven} onChange={(amount) => { setForgivenessMode('NONE'); setLateFeeForgiven(amount); }} isStealthMode={isStealthMode} />
 
-                <div className="bg-transparent p-0 mb-8 space-y-4">
+                <div className="space-y-2 border-t border-slate-800 pt-3">
                     <div className="flex items-center gap-2">
                         <ShieldCheck size={14} className="text-rose-500" />
-                        <label className="text-[9px] font-black uppercase text-slate-500 block tracking-widest">Gestão de Perdão</label>
+                        <h3 className="text-sm font-semibold text-slate-200">Dispensa de encargos</h3>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                        <button onClick={toggleFineForgiveness} className={`p-3 rounded-lg border text-[9px] font-black uppercase transition-all ${forgivesFine && forgivenessMode !== 'TOTAL_CHARGES' ? 'bg-rose-600 border-rose-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>Perdoar Multa</button>
-                        <button onClick={toggleMoraForgiveness} className={`p-3 rounded-lg border text-[9px] font-black uppercase transition-all ${forgivesMora && forgivenessMode !== 'TOTAL_CHARGES' ? 'bg-orange-600 border-orange-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>Perdoar Mora</button>
-                        <button onClick={() => { setLateFeeForgiven(0); setForgivenessMode(forgivenessMode === 'TOTAL_CHARGES' ? 'NONE' : 'TOTAL_CHARGES'); }} className={`col-span-2 p-3 rounded-lg border text-[9px] font-black uppercase transition-all ${forgivenessMode === 'TOTAL_CHARGES' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>Perdoar 100% dos Encargos</button>
+                        <button type="button" aria-pressed={forgivesFine && forgivenessMode !== 'TOTAL_CHARGES'} onClick={toggleFineForgiveness} className={`min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 ${forgivesFine && forgivenessMode !== 'TOTAL_CHARGES' ? 'bg-rose-600 border-rose-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}>Perdoar Multa</button>
+                        <button type="button" aria-pressed={forgivesMora && forgivenessMode !== 'TOTAL_CHARGES'} onClick={toggleMoraForgiveness} className={`min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 ${forgivesMora && forgivenessMode !== 'TOTAL_CHARGES' ? 'bg-orange-600 border-orange-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}>Perdoar Mora</button>
+                        <button type="button" aria-pressed={forgivenessMode === 'TOTAL_CHARGES'} onClick={() => { setLateFeeForgiven(0); setForgivenessMode(forgivenessMode === 'TOTAL_CHARGES' ? 'NONE' : 'TOTAL_CHARGES'); }} className={`col-span-2 min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 ${forgivenessMode === 'TOTAL_CHARGES' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}>Perdoar 100% dos Encargos</button>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 mb-8">
-                    <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
-                        <label className="text-[9px] font-black uppercase text-slate-500 block tracking-widest">Data Recebimento</label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-300">Data Recebimento</label>
                         <input type="date" value={realPaymentDateStr} onChange={(e) => setRealPaymentDateStr(e.target.value)} className="bg-transparent text-white font-bold text-sm outline-none w-full appearance-none cursor-pointer" />
                     </div>
-                    <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
-                        <label className="text-[9px] font-black uppercase text-slate-500 block tracking-widest">
+                    <div className="min-w-0 rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-300">
                             {hasActiveAgreement(loan) ? 'Vencimento da Parcela' : 'Próximo Vencimento'}
                         </label>
                         <input
@@ -299,12 +298,12 @@ export const PaymentRegistrationForm: React.FC<PaymentRegistrationFormProps> = (
                 </div>
 
                 {!hasActiveAgreement(loan) && showInterestDecision && (
-                    <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 mb-8 space-y-3">
-                        <label className="text-[9px] font-black uppercase text-slate-500 block tracking-widest">Saldo de Juros Restante</label>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+                        <label className="block text-xs font-medium text-slate-300">Saldo de Juros Restante</label>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <button onClick={() => setInterestHandling('KEEP_PENDING')} className={`p-3 rounded-lg border text-[10px] font-black uppercase transition-all ${interestHandling === 'KEEP_PENDING' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>Continuar nesta parcela<br/><span className="normal-case opacity-70">mantém a data atual</span></button>
-                            <button onClick={() => setInterestHandling('RENEW_KEEP_PENDING')} className={`p-3 rounded-lg border text-[10px] font-black uppercase transition-all ${interestHandling === 'RENEW_KEEP_PENDING' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>Criar novo vencimento<br/><span className="normal-case opacity-70">leva o saldo ao próximo ciclo</span></button>
-                            <button onClick={() => setInterestHandling('CAPITALIZE')} className={`p-3 rounded-lg border text-[10px] font-black uppercase transition-all ${interestHandling === 'CAPITALIZE' ? 'bg-rose-600 border-rose-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>Incorporar encargos<br/><span className="normal-case opacity-70">soma juros e atraso ao capital</span></button>
+                            <button onClick={() => setInterestHandling('KEEP_PENDING')} className={`p-3 rounded-lg border text-[10px] font-black uppercase transition-all ${interestHandling === 'KEEP_PENDING' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}>Continuar nesta parcela<br/><span className="normal-case opacity-70">mantém a data atual</span></button>
+                            <button onClick={() => setInterestHandling('RENEW_KEEP_PENDING')} className={`p-3 rounded-lg border text-[10px] font-black uppercase transition-all ${interestHandling === 'RENEW_KEEP_PENDING' ? 'bg-amber-600 border-amber-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}>Criar novo vencimento<br/><span className="normal-case opacity-70">leva o saldo ao próximo ciclo</span></button>
+                            <button onClick={() => setInterestHandling('CAPITALIZE')} className={`p-3 rounded-lg border text-[10px] font-black uppercase transition-all ${interestHandling === 'CAPITALIZE' ? 'bg-rose-600 border-rose-500 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}`}>Incorporar encargos<br/><span className="normal-case opacity-70">soma juros e atraso ao capital</span></button>
                         </div>
                     </div>
                 )}
@@ -320,14 +319,15 @@ export const PaymentRegistrationForm: React.FC<PaymentRegistrationFormProps> = (
                         </button>
                     )}
                     <button
+                        type="button"
                         onClick={handleConfirm}
                         disabled={isProcessing || !avAmount || safeParse(avAmount) <= 0}
-                        className={`w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-black uppercase text-xs tracking-wider shadow-xl shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${!onOpenPix ? 'sm:col-span-2 py-5 text-sm' : ''}`}
+                        className={`w-full min-h-12 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed ${!onOpenPix ? 'sm:col-span-2 py-5 text-sm' : ''}`}
                     >
                         {isProcessing ? <Loader2 className="animate-spin" size={18} /> : <><CheckCircle2 size={18} /> Confirmar Recebimento</>}
                     </button>
                 </div>
             </div>
-        </div>
+        </section>
     );
 };

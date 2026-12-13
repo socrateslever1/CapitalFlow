@@ -65,3 +65,10 @@ test('intro uses approved video when packaged and local animated vector otherwis
   assert.ok(vite.includes('8c2dd7590d1a41f538b510c46c096a20e56d1dcbd80f0648300f8d68851a353e'));
   assert.match(read('public/service-worker.js'), /pathname === '\/assets\/splash-cf\.mp4'\) return/);
 });
+
+test('intro consumes native Android return even while App is unmounted for MFA', () => {
+  const intro = read('components/branding/LaunchSplash.tsx');
+  assert.ok(intro.includes("addEventListener('capitalflow:android-back', onNativeBack, true)"));
+  assert.ok(intro.includes("removeEventListener('capitalflow:android-back', onNativeBack, true)"));
+  assert.match(intro, /if \(!element.open\) return;\s*event.preventDefault\(\);\s*event.stopImmediatePropagation\(\);\s*dismiss\(\)/);
+});

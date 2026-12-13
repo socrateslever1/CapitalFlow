@@ -1,3 +1,4 @@
+import { CHAT_INTEGRATION_ENABLED } from './src/constants/featureFlags';
 import type { AgreementReceiptDestination } from './features/agreements/components/AgreementReceiptDestinationDialog';
 import { confirmAgreementReceipt } from './features/agreements/services/agreementReceiptFlow';
 // src/App.tsx
@@ -190,6 +191,9 @@ export const App: React.FC = () => {
 
   // ✅ view pública: portalToken OU rota pública de campanha OU assinatura pública
   const isPublicView = hasPortalAccessParams || !!portalToken || !!legalSignToken || !!clientRegistrationToken;
+  const profileQuery = new URLSearchParams(location.search);
+  const isProfileConnectionPath = CHAT_INTEGRATION_ENABLED && !isPublicView && location.pathname === '/'
+    && profileQuery.get('secao') === 'integracoes' && profileQuery.get('conexao') === 'ia';
 
   const { isPlatformSuperAdmin, isPlatformAccessChecked } = usePlatformAccess(activeUser);
   useMasterTools(!isPublicView && isPlatformSuperAdmin ? activeUser?.id || null : null,
@@ -197,6 +201,18 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     // Se o path já foi processado ou é o mesmo, ignora (evita loop ao fechar)
+    if (CHAT_INTEGRATION_ENABLED && !isPublicView && activeUser && location.pathname === '/carteira/integracoes' && !moduleInstallations.loading && moduleInstallations.installed.has('wallet') && moduleInstallations.walletAvailability === 'available') {
+      processedPathRef.current = location.pathname;
+      setActiveTab('PROFILE');
+      routerNavigate('/?secao=integracoes&conexao=ia', { replace: true });
+      return;
+    }
+    if (isProfileConnectionPath) {
+      if (!activeUser) return;
+      processedPathRef.current = location.pathname;
+      if (activeTab !== 'PROFILE') setActiveTab('PROFILE');
+      return;
+    }
     const restrictedWalletPath = isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available');
     const restrictedLegalPath = !!legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal');
     if (location.pathname === processedPathRef.current && !restrictedWalletPath && !restrictedLegalPath) return;
@@ -229,13 +245,13 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
+}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isProfileConnectionPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const navigate = (path: string) => {
   routerNavigate(path);
 };
 
-usePersistedTab(activeTab, handleSetActiveTab);
+usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath);
 
 useEffect(() => {
   if (moduleInstallations.loading) return;

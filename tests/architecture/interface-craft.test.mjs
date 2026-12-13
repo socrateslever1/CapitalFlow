@@ -125,3 +125,17 @@ test('FAB não consome Escape nem muda o foco enquanto um diálogo está sobrepo
   assert.match(fab, /!trigger.current\?\.getClientRects\(\).length\) return;\s*event.preventDefault\(\);\s*setFabCollapsed\(true\)/);
   assert.match(fab, /\[fabCollapsed, suspended, setFabCollapsed\]/);
 });
+
+test('recebimento do contrato usa máscara canônica, opções selecionáveis e dispensa compartilhada', () => {
+  const form = readFileSync('pages/ContractDetails/PaymentRegistrationForm.tsx', 'utf8');
+  const waiver = readFileSync('components/modals/payment/LateFeeWaiverOptions.tsx', 'utf8');
+  assert.match(form, /data-receipt-registration/);
+  assert.match(form, /<BrazilianCentsInput[\s\S]*?onValueChange=\{next => \{\s*setAvAmount\(next\);\s*setAutoFillMode\('NONE'\);/);
+  assert.match(form, /aria-pressed=\{autoFillMode === 'INTEREST'\}/);
+  assert.match(form, /onClick=\{handleConfirm\}/);
+  assert.match(form, /<LateFeeWaiverOptions[\s\S]*?setLateFeeForgiven\(amount\)/);
+  assert.match(waiver, /aria-pressed=\{Math.abs\(value - amount\) <= ZERO_BALANCE_THRESHOLD\}/);
+  assert.match(waiver, /onClick=\{\(\) => onChange\(amount\)\}/);
+  assert.match(waiver, /formatMoney\(amount, isStealthMode\)/);
+  assert.match(waiver, /calculateTotalDue\(loan, installment, cutoff\)/);
+});

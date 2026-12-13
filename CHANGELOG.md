@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Condição e recebimento por valor negociado (candidato)
+- Valor final editável, quitação negociada com revisão SETTLE, opções compactas e proteção transacional de divergência de saldo por nova RPC compatível. Migration e testes de execução ainda pendentes de homologação; não altera dados históricos.
+
 ## 13/12/2026 — Restaurar janela da condição de recebimento (candidato)
 - Modal flutuante, sem Voltar redundante no rodapé, campos de data com aparência nativa removida e calendário preservado, novas condições com datas atuais e textos compactos. Sem alteração do motor financeiro ou RPC.
 

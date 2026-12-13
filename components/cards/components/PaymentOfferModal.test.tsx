@@ -2,7 +2,6 @@ import React from 'react';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { businessDateInManaus } from '../../../utils/businessDate';
 import { PaymentOfferModal } from './PaymentOfferModal';
 import type { Installment, Loan } from '../../../types';
 
@@ -47,10 +46,14 @@ for (const device of devices) {
   });
 }
 
-test('expired conditions default to today without changing historical dates', () => {
- const markup = renderToStaticMarkup(<PaymentOfferModal loan={loan} installment={{...installment,paymentOfferStatus:'ACTIVE',paymentOfferAmount:100,paymentOfferAgreedDate:'2000-01-01',paymentOfferValidUntil:'2000-01-02'}} onClose={()=>{}} onSaved={()=>{}}/>);
- const today = businessDateInManaus();
- assert.equal((markup.match(new RegExp('value="'+today+'"','g'))||[]).length,2);
- assert.ok(!markup.includes('value="2000-01-01"'));
- assert.ok(!markup.includes('value="2000-01-02"'));
+import { businessDateInManaus } from '../../../utils/businessDate';
+import { resolveSettlementTargetDiscount } from '../../../services/paymentOffers.service';
+test('expired offer starts both dates today and supports final amount', () => {
+ const markup = renderToStaticMarkup(<PaymentOfferModal loan={loan} installment={{...installment, paymentOfferStatus:'ACTIVE', paymentOfferValidUntil:'2000-01-02', paymentOfferAgreedDate:'2000-01-01', paymentOfferAmount:100}} onClose={()=>{}} onSaved={()=>{}}/>);
+ assert.equal((markup.match(new RegExp('value="'+businessDateInManaus()+'"','g'))||[]).length,2);
+ assert.ok(markup.includes('Quitar por')); assert.ok(!markup.includes('2000-01-01')); assert.ok(!markup.includes('2000-01-02'));
+});
+test('target discount validates cents and rejects invalid targets',()=>{
+ assert.equal(resolveSettlementTargetDiscount(999.99,'123.45'),876.54);
+ for(const input of ['', '0', '0.05','1000','NaN','-1','1.001']) assert.equal(resolveSettlementTargetDiscount(999.99,input),null);
 });

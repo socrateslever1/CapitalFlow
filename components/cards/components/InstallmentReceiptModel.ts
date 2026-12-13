@@ -5,7 +5,7 @@ import type { FinancialOperationResult, FinancialPaymentMethod, FinancialOperati
 import { resolveReceiptDecision } from '../../../services/payments/receiptDecision';
 
 export type PartialBalanceAction = 'KEEP_PENDING' | 'CAPITALIZE' | 'RENEW_KEEP_PENDING' | 'SETTLE' | 'PRINCIPAL_REDUCTION';
-export type QuickMode = 'TOTAL' | 'CUSTOM' | 'INTEREST_ONLY' | 'CHARGES_ONLY' | 'PRINCIPAL_REDUCTION';
+export type QuickMode = 'TOTAL' | 'NEGOTIATED_SETTLEMENT' | 'CUSTOM' | 'INTEREST_ONLY' | 'CHARGES_ONLY' | 'PRINCIPAL_REDUCTION';
 export type QuickPaymentOptions = {
     forgivenessMode?: 'NONE' | 'FINE_ONLY' | 'MORA_ONLY' | 'FINE_AND_MORA' | 'TOTAL_CHARGES' | 'CAPITAL_ONLY' | 'INTEREST_ONLY' | 'BOTH';
     lateFeeForgiven?: number;
@@ -86,7 +86,7 @@ export function buildInstallmentReceiptModel(params: {
 
     const displayedAmount = showCustomAmount
         ? (Number(receiptAmount) || 0)
-        : quickMode === 'CUSTOM' || quickMode === 'PRINCIPAL_REDUCTION'
+        : quickMode === 'CUSTOM' || quickMode === 'PRINCIPAL_REDUCTION' || quickMode === 'NEGOTIATED_SETTLEMENT'
             ? (Number(receiptAmount) || 0)
             : quickMode === 'INTEREST_ONLY'
                 ? interest
@@ -133,10 +133,13 @@ export function buildInstallmentReceiptModel(params: {
     });
     const needsBusinessChoice = !hasActiveOffer
         && quickMode !== 'PRINCIPAL_REDUCTION'
+        && quickMode !== 'NEGOTIATED_SETTLEMENT'
         && automaticDecision.needsBusinessChoice;
 
     let receiptEffect = 'Informe o valor recebido para ver o efeito antes de registrar.';
-    if (quickMode === 'PRINCIPAL_REDUCTION') {
+    if (quickMode === 'NEGOTIATED_SETTLEMENT') {
+        receiptEffect = 'O restante será dispensado após confirmação da quitação desta parcela.';
+    } else if (quickMode === 'PRINCIPAL_REDUCTION') {
         if (displayedAmount <= ZERO_BALANCE_THRESHOLD) {
             receiptEffect = isDirectCapitalReduction
                 ? 'Informe quanto será abatido diretamente do capital, sem mudar vencimento ou ciclo.'

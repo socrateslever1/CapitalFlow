@@ -12,6 +12,8 @@ test('payment condition uses floating modal and no redundant footer navigation',
   assert.match(offer,/variant="wallet"/);
   assert.match(offer,/footerMode="custom"/);
   assert.match(offer,/title="Condição de recebimento"/);
+  assert.match(offer,/Quitar por/);
+  assert.match(offer,/BrazilianCentsInput/);
   const footer = offer.slice(offer.indexOf('footer={'),offer.indexOf('</div>}>'));
   assert.doesNotMatch(footer,/Voltar|onClick=\{onClose\}/);
   assert.match(footer,/Enviar para o portal/);
@@ -23,9 +25,13 @@ test('date controls remove native appearance while preserving calendar indicator
   const css=readFileSync('index.css','utf8');
   assert.match(css,/input\[type="date"\][^{]*\{[^}]*-webkit-appearance: none;[^}]*appearance: none;/);
   assert.match(css,/input\[type="date"\]::-webkit-calendar-picker-indicator/);
-  assert.equal((offer.match(/<Calendar size=\{16\}/g)||[]).length,2);
-  assert.equal((offer.match(/appearance-none rounded-md/g)||[]).length,2);
-  assert.doesNotMatch(offer,/<ChevronDown/);
+  assert.match(offer,/<Calendar size=\{16\}/);
+  assert.match(offer,/key:'agreedDate'/);
+  assert.match(offer,/key:'validUntil'/);
+  assert.match(offer,/appearance-none rounded-md/);
+  assert.match(offer,/\[&::-webkit-calendar-picker-indicator\]:opacity-0/);
+  const dates = offer.slice(offer.indexOf("key:'agreedDate'"), offer.indexOf('Observações e histórico'));
+  assert.doesNotMatch(dates,/<ChevronDown/);
 });
 test('browser gets only web-refresh, Android web can download APK in site and native gets APK installer',()=>{
   assert.match(web,/Capacitor\.isNativePlatform\(\)/);

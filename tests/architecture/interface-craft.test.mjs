@@ -120,6 +120,8 @@ test('FAB não consome Escape nem muda o foco enquanto um diálogo está sobrepo
   const fab = readFileSync('layout/QuickActionsFab.tsx', 'utf8');
   assert.match(shell, /suspended=\{remindersState.isManagerOpen \|\| remindersState.isFormOpen \|\| !!remindersState.activeAlertReminder\}/);
   assert.match(fab, /if \(fabCollapsed \|\| suspended\) return;/);
-  assert.match(fab, /if \(event.defaultPrevented \|\| document.body.hasAttribute\('data-hide-fab'\)\) return;\s*event.preventDefault\(\);\s*setFabCollapsed\(true\)/);
+  assert.match(fab, /if \(event.defaultPrevented \|\| document.body.hasAttribute\('data-hide-fab'\)/);
+  assert.ok(fab.includes('document.body.querySelector(\'[role="dialog"], [data-modal-open="true"]\')'));
+  assert.match(fab, /!trigger.current\?\.getClientRects\(\).length\) return;\s*event.preventDefault\(\);\s*setFabCollapsed\(true\)/);
   assert.match(fab, /\[fabCollapsed, suspended, setFabCollapsed\]/);
 });

@@ -1,9 +1,14 @@
 # Changelog
 
+## 13/12/2026 — Conexões com IA: tela compacta e navegação (candidato)
+
+- Removida apresentação redundante; conexões e permissões resumidas, ajuda e auditoria recolhíveis. Nova conexão gera um único prompt com chave pessoal e instruções; recuperação por cópia manual quando necessário. Botão Voltar usa SystemBackButton à esquerda e retorna à Carteira se não houver histórico.
+- Permissões, revogação, aprovações e serviços permanecem inalterados. Segredo não persistido. CI, revisão independente e inspeção visual pendentes.
+
 ## 13/12/2026 — Identidade visual CF (candidato)
 
 - Monograma da referência final com terminal superior côncavo do C e folha verde-esmeralda, aplicado ao login, cabeçalho, carregamento, favicon, PWA e geração Android. FAB circular original preservado.
-- O FAB não consome Escape nem altera o foco quando há modal de lembretes ou diálogo compartilhado sobreposto.
+- O FAB não consome Escape nem altera foco com qualquer diálogo sobreposto, inclusive notificações. Teste Android atualizado para a geometria canônica de quatro caminhos e dois gradientes; mantidos os controles de densidade, geração e empacotamento.
 - Abertura estática com fundo #060D1A. O vídeo original continua isolado no PR #165 com teste obrigatório de integridade, pois o MP4 ainda não está no GitHub. Esta entrega não inclui nem promete reprodução do vídeo.
 - Revisão e CI da árvore combinada pendentes. Sem alteração de dados, autenticação, pacote ou certificado.
 

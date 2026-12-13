@@ -142,8 +142,14 @@ test('CI rejects builds missing the Android 15+ system bar native inset policy',
 
 test('official CapitalFlow CF icon is packaged into Android installer on every build', () => {
   const mark = readFileSync('public/brand/capitalflow-app-icon.svg', 'utf8');
-  assert(mark.includes('viewBox="0 0 512 512"'), 'approved high-resolution vector must exist');
-  assert(mark.includes('fill="url(#flow)"'), 'official CF turquoise element must be present');
+  assert(mark.includes('viewBox="0 0 240 240"'), 'approved scalable CF vector must exist');
+  assert(mark.includes('fill="url(#cfLeafBase)"'), 'official CF emerald base must be present');
+  assert(mark.includes('fill="url(#cfLeafHighlight)"'), 'official CF emerald highlight must be present');
+  assert(mark.includes('fill="#060D1A"'), 'official background must be present');
+  const glyph = readFileSync('public/brand/capitalflow-mark-dark.svg', 'utf8');
+  const paths = svg => [...svg.matchAll(/<path[^>]*\bd="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(paths(mark).length, 4, 'all approved curves must be present');
+  assert.deepEqual(paths(mark), paths(glyph), 'Android icon must use the canonical CF geometry');
   const script = readFileSync('scripts/android/install_launcher_icon.py', 'utf8');
   assert(script.includes("'public/brand/capitalflow-app-icon.svg'"));
   for(const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'])

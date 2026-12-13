@@ -1,9 +1,10 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
-## 13/12/2026 — Marca CF e FAB (candidato combinado)
-- Marca estática derivada da referência final e FAB circular do PR #166; vídeo isolado no PR #165 com gate de hash intacto, pois o binário não foi incluído. Ícones e SVGs compartilhados, login e dados preservados, cache de marca renovado. Corrigido P2 do PR #166: suspender tratamento de retorno/Escape sob diálogos e preservar foco/estado. CI e revisão da árvore combinada pendentes. Rollback por revert.
-## 13/12/2026 — Restauração do FAB
-- Pedido: restaurar integralmente os atalhos anteriores ao menu, referência c4a67c2. Componente independente conserva conjunto circular, ReminderFAB e controle X/+ original; estado no AppShell preserva recolhimento durante navegação. Back Android e restrições atuais preservados. RED/GREEN estrutural, CI e revisão pendentes; sem alterações financeiras, WhatsApp ou marca. Rollback por revert.
+## 13/12/2026 — Conexões IA compactas
+- Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda e fallback para visão geral. PR #168 integrado após CI e revisão aprovados; sem alteração de banco ou regras financeiras. Rollback por revert.
+
+## 13/12/2026 — Marca CF e FAB
+- FAB histórico c4a67c2 com recolhimento total, estado e contadores preservados; revisão P2 corrigida também para notificações e diálogos fora de Modal. Marca estática canônica (quatro curvas, dois gradientes), teste Android atualizado do antigo vetor 512 para 240 e igualdade dos caminhos; densidades, assinatura e empacotamento mantidos. PR #168 integrado (31bc46e; gates e Codex aprovados), arquivos e changelog reconciliados. MP4 isolado no PR #165 com hash obrigatório. CI/revisão final pendentes; sem banco ou regra financeira; rollback por revert.
 
 ## 13/12/2026 — Detalhes do contrato
 - Ajuste visual restrito ao resumo e ações rápidas: saldo total em destaque, linhas compactas, ícones sem decoração excessiva, componente de botão comum. Valores e privacidade permanecem via formatMoney; callbacks e bloqueios preservados. Verificação estrutural; CI, revisão e validação visual em aparelho pendentes. Sem alterações financeiras; rollback por revert.

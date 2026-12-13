@@ -22,7 +22,9 @@ export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, bran
     if (fabCollapsed || suspended) return;
     const closeAndFocus = (event: Event) => {
       // Shared Modal owns Escape and restores focus to its trigger on close.
-      if (event.defaultPrevented || document.body.hasAttribute('data-hide-fab')) return;
+      if (event.defaultPrevented || document.body.hasAttribute('data-hide-fab')
+        || document.body.querySelector('[role="dialog"], [data-modal-open="true"]')
+        || !trigger.current?.getClientRects().length) return;
       event.preventDefault();
       setFabCollapsed(true);
       trigger.current?.focus();

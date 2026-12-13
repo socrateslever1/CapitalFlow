@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { LogoCF } from './LogoCF';
+import { registerDialogBack } from '../../utils/dialogNavigation';
 
 const STARTUP_LIMIT_MS = 1800;
 const HARD_LIMIT_MS = 12000;
@@ -26,12 +27,14 @@ export function LaunchSplash() {
     if (!element || typeof element.showModal !== 'function') { dismiss(); return; }
     try { if (!element.open) element.showModal(); }
     catch { dismiss(); return; }
+    const back = registerDialogBack(dismiss);
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotionChange = (event: MediaQueryListEvent) => { if (event.matches) dismiss(); };
     motionPreference.addEventListener('change', onMotionChange);
     startupTimer.current = window.setTimeout(dismiss, STARTUP_LIMIT_MS);
     const hardTimer = window.setTimeout(dismiss, HARD_LIMIT_MS);
     return () => {
+      back.dispose();
       window.clearTimeout(startupTimer.current);
       window.clearTimeout(hardTimer);
       motionPreference.removeEventListener('change', onMotionChange);

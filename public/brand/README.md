@@ -1,13 +1,11 @@
 # Marca CapitalFlow — monograma CF
 
-Construção vetorial original em grade 512 × 512: C branco com curva contínua e terminal diagonal, haste branca do F e faixa superior turquesa. Não contém raster, recorte ou elementos de uma prancha de apresentação. Área ocupada: x=76–436, y=118–392. A versão clara altera apenas o contraste. A versão monocromática preserva a silhueta para ícones temáticos.
+Construção em grade 240 × 240, quatro curvas oficiais, duas camadas de gradiente verde-esmeralda e fundo opcional #060D1A. O componente React LogoCF usa identificadores exclusivos de gradiente para cada instância. As variantes clara e monocromática preservam a geometria.
 
-- `capitalflow-mark-dark.svg`: fonte do símbolo para fundo escuro.
-- `capitalflow-mark-light.svg`: uso em fundo claro.
-- `capitalflow-app-icon.svg`: ícone com fundo navy.
-- `capitalflow-loader.svg`: animação em três camadas, com movimento reduzido.
-- `capitalflow-splash.svg`: símbolo centralizado dentro da área segura da abertura nativa.
-- `capitalflow-monochrome.svg`: silhueta monocromática.
-- `/icon-192.png` e `/icon-512.png`: PNGs PWA de fundo opaco e símbolo reduzido a 82%, desenhados da mesma geometria. Android gera todas as densidades e o splash no CI via `scripts/android/install_launcher_icon.py`.
+- `capitalflow-mark-dark.svg`: símbolo sobre fundo escuro; `capitalflow-mark-light.svg`: contraste para fundo claro.
+- `capitalflow-app-icon.svg`: ícone com fundo arredondado; `capitalflow-monochrome.svg`: silhueta para temas.
+- `capitalflow-loader.svg`: versão de movimento reduzido disponível; `capitalflow-splash.svg`: geometria reduzida a 78% para área segura do Android.
+- `/icon-192.png` e `/icon-512.png`: RGB opaco, fundo #060D1A e símbolo a 82%, rasterizado da geometria vetorial. Android gera todas as densidades via `scripts/android/install_launcher_icon.py`.
+- Vídeo original de abertura: `public/assets/splash-cf.mp4`; manter o arquivo fornecido, sem recorte, sem substituto. SHA-256: `8c2dd7590d1a41f538b510c46c096a20e56d1dcbd80f0648300f8d68851a353e`.
 
-Não recortar imagens de referência nem ampliar o símbolo para preencher o viewport do splash. O certificado e identificador do pacote não fazem parte da identidade gráfica e não devem ser alterados.
+A splash nativa usa o vetor estático; a intro React reproduz o MP4 apenas quando apropriado. Nunca alterar certificado ou identificador do pacote por mudanças de identidade.

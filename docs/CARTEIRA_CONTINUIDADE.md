@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Nova marca CF e abertura (candidato)
+- SVG de quatro caminhos e dois gradientes conforme especificação; aplicado a login, cabeçalho, carregamento, assets, ícones PWA e Android. Intro React independente da autenticação, mudo, dispensável, retorno registrado, limites de tempo e bypass de links profundos/movimento reduzido. MP4 original anexado verificado (10,03 s, H.264, SHA-256 8c2dd7590d1a41f538b510c46c096a20e56d1dcbd80f0648300f8d68851a353e), ainda precisa ser adicionado à branch; gate de integridade impede publicar candidato incompleto. Sem mudança financeira, banco, certificado ou pacote. Verificação estrutural feita; build, CI, revisão e dispositivo pendentes. Rollback por revert.
+
 ## 13/12/2026 — Detalhes do contrato
 - Ajuste visual restrito ao resumo e ações rápidas: saldo total em destaque, linhas compactas, ícones sem decoração excessiva, componente de botão comum. Valores e privacidade permanecem via formatMoney; callbacks e bloqueios preservados. Verificação estrutural; CI, revisão e validação visual em aparelho pendentes. Sem alterações financeiras; rollback por revert.
 

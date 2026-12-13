@@ -3,7 +3,7 @@ name: CapitalFlow
 description: Registro do sistema visual existente de gestão financeira e de crédito.
 colors:
   capital: "#0B3B6F"
-  flow: "#22A06B"
+  flow: "#26A96C"
   flow-soft: "#86EFAC"
   action: "oklch(54.6% 0.245 262.881)"
   action-hover: "oklch(48.8% 0.243 264.376)"
@@ -123,14 +123,14 @@ components:
 
 Registro descritivo da implementação existente, extraído do código em 28/10/2026. A referência é o painel financeiro atual: superfícies escuras, cartões compactos, valores em destaque e ações delimitadas por cor e forma. Os nomes neste documento identificam papéis existentes; não estabelecem uma nova direção estética.
 
-A interface combina Inter, títulos frequentemente em caixa alta e pesos fortes, bordas discretas e acentos cromáticos por ação, módulo ou estado. A marca utiliza Capital azul e Flow verde; as ações principais continuam predominantemente azuis. A clareza dos valores e o uso no celular são prioridades confirmadas em `PRODUCT.md`.
+A interface combina Inter, títulos frequentemente em caixa alta e pesos fortes, bordas discretas e acentos cromáticos por ação, módulo ou estado. A marca utiliza monograma CF branco e folha verde-esmeralda sobre fundo #060D1A; as ações principais continuam predominantemente azuis. A clareza dos valores e o uso no celular são prioridades confirmadas em `PRODUCT.md`.
 
 A extração foi feita em `index.css`, `index.html`, `brand.css`, `components/ui/`, `components/StatCard.tsx`, `components/cards/ClientGroupCard.tsx`, `features/auth/AuthScreen.tsx`, `layout/` e nas páginas de clientes e extrato. Os valores Tailwind vêm de `node_modules/tailwindcss/theme.css`, da versão instalada. O servidor local iniciou, mas o acesso ao navegador falhou; não houve inspeção renderizada ou amostragem de estilos computados. Este documento não certifica responsividade, contraste ou acessibilidade.
 
 **Key Characteristics:**
 
 - Fundo escuro com superfícies em camadas de ardósia.
-- Marca azul e verde; ações principais azuis.
+- Monograma CF branco e verde-esmeralda; ações principais azuis.
 - Valores fortes, rótulos compactos e títulos em caixa alta.
 - Cartões com borda e cantos suavemente arredondados.
 - Navegação e modais com comportamento próprio para celular.
@@ -142,7 +142,7 @@ O frontmatter mantém as cores hexadecimais da marca e os valores OKLCH normativ
 ### Primary
 
 - **Azul de ação** (`action`, Tailwind `blue-600`): botões principais e seleção. O botão compartilhado escurece para `action-hover`; login e ações primárias de modal clareiam para `action-bright` no hover.
-- **Azul Capital** (`capital`, variável `--cf-capital`): base da marca, aplicada ao invólucro do logotipo por `brand.css`.
+- **Azul Capital** (`capital`, variável `--cf-capital`): cor institucional mantida para ações existentes; o invólucro padrão do novo logotipo usa #060D1A.
 - **Azul de foco** (`action-focus`, `blue-400`): destaque de foco nas ações compartilhadas de modal e acentos selecionados.
 
 ### Secondary
@@ -210,7 +210,7 @@ Vocabulário observado, preservado em `.impeccable/design.json`:
 
 A escala global de camadas em `index.css` é: base 0, cabeçalho 100, navegação 200, FAB 500, drawer 1000, modal 2000, suporte 2500, toast 3000 e loading 9999. Existem números locais adicionais; a escala não descreve todos os overlays.
 
-Movimento existente: transições de cor do Tailwind, entradas e expansões com Framer Motion, revelações de cartões e pulsos de alerta. A splash tem animação de convergência da marca e alternativa para movimento reduzido em `brand.css`. Essa cobertura não foi verificada globalmente; não inferir conformidade de todas as animações.
+Movimento existente: transições de cor do Tailwind, entradas e expansões com Framer Motion, revelações de cartões e pulsos de alerta. A splash reproduz o vídeo original de abertura apenas na entrada normal, com alternativa estática para movimento reduzido, indisponibilidade e falhas. Essa cobertura não foi verificada globalmente; não inferir conformidade de todas as animações.
 
 ## Shapes
 
@@ -254,7 +254,7 @@ O modal é renderizado em portal para `document.body`; não recriar essas garant
 
 ### Brand / Loading
 
-O símbolo oficial está em `public/brand/capitalflow-mark-dark.svg`. `LoadingScreen` importa `brand.css`, que aplica a marca ao chrome e ao login por seletores específicos. A splash usa wordmark, linha de convergência, símbolo e halo. Esses efeitos pertencem à assinatura de carregamento, não são uma receita para cada superfície operacional.
+O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O fundo oficial de abertura é #060D1A. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O vídeo `/assets/splash-cf.mp4` é exibido em diálogo dispensável sem impedir a montagem da autenticação; links profundos e movimento reduzido pulam a intro. O carregamento persistente usa somente o símbolo estático.
 
 ## Do's and Don'ts
 

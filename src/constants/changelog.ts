@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Nova identidade visual CapitalFlow',
+    summary: 'Monograma CF branco e verde-esmeralda e nova abertura.',
+    items: [
+      { kind: 'MELHORIA', text: 'Novo símbolo no login, cabeçalho padrão e ícones do aplicativo.' },
+      { kind: 'MELHORIA', text: 'Abertura animada dispensável, com alternativa estática e respeito ao movimento reduzido.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Detalhes do contrato mais legíveis',
     summary: 'Resumo financeiro compacto e ações rápidas padronizadas.',
     items: [

@@ -1,6 +1,6 @@
 # Marca CapitalFlow — monograma CF
 
-Construção em grade 240 × 240, quatro curvas oficiais, duas camadas de gradiente verde-esmeralda e fundo opcional #060D1A. O componente React LogoCF usa identificadores exclusivos de gradiente para cada instância. As variantes clara e monocromática preservam a geometria.
+Construção em grade 240 × 240, quatro caminhos vetoriais ajustados à imagem final de referência, incluindo terminal superior côncavo do C (Bézier cúbica), duas camadas de gradiente verde-esmeralda e fundo opcional #060D1A. O componente React LogoCF usa identificadores exclusivos de gradiente para cada instância. As variantes clara e monocromática preservam a geometria.
 
 - `capitalflow-mark-dark.svg`: símbolo sobre fundo escuro; `capitalflow-mark-light.svg`: contraste para fundo claro.
 - `capitalflow-app-icon.svg`: ícone com fundo arredondado; `capitalflow-monochrome.svg`: silhueta para temas.

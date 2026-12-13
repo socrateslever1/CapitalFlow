@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { LogoCF } from './LogoCF';
+import { useLocation } from 'react-router-dom';
 import { registerDialogBack } from '../../utils/dialogNavigation';
 
 const STARTUP_LIMIT_MS = 1800;
@@ -15,11 +16,16 @@ function shouldPlayIntro() {
 
 /** A dismissible intro only. The application and its auth gate mount independently. */
 export function LaunchSplash() {
+  const location = useLocation();
   const [visible, setVisible] = useState(shouldPlayIntro);
   const [playing, setPlaying] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const startupTimer = useRef<number | undefined>(undefined);
   const dismiss = useCallback(() => setVisible(false), []);
+
+  useEffect(() => {
+    if (location.pathname !== '/' || location.search || location.hash) dismiss();
+  }, [location.pathname, location.search, location.hash, dismiss]);
 
   useEffect(() => {
     if (!visible) return;

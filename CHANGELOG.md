@@ -2,6 +2,8 @@
 
 ## 13/12/2026 — Identidade visual CF e abertura em vídeo (candidato, não publicado)
 
+- Contorno revisto com a referência final: terminal superior do C côncavo, espessura preservada, encaixe da folha e proporções medidos; SVGs e PNGs sincronizados. A intro observa mudança de rota para dispensar o diálogo ao abrir atalhos nativos (P2 Codex).
+
 - Novo monograma vetorial branco e verde-esmeralda de quatro caminhos, aplicado ao login, cabeçalho padrão, carregamento, favicon, PWA e geração do ícone/splash Android. Logos personalizados de perfis continuam preservados.
 - Abertura em vídeo independente da autenticação, sem som, com proporção preservada, opção de pular, retorno, limites de tempo e fallback estático. Respeita movimento reduzido e não atrasa links profundos. Cache PWA não intercepta os pedidos de vídeo.
 - Candidato exige a inclusão do MP4 original em public/assets/splash-cf.mp4 (SHA-256 conferido em arquivo anexado); teste impede publicação sem ele. CI e revisão pendentes. Sem mudança de assinatura, pacote, banco ou regras financeiras.

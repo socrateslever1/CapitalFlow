@@ -150,8 +150,8 @@ if (isDevCacheResetting) {
             <NativeWalletImportRouter />
             <App />
           </PlatformAdminMfaGate>
+          <LaunchSplash />
         </BrowserRouter>
-        <LaunchSplash />
       </AppErrorBoundary>
     </React.StrictMode>
   );

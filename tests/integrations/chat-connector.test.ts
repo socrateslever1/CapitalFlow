@@ -219,7 +219,13 @@ test('instruções prontas para a IA: levam o endereço, a chave e as regras de 
   assert.match(text, /Não invente respostas/);
   const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
   assert.match(page, /buildAssistantPrompt\(/);
-  assert.match(page, /Copiar instruções para a IA/);
+  assert.match(page, /Copiar prompt/);
+  assert.match(page, /data-connection-prompt/);
+  assert.match(page, /showManualPrompt &&/);
+  assert.match(page, /const closeCreated =/);
+  assert.doesNotMatch(page, /Controle total da sua conta pessoal|aria-label="Como funciona a conexão"/);
+  assert.match(page, /SCOPE_SHORT\[scope\]/);
+  assert.match(page, /sem aprovação no app/);
   assert.match(page, /conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas/i);
   assert.doesNotMatch(page, /Copiar só o endereço ou só a chave|Copiar endereço|Copiar chave|Copiar código/);
   const createdDialog = page.slice(page.indexOf('{created && <Modal'), page.indexOf('    </Modal>}', page.indexOf('{created && <Modal')));

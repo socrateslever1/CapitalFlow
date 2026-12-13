@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, ArrowLeft, Check, Copy, Eye, LockKeyhole, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
-import { AppIcon } from '../../../components/icons/AppIcons';
+import { Check, ChevronDown, Copy, History, Link2, LockKeyhole, Plus, Trash2 } from 'lucide-react';
+import { SystemBackButton } from '../../../components/ui/SystemBackButton';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { buildAssistantPrompt } from '../domain/assistantConnectionPrompt';
 import { WalletPageFrame } from '../components/WalletPageFrame';
@@ -13,18 +13,24 @@ import {
 const shortDate = (value: string | null) => value
   ? new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
 const field = 'mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white';
-const PENDING_STATUS: Record<IntegrationPending['status'], string> = {
-  PENDING: 'Aguardando você', APPROVED: 'Aprovada', REJECTED: 'Recusada', EXPIRED: 'Vencida', FAILED: 'Não concluída',
+const SCOPE_SHORT: Record<IntegrationScope, string> = {
+  read: 'Consulta',
+  write: 'Lançamentos',
+  money: 'Com aprovação',
+  money_direct: 'Dinheiro direto',
+  report_admin: 'Reportar erros',
 };
 const SCOPE_HELP: Record<IntegrationScope, string> = {
-  read: 'Consultar Carteira, clientes, contratos, fontes de capital e extrato da sua conta.',
-  write: 'Criar e editar despesas, receitas, dívidas, clientes, contratos e importar faturas.',
-  money: 'Solicitar pagamentos, transferências e recebimentos com aprovação manual aqui no app.',
-  money_direct: 'Executar pagamentos, transferências e recebimentos direto pelo chat, sem aprovação manual.',
-  report_admin: 'Registrar erros e inconsistências detectadas para análise do administrador.',
+  read: 'Carteira, clientes, contratos e fontes.',
+  write: 'Criar e editar registros e faturas.',
+  money: 'Pagar, transferir e receber com aprovação no app.',
+  money_direct: 'Pagar, transferir e receber sem aprovação no app.',
+  report_admin: 'Enviar ocorrências ao administrador.',
 };
+const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50';
+const disclosureClass = 'flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-medium text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 [&::-webkit-details-marker]:hidden';
 
-export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void }> = () => {
+export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => void }> = ({ onNavigate }) => {
   const routerNavigate = useNavigate();
   const [tokens, setTokens] = useState<IntegrationToken[]>([]);
   const [pending, setPending] = useState<IntegrationPending[]>([]);
@@ -38,6 +44,10 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money_direct', 'report_admin']);
   const [created, setCreated] = useState<{ secret: string; scopes: IntegrationScope[] } | null>(null);
   const [copied, setCopied] = useState('');
+  const [showManualPrompt, setShowManualPrompt] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+  const copyAttempt = useRef(0);
+  useEffect(() => () => { copyAttempt.current++; window.clearTimeout(copyTimer.current); }, []);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -64,8 +74,26 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   };
 
   const copy = async (key: string, text: string) => {
-    try { await navigator.clipboard.writeText(text); setCopied(key); window.setTimeout(() => setCopied(''), 2500); }
-    catch { setError('Não consegui copiar automaticamente. Selecione o texto e copie.'); }
+    const attempt = ++copyAttempt.current;
+    window.clearTimeout(copyTimer.current);
+    try {
+      await navigator.clipboard.writeText(text);
+      if (attempt !== copyAttempt.current) return;
+      setCopied(key);
+      if (key === 'prompt') setShowManualPrompt(false);
+      copyTimer.current = window.setTimeout(() => setCopied(''), 2500);
+    } catch {
+      if (attempt !== copyAttempt.current) return;
+      if (key === 'prompt') setShowManualPrompt(true);
+      else setError('Não foi possível copiar. Selecione o endereço e copie.');
+    }
+  };
+  const closeCreated = () => {
+    copyAttempt.current++;
+    window.clearTimeout(copyTimer.current);
+    setCreated(null);
+    setCopied('');
+    setShowManualPrompt(false);
   };
 
   const toggleScope = (scope: IntegrationScope) => setScopes(current => {
@@ -84,18 +112,12 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const handleGoBack = () => {
     const idx = Number(window.history.state?.idx ?? 0);
     if (idx > 0) routerNavigate(-1);
-    else routerNavigate('/');
+    else onNavigate('visao-geral');
   };
 
-  return <WalletPageFrame title="Conectar assistentes de IA" loading={loading} error={error} notice={notice} noticeTone="info"
-    description="Use Claude, ChatGPT, Gemini ou Muse na sua conta pessoal. A IA opera Carteira, clientes, contratos e faturas conforme as permissões abaixo, sem nunca alterar o programa."
-    actions={
-      <button type="button" onClick={handleGoBack}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
-        <ArrowLeft size={14} aria-hidden="true" />
-        <span>Voltar</span>
-      </button>
-    }>
+  return <div className="min-w-0 space-y-3">
+    <div className="flex justify-start empty:hidden"><SystemBackButton onClick={handleGoBack} /></div>
+    <WalletPageFrame title="Conexões com IA" loading={loading} error={error} notice={notice} noticeTone="info">
     {waiting.length > 0 && <section aria-label="Aprovações pendentes" className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
       <h3 className="text-sm font-bold text-amber-200">Aguardando a sua aprovação</h3>
       {waiting.map(item => <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
@@ -110,98 +132,99 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       </div>)}
     </section>}
 
-    <section aria-label="Como funciona a conexão" className="rounded-2xl border border-blue-500/20 bg-blue-950/10 p-4">
-      <div className="flex items-start gap-3">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-500/15 text-blue-300"><Sparkles size={19} /></div>
+    <section aria-label="Links pessoais" className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 px-3 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-white">Controle total da sua conta pessoal, com trilha de auditoria</h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">Cada conexão acessa apenas a sua conta pessoal e nunca altera o programa. Você escolhe se pagamentos exigem aprovação aqui ou rodam direto pelo chat, e a IA também pode reportar erros ao administrador.</p>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-white"><Link2 size={18} className="shrink-0 text-blue-400" aria-hidden="true" />Conexões ativas</h3>
+          <p className="mt-1 text-xs tabular-nums text-slate-400">{activeTokens.length} de 10 em uso</p>
         </div>
+        <button type="button" disabled={busy || activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read', 'write', 'money_direct', 'report_admin']); setCreating(true); }}
+          className={`${actionClass} shrink-0 bg-blue-600 text-white hover:bg-blue-500`}><Plus size={17} aria-hidden="true" />Nova conexão</button>
       </div>
-      <div className="mt-4 grid gap-3 border-t border-blue-500/15 pt-3 sm:grid-cols-3">
-        <div className="flex gap-2"><Eye size={16} className="mt-0.5 shrink-0 text-cyan-300" /><p className="text-[11px] leading-relaxed text-slate-300"><strong className="text-white">Consulta</strong><br />Leitura da sua Carteira.</p></div>
-        <div className="flex gap-2"><Activity size={16} className="mt-0.5 shrink-0 text-amber-300" /><p className="text-[11px] leading-relaxed text-slate-300"><strong className="text-white">Lançamentos</strong><br />Só quando você liberar.</p></div>
-        <div className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-300" /><p className="text-[11px] leading-relaxed text-slate-300"><strong className="text-white">Dinheiro</strong><br />Aprovação no app.</p></div>
+      {visibleTokens.length === 0 ? <div className="border-t border-slate-800 py-6 text-center">
+        <p className="text-sm font-medium text-slate-200">Nenhuma conexão</p>
+        <p className="mt-1 text-xs text-slate-400">Crie e copie o prompt para sua IA.</p>
       </div>
-    </section>
-
-    <section aria-label="Links pessoais" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div><h3 className="flex items-center gap-2 text-sm font-bold text-white"><AppIcon name="ai" size={20} />Conexões ativas</h3><p className="mt-1 text-[11px] text-slate-500">{activeTokens.length} de 10 conexões em uso</p></div>
-        <button type="button" disabled={activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read', 'write', 'money_direct', 'report_admin']); setCreating(true); }}
-          className="min-h-11 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50">Novo link</button>
-      </div>
-      {visibleTokens.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-300">Nenhuma conexão ativa. Crie um link para conectar seu assistente.</p>
-        : <ul className="space-y-2">{visibleTokens.map(token => {
+        : <ul className="divide-y divide-slate-800 border-t border-slate-800">{visibleTokens.map(token => {
           const expired = new Date(token.expires_at).getTime() <= Date.now();
           const inactive = Boolean(token.revoked_at) || expired;
-          return <li key={token.id} className={`rounded-xl border p-3 ${inactive ? 'border-slate-800 opacity-60' : 'border-slate-700'} bg-slate-950/60`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <strong className="block truncate text-sm text-white">{token.name}</strong>
-                <span className="text-[11px] text-slate-400">{token.token_prefix}… · usado {shortDate(token.last_used_at)} · {token.revoked_at ? 'revogado' : expired ? 'expirado' : `vale até ${new Date(token.expires_at).toLocaleDateString('pt-BR')}`}</span>
+          return <li key={token.id} className="min-w-0 py-3.5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-500/10 text-blue-400"><Link2 size={19} aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <strong className="break-words text-sm font-semibold text-white">{token.name}</strong>
+                  <span className={`inline-flex items-center gap-1 text-xs font-medium ${inactive ? 'text-slate-400' : 'text-emerald-400'}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{expired ? 'Expirada' : 'Ativa'}</span>
+                </div>
+                <p className="mt-1 text-xs leading-snug text-slate-400">Último uso: {shortDate(token.last_used_at)}</p>
+                <p className="text-xs text-slate-400">{expired ? 'Expirou em' : 'Válida até'} {new Date(token.expires_at).toLocaleDateString('pt-BR')}</p>
               </div>
-              {!inactive && (confirmRevoke === token.id
-                ? <div className="flex gap-1.5"><button type="button" disabled={busy} onClick={() => { setConfirmRevoke(null); void run(() => chatIntegrationService.revokeToken(token.id), 'Link revogado.'); }}
-                    className="min-h-11 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">Revogar</button>
-                  <button type="button" onClick={() => setConfirmRevoke(null)} className="min-h-11 rounded-lg border border-slate-600 px-3 text-xs text-slate-200">Voltar</button></div>
-                : <button type="button" aria-label={`Revogar ${token.name}`} onClick={() => setConfirmRevoke(token.id)}
-                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-700 text-slate-300"><Trash2 size={16} /></button>)}
+              {!inactive && <button type="button" disabled={busy} aria-label={`Revogar ${token.name}`} title="Revogar conexão" onClick={() => setConfirmRevoke(token.id)}
+                className="grid size-11 shrink-0 place-items-center rounded-lg border border-slate-700 text-slate-400 transition-colors hover:border-rose-500/60 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50"><Trash2 size={17} aria-hidden="true" /></button>}
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">{token.scopes.map(scope => <span key={scope} className="rounded-md border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">{SCOPE_LABEL[scope]}</span>)}</div>
+            <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1.5" aria-label="Permissões">{token.scopes.map(scope => <span key={scope} title={SCOPE_LABEL[scope]} className={`rounded-md px-2 py-1 text-xs font-medium ${scope === 'money_direct' ? 'bg-amber-500/10 text-amber-200' : 'bg-slate-800 text-slate-300'}`}>{SCOPE_SHORT[scope]}</span>)}</div>
+            {confirmRevoke === token.id && !inactive && <div className="mt-3 space-y-2 rounded-lg border border-rose-500/20 bg-rose-950/20 p-3">
+              <p className="text-xs text-rose-200">Revogar o acesso desta IA?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setConfirmRevoke(null)} className={`${actionClass} border border-slate-700 text-slate-200`}>Cancelar</button>
+                <button type="button" disabled={busy} onClick={() => { setConfirmRevoke(null); void run(() => chatIntegrationService.revokeToken(token.id), 'Conexão revogada.'); }} className={`${actionClass} bg-rose-700 text-white`}>Revogar</button>
+              </div>
+            </div>}
           </li>;
         })}</ul>}
     </section>
 
-    <section aria-label="Como conectar" className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300">
-      <h3 className="text-sm font-bold text-white">Como conectar</h3>
-      <p>Crie um link e copie as instruções prontas para a IA: elas já levam a chave e dizem o que fazer. Para conector do Claude ou do ChatGPT, use o endereço.</p>
-      <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">A conexão opera somente dentro da sua conta pessoal (Carteira, clientes, contratos, faturas e comprovantes), registra cada ação na auditoria e nunca altera o programa.</p>
-      <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-2.5">
-        <summary className="cursor-pointer font-semibold text-slate-100">Passo a passo e GPT personalizado</summary>
-        <div className="mt-2 space-y-2">
-          <p><strong className="text-slate-100">Claude:</strong> Configurações, Conectores, conector personalizado, colar o endereço.</p>
-          <p><strong className="text-slate-100">ChatGPT:</strong> Configurações, recursos de desenvolvedor, novo conector, colar o endereço e escolher sem autenticação.</p>
-          <p><strong className="text-slate-100">GPT personalizado:</strong> em Ações, importe o esquema abaixo e use chave do tipo Bearer com o código que começa com cfk_.</p>
-          <div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate rounded-lg bg-slate-950 px-2 py-2 text-[11px] text-slate-200">{openApiUrl()}</code>
-            <button type="button" onClick={() => void copy('openapi', openApiUrl())} className="flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-100">
-              {copied === 'openapi' ? <Check size={14} /> : <Copy size={14} />}{copied === 'openapi' ? 'Copiado' : 'Copiar'}</button></div>
+    <p className="flex items-center gap-2 px-1 text-xs text-slate-400"><LockKeyhole size={14} className="shrink-0 text-emerald-400" aria-hidden="true" />Acesso limitado à sua conta, com auditoria.</p>
+
+    <section className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900 px-4">
+      <details className="group">
+        <summary className={disclosureClass}><span className="flex items-center gap-2"><Link2 size={17} className="text-slate-400" aria-hidden="true" />Ajuda para conectar</span><ChevronDown size={16} className="text-slate-400 group-open:rotate-180" aria-hidden="true" /></summary>
+        <div className="space-y-2 pb-4 text-xs leading-relaxed text-slate-300">
+          <p>Crie uma conexão, copie o prompt e cole na sua IA.</p>
+          <p>Claude e ChatGPT: use o endereço do prompt em Conectores. GPT personalizado: importe o esquema e use a chave pessoal do prompt como Bearer.</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2"><code className="min-w-0 flex-1 select-all break-all text-xs text-slate-300">{openApiUrl()}</code>
+            <button type="button" onClick={() => void copy('openapi', openApiUrl())} className={`${actionClass} border border-slate-700 text-slate-200`}><Copy size={14} aria-hidden="true" />{copied === 'openapi' ? 'Copiado' : 'Copiar esquema'}</button>
+          </div>
         </div>
       </details>
+      {audit.length > 0 && <details className="group">
+        <summary className={disclosureClass}><span className="flex items-center gap-2"><History size={17} className="text-slate-400" aria-hidden="true" />Atividade recente</span><ChevronDown size={16} className="text-slate-400 group-open:rotate-180" aria-hidden="true" /></summary>
+        <ul className="divide-y divide-slate-800 pb-3">{audit.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+          <span className={entry.ok ? 'text-slate-200' : 'text-rose-300'}>{toolLabel(entry.tool)}{entry.ok ? '' : ' (recusada)'}</span>
+          <span className="text-slate-400">{shortDate(entry.created_at)}</span></li>)}</ul>
+      </details>}
     </section>
 
-    {audit.length > 0 && <section aria-label="Atividade recente" className="space-y-1.5 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-      <h3 className="text-sm font-bold text-white">Atividade recente</h3>
-      <ul className="space-y-1">{audit.map(entry => <li key={entry.id} className="flex items-center justify-between gap-2 text-xs">
-        <span className={entry.ok ? 'text-slate-200' : 'text-rose-300'}>{toolLabel(entry.tool)}{entry.ok ? '' : ' (recusada)'}</span>
-        <span className="shrink-0 text-slate-400">{shortDate(entry.created_at)}</span></li>)}</ul>
-    </section>}
-
-    {creating && !created && <Modal compact onClose={() => setCreating(false)} title="Novo link" subtitle="Um por assistente ou aparelho" busy={busy}
-      footer={<button type="submit" form="integration-token-form" disabled={busy || !name.trim()} className={modalPrimaryActionClass}><Check size={16} />{busy ? 'Criando...' : 'Criar link'}</button>}>
+    {creating && !created && <Modal compact onClose={() => setCreating(false)} title="Nova conexão" busy={busy}
+      footer={<button type="submit" form="integration-token-form" disabled={busy || !name.trim()} className={modalPrimaryActionClass}><Check size={16} />{busy ? 'Criando...' : 'Gerar prompt'}</button>}>
       <form id="integration-token-form" className="space-y-3" onSubmit={event => {
         event.preventDefault();
-        void run(async () => { const result = await chatIntegrationService.createToken(name.trim(), scopes); setCreated({ secret: result.secret, scopes }); setCreating(false); }, 'Link criado.');
+        void run(async () => { const result = await chatIntegrationService.createToken(name.trim(), scopes); setCreated({ secret: result.secret, scopes }); setCreating(false); }, 'Conexão criada.');
       }}>
         <label className="block text-xs font-semibold text-slate-300">Nome
           <input required maxLength={80} className={field} value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Claude no celular" /></label>
         <fieldset className="space-y-1.5"><legend className="text-xs font-semibold text-slate-300">Permissões desta conexão</legend>
           {(['read', 'write', 'money_direct', 'money', 'report_admin'] as IntegrationScope[]).map(scope => <label key={scope} className={`flex min-h-12 items-start gap-3 rounded-xl border px-3 py-2 text-sm ${scopes.includes(scope) ? 'border-blue-500/60 bg-blue-500/10 text-white' : 'border-slate-700 text-slate-300'}`}>
-            <input type="checkbox" className="mt-1 accent-blue-500" checked={scopes.includes(scope)} disabled={scope === 'read'} onChange={() => toggleScope(scope)} /><span><strong className="block text-xs">{SCOPE_LABEL[scope]}</strong><span className="text-[11px] text-slate-400">{SCOPE_HELP[scope]}</span></span></label>)}
+            <input type="checkbox" className="mt-1 accent-blue-500" checked={scopes.includes(scope)} disabled={scope === 'read'} onChange={() => toggleScope(scope)} /><span><strong className="block text-sm">{SCOPE_SHORT[scope]}</strong><span className="text-[11px] text-slate-400">{SCOPE_HELP[scope]}</span></span></label>)}
         </fieldset>
-        <p className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-950/15 p-2.5 text-[11px] leading-relaxed text-emerald-200"><LockKeyhole size={14} className="shrink-0" /> A IA atua apenas dentro da sua conta pessoal, com auditoria completa, e nunca altera o programa.</p>
+        <p className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-950/15 p-2.5 text-[11px] leading-relaxed text-emerald-200"><LockKeyhole size={14} className="shrink-0" /> Acesso apenas à sua conta. Revogável a qualquer momento.</p>
       </form>
     </Modal>}
 
-    {created && <Modal compact onClose={() => setCreated(null)} title="Link criado" subtitle="Ele aparece só desta vez" footerMode="custom"
-      footer={<button type="button" onClick={() => setCreated(null)} className={modalPrimaryActionClass}>Já copiei, fechar</button>}>
-      <div className="space-y-3 text-xs text-slate-300">
-        <p>Copie as instruções e cole na conversa com a IA. Elas já levam o endereço com a sua chave e explicam o que a IA deve fazer. Depois que fechar esta janela, não será possível ver a chave de novo; se perder, revogue e crie outro link.</p>
+    {created && <Modal compact onClose={closeCreated} title="Prompt de conexão" footerMode="custom"
+      footer={<button type="button" onClick={closeCreated} className={modalPrimaryActionClass}>Fechar</button>}>
+      <div data-connection-prompt className="space-y-3 text-sm text-slate-300">
+        <p>Copie e cole na sua IA.</p>
         <button type="button" onClick={() => void copy('prompt', buildAssistantPrompt({ connectorUrl: connectorUrl(created.secret), permissions: created.scopes.map(scope => SCOPE_LABEL[scope]) }))}
-          className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-sm font-bold text-white">
-          {copied === 'prompt' ? <Check size={16} /> : <Copy size={16} />}{copied === 'prompt' ? 'Instruções copiadas' : 'Copiar instruções para a IA'}</button>
-        <p className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-2.5 text-[11px] leading-relaxed text-amber-100">As instruções contêm a sua chave. Cole só em assistentes de confiança e nunca em lugar público. Conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas; use o conector (Claude, ChatGPT com conectores) ou um GPT personalizado.</p>
+          className={`${actionClass} min-h-12 w-full bg-blue-600 text-white hover:bg-blue-500`}>
+          {copied === 'prompt' ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}{copied === 'prompt' ? 'Prompt copiado' : 'Copiar prompt'}</button>
+        {showManualPrompt && <label className="block text-xs text-slate-300">Cópia automática indisponível. Selecione e copie:
+          <textarea readOnly autoComplete="off" spellCheck={false} className="mt-2 min-h-40 w-full select-all rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200" value={buildAssistantPrompt({ connectorUrl: connectorUrl(created.secret), permissions: created.scopes.map(scope => SCOPE_LABEL[scope]) })} onFocus={event => event.currentTarget.select()} />
+        </label>}
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-200"><LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span>Contém sua chave pessoal, exibida uma única vez. Não compartilhe em público. Se perder, revogue e crie outra conexão.</span></p>
+        <details className="text-xs text-slate-400"><summary className="cursor-pointer text-slate-300">Compatibilidade</summary><p className="mt-2">Conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas. Use um conector ou GPT personalizado.</p></details>
       </div>
     </Modal>}
-  </WalletPageFrame>;
+    </WalletPageFrame>
+  </div>;
 };

@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Conexões IA compactas
+- Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda e fallback para visão geral. CI e revisão pendentes; sem alteração de banco ou regras financeiras. Rollback por revert.
+
 ## 13/12/2026 — Detalhes do contrato
 - Ajuste visual restrito ao resumo e ações rápidas: saldo total em destaque, linhas compactas, ícones sem decoração excessiva, componente de botão comum. Valores e privacidade permanecem via formatMoney; callbacks e bloqueios preservados. Verificação estrutural; CI, revisão e validação visual em aparelho pendentes. Sem alterações financeiras; rollback por revert.
 

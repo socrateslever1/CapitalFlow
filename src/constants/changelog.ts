@@ -23,6 +23,15 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Conexões com IA mais simples',
+    summary: 'Lista compacta, prompt único e retorno padronizado.',
+    items: [
+      { kind: 'MELHORIA', text: 'Conexões, permissões e auditoria em uma tela mais enxuta; prompt pronto para copiar.' },
+      { kind: 'CORRECAO', text: 'Botão Voltar no padrão do sistema, à esquerda.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Detalhes do contrato mais legíveis',
     summary: 'Resumo financeiro compacto e ações rápidas padronizadas.',
     items: [

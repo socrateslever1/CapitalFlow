@@ -1,5 +1,10 @@
 # Changelog
 
+## 13/12/2026 — Conexões com IA: tela compacta e navegação (candidato)
+
+- Removida apresentação redundante; conexões e permissões resumidas, ajuda e auditoria recolhíveis. Nova conexão gera um único prompt com chave pessoal e instruções; recuperação por cópia manual quando necessário. Botão Voltar usa SystemBackButton à esquerda e retorna à Carteira se não houver histórico.
+- Permissões, revogação, aprovações e serviços permanecem inalterados. Segredo não persistido. CI, revisão independente e inspeção visual pendentes.
+
 ## 13/12/2026 — Detalhes do contrato: resumo e ações rápidas (código em validação)
 
 - Saldo total em destaque, composição da dívida em linhas compactas com ícones e tipografia numérica; multa sem destaque de alerta quando zerada ou em modo de privacidade.

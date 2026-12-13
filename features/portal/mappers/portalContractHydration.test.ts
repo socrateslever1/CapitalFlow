@@ -7,11 +7,11 @@ const row = (loan_id: string, id: string, amount: number, number = 1, status = '
 const header = (id: string, billing_cycle='MONTHLY') => ({id,billing_cycle,status:'PENDING',principal:1000,start_date:'2026-01-01',interest_rate:0,fine_percent:0,daily_interest_percent:0});
 test('all four monthly cards own their individual installments, regardless of primary header', () => {
   const headers = ['a','b','c','d'].map(id=>header(id));
-  const data=assemblePortalContracts(headers,headers[3],[row('a','p1',910),row('b','p2',650),row('c','p3',260),row('d','p4',520)],[],[]);
+  const data=assemblePortalContracts(headers,headers[3],[row('a','p1',123),row('b','p2',456),row('c','p3',789),row('d','p4',321)],[],[]);
   assert.deepEqual(data.map(c=>c.installments.map((p:any)=>p.id)),[['p1'],['p2'],['p3'],['p4']]);
   const summaries=data.map(c=>{const l=mapLoanFromDB(c,c.installments);return resolveDebtSummary(l,l.installments);});
-  assert.deepEqual(summaries.map(s=>s.totalDue),[910,650,260,520]);
-  assert.equal(summaries.reduce((sum,s)=>sum+s.totalDue,0),2340);
+  assert.deepEqual(summaries.map(s=>s.totalDue),[123,456,789,321]);
+  assert.equal(summaries.reduce((sum,s)=>sum+s.totalDue,0),1689);
 });
 test('fixed plans retain paid and open installments separately from other contracts',()=>{
   const headers=[header('a','INSTALLMENT_FIXED'),header('b','INSTALLMENT_FIXED')];

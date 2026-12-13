@@ -1,6 +1,9 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
-## 13/12/2026 — Portal: separar parcelas por contrato e rejeitar snapshots antigos (candidato; consulta somente leitura confirmou quatro contratos abertos e dois parcelados ativos; CI/revisão pendentes). Conexões IA compactas
+## 13/12/2026 — Portal: parcelas por contrato (candidato PR #173)
+- Associação por loan_id e rejeição de snapshots antigos. No SHA 43237b5: PASS build, arquitetura financeira, regressão funcional e testes específicos do portal; FAIL agent-execution-contract por registro incompleto da revisão. Codex apontou dois P1: privacidade das fixtures e changelog interno. Valores agora sintéticos e os dois registros atualizados; nova execução e revisão necessárias. Checkout real não executado. Sem alteração de RPC, ledger ou dados; rollback por revert.
+
+## 13/12/2026 — Conexões IA compactas
 - Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda. PR #168 integrado; candidato combinado #170 inclui #169 (Perfil independente, URL na hidratação, ordem da declaração corrigida), recebimento compacto com BrazilianCentsInput, dispensa compartilhada e retorno da intro durante MFA. Sem alteração de dados ou regras; PASS estrutural RED/GREEN, arquitetura financeira, AI Routing e configuração do servidor; FAIL gate documental por snapshot anterior à atualização do PR; nova execução com descrição completa, suíte funcional, revisão e APK pendentes; sem alteração de banco ou regras financeiras. Rollback por revert.
 
 ## 13/12/2026 — Marca CF e FAB

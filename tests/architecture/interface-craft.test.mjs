@@ -29,12 +29,31 @@ test('FAB independente conserva callbacks, contadores e retorno antes da navega�
   assert.match(shell, /onNewLoan=\{onNewLoan\}/);
   assert.match(shell, /onReminders=\{\(\) => remindersState.setIsManagerOpen\(true\)\}/);
   assert.match(shell, /onSupport=\{onOpenSupport\}/);
-  for (const label of ['Novo contrato', 'Lembretes', 'Atendimento']) assert.ok(fab.includes(label));
-  assert.match(fab, /aria-expanded=\{expanded\}/);
+  for (const label of ['Novo Contrato', 'Atendimento Online']) assert.ok(fab.includes(label));
+  assert.match(fab, /<ReminderFAB/);
+  assert.match(fab, /aria-expanded=\{!fabCollapsed\}/);
   assert.match(fab, /event.preventDefault\(\)/);
   assert.match(fab, /addEventListener\('capitalflow:back'/);
   assert.match(fab, /removeEventListener\('capitalflow:back'/);
-  assert.match(fab, /overdueCount \+ unreadCount/);
+  assert.match(fab, /dueCount=\{remindersCount\}/);
+  assert.match(fab, /overdueCount=\{overdueCount\}/);
+  assert.match(fab, /unreadCount > 0/);
+  assert.match(shell, /remindersCount=\{remindersState.dueCount \+ remindersState.overdueCount\}/);
+});
+
+test('FAB restaura o conjunto circular anterior e deixa apenas o pequeno mais quando recolhido', () => {
+  const shell = readFileSync('layout/AppShell.tsx', 'utf8');
+  const fab = readFileSync('layout/QuickActionsFab.tsx', 'utf8');
+  assert.match(shell, /const \[fabCollapsed, setFabCollapsed\] = useState\(false\)/);
+  assert.match(shell, /fabCollapsed=\{fabCollapsed\}/);
+  assert.match(fab, /w-7 h-7 rounded-full bg-slate-900\/90/);
+  assert.match(fab, /\{fabCollapsed \? <Plus size=\{14\} \/> : <X size=\{12\} \/>\}/);
+  assert.match(fab, /\{!fabCollapsed && \(/);
+  const conditional = fab.slice(fab.indexOf('{!fabCollapsed && ('));
+  for (const action of ['onClick={onNewLoan}', '<ReminderFAB', 'onClick={onSupport}']) assert.ok(conditional.includes(action), action);
+  assert.doesNotMatch(fab, /<section|<span>\{expanded|Cadastrar um empréstimo|ChevronRight/);
+  assert.match(fab, /setFabCollapsed\(true\)/);
+  assert.match(shell, /!activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator/);
 });
 test('importação de WhatsApp reconecta cadastro e contrato à seleção explícita', () => {
   const controller = readFileSync('hooks/controllers/useClientController.ts', 'utf8');

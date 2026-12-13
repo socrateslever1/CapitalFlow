@@ -67,6 +67,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, availableMobileTabs, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, addNotification, onCloseSupport, clients, onRefresh
 }) => {
   const remindersState = useReminders(activeUser?.id);
+  const [fabCollapsed, setFabCollapsed] = useState(false);
   const [termsPending, setTermsPending] = useState(false);
   const [termsSubmitting, setTermsSubmitting] = useState(false);
 
@@ -271,6 +272,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && (
         <QuickActionsFab
           key={`${activeUser.id}:${activeTab}:${location.pathname}`}
+          fabCollapsed={fabCollapsed}
+          setFabCollapsed={setFabCollapsed}
+          brandColor={activeUser.brandColor}
           onNewLoan={onNewLoan}
           onReminders={() => remindersState.setIsManagerOpen(true)}
           onSupport={onOpenSupport}

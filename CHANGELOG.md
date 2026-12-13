@@ -1,5 +1,10 @@
 # Changelog
 
+## 13/12/2026 — Restauração integral dos atalhos flutuantes (candidato)
+
+- Restaurado o FAB circular vertical do commit c4a67c2, com três atalhos, cores, contadores e controle discreto X/+; recolhido deixa apenas o botão pequeno, sem menu ou rótulo visível. Estado preservado enquanto a tela troca dentro do AppShell, com retorno Android e condições de exibição atuais mantidos.
+- Sem alteração de WhatsApp, regras financeiras, marca ou banco. Verificações estruturais; CI, revisão independente, compilação e aparelho pendentes.
+
 ## 13/12/2026 — Detalhes do contrato: resumo e ações rápidas (código em validação)
 
 - Saldo total em destaque, composição da dívida em linhas compactas com ícones e tipografia numérica; multa sem destaque de alerta quando zerada ou em modo de privacidade.

@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Restauração do FAB
+- Pedido: restaurar integralmente os atalhos anteriores ao menu, referência c4a67c2. Componente independente conserva conjunto circular, ReminderFAB e controle X/+ original; estado no AppShell preserva recolhimento durante navegação. Back Android e restrições atuais preservados. RED/GREEN estrutural, CI e revisão pendentes; sem alterações financeiras, WhatsApp ou marca. Rollback por revert.
+
 ## 13/12/2026 — Detalhes do contrato
 - Ajuste visual restrito ao resumo e ações rápidas: saldo total em destaque, linhas compactas, ícones sem decoração excessiva, componente de botão comum. Valores e privacidade permanecem via formatMoney; callbacks e bloqueios preservados. Verificação estrutural; CI, revisão e validação visual em aparelho pendentes. Sem alterações financeiras; rollback por revert.
 

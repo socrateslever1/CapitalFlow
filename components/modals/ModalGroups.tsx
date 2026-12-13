@@ -22,7 +22,6 @@ import { SourceOptionLogo, WalletOptionGlyph, walletOriginOptions } from '../wal
 export const ClientModals = () => {
     const { activeModal, closeModal, ui, clientCtrl } = useModal();
     const { clientForm, editingClient } = ui;
-    const canImportContacts = 'contacts' in navigator && 'ContactsManager' in window;
 
     if (activeModal?.type !== 'CLIENT_FORM') return null;
 
@@ -88,7 +87,7 @@ export const ClientModals = () => {
                         <label className="text-[10px] uppercase text-slate-500 font-black ml-2 mb-1.5 block tracking-wider">WhatsApp</label>
                         <div className="flex gap-2">
                             <input type="tel" className="w-full bg-slate-950/50 p-3.5 rounded-lg border border-slate-800/80 text-white outline-none text-sm focus:border-blue-500/50 focus:bg-slate-900 transition-all placeholder:text-slate-700" value={clientForm.phone || ''} onChange={e => ui.setClientForm({...clientForm, phone: maskPhone(e.target.value)})} placeholder="(00) 00000-0000"/>
-                            {canImportContacts && <button onClick={clientCtrl.handlePickContact} className="px-3 bg-blue-600/10 border border-blue-500/20 rounded-lg text-blue-400 hover:bg-blue-600 hover:text-white transition-all"><User size={18}/></button>}
+                            <button type="button" aria-label="Importar WhatsApp da agenda" title="Importar WhatsApp da agenda" onClick={clientCtrl.handlePickContact} className="shrink-0 min-w-11 bg-blue-600/10 border border-blue-500/20 rounded-lg text-blue-400 hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center"><User size={18}/></button>
                         </div>
                     </div>
 

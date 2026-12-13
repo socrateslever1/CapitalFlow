@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WalletFileInboxPlugin.class);
+        registerPlugin(ContactPickerPlugin.class);
         registerPlugin(CapitalFlowApkInstallerPlugin.class);
         registerPlugin(WalletBankNotificationsPlugin.class);
         registerPlugin(WalletQuickAccessPlugin.class);

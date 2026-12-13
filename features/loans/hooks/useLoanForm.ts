@@ -4,6 +4,7 @@ import { supabase } from '../../../lib/supabase';
 import { generateUUID } from '../../../utils/generators';
 import { maskDocument, maskPhone, normalizeBrazilianPhone, parseCurrency } from '../../../utils/formatters';
 import { safeFileFirst } from '../utils/formHelpers';
+import { pickPhoneContact } from '../../../utils/contactPicker';
 import { toStorageReference } from '../../../utils/storageUrl';
 import { isTestSource } from '../../../utils/testSource';
 import { validateLoanForm } from '../domain/loanForm.validators';
@@ -186,21 +187,23 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setShowCamera({ ...showCamera, active: false });
   };
 
+  const contactFormScope = useRef({ profile: userProfile?.id, loan: initialData?.id });
+  contactFormScope.current = { profile: userProfile?.id, loan: initialData?.id };
   const handlePickContact = async () => {
-    if ('contacts' in navigator && 'ContactsManager' in window) {
-      try {
-        const props = ['name', 'tel'];
-        const opts = { multiple: false };
-        const contacts = await (navigator as any).contacts.select(props, opts);
-        if (contacts.length) {
-          const contact = contacts[0];
-          const name = contact.name && contact.name.length > 0 ? contact.name[0] : '';
-          const number = contact.tel && contact.tel.length > 0 ? contact.tel[0] : '';
-          const normalizedPhone = normalizeBrazilianPhone(number);
-          setFormData((prev: any) => ({ ...prev, debtorName: name || prev.debtorName, debtorPhone: normalizedPhone }));
-        }
-      } catch (ex) {}
-    } else { alert("Importação de contatos disponível apenas em dispositivos Android via Chrome."); }
+    const scope = contactFormScope.current;
+    try {
+      const contact = await pickPhoneContact();
+      if (!contact || scope.profile !== contactFormScope.current.profile || scope.loan !== contactFormScope.current.loan) return;
+      setFormData((prev: any) => ({
+        ...prev,
+        debtorName: prev.clientId || initialData || prev.debtorName?.trim() ? prev.debtorName : contact.name,
+        debtorPhone: contact.phone,
+      }));
+    } catch (error) {
+      if (scope.profile === contactFormScope.current.profile && scope.loan === contactFormScope.current.loan) {
+        setFormNotice({ type: 'error', message: error instanceof Error ? error.message : 'Não foi possível importar o contato.' });
+      }
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

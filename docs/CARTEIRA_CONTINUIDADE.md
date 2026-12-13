@@ -397,3 +397,11 @@
 
 ---
 > Blocos de 29/11/2026 sobre o hook pre-commit, conversão de seletores, Novo Aporte, separação de modalidades e redução de tráfego foram arquivados em `docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md` para manter este arquivo abaixo de 400 linhas.
+
+
+## 12/12/2026 — Ações rápidas e WhatsApp: etapa 4 inicial
+
+- Solicitação: continuar a refatoração, recuperar a importação do WhatsApp e melhorar o FAB.
+- Escopo: interface e seletor compartilhado de contatos; sem mudança de gateway, regras financeiras, RPC, migration ou dados. A refatoração do formulário começa pela extração do seletor; demais responsabilidades permanecem no hook.
+- Causa: ClientModals referenciava método ausente de useClientController; useLoanForm dependia exclusivamente de ContactsManager e silenciava exceções.
+- Evidência: quatro verificações estruturais falharam na base por ausência da reconexão, componente e plugin. Suíte Node, build, revisão independente e validação física não executados neste ambiente sem checkout. Não integrar antes dos gates. Rollback: revert do commit, sem rollback de schema.

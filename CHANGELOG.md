@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Portal do cliente: integridade dos contratos (candidato)
+- Corrigida associação de parcelas pelo loan_id; seleção e saldo de cada contrato independentes, inclusive parcelados. Dados incompletos não aparecem como liquidados. Cache financeiro antigo invalidado. Sem alteração de dados ou cálculos financeiros.
+
 ## 13/12/2026 — Restaurar animação do carregamento existente (candidato)
 - Removida a introdução independente, desenho de moedas, vídeo, temporizadores e botão Pular abertura. Restaurada a sequência histórica CapitalFlow → CF diretamente no LoadingScreen, com transição suave e movimento reduzido. Sem atraso artificial, alteração de autenticação, marca, FAB ou regras financeiras.
 

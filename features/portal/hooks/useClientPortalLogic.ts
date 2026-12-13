@@ -4,6 +4,7 @@ import { mapLoanFromDB } from '../../../services/adapters/loanAdapter';
 import { Loan, LoanStatus } from '../../../types';
 import { resolveDebtSummary } from '../mappers/portalDebtRules';
 import { fetchWithRetry } from '../../../utils/fetchWithRetry';
+import { assemblePortalContracts } from '../mappers/portalContractHydration';
 
 export const useClientPortalLogic = (initialToken: string, initialCode: string) => {
   const [isLoading, setIsLoading] = useState(true);
@@ -96,49 +97,8 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
         console.error('Erro ao buscar arquivos do portal:', fileErr);
       }
 
-      const primaryLoanId = fullLoanData?.id ?? normalizedContractsList[0]?.id ?? null;
-
-      const hydratedContracts = normalizedContractsList
-        .map((contractHeader: any) => {
-          if (primaryLoanId && contractHeader?.id === primaryLoanId && fullLoanData) {
-            return hydratePortalLoan(
-          {
-            ...contractHeader,
-            ...fullLoanData,
-            installments,
-            paymentSignals: signals,
-            portalFiles: files.filter((file: any) => file.loan_id === contractHeader?.id),
-          },
-              signals,
-              files.filter((file: any) => file.loan_id === contractHeader?.id)
-            );
-          }
-
-          return hydratePortalLoan(
-            {
-              ...contractHeader,
-              portalFiles: files.filter((file: any) => file.loan_id === contractHeader?.id),
-            }
-          );
-        })
-        .filter((contract): contract is Loan => !!contract);
-
-      if (hydratedContracts.length === 0 && fullLoanData) {
-        const fallbackLoan = hydratePortalLoan(
-          {
-            ...fullLoanData,
-            installments,
-            paymentSignals: signals,
-            portalFiles: files.filter((file: any) => file.loan_id === fullLoanData?.id),
-          },
-          signals,
-          files.filter((file: any) => file.loan_id === fullLoanData?.id)
-        );
-
-        if (fallbackLoan) {
-          hydratedContracts.push(fallbackLoan);
-        }
-      }
+      const assembled = assemblePortalContracts(normalizedContractsList, fullLoanData, installments, signals, files);
+      const hydratedContracts = assembled.map(row => hydratePortalLoan(row)).filter((contract): contract is Loan => !!contract);
 
       const validContracts: Loan[] = hydratedContracts.filter((contract) => {
         if (!contract) return false;
@@ -178,7 +138,7 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
 
       await portalService.saveOfflineSnapshot(initialToken, initialCode, {
         clientData,
-        contracts: sortedContracts,
+        contracts: assembled.filter(row => sortedContracts.some(contract => contract.id === row.id)),
         fullLoanData,
         installments,
         signals,
@@ -187,13 +147,19 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
       });
     } catch (err: any) {
       console.error('Portal Load Error:', err);
+      // Never mask a server-side integrity error with a cached financial snapshot.
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        setClientContracts([]);
+        setPortalError(err?.message || 'Não foi possível conferir os contratos.');
+        return;
+      }
       try {
         const snapshot = await portalService.loadOfflineSnapshot(initialToken, initialCode);
         if (snapshot?.payload) {
           const offlineClient = snapshot.payload.clientData || null;
           const offlineContractsRaw = Array.isArray(snapshot.payload.contracts) ? snapshot.payload.contracts : [];
           const offlineContracts = offlineContractsRaw
-            .map((contract: any) => hydratePortalLoan(contract, snapshot.payload.signals || [], snapshot.payload.files || []))
+            .map((contract: any) => hydratePortalLoan(contract))
             .filter((contract): contract is Loan => !!contract);
 
           setLoggedClient(offlineClient);

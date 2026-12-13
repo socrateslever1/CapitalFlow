@@ -206,3 +206,87 @@ test('interface e backend possuem uma única regra de data civil para condiçõe
   assert.match(migration, /pg_get_functiondef/);
   assert.match(migration, /definition_md5/);
 });
+
+test('checked settlement RPC rolls back stale offers and their history', async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite();
+  const loanId = '10000000-0000-4000-8000-000000000001';
+  const installmentId = '20000000-0000-4000-8000-000000000001';
+  try {
+    // Disposable database. Real v4 and checked RPC; v3 is a minimal locked-write fixture.
+    await db.exec(`
+      CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE public.parcelas (
+        id uuid PRIMARY KEY, loan_id uuid NOT NULL, principal_remaining numeric,
+        interest_remaining numeric, payment_offer_gross_amount numeric,
+        payment_offer_discount_percent numeric, payment_offer_discount_value numeric,
+        payment_offer_discount_applied numeric, payment_offer_late_fee_forgiven numeric,
+        payment_offer_amount numeric, payment_offer_updated_at timestamptz
+      );
+      CREATE TABLE public.installment_payment_offer_history (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, loan_id uuid, installment_id uuid,
+        action text, created_at timestamptz DEFAULT now(), discount_percent numeric,
+        discount_value numeric, discount_applied numeric, late_fee_forgiven numeric,
+        gross_amount numeric, offered_amount numeric, metadata jsonb
+      );
+      INSERT INTO public.parcelas(id,loan_id,principal_remaining,interest_remaining)
+        VALUES ('${installmentId}','${loanId}',900,100);
+      CREATE FUNCTION public.set_installment_payment_offer_v3(
+        uuid,uuid,date,date,numeric,numeric,boolean,boolean,text,text
+      ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp'
+      AS $fixture$
+      DECLARE subtotal numeric;
+      BEGIN
+        IF current_setting('test.authorized',true) IS DISTINCT FROM 'yes' THEN
+          RAISE EXCEPTION 'Acesso negado';
+        END IF;
+        SELECT principal_remaining+interest_remaining INTO STRICT subtotal
+          FROM public.parcelas WHERE loan_id=$1 AND id=$2 FOR UPDATE;
+        UPDATE public.parcelas SET payment_offer_gross_amount=subtotal,
+          payment_offer_amount=subtotal,payment_offer_late_fee_forgiven=0
+          WHERE loan_id=$1 AND id=$2;
+        INSERT INTO public.installment_payment_offer_history(loan_id,installment_id,action,gross_amount,offered_amount)
+          VALUES($1,$2,'CREATED',subtotal,subtotal);
+        RETURN jsonb_build_object('offered_amount',subtotal);
+      END;
+      $fixture$;
+      SELECT set_config('test.authorized','yes',false);
+    `);
+    const v4 = readFileSync('supabase/migrations/20261102160000_payment_offer_total_settlement_discount.sql','utf8');
+    await db.exec(v4.slice(0,v4.indexOf('-- Reutiliza a RPC histórica')));
+    await db.exec(readFileSync('supabase/migrations/20261213203500_guard_negotiated_payment_offer.sql','utf8'));
+    const invoke = (subtotal: number, amount: number, discount: number) =>
+      db.query<{ offer: { offered_amount: number } }>(
+        'SELECT public.set_installment_payment_offer_checked($1::uuid,$2::uuid,$3::date,$4::date,$5::numeric,false,false,NULL,$6::numeric,$7::numeric) AS offer',
+        [loanId, installmentId,'2026-12-13','2026-12-14',discount,subtotal,amount]
+      );
+    const state = async () => (await db.query(`
+      SELECT payment_offer_amount::float8 AS amount,
+        (SELECT count(*)::int FROM public.installment_payment_offer_history) AS history
+      FROM public.parcelas
+    `)).rows[0];
+    const success = await invoke(1000,800,200);
+    assert.equal(Number(success.rows[0].offer.offered_amount),800);
+    assert.deepEqual(await state(),{amount:800,history:1});
+    // A committed receipt between the client's preview and submission changes the balance.
+    await db.exec('UPDATE public.parcelas SET principal_remaining=800');
+    await assert.rejects(invoke(1000,800,200), /Saldo alterado/);
+    assert.deepEqual(await state(),{amount:800,history:1});
+    await assert.rejects(invoke(900,800.001,99.999), /Valores negociados invalidos/);
+    assert.deepEqual(await state(),{amount:800,history:1});
+    await db.exec("SELECT set_config('test.authorized','no',false)");
+    await assert.rejects(invoke(900,800,100), /Acesso negado/);
+    assert.deepEqual(await state(),{amount:800,history:1});
+    await db.exec("SELECT set_config('test.authorized','yes',false); SET ROLE anon");
+    await assert.rejects(invoke(900,800,100), /permission denied/);
+    await db.exec('RESET ROLE');
+    assert.deepEqual(await state(),{amount:800,history:1});
+    await db.exec('SET ROLE authenticated');
+    const retry = await invoke(900,800,100);
+    assert.equal(Number(retry.rows[0].offer.offered_amount),800);
+    await db.exec('RESET ROLE');
+    assert.deepEqual(await state(),{amount:800,history:2});
+  } finally {
+    await db.close();
+  }
+});

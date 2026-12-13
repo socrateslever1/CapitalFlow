@@ -99,11 +99,11 @@ test('simulator uses authorized wallet origins and the standard selector for dir
   assert.match(simulator, /<SelectOptionList ariaLabel="Origem dos recursos"/);
   assert.match(simulator, /Cartões de crédito/);
   assert.match(simulator, /Contas bancárias/);
-  assert.match(simulator, /fundingOrigin,/);
+  assert.match(read('features/simulator/prepareSimulatorContract.ts'), /fundingOrigin,/);
   assert.match(simulator, /!originValid \|\| !cardTermsValid/);
   assert.match(read('features/simulator/calculateSimulatorQuote.ts'), /fundingTotalPayable: cashOrigin \? effectivePrincipal/);
-  assert.match(simulator, /fundingPaymentMethod: cardOrigin \? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT'/);
-  assert.match(simulator, /cardPurchaseInstallmentsCount: String\(actualCardCount\)/);
+  assert.match(read('features/simulator/prepareSimulatorContract.ts'), /fundingPaymentMethod: cardOrigin \? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT'/);
+  assert.match(read('features/simulator/prepareSimulatorContract.ts'), /cardPurchaseInstallmentsCount: String\(actualCardCount\)/);
   assert.doesNotMatch(simulator, /<select\s+value=\{selectedSourceId\}/);
 });
 
@@ -114,4 +114,17 @@ test('simulator delegates financial quotation to a React-independent function', 
   assert.doesNotMatch(panel,/modalityRegistry\.get\(/);
   assert.doesNotMatch(quote,/from ['"]react['"]|supabase|contractsService/);
   assert.match(quote,/inspectSimulatorSchedule\(installmentList,effectivePrincipal,startDateStr\)/);
+});
+
+test('simulator delegates contract issuance without importing persistence into its visual panel', () => {
+  const panel=read('features/simulator/SimulatorPanel.tsx');
+  assert.match(panel,/useSimulatorContractIssuance\(/);
+  assert.doesNotMatch(panel,/contractsService\.saveLoan\(|mapFormToLoan\(/);
+  const hook=read('features/simulator/useSimulatorContractIssuance.ts');
+  assert.match(hook,/prepareSimulatorContract\(/);
+  assert.match(hook,/contractsService\.saveLoan\(/);
+  assert.match(hook,/pendingIssue\.current\?\.loan \?\? candidate/);
+  const prep=read('features/simulator/prepareSimulatorContract.ts');
+  assert.match(prep,/mapFormToLoan\(/);
+  assert.doesNotMatch(prep,/from ['"]react['"]|contractsService|supabase/);
 });

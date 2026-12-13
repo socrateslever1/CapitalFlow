@@ -1,5 +1,5 @@
 import { AppIcon } from '../../components/icons/AppIcons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { PaymentDateComparison } from './PaymentDateComparison';
 import { useNumericDraft } from './useNumericDraft';
 import { normalizeNumericDraft } from './numericDraft';
@@ -12,15 +12,14 @@ import { calculateSimulatorQuote } from './calculateSimulatorQuote';
 import { ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
 import { Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, Percent, UserRound } from '../../components/icons/brandIcons';
 import { formatMoney } from '../../utils/formatters';
-import { mapFormToLoan, type LoanFormState } from '../loans/domain/loanForm.mapper';
-import { LoanBillingModality, type CollectionDaysMode, type Loan } from '../../types';
+import { useSimulatorContractIssuance } from './useSimulatorContractIssuance';
+import { LoanBillingModality, type CollectionDaysMode } from '../../types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { SelectOptionList, type SelectOptionItem } from '../../components/ui/SelectOptionList';
 import { BankLogo } from '../../components/wallet/BankLogo';
-import { contractsService } from '../../services/contracts.service';
 import { safeUUID } from '../../utils/uuid';
 import { useContractFundingCatalog } from '../loans/hooks/useContractFundingCatalog';
-import { encodeWalletChoice, parseWalletChoice, isWalletOriginSelectable, walletOriginSubtitle, projectedAvailability, type ContractFundingOrigin } from '../../domain/finance/contractFundingOrigin';
+import { encodeWalletChoice, parseWalletChoice, isWalletOriginSelectable, walletOriginSubtitle, projectedAvailability } from '../../domain/finance/contractFundingOrigin';
 
 interface SimulatorPanelProps {
   onClose: () => void;
@@ -99,11 +98,6 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const [fundingInstallmentValue, , fundingInstallmentValueDraft, changeFundingInstallmentValueDraft] = useNumericDraft('');
   const [operatorAbsorbsInterest, setOperatorAbsorbsInterest] = useState(false);
   const [interestFreeInstallment, setInterestFreeInstallment] = useState(false);
-  const savingRef = useRef(false);
-  const pendingIssue = useRef<{ fingerprint: string; loan: Loan } | null>(null);
-  const [issueUncertain, setIssueUncertain] = useState(false);
-  const [issueCommitted, setIssueCommitted] = useState(false);
-  const [isSavingContract, setIsSavingContract] = useState(false);
 
   const calculation = useMemo(() => calculateSimulatorQuote({
     selectedModality, principal, interestRate, startDateStr, fixedDuration, fundingTotalPayable, fundingTotalPayableDraft, fundingInstallmentsCount, fundingMonthlyRate, fundingCalculationMode, customerMarginPercent, calculationMode, targetInstallment, collectionDaysMode, manualDueDate, supportsManualDate, dailyReference, finePercent, dailyInterestPercent, fundingInstallmentValue, operatorAbsorbsInterest, interestFreeInstallment, cashOrigin, cardOrigin,
@@ -123,109 +117,6 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
     targetInstallment, collectionDaysMode, manualDueDate, supportsManualDate, dailyReference, finePercent, dailyInterestPercent, fundingInstallmentValue, operatorAbsorbsInterest, interestFreeInstallment, cashOrigin, cardOrigin,
   ]);
 
-  const handleCreateContract = async () => {
-    if (!calculation.valid) return showToast('Revise os parâmetros da simulação.', 'error');
-    if (!activeUser) return showToast('Você precisa estar logado para criar um contrato.', 'error');
-    if (!selectedClient || !safeUUID(selectedClient.id) || !String(selectedClient.name || '').trim()) return showToast('Selecione um cliente para criar o contrato.', 'error');
-    if (!originValid) return showToast('Selecione uma conta, cartão ou fonte disponível.', 'error');
-    if (!cardTermsValid) return showToast('Revise o custo e o parcelamento do cartão.', 'error');
-
-    if (isLegacySimulatorModality(selectedModality)) return showToast('Modalidade disponível apenas para simulação de contratos legados.', 'error');
-    if (savingRef.current || issueCommitted) return;
-    savingRef.current = true;
-    setIsSavingContract(true);
-    let committed = false;
-    try {
-      const fundingOrigin: ContractFundingOrigin | undefined = selectedWallet
-        ? {kind:selectedWallet.kind as 'ACCOUNT'|'CARD',id:selectedWallet.origin_id}
-        : originChoice==='DEFAULT' ? {kind:'DEFAULT'} : undefined;
-      // Source-based issuance retains the existing legacy-safe path. Direct wallet resources use V2.
-      const available = selectedWallet?.available ?? (selectedSource && Number.isFinite(Number(selectedSource.balance)) ? Number(selectedSource.balance) : null);
-      const projected = projectedAvailability(available,cardOrigin ? actualFundingTotal : calculation.principal);
-      if (projected != null && projected < 0 && !window.confirm('A disponibilidade da origem ficará negativa. O registro é contábil e não autoriza crédito bancário. Deseja continuar?')) return;
-      const client = clients.find((item) => item.id === selectedClientId);
-      const formState: LoanFormState = {
-        clientId: selectedClientId,
-        debtorName: client?.name || '',
-        debtorPhone: client?.phone || '',
-        debtorDocument: client?.document || '',
-        debtorAddress: client?.address || '',
-        sourceId: selectedSourceId,
-        fundingOrigin,
-        preferredPaymentMethod: 'PIX',
-        pixKey: activeUser?.pixKey || '',
-        principal: String(calculation.principal),
-        interestRate: String(selectedModality === 'INSTALLMENT_FIXED' ? (interestFreeInstallment ? 0 : customerMarginPercent) : calculation.contractRate),
-        finePercent: String(finePercent),
-        dailyInterestPercent: String(dailyInterestPercent),
-        billingCycle: calculation.contractModality,
-        notes: calculation.extensionDays > 0 ? `Gerado via Simulador Financeiro. Prazo negociado: 30 dias + ${calculation.extensionDays} dias; taxa-base de ${formatSimulatorPercent(interestRate)} por 30 dias; juros simples proporcionais.` : 'Gerado via Simulador Financeiro',
-        guaranteeDescription: '',
-        startDate: startDateStr,
-        skipWeekends: calculation.contractCollectionDaysMode === 'SKIP_WEEKEND',
-        collectionDaysMode: calculation.contractCollectionDaysMode,
-        fundingPaymentMethod: cardOrigin ? 'CREDIT_CARD' : 'BANK_ACCOUNT_DEBIT',
-        cardOriginInstallmentMode: cardOrigin && actualCardCount > 1 ? 'INSTALLMENTS' : 'SINGLE',
-        cardPurchaseInstallmentsCount: String(actualCardCount),
-        fundingInstallmentValue: String(cashOrigin ? 0 : fundingInstallmentValue),
-        fundingOperatorAbsorbsInterest: cashOrigin || operatorAbsorbsInterest,
-        interestFreeInstallment: selectedModality === 'INSTALLMENT_FIXED' && interestFreeInstallment,
-        fundingTotalPayable:
-          selectedModality === 'INSTALLMENT_FIXED' ? (cashOrigin ? String(calculation.principal) : fundingCalculationMode === 'TOTAL' ? String(calculation.effectiveFundingTotal) : undefined) : cardOrigin ? String(actualFundingTotal) : undefined,
-        fundingProvider: selectedWallet?.label || selectedSource?.name || undefined,
-        fundingCalculationMode:
-          selectedModality === 'INSTALLMENT_FIXED' ? (cashOrigin ? 'TOTAL' : fundingCalculationMode) : undefined,
-        fundingInstallmentsCount:
-          selectedModality === 'INSTALLMENT_FIXED' ? String(fundingInstallmentsCount) : undefined,
-        fundingMonthlyRate:
-          selectedModality === 'INSTALLMENT_FIXED' ? String(cashOrigin ? 0 : fundingMonthlyRate) : undefined,
-        customerMarginPercent:
-          selectedModality === 'INSTALLMENT_FIXED' ? String(customerMarginPercent) : undefined,
-      };
-
-      const candidate = mapFormToLoan(
-        formState,
-        calculation.contractDuration,
-        null,
-        [],
-        [],
-        [],
-        profileId || '',
-        supportsManualDate ? manualDueDate || undefined : undefined,
-      );
-
-      const cents = toCents;
-      const scheduleMatches = cents(candidate.totalToReceive) === cents(calculation.scheduledTotal) && candidate.installments.length === calculation.installmentList.length &&
-        candidate.installments.every((row,index)=>{
-          const expected = calculation.installmentList[index];
-          return toISODateOnlyUTC(row.dueDate) === toISODateOnlyUTC(expected.dueDate) &&
-            cents(row.amount) === cents(expected.amount) &&
-            cents(Number(row.scheduledPrincipal)) === cents(Number(expected.scheduledPrincipal)) &&
-            cents(Number(row.scheduledInterest)) === cents(Number(expected.scheduledInterest));
-        });
-      if (!scheduleMatches) throw new Error('O cronograma do contrato difere da simulação.');
-      if (cardOrigin && cents(candidate.fundingTotalPayable ?? 0) !== cents(actualFundingTotal)) throw new Error('O custo da origem difere da simulação.');
-      const fingerprint = JSON.stringify([profileId,formState,calculation.contractDuration,calculation.installmentList.map(row=>[row.dueDate,row.amount,row.scheduledPrincipal,row.scheduledInterest])]);
-      if (pendingIssue.current && pendingIssue.current.fingerprint !== fingerprint) throw new Error('Há uma emissão sem confirmação. Confira os contratos antes de iniciar outra.');
-      const loanPayload = pendingIssue.current?.loan ?? candidate;
-      pendingIssue.current = {fingerprint,loan:loanPayload};
-      await contractsService.saveLoan(loanPayload, activeUser, sources, null);
-      committed = true;
-      setIssueCommitted(true);
-      setIssueUncertain(false);
-      showToast('Contrato criado com sucesso!', 'success');
-      try { await fetchFullData(activeUser.id); } catch { showToast('Contrato registrado. Atualize o painel para consultar.', 'success'); }
-      onClose();
-    } catch (error: any) {
-      console.error('Falha ao criar contrato', error);
-      if (committed) return;
-      if (pendingIssue.current) setIssueUncertain(true);
-      showToast(pendingIssue.current ? 'Não foi possível confirmar a emissão. Confira seus contratos; repetir os mesmos dados reutiliza o identificador.' : error instanceof Error ? error.message : 'Não foi possível concluir a operação.', 'error');
-    } finally {
-      savingRef.current = false;
-      setIsSavingContract(false);
-    }
-  };
 
   const inputClass =
     'w-full min-w-0 h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-base font-medium text-white outline-none focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400/30';
@@ -238,6 +129,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const actualCardCount = cardOrigin ? (selectedModality==='INSTALLMENT_FIXED' ? fundingInstallmentsCount : cardPurchaseCount) : 1;
   const actualFundingTotal = funding?.total ?? Math.round((calculation.principal+(cardOrigin?cardChargeCost:0))*100)/100;
   const cardTermsValid = !cardOrigin || (Number.isSafeInteger(actualCardCount)&&actualCardCount>=1&&actualCardCount<=120&&Number.isFinite(actualFundingTotal)&&actualFundingTotal>=calculation.principal&&actualFundingTotal<=999999999999.99&&Number.isFinite(cardChargeCost)&&cardChargeCost>=0);
+  const { handleCreateContract, issueUncertain, issueCommitted, isSavingContract } = useSimulatorContractIssuance({
+    calculation, selectedClientId, selectedSourceId, selectedWallet, selectedSource, originChoice, profileId, selectedModality, interestFreeInstallment, customerMarginPercent, finePercent, dailyInterestPercent, interestRate, startDateStr, cardOrigin, cashOrigin, actualCardCount, fundingInstallmentValue, operatorAbsorbsInterest, fundingCalculationMode, actualFundingTotal, fundingInstallmentsCount, fundingMonthlyRate, supportsManualDate, manualDueDate, activeUser, clients, sources, selectedClient, originValid, cardTermsValid, showToast, fetchFullData, onClose,
+  });
   const reverseDifference = calculationMode === 'REVERSE' && calculation.valid ? (toCents(targetInstallment)-toCents(calculation.total))/100 : 0;
   const remainingAvailability = selectedWallet && calculation.valid && cardTermsValid ? projectedAvailability(selectedWallet.available,cardOrigin?actualFundingTotal:calculation.principal) : null;
 

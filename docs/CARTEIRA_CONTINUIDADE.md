@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 12/12/2026 — Refatoração e agenda de WhatsApp/FAB
+- PRs #158, #159 e #160 integrados após gates e revisão independente; última integração `5954b4c` com Quality Gates 49048755470 aprovado e Android 49048755447 aprovado. PR #161: ponte de seleção nativa, integração com cadastro/contrato, extração do FAB. Código `3f0069d` e `7b04017`; três jobs do Quality Gates 49049262712 confirmados, regressão integral e validação Android do PR pendentes neste registro. Revisão Codex apontou logs obrigatórios ausentes; adicionados. Sem teste físico, alteração de dados ou schema. Rollback: reverter o merge do PR #161 se integrado.
+
 ## 11/12/2026 — Barra superior e módulos: corrige aba única “Extrato” completando destinos padrão sem reordenar; Hub/Loja distinguem “Carregando” e “Salvando”; sessão, acesso, leitura e gravação expiram em 15s. Navegação 4/4, `test:module-store`, Quality Gates, TypeScript, APK assinado e smoke Android passaram. Cloudflare Pages publicou o bundle correspondente. Sem mudança de banco/regra financeira. Rollback por revert do código e logs.
 - **11/12/2026 — Conexões de IA:** link criado tem um único botão que copia endereço com chave, orientações e regras; alerta de segredo e limites das conversas comuns do ChatGPT/Gemini preservado; links revogados somem da lista. `test:chat-integration` (14/14), `test:ui-copy` (420 arquivos), `test:wallet` (596 testes), `test:wallet-visual-next` (77/77), `npx tsc --noEmit -p .`, `npm run test:quality` e `git diff --check` aprovados. Revisão independente sem bloqueadores. Sem mudança no banco ou em regras financeiras. Rollback: reverter este commit.
 ## 10/12/2026 — Bloqueio de leitura remota sem sessão

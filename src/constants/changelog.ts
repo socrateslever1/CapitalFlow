@@ -22,6 +22,15 @@ export interface ChangelogRelease {
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '3.0.0', commit: '7b040174577817c1ab67b710a5d50afad75b08b4', codeOnly: true, date: '12/12/2026',
+    title: 'Agenda de WhatsApp e ações rápidas',
+    summary: 'Seleção de telefone no cadastro e no contrato; ações rápidas com apresentação própria.',
+    items: [
+      { kind: 'CORRECAO', text: 'O botão ao lado de WhatsApp abre a agenda compatível, sem pedir acesso integral aos contatos. A digitação manual permanece disponível.' },
+      { kind: 'MELHORIA', text: 'Novo contrato, Lembretes e Atendimento têm ícones, descrição e contadores em ações distintas.' },
+    ],
+  },
+  {
     version: '3.7.19', codeOnly: true, date: '11/12/2026',
     title: 'Navegação web e carregamento dos módulos',
     summary: 'As abas padrão voltam à barra superior e o carregamento dos módulos fica claro.',

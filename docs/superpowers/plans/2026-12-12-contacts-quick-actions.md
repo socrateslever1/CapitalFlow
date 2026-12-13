@@ -11,3 +11,5 @@ RED: fronteiras ausentes na base, verificação estrutural direta; CI RED comple
 Rollback: revert do merge; nenhuma mudança de schema/dados.
 
 - Ajuste de segurança: escopo do seletor de cadastro inclui usuário, supervisor e rascunho; erro local ao campo WhatsApp, botão bloqueado durante seleção. Sem alteração de validações financeiras.
+
+- Revisão Codex do SHA 7b04017: P1 de rastreabilidade (ausência dos dois changelogs). Regularizados retrospectivamente os commits funcionais e continuidade, sem atribuir versão Android não comprovada. Novo gate/revisão exigidos.

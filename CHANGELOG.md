@@ -1,5 +1,11 @@
 # Changelog
 
+## 12/12/2026 — Agenda de WhatsApp e ações rápidas
+
+- Correção: a agenda de telefone agora usa seleção nativa no Android e a API compatível no navegador, com alternativa de digitação manual. Cadastro e contrato compartilham a mesma seleção; nome e vínculo já preenchidos são preservados. Não há solicitação de acesso integral à agenda.
+- Melhoria: o FAB global foi extraído de AppShell e apresenta ações distintas para novo contrato, lembretes e atendimento, mantendo os contadores e a navegação existentes. Fecha por toque externo ou Escape.
+- Código: `3f0069d` e `7b04017`, PR #161; Quality Gates 49049262712: build-finance-architecture, agent-execution-contract e load-smoke aprovados; regressão completa, compilação Android e teste físico ainda não confirmados neste registro. Codex apontou ausência dos registros obrigatórios; regularizada nesta alteração. Nenhuma mudança em dados, banco ou regras financeiras.
+
 ## 11/12/2026 — Navegação web e carregamento dos módulos
 
 - A barra superior do desktop volta a incluir abas padrão ausentes em preferências antigas, mantendo a ordem personalizada. A lista de módulos distingue “Carregando” de “Salvando”; sessão, acesso, consulta e gravação sem resposta encerram após 15 segundos e apresentam orientação para tentar novamente.

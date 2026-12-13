@@ -20,49 +20,11 @@ import { supabase } from '../../lib/supabase';
 import { personalWalletService } from '../../services/personalWallet.service';
 import { buildSourceReferenceDisplay } from '../../domain/sources/sourceReferenceDisplay';
 import type { WalletReference } from '../../domain/sources/sourceWalletReference';
-import { deriveFundingValues, FundingCalculationMode } from '../../domain/finance/installmentFunding';
+import type { FundingCalculationMode } from '../../domain/finance/installmentFunding';
+import { parseFundingInput, formatMoneyInput, formatRateInput, getFundingSourceValue, synchronizeFundingValues, calculateLoanFundingDisplay } from '../../features/loans/domain/loanFundingDraft';
 import { usesSingleCardSource } from '../../features/loans/domain/cardFundingSource';
 
 const MULTI_SOURCE_CREATION_ENABLED = false;
-
-const parseFundingInput = (value: unknown) => parseFloat(String(value || '').replace(',', '.')) || 0;
-const formatMoneyInput = (value: number) => value.toFixed(2);
-const formatRateInput = (value: number) => value.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
-
-const getFundingSourceValue = (data: any, mode: FundingCalculationMode) => {
-  if (mode === 'RATE') return String(data.fundingMonthlyRate || '');
-  if (mode === 'INSTALLMENT') return String(data.fundingInstallmentValue || '');
-  return String(data.fundingTotalPayable || '');
-};
-
-const synchronizeFundingValues = (
-  current: any,
-  mode: FundingCalculationMode,
-  sourceValue: string,
-  changes: Record<string, unknown> = {}
-) => {
-  const sourceField = mode === 'RATE'
-    ? 'fundingMonthlyRate'
-    : mode === 'INSTALLMENT'
-      ? 'fundingInstallmentValue'
-      : 'fundingTotalPayable';
-  const next = { ...current, ...changes, fundingCalculationMode: mode, [sourceField]: sourceValue };
-  if (sourceValue === '') return next;
-
-  const values = deriveFundingValues(
-    parseFundingInput(next.principal),
-    parseFundingInput(next.fundingInstallmentsCount),
-    mode,
-    parseFundingInput(sourceValue)
-  );
-
-  return {
-    ...next,
-    fundingTotalPayable: mode === 'TOTAL' ? sourceValue : formatMoneyInput(values.total),
-    fundingInstallmentValue: mode === 'INSTALLMENT' ? sourceValue : formatMoneyInput(values.installment),
-    fundingMonthlyRate: mode === 'RATE' ? sourceValue : formatRateInput(values.monthlyRate),
-  };
-};
 
 interface LoanFormFinancialSectionProps {
   sources: CapitalSource[];
@@ -262,31 +224,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
   const hasMultipleSources = fundingAllocations.length > 1;
 
 
-  const fixedInstallmentDisplay = useMemo(() => {
-    const principal = parseFloat(formData.principal) || 0;
-    const count = Math.max(1, parseInt(formData.fundingInstallmentsCount || '1', 10) || 1);
-    const bankTotalInput = parseFloat(formData.fundingTotalPayable) || 0;
-    const bankMonthlyRate = parseFloat(formData.fundingMonthlyRate) || 0;
-    const bankInstallmentInput = parseFloat(formData.fundingInstallmentValue) || 0;
-    const margin = parseFloat(formData.customerMarginPercent) || 0;
-    const mode = formData.fundingCalculationMode || 'TOTAL';
-    const monthlyRate = bankMonthlyRate / 100;
-    const bankInstallment = fundingPaymentMethod === 'BANK_ACCOUNT_DEBIT'
-      ? principal / count
-      : mode === 'INSTALLMENT'
-        ? bankInstallmentInput
-        : mode === 'RATE'
-          ? (monthlyRate > 0 ? principal * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -count))) : principal / count)
-          : (bankTotalInput > 0 ? bankTotalInput / count : principal / count);
-    const bankTotal = bankInstallment * count;
-
-    const absorbsInterest = formData.fundingOperatorAbsorbsInterest === true;
-    const baseForClient = absorbsInterest ? (principal / count) : bankInstallment;
-
-    const customerInstallment = interestFreeInstallment ? principal / count : baseForClient * (1 + margin / 100);
-    const customerTotal = interestFreeInstallment ? principal : customerInstallment * count;
-    return { count, baseForClient, bankInstallment, bankTotal, customerInstallment, customerTotal, profit: customerTotal - bankTotal };
-  }, [formData.principal, formData.fundingInstallmentsCount, formData.fundingTotalPayable, formData.fundingMonthlyRate, formData.fundingInstallmentValue, formData.customerMarginPercent, formData.fundingCalculationMode, formData.fundingOperatorAbsorbsInterest, interestFreeInstallment, fundingPaymentMethod]);
+  const fixedInstallmentDisplay = useMemo(() => calculateLoanFundingDisplay(formData, fundingPaymentMethod, interestFreeInstallment), [formData.principal, formData.fundingInstallmentsCount, formData.fundingTotalPayable, formData.fundingMonthlyRate, formData.fundingInstallmentValue, formData.customerMarginPercent, formData.fundingCalculationMode, formData.fundingOperatorAbsorbsInterest, interestFreeInstallment, fundingPaymentMethod]);
 
   return (
     <div className="space-y-4 sm:space-y-6">

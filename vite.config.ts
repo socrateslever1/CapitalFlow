@@ -1,7 +1,7 @@
 import { resolveServerConfig } from './lib/serverConfig';
 import path from 'path';
 import fs from 'fs';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -123,11 +123,6 @@ export default defineConfig(({ mode }) => {
   const commit = (process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || 'local')
     .replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'local';
   const buildId = `${commit}-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
-  const splashPath = path.resolve('./public/assets/splash-cf.mp4');
-  const hasSplashVideo = fs.existsSync(splashPath);
-  if (hasSplashVideo && createHash('sha256').update(fs.readFileSync(splashPath)).digest('hex') !== '8c2dd7590d1a41f538b510c46c096a20e56d1dcbd80f0648300f8d68851a353e') {
-    throw new Error('O vídeo de abertura não corresponde ao MP4 original aprovado.');
-  }
   return {
     // Vite injects every matching env variable into the browser bundle.
     // Explicitly permit public settings only; provider secrets are never exposed.
@@ -137,7 +132,6 @@ export default defineConfig(({ mode }) => {
     define: {
       'process.env.NODE_ENV': JSON.stringify(mode),
       '__CAPITALFLOW_BUILD_ID__': JSON.stringify(buildId),
-      '__CF_SPLASH_VIDEO_PRESENT__': JSON.stringify(hasSplashVideo),
     },
     resolve: {
       alias: { '@': path.resolve('./') },

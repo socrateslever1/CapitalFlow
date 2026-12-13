@@ -1,5 +1,9 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Governança obrigatória do ciclo ativo
+- **PR único por ciclo:** antes de aceitar/iniciar nova implementação, consultar o PR ativo, `main`, o checklist e as pendências da continuidade. Havendo ciclo não entregue, não abrir outro PR nem abandonar tarefas anteriores: registrar novos pedidos no mesmo checklist; executar primeiro a correção em andamento e somente depois as complementares autorizadas, no mesmo PR. Sincronizar com `main`, preservar alterações já publicadas e não mesclar branches obsoletas indiscriminadamente. Ciclo só termina com todos os critérios satisfeitos, revisão independente, gates aprovados, migration Supabase aplicada e verificada quando necessária, merge na `main`, deploy oficial verificado e APK assinado/publicado quando aplicável. Se bloqueado, informar causa e manter o ciclo aberto; exceção apenas por autorização expressa do proprietário.
+- PR de consolidação: #174; #147, #156, #157, #161 e #165 requerem comparação com a main, recuperação seletiva de alterações úteis e encerramento somente após rastreabilidade comprovada. #173 e #175 já integrados; preservar. Quitação negociada e proteção atômica no Supabase ainda pendentes; não declarar concluídas. Esta atualização é documental; gates, revisão e publicação ainda não comprovados.
+
 ## 13/12/2026 — Recebimento negociado (candidato)
 - Escopo: PaymentOfferModal e recebimento rápido de parcela. Valor final convertido em desconto existente; SETTLE explícito com prévia do servidor; condições ativas preservam datas; novas/vencidas iniciam hoje. Testes adicionados, CI e revisão independente pendentes; sem dados reais, sem alteração de RPC, rollback por revert.
 

@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useContactPicker } from '../../features/clients/useContactPicker';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
 import type { PersonalWalletAccount } from '../../services/personalWallet.service';
 import { useModal } from '../../contexts/ModalContext';
@@ -11,7 +12,7 @@ import { ReceiptModal } from './ReceiptModal';
 import { MessageHubModal } from './MessageHubModal';
 import { AIAssistantModal } from './AIAssistantModal';
 import { NoteWrapper } from './ModalWrappers';
-import { Copy, KeyRound, User, Camera, ShieldCheck, MapPin, Mail, Hash, Loader2, CalendarX, Sparkles } from 'lucide-react';
+import { Copy, KeyRound, User, Camera, ShieldCheck, MapPin, Mail, Hash, Loader2, CalendarX, Sparkles, ContactRound } from 'lucide-react';
 import { maskPhone, maskDocument, capitalizeName } from '../../utils/formatters';
 import { resolveProfitBalance } from '../../utils/profitBalance';
 import { findBankBrand, resolveBankLogo } from '../../utils/bankLogoRegistry';
@@ -22,7 +23,10 @@ import { SourceOptionLogo, WalletOptionGlyph, walletOriginOptions } from '../wal
 export const ClientModals = () => {
     const { activeModal, closeModal, ui, clientCtrl } = useModal();
     const { clientForm, editingClient } = ui;
-    const canImportContacts = 'contacts' in navigator && 'ContactsManager' in window;
+    const {pickContact,isPicking,contactError}=useContactPicker(
+      String(activeModal?.type || '')+':'+String(editingClient?.id || ''),
+      contact=>ui.setClientForm((prev: typeof clientForm)=>({...prev,name:prev.name||(!editingClient?contact.name:''),phone:contact.phone})),
+    );
 
     if (activeModal?.type !== 'CLIENT_FORM') return null;
 
@@ -88,8 +92,9 @@ export const ClientModals = () => {
                         <label className="text-[10px] uppercase text-slate-500 font-black ml-2 mb-1.5 block tracking-wider">WhatsApp</label>
                         <div className="flex gap-2">
                             <input type="tel" className="w-full bg-slate-950/50 p-3.5 rounded-lg border border-slate-800/80 text-white outline-none text-sm focus:border-blue-500/50 focus:bg-slate-900 transition-all placeholder:text-slate-700" value={clientForm.phone || ''} onChange={e => ui.setClientForm({...clientForm, phone: maskPhone(e.target.value)})} placeholder="(00) 00000-0000"/>
-                            {canImportContacts && <button onClick={clientCtrl.handlePickContact} className="px-3 bg-blue-600/10 border border-blue-500/20 rounded-lg text-blue-400 hover:bg-blue-600 hover:text-white transition-all"><User size={18}/></button>}
+                            <button type="button" aria-label="Selecionar telefone da agenda" title="Selecionar telefone da agenda" disabled={isPicking} onClick={pickContact} className="min-h-11 min-w-11 flex shrink-0 items-center justify-center bg-slate-950/50 border border-slate-800 rounded-lg text-blue-400 hover:bg-blue-600/10 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50"><ContactRound size={20}/></button>
                         </div>
+                        {contactError && <p role="alert" className="mt-1 text-xs text-rose-300">{contactError}</p>}
                     </div>
 
                     <div>

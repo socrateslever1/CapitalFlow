@@ -248,3 +248,14 @@ test('preparação da emissão preserva prazo negociado, origem e impressão dig
  assert.throws(()=>prepareSimulatorContract({...input,calculation:{...quote,scheduledTotal:434}}),/cronograma/);
  assert.throws(()=>prepareSimulatorContract({...input,calculation:{...quote,installmentList:quote.installmentList.map(row=>({...row,scheduledInterest:134}))}}),/cronograma/);
 });
+
+test('telefone selecionado conserva dígitos, DDD e números fixos', async () => {
+ const {normalizePickedPhone}=await import('../../features/clients/normalizePickedPhone');
+ assert.equal(normalizePickedPhone('+55 (92) 99999-1234'),'(92) 99999-1234');
+ assert.equal(normalizePickedPhone('9233331234'),'(92) 3333-1234');
+ assert.equal(normalizePickedPhone('5592999991234'),'(92) 99999-1234');
+ assert.equal(normalizePickedPhone('99999-1234'),null);
+ assert.equal(normalizePickedPhone('+1 555 123 4567'),null);
+ assert.equal(normalizePickedPhone('92 99999-1234 ramal 2'),null);
+ assert.equal(normalizePickedPhone(null),null);
+});

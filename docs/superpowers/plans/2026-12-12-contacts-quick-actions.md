@@ -2,8 +2,8 @@
 Base 5954b4cc78f3fa00dbc227236bf6e1a10c320f8e, PR #160 aprovado e integrado.
 Escopo: corrigir seleção de WhatsApp no contrato/cadastro, extrair FAB global de AppShell. Não alterar motor financeiro, banco, Carteira ou regras de navegação.
 - [x] Identificar API web indisponível e handler de cadastro inexistente; adicionar guardas de arquitetura.
-- [ ] Implementar seletor nativo de um telefone com concessão temporária; fallback web/manual, normalização sem inventar dígitos, bloqueio de concorrência e descarte de retorno obsoleto.
-- [ ] Reconectar dois formulários e extrair FAB, preservar callbacks, contadores, restrições de visibilidade e posição.
+- [x] Implementar seletor nativo de um telefone com concessão temporária; fallback web/manual, normalização sem inventar dígitos, bloqueio de concorrência e descarte de retorno obsoleto.
+- [x] Reconectar dois formulários e extrair FAB, preservar callbacks, contadores, restrições de visibilidade e posição.
 - [ ] Quality Gates, Android e revisão independente; integrar somente após aprovação.
 Ruling: não substituir automaticamente nome já preenchido nem vínculo de cliente; importar telefone escolhido. Web sem suporte mantém digitação manual. Não solicitar READ_CONTACTS.
 Ruling: extrair FAB nesta etapa, em vez de iniciar uma alteração adicional de regras financeiras; formulário financeiro segue como próxima etapa.

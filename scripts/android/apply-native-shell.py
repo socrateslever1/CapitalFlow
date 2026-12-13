@@ -64,6 +64,7 @@ if 'Abrir fatura no CapitalFlow' not in text:
 manifest.write_text(text, encoding="utf-8")
 target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(source, target)
+shutil.copyfile(root / "native/android/CapitalFlowContactPickerPlugin.java", target.with_name("CapitalFlowContactPickerPlugin.java"))
 shutil.copyfile(root / "native/android/WalletFileInboxPlugin.java", target.with_name("WalletFileInboxPlugin.java"))
 shutil.copyfile(root / "native/android/CapitalFlowApkInstallerPlugin.java", target.with_name("CapitalFlowApkInstallerPlugin.java"))
 shutil.copyfile(root / "native/android/CapitalFlowUpdateJob.java", target.with_name("CapitalFlowUpdateJob.java"))

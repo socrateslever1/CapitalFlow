@@ -1,8 +1,9 @@
+import { useContactPicker } from '../../clients/useContactPicker';
 import { useEffect, useRef, useState } from 'react';
 import { Loan, Client, CapitalSource, UserProfile, LoanDocument } from '../../../types';
 import { supabase } from '../../../lib/supabase';
 import { generateUUID } from '../../../utils/generators';
-import { maskDocument, maskPhone, normalizeBrazilianPhone, parseCurrency } from '../../../utils/formatters';
+import { maskDocument, maskPhone, parseCurrency } from '../../../utils/formatters';
 import { safeFileFirst } from '../utils/formHelpers';
 import { toStorageReference } from '../../../utils/storageUrl';
 import { isTestSource } from '../../../utils/testSource';
@@ -186,22 +187,15 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setShowCamera({ ...showCamera, active: false });
   };
 
-  const handlePickContact = async () => {
-    if ('contacts' in navigator && 'ContactsManager' in window) {
-      try {
-        const props = ['name', 'tel'];
-        const opts = { multiple: false };
-        const contacts = await (navigator as any).contacts.select(props, opts);
-        if (contacts.length) {
-          const contact = contacts[0];
-          const name = contact.name && contact.name.length > 0 ? contact.name[0] : '';
-          const number = contact.tel && contact.tel.length > 0 ? contact.tel[0] : '';
-          const normalizedPhone = normalizeBrazilianPhone(number);
-          setFormData((prev: any) => ({ ...prev, debtorName: name || prev.debtorName, debtorPhone: normalizedPhone }));
-        }
-      } catch (ex) {}
-    } else { alert("Importação de contatos disponível apenas em dispositivos Android via Chrome."); }
-  };
+  const { pickContact: handlePickContact, contactError } = useContactPicker(
+    [userProfile?.id, initialData?.id, formData.clientId].join(':'),
+    contact => setFormData((prev: any) => ({
+      ...prev, debtorName: prev.debtorName || (!prev.clientId ? contact.name : '') || '', debtorPhone: contact.phone,
+    })),
+  );
+  useEffect(() => {
+    if (contactError) setFormNotice({type:'error',message:contactError});
+  },[contactError]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = safeFileFirst(e.target.files);

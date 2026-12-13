@@ -1,7 +1,8 @@
+import { GlobalQuickActions } from './GlobalQuickActions';
 
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AlertCircle, AlertTriangle, CheckCircle2, MessageSquare, Plus, ArrowLeft, LayoutDashboard, Users, Briefcase, Wallet, PiggyBank, Calendar, Calculator, ArrowRightLeft, Megaphone, User, Menu, ShieldCheck, FileText, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, ArrowLeft, LayoutDashboard, Users, Briefcase, Wallet, PiggyBank, Calculator, ArrowRightLeft, Megaphone, User, Menu, ShieldCheck, FileText } from 'lucide-react';
 import { HeaderBar } from './HeaderBar';
 import { FinancialPrivacyProvider } from '../contexts/FinancialPrivacyContext';
 import { PageBackProvider } from '../contexts/PageBackContext';
@@ -84,7 +85,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [activeUser?.id, activeUser?.email]);
   const [unreadSupport, setUnreadSupport] = useState(0);
   const [showWelcome, setShowWelcome] = useState(true);
-  const [fabExpanded, setFabExpanded] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
   const previousViewRef = useRef<{ activeTab: string; pathname: string; search: string } | null>(null);
   const location = useLocation();
@@ -270,72 +270,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && (
         <div className="fab-action-container fixed bottom-22 md:bottom-8 right-5 z-[var(--z-fab)] flex flex-col items-end gap-2 mb-safe">
-          {fabExpanded && (
-            <div className="w-52 rounded-xl border border-slate-800 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md">
-              <button
-                type="button"
-                onClick={() => {
-                  setFabExpanded(false);
-                  onNewLoan();
-                }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-white transition-colors hover:bg-slate-800"
-              >
-                <Plus size={16} className="text-blue-400" />
-                <span>Novo contrato</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFabExpanded(false);
-                  remindersState.setIsManagerOpen(true);
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Calendar size={16} className="text-amber-400" />
-                  <span>Lembretes</span>
-                </span>
-                {(remindersState.dueCount + remindersState.overdueCount) > 0 && (
-                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-300">
-                    {remindersState.dueCount + remindersState.overdueCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFabExpanded(false);
-                  onOpenSupport?.();
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800"
-              >
-                <span className="flex items-center gap-2.5">
-                  <MessageSquare size={16} className="text-emerald-400" />
-                  <span>Atendimento</span>
-                </span>
-                {totalUnread > 0 && (
-                  <span className="rounded bg-rose-500 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
-                    {totalUnread > 99 ? '99+' : totalUnread}
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setFabExpanded((open) => !open)}
-            aria-expanded={fabExpanded}
-            aria-label={fabExpanded ? 'Fechar ações rápidas' : 'Abrir ações rápidas'}
-            className="cf-motion-press relative flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400"
-          >
-            {fabExpanded ? <X size={20} /> : <Plus size={22} />}
-            {!fabExpanded && (totalUnread + remindersState.overdueCount) > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold tabular-nums text-white ring-2 ring-slate-950">
-                {totalUnread + remindersState.overdueCount > 99 ? '99+' : totalUnread + remindersState.overdueCount}
-              </span>
-            )}
-          </button>
+          <GlobalQuickActions onNewLoan={onNewLoan} onReminders={()=>remindersState.setIsManagerOpen(true)} onSupport={onOpenSupport}
+            reminderCount={remindersState.dueCount+remindersState.overdueCount} overdueCount={remindersState.overdueCount} totalUnread={totalUnread}/>
         </div>
       )}
 

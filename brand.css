@@ -23,3 +23,39 @@
   isolation: isolate;
 }
 .cf-launch-logo { max-width: 100%; object-fit: contain; }
+
+.cf-video-splash {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: #060D1A; color: #fff; overflow: hidden;
+}
+.cf-video-splash::backdrop { background: #060D1A; }
+.cf-video-splash-stage { position: relative; width: 100%; height: 100%; display: grid; place-items: center; isolation: isolate; }
+.cf-intro-mark { position: relative; width: min(76vw, 360px, 58dvh); aspect-ratio: 1; }
+.cf-intro-logo { width: min(76vw, 360px, 58dvh); height: auto; }
+.cf-intro-mark .cf-intro-logo { width: 100%; height: 100%; }
+.cf-intro-financial {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  animation: cf-financial-dissolve 3.8s ease-in-out both;
+}
+@keyframes cf-financial-dissolve {
+  0%, 24% { opacity: 1; }
+  76%, 100% { opacity: 0; }
+}
+.cf-video-splash-media {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; opacity: 0; background: #060D1A; pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+.cf-video-splash-media.is-playing { opacity: 1; }
+.cf-video-splash-skip {
+  position: absolute; z-index: 1;
+  bottom: max(1.25rem, env(safe-area-inset-bottom)); right: max(1.25rem, env(safe-area-inset-right));
+  min-height: 44px; padding: .625rem 1rem; font-size: .875rem; border: 1px solid #475569;
+  border-radius: .75rem; background: #0f172a; color: #e2e8f0;
+}
+.cf-video-splash-skip:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .cf-intro-financial { animation: none; opacity: 0; }
+  .cf-video-splash-media { transition: none; }
+}

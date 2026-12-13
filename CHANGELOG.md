@@ -1,5 +1,11 @@
 # Changelog
 
+## 13/12/2026 — Abertura animada CF (candidato)
+
+- Intro local de aproximadamente 4 segundos: arco financeiro com moedas e gráfico dissolve no monograma oficial. Alternativa vetorial explícita enquanto o MP4 original não está no GitHub; não representa reprodução do vídeo original.
+- Quando incluído, o MP4 original é selecionado no build e validado por SHA-256. Sem arquivo, não há requisição de vídeo inexistente. Intro dispensável, respeita links profundos e movimento reduzido; autenticação independente.
+- Testes estruturais e CI solicitados; sem alteração de FAB, marca, dados ou assinatura.
+
 ## 13/12/2026 — Conexões com IA: tela compacta e navegação (candidato)
 
 - Removida apresentação redundante; conexões e permissões resumidas, ajuda e auditoria recolhíveis. Nova conexão gera um único prompt com chave pessoal e instruções; recuperação por cópia manual quando necessário. Botão Voltar usa SystemBackButton à esquerda e retorna à Carteira se não houver histórico.

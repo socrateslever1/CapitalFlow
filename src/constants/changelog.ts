@@ -23,6 +23,12 @@ export interface ChangelogRelease {
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Abertura animada CapitalFlow',
+    summary: 'Transição vetorial local do arco financeiro para o CF.',
+    items: [{ kind: 'MELHORIA', text: 'Moedas e gráfico se dissolvem no monograma; abertura pode ser pulada.' }],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Conexões com IA mais simples',
     summary: 'Lista compacta, prompt único e retorno padronizado.',
     items: [

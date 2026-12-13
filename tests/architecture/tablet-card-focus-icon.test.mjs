@@ -124,9 +124,12 @@ test('installment buttons stay on a separate responsive grid away from status an
   assert(installment.includes('flex flex-col gap-3 px-3 py-2.5'));
   assert(actions.includes('grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4'));
 });
-test('APK launcher draws the provided white/turquoise CF from the same vector as web', () => {
-  assert(icon.includes('fill="url(#flow)"'));
-  assert(icon.includes('stop-color="#18edaf"'));
+test('APK launcher draws the provided white/emerald CF from the same vector as web', () => {
+  assert(icon.includes('fill="url(#cfLeafBase)"'));
+  assert(icon.includes('fill="url(#cfLeafHighlight)"'));
+  assert(icon.includes('stop-color="#26A96C"'));
+  assert(icon.includes('stop-color="#0E5A38"'));
+  assert(icon.includes('fill="#060D1A"'));
   assert(generator.includes("SOURCE = ROOT / 'public/brand/capitalflow-app-icon.svg'"));
   assert(generator.includes('cf_launcher_foreground.png'));
   assert(generator.includes('cf_launcher_round.png'));

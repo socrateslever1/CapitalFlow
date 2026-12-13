@@ -187,15 +187,12 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     setShowCamera({ ...showCamera, active: false });
   };
 
-  const { pickContact: handlePickContact, contactError } = useContactPicker(
+  const { pickContact: handlePickContact, isPicking: isPickingContact, contactError } = useContactPicker(
     [userProfile?.id, initialData?.id, formData.clientId].join(':'),
     contact => setFormData((prev: any) => ({
       ...prev, debtorName: prev.debtorName || (!prev.clientId ? contact.name : '') || '', debtorPhone: contact.phone,
     })),
   );
-  useEffect(() => {
-    if (contactError) setFormNotice({type:'error',message:contactError});
-  },[contactError]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = safeFileFirst(e.target.files);
@@ -413,7 +410,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     isDailyModality,
     capitalAdvance, setCapitalAdvance,
     startCamera, takePhoto, stopCamera,
-    handleClientSelect, handlePickContact,
+    handleClientSelect, handlePickContact, isPickingContact, contactError,
     handleFileUpload, toggleDocVisibility, removeDoc,
     handleSubmit
   };

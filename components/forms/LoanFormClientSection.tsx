@@ -10,10 +10,12 @@ interface LoanFormClientSectionProps {
   setFormData: any;
   handleClientSelect: (id: string) => void;
   handlePickContact: () => void;
+  isPickingContact?: boolean;
+  contactError?: string;
 }
 
 export const LoanFormClientSection: React.FC<LoanFormClientSectionProps> = ({
-  clients, formData, setFormData, handleClientSelect, handlePickContact
+  clients, formData, setFormData, handleClientSelect, handlePickContact, isPickingContact, contactError
 }) => {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -152,8 +154,9 @@ export const LoanFormClientSection: React.FC<LoanFormClientSectionProps> = ({
             <Phone className={iconPosition} size={16} />
             <input required type="tel" value={formData.debtorPhone || ''} onChange={e => setFormData({...formData, debtorPhone: maskPhone(e.target.value)})} className={inputClass} placeholder="WhatsApp" />
           </div>
-          <button type="button" aria-label="Selecionar telefone da agenda" title="Selecionar telefone da agenda" onClick={handlePickContact} className="h-14 w-14 bg-slate-950/50 border border-slate-800/80 rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-all flex items-center justify-center"><ContactRound className="w-5 h-5" /></button>
+          <button type="button" aria-label="Selecionar telefone da agenda" title="Selecionar telefone da agenda" disabled={isPickingContact} onClick={handlePickContact} className="h-14 w-14 bg-slate-950/50 border border-slate-800/80 rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-all flex items-center justify-center disabled:opacity-50"><ContactRound className="w-5 h-5" /></button>
         </div>
+        {contactError && <p role="alert" className="text-xs text-rose-300">{contactError}</p>}
         <div className="relative group">
           <FileText className={iconPosition} size={16} />
           <input type="text" value={formData.debtorDocument || ''} onChange={e => setFormData({...formData, debtorDocument: maskDocument(e.target.value)})} className={inputClass} placeholder="CPF/CNPJ" />

@@ -9,3 +9,5 @@ Ruling: não substituir automaticamente nome já preenchido nem vínculo de clie
 Ruling: extrair FAB nesta etapa, em vez de iniciar uma alteração adicional de regras financeiras; formulário financeiro segue como próxima etapa.
 RED: fronteiras ausentes na base, verificação estrutural direta; CI RED completa não executada.
 Rollback: revert do merge; nenhuma mudança de schema/dados.
+
+- Ajuste de segurança: escopo do seletor de cadastro inclui usuário, supervisor e rascunho; erro local ao campo WhatsApp, botão bloqueado durante seleção. Sem alteração de validações financeiras.

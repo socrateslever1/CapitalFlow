@@ -21,10 +21,10 @@ import { SelectOptionList } from '../ui/SelectOptionList';
 import { SourceOptionLogo, WalletOptionGlyph, walletOriginOptions } from '../wallet/WalletAccountLogo';
 
 export const ClientModals = () => {
-    const { activeModal, closeModal, ui, clientCtrl } = useModal();
+    const { activeModal, closeModal, ui, clientCtrl, activeUser } = useModal();
     const { clientForm, editingClient } = ui;
     const {pickContact,isPicking,contactError}=useContactPicker(
-      String(activeModal?.type || '')+':'+String(editingClient?.id || ''),
+      [activeUser?.id,activeUser?.supervisor_id,activeModal?.type,editingClient?.id,ui.clientDraftAccessCode].join(':'),
       contact=>ui.setClientForm((prev: typeof clientForm)=>({...prev,name:prev.name||(!editingClient?contact.name:''),phone:contact.phone})),
     );
 

@@ -33,7 +33,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
     manualFirstDueDate, setManualFirstDueDate, formNotice, setFormNotice, isDailyModality,
     capitalAdvance, setCapitalAdvance,
     startCamera, takePhoto, stopCamera,
-    handleClientSelect, handlePickContact,
+    handleClientSelect, handlePickContact, isPickingContact, contactError,
     handleFileUpload, toggleDocVisibility, removeDoc,
     handleSubmit
   } = useLoanForm(props);
@@ -99,6 +99,8 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                         setFormData={setFormData}
                         handleClientSelect={handleClientSelect}
                         handlePickContact={handlePickContact}
+                        isPickingContact={isPickingContact}
+                        contactError={contactError}
                     />
                 </div>
 

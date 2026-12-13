@@ -20,7 +20,7 @@ test('all official surfaces share the exact four approved CF paths', () => {
   }
   assert.match(logo, /useId\(\)/);
   assert.doesNotMatch(mark, /<(?:image|rect|clipPath|mask|use|foreignObject)\b|data:image|href=/i);
-  for (const path of paths(mark)) assert.match(path, /C(?=\d)/);
+  for (const path of paths(mark)) assert.match(path, /C\s*(?=\d)/);
   assert.match(read('features/auth/AuthScreen.tsx'), /<LogoCF className="h-full w-full" showBackground/);
   assert.match(read('layout/HeaderBar.tsx'), /activeUser\?\.logoUrl \? \(/);
   assert.match(read('components/ui/LoadingScreen.tsx'), /<LogoCF/);

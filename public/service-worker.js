@@ -132,6 +132,7 @@ const fetchFreshNavigation = async (request) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  if (new URL(request.url).pathname === '/assets/splash-cf.mp4') return;
 
   const isNavigate = request.mode === 'navigate';
   const url = new URL(request.url);

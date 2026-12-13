@@ -10,12 +10,14 @@ const VALID_TABS = new Set<AppTab>([
 
 export const usePersistedTab = (
   activeTab: AppTab,
-  setActiveTab: (tab: AppTab) => void
+  setActiveTab: (tab: AppTab) => void,
+  skipInitialRestore = false,
 ) => {
   const isFirstRender = useRef(true);
 
   // 🔹 Carrega aba persistida ao iniciar
   useEffect(() => {
+    if (skipInitialRestore) return;
     if (typeof window !== 'undefined' && window.location.pathname !== '/') {
       return;
     }

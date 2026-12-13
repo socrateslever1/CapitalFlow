@@ -97,6 +97,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [activeUser?.id]);
   const walletModuleRoute = activeTab === 'MY_WALLET' || location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
   const isModuleStore = activeTab === 'MODULE_STORE';
+  const isProfileConnections = activeTab === 'PROFILE' && new URLSearchParams(location.search).get('conexao') === 'ia';
   const isSimulator = activeTab === 'SIMULATOR';
   const totalUnread = unreadSupport;
   const isSupportOpen = activeModal?.type === 'SUPPORT_CHAT';
@@ -262,14 +263,14 @@ export const AppShell: React.FC<AppShellProps> = ({
       {FLUX_ASSISTANT_ENABLED && !isModuleStore && !isSimulator && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
-      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute || isModuleStore || isSimulator ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
+      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute || isModuleStore || isSimulator || isProfileConnections ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
         <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} isReady={isReady} />
         <div className="w-full max-w-[1500px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
           {children}
         </div>
       </main>
 
-      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && (
+      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && !isProfileConnections && (
         <QuickActionsFab
           key={`${activeUser.id}:${activeTab}:${location.pathname}`}
           fabCollapsed={fabCollapsed}

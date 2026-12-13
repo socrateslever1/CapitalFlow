@@ -50,9 +50,25 @@ test('launch surface remains opaque and native icons retain safe canvas', () => 
   }
   assert.match(screen, /__CAPITALFLOW_BUILD_ID__/);
 });
-test('a entrega da marca estática não carrega vídeo ausente nem bloqueia a aplicação', () => {
+test('intro uses approved video when packaged and local animated vector otherwise', () => {
   const main = read('main.tsx');
-  assert.doesNotMatch(main, /<LaunchSplash\b/);
-  assert.match(main, /import '\.\/brand\.css'/);
-  assert.match(read('public/service-worker.js'), /capitalflow-v\d+-full-app-precache/);
+  const intro = read('components/branding/LaunchSplash.tsx');
+  const vector = read('components/branding/LaunchFinancialMark.tsx');
+  const vite = read('vite.config.ts');
+  assert.match(main, /<\/PlatformAdminMfaGate>\s*<LaunchSplash \/>\s*<\/BrowserRouter>/);
+  for (const token of ['HAS_VIDEO ? \'waiting\' : \'vector\'','HAS_VIDEO && phase !== \'vector\'','muted autoPlay playsInline','onEnded={dismiss}','Pular abertura','registerDialogBack(dismiss)','prefers-reduced-motion: reduce','location.pathname !== \'/\'','HARD_LIMIT_MS = 12000','clearTimeout']) assert.ok(intro.includes(token), token);
+  assert.match(vector, /<LogoCF/);
+  assert.ok(vector.includes(paths(read('components/branding/LogoCF.tsx'))[0]));
+  assert.match(vector, /R\$/);
+  assert.match(read('brand.css'), /@keyframes cf-financial-dissolve/);
+  assert.match(vite, /fs.existsSync\(splashPath\)/);
+  assert.ok(vite.includes('8c2dd7590d1a41f538b510c46c096a20e56d1dcbd80f0648300f8d68851a353e'));
+  assert.match(read('public/service-worker.js'), /pathname === '\/assets\/splash-cf\.mp4'\) return/);
+});
+
+test('intro consumes native Android return even while App is unmounted for MFA', () => {
+  const intro = read('components/branding/LaunchSplash.tsx');
+  assert.ok(intro.includes("addEventListener('capitalflow:android-back', onNativeBack, true)"));
+  assert.ok(intro.includes("removeEventListener('capitalflow:android-back', onNativeBack, true)"));
+  assert.match(intro, /if \(!element.open\) return;\s*event.preventDefault\(\);\s*event.stopImmediatePropagation\(\);\s*dismiss\(\)/);
 });

@@ -210,7 +210,7 @@ Vocabulário observado, preservado em `.impeccable/design.json`:
 
 A escala global de camadas em `index.css` é: base 0, cabeçalho 100, navegação 200, FAB 500, drawer 1000, modal 2000, suporte 2500, toast 3000 e loading 9999. Existem números locais adicionais; a escala não descreve todos os overlays.
 
-Movimento existente: transições de cor do Tailwind, entradas e expansões com Framer Motion, revelações de cartões e pulsos de alerta. A abertura nativa e a tela de carregamento usam o monograma CF estático; a introdução em vídeo será integrada separadamente após inclusão e validação do MP4 original. Essa cobertura não foi verificada globalmente; não inferir conformidade de todas as animações.
+Movimento existente: transições de cor do Tailwind, entradas e expansões com Framer Motion, revelações de cartões e pulsos de alerta. A abertura nativa usa o monograma CF estático; a intro React apresenta transição vetorial local enquanto o MP4 original não estiver presente e validado por hash. Essa cobertura não foi verificada globalmente; não inferir conformidade de todas as animações.
 
 ## Shapes
 

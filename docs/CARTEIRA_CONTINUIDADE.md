@@ -1,5 +1,8 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+## 13/12/2026 — Navegação de conexões IA
+- Perfil abre subpágina dedicada com retorno local, sem cabeçalho ou FAB da Carteira; URL antiga compatível e acesso verificado como antes. Nenhuma ampliação de escopo, mudança de token ou banco. CI/revisão pendentes; rollback por revert.
+
 ## 13/12/2026 — Conexões IA compactas
 - Interface reduzida, prompt existente como ação principal e fallback de cópia manual apenas durante criação; chave não persistida. Permissões e operações existentes preservadas. SystemBackButton à esquerda e fallback para visão geral. CI e revisão pendentes; sem alteração de banco ou regras financeiras. Rollback por revert.
 

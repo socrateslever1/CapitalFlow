@@ -1,6 +1,8 @@
 import { AppIcon } from '../components/icons/AppIcons';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { CHAT_INTEGRATION_ENABLED } from '../src/constants/featureFlags';
+import { ProfileChatConnections } from '../features/profile/components/ProfileChatConnections';
 import {
   AlertTriangle,
   Camera,
@@ -144,6 +146,24 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const i18n = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const routerNavigate = useNavigate();
+  const location = useLocation();
+  const connectionsOpen = CHAT_INTEGRATION_ENABLED && searchParams.get('secao') === 'integracoes' && searchParams.get('conexao') === 'ia';
+  const openConnections = () => {
+    const params = new URLSearchParams(searchParams);
+    params.set('secao', 'integracoes');
+    params.set('conexao', 'ia');
+    setSearchParams(params, { state: { profileConnectionFromIntegrations: true } });
+  };
+  const closeConnections = () => {
+    if (location.state?.profileConnectionFromIntegrations && Number(window.history.state?.idx ?? 0) > 0) {
+      routerNavigate(-1);
+    } else {
+      const params = new URLSearchParams(searchParams);
+      params.delete('conexao');
+      params.set('secao', 'integracoes');
+      setSearchParams(params, { replace: true });
+    }
+  };
 
   const sectionFromUrl = PARAM_TO_SECTION[String(searchParams.get('secao') || '').toLowerCase()] || 'GENERAL';
   const [activeSection, setActiveSectionState] = useState<ProfileSection>(sectionFromUrl);
@@ -158,6 +178,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     setSectionHistory((prev) => [...prev, activeSection]);
     setActiveSectionState(next);
     const params = new URLSearchParams(searchParams);
+    params.delete('conexao');
     if (next === 'GENERAL') params.delete('secao');
     else params.set('secao', SECTION_TO_PARAM[next]);
     setSearchParams(params);
@@ -165,6 +186,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   useEffect(() => {
     const onBack = (event: Event) => {
+      if (event.defaultPrevented) return;
+      if (connectionsOpen) {
+        event.preventDefault();
+        closeConnections();
+        return;
+      }
       if (sectionHistory.length > 0) {
         event.preventDefault();
         setSectionHistory((prev) => prev.slice(0, -1));
@@ -179,7 +206,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     };
     window.addEventListener('capitalflow:back', onBack);
     return () => window.removeEventListener('capitalflow:back', onBack);
-  }, [sectionHistory.length, activeSection, routerNavigate, searchParams, setSearchParams]);
+  }, [sectionHistory.length, activeSection, routerNavigate, searchParams, setSearchParams, connectionsOpen, location.state]);
 
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -232,6 +259,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   if (!profileEditForm) return null;
+  if (connectionsOpen) return <ProfileChatConnections key={activeUser.id} userId={activeUser.id} onBack={closeConnections} />;
 
   return (
     <div className="space-y-5 pb-20 w-full max-w-[1500px] mx-auto animate-in fade-in">
@@ -961,7 +989,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
                 <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950/50">
                   <InfinitePayConfig key={profileEditForm.id} profileId={profileEditForm.id} showToast={showToast} />
-                  <ChatIntegrationEntry />
+                  <ChatIntegrationEntry onConnect={openConnections} />
                 </div>
                 <section className="space-y-2" aria-label="Recursos em revisão">
                   <h4 className="text-xs font-medium text-slate-400">Em revisão</h4>

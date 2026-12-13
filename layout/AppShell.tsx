@@ -96,6 +96,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [activeUser?.id]);
   const walletModuleRoute = activeTab === 'MY_WALLET' || location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
   const isModuleStore = activeTab === 'MODULE_STORE';
+  const isProfileConnections = activeTab === 'PROFILE' && new URLSearchParams(location.search).get('conexao') === 'ia';
   const isSimulator = activeTab === 'SIMULATOR';
   const totalUnread = unreadSupport;
   const isSupportOpen = activeModal?.type === 'SUPPORT_CHAT';
@@ -268,7 +269,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </main>
 
-      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && (
+      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && !isProfileConnections && (
         <QuickActionsFab
           key={`${activeUser.id}:${activeTab}:${location.pathname}`}
           onNewLoan={onNewLoan}

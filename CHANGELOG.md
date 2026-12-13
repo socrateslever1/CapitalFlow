@@ -1,5 +1,9 @@
 # Changelog
 
+## 13/12/2026 — Conexões IA no Perfil (candidato)
+
+- A entrada Perfil → Integrações abre uma tela própria, sem navegação, saldo ou atalhos da Carteira. Endereço antigo redireciona quando autorizado; retorno fecha somente a conexão. A checagem de acesso da Carteira continua exigida para não ampliar permissões. Sem alterações de tokens, RLS ou operações. CI/revisão pendentes.
+
 ## 13/12/2026 — Conexões com IA: tela compacta e navegação (candidato)
 
 - Removida apresentação redundante; conexões e permissões resumidas, ajuda e auditoria recolhíveis. Nova conexão gera um único prompt com chave pessoal e instruções; recuperação por cópia manual quando necessário. Botão Voltar usa SystemBackButton à esquerda e retorna à Carteira se não houver histórico.

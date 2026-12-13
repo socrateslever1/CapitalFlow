@@ -193,3 +193,12 @@ test('most recent card wins equal priority; disposing twice is harmless', () => 
   assert.equal(registry.request(), false);
   assert.deepEqual(calls, ['second','first']);
 });
+
+test('authenticated browser home re-arms the back anchor after local Back', () => {
+  const guard = read('hooks/useExitGuard.ts');
+  assert.match(guard, /cfBackBase: true/);
+  assert.match(guard, /addEventListener\('pointerdown', ensureAnchor/);
+  assert.match(guard, /event\.state\?\.cfBackBase/);
+  assert.match(guard, /ensureAnchor\(\);\s*backRef\.current\(\)/);
+  assert.match(guard, /window\.history\.go\(-2\)/);
+});

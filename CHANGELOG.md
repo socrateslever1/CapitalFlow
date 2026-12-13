@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Retorno web e recebimento de acordo (candidato)
+- Proteção de retorno no painel web autenticado após interação, janela flutuante de acordo, ação fixa e campo monetário em centavos. Preservados destino e RPC de pagamento. Inspeção estrutural PASS; CI, revisão independente e navegador/aparelho pendentes. Quitação total com desconto de principal exige operação contábil própria e permanece pendente; nenhuma alteração de dados. Reversão por revert.
+
 ## 13/12/2026 — Recebimento rápido flutuante (candidato)
 - Janela compacta no padrão compartilhado, ação fixa no rodapé sem fechar redundante, calendário único e data civil de Manaus. Campo Quitar por e prévia obrigatória SETTLE preservados. Sem mudança de RPC, descontos, ledger ou dados. Verificação estrutural local PASS; suíte integral, revisão independente e visual em produção pendentes. Rollback: revert deste commit.
 

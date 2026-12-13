@@ -37,8 +37,15 @@ export const useExitGuard = (
     if (isNativeAndroid) {
       void NativeApp.exitApp();
     } else {
-      // Browser/PWA windows cannot always be closed by JavaScript.
-      window.close();
+      // A confirmed browser exit may cross the document boundary. The root
+      // anchor adds exactly one entry, so skip it and its underlying home entry.
+      if (window.history.state?.cfBackAnchor && window.history.length > 2) {
+        window.history.go(-2);
+      } else if (window.history.state?.cfBackAnchor) {
+        window.location.replace('about:blank');
+      } else {
+        window.close();
+      }
     }
   }, [isNativeAndroid]);
 
@@ -134,25 +141,33 @@ export const useExitGuard = (
     };
   }, [isNativeAndroid]);
 
-  // Standalone web PWA supports the same back stack. Ordinary browsers retain
-  // their native history semantics so routes, external pages and navigation work.
+  // Protect the authenticated home in browser tabs as well as installed PWAs.
+  // Real nested Router entries retain normal browser history semantics.
   useEffect(() => {
-    if (isNativeAndroid || isPublicView || !activeUser) return;
-    if (!window.matchMedia('(display-mode: standalone)').matches) return;
-
-    const anchor = { ...(window.history.state || {}), cfBackAnchor: true };
-    if (!window.history.state?.cfBackAnchor) {
-      window.history.pushState(anchor, '', window.location.href);
-    }
-    const onPopState = () => {
-      backRef.current();
-      if (!window.history.state?.cfBackAnchor) {
-        window.history.pushState({ ...(window.history.state || {}), cfBackAnchor: true }, '', window.location.href);
-      }
+    if (isNativeAndroid || isPublicView || !activeUser || options.pathname !== '/') return;
+    const ensureAnchor = () => {
+      if (window.location.pathname !== '/' || window.history.state?.cfBackAnchor) return;
+      window.history.replaceState({ ...(window.history.state || {}), cfBackBase: true }, '', window.location.href);
+      window.history.pushState({ ...(window.history.state || {}), cfBackBase: false, cfBackAnchor: true }, '', window.location.href);
     };
+    const onPopState = (event: PopStateEvent) => {
+      if (window.location.pathname !== '/' || !event.state?.cfBackBase || event.state?.cfBackAnchor) return;
+      // Re-arm before local back handlers: a second Back must not leave the site.
+      ensureAnchor();
+      backRef.current();
+    };
+    // Chrome may skip history entries created before user interaction.
+    // Create the root guard on first interaction in ordinary browser tabs.
+    if (window.matchMedia('(display-mode: standalone)').matches || navigator.userActivation?.hasBeenActive) ensureAnchor();
+    window.addEventListener('pointerdown', ensureAnchor, { passive: true });
+    window.addEventListener('keydown', ensureAnchor);
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [isNativeAndroid, isPublicView, !!activeUser]);
+    return () => {
+      window.removeEventListener('pointerdown', ensureAnchor);
+      window.removeEventListener('keydown', ensureAnchor);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [isNativeAndroid, isPublicView, !!activeUser, options.pathname]);
 
   // Never use Chrome's generic "Sair do site?" confirmation for routine
   // navigation. Native Android exits through the app's own confirmation;

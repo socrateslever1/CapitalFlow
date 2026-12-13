@@ -149,3 +149,12 @@ test('quick receipt uses the floating dialog with fixed action footer, current M
   assert.match(grid, /'NEGOTIATED_SETTLEMENT' \? 'Quitar por'/);
   assert.match(grid, /expectedPreview: reviewPreview \|\| undefined/);
 });
+
+test('agreement receipt uses floating modal and shared monetary mask with persistent action', () => {
+  const view = read('features/agreements/components/AgreementView.tsx');
+  assert.match(view, /variant="wallet" footerMode="custom" footer=\{receiptActions\}/);
+  assert.match(view, /<BrazilianCentsInput/);
+  assert.match(view, /Quitar parcela/);
+  assert.match(view, /Receber outro valor/);
+  assert.match(view, /onPayment\(selectedInst, amount, forgiveLateFee, destination\)/);
+});

@@ -1,7 +1,8 @@
 import { formatBRDate } from '../../../utils/dateHelpers';
 import React, { useRef, useState } from 'react';
 import { AgreementReceiptDestinationField, type AgreementReceiptDestination } from './AgreementReceiptDestinationDialog';
-import { Modal } from '../../../components/ui/Modal';
+import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { BrazilianCentsInput } from '../../../components/forms/BrazilianCentsInput';
 import { Agreement, AgreementInstallment, Loan } from "../../../types";
 import { formatMoney } from "../../../utils/formatters";
 import { Calendar, CheckCircle2, AlertTriangle, XCircle, History, Scale, ArrowLeft, Pencil, Save } from "lucide-react";
@@ -354,18 +355,44 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
             </div>
 
             {confirmAction && (confirmAction === 'PAY' || confirmAction === 'REVERSE') && selectedInst && (() => {
+                const receiptActions = (
+                        <div className="flex flex-col gap-2">
+                            <button type="button"
+                                disabled={submitting || (confirmAction === 'PAY' && (!destination || !Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0))}
+                                onClick={async () => {
+                                    if (receiptLock.current) return;
+                                    if (confirmAction === 'PAY') {
+                                        const amount = Number(paymentAmount);
+                                        if (!destination || !Number.isFinite(amount) || amount <= 0) return;
+                                        receiptLock.current = true;
+                                        setSubmitting(true); setReceiptError('');
+                                        try {
+                                            const result = await onPayment(selectedInst, amount, forgiveLateFee, destination);
+                                            if (result === false) { setReceiptError('Recebimento não concluído. Confira os dados e tente novamente.'); return; }
+                                        } catch { setReceiptError('Não foi possível confirmar o recebimento. Confira o histórico antes de tentar novamente.'); return; }
+                                        finally { receiptLock.current = false; setSubmitting(false); }
+                                    } else onReversePayment?.(selectedInst);
+                                    setDestination(null); setReceiptError('');
+                                    setConfirmAction(null);
+                                    setSelectedInst(null);
+                                    setPaymentAmount('');
+                                    setShowCustomAmount(false);
+                                    setForgiveLateFee(false);
+                                }}
+                                className={confirmAction === 'PAY' ? modalPrimaryActionClass : 'w-full min-h-11 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-40'}
+                            >
+                                {submitting ? 'Registrando recebimento…' : confirmAction === 'PAY' ? 'Confirmar recebimento' : 'Confirmar estorno'}
+                            </button>
+
+                        </div>
+                );
                 const modalContent = (
                 <Modal onClose={() => { if (receiptLock.current) return; setDestination(null); setReceiptError(''); setConfirmAction(null); setSelectedInst(null); setPaymentAmount(''); setShowCustomAmount(false); setForgiveLateFee(false); }}
-                       title={confirmAction === 'PAY' ? 'Confirmar recebimento' : 'Confirmar estorno?'} size="sm" busy={submitting}>
+                       title={confirmAction === 'PAY' ? 'Recebimento do acordo' : 'Confirmar estorno?'} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={submitting}>
                     <div className="space-y-4">
-                        <div className="text-center">
-                            <p className="text-slate-400 text-[10px] mt-1">
-                                {confirmAction === 'PAY'
-                                    ? `Informe se recebeu o total da parcela ${selectedInst.number} ou outro valor.`
-                                    : `Deseja estornar o pagamento da parcela ${selectedInst.number}? A parcela voltará a ficar pendente.`
-                                }
-                            </p>
-                        </div>
+                        <p className="text-sm text-slate-400">
+                            {confirmAction === 'PAY' ? `Parcela nº ${selectedInst.number}` : `Estornar parcela nº ${selectedInst.number}? Ela voltará a ficar pendente.`}
+                        </p>
 
                         {confirmAction === 'PAY' && (() => {
                             const alreadyPaid = Number((selectedInst as any).paidAmount ?? (selectedInst as any).paid_amount ?? 0) || 0;
@@ -387,11 +414,12 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                                                     : 'bg-slate-950 text-slate-500 border-slate-800 hover:text-white'
                                             }`}
                                         >
-                                            Recebeu tudo
+                                            Quitar parcela
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => {
+                                                setPaymentAmount('');
                                                 setShowCustomAmount(true);
                                             }}
                                             className={`flex-1 py-2 rounded-lg text-sm font-semibold border transition-all ${
@@ -400,7 +428,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                                                     : 'bg-slate-950 text-slate-500 border-slate-800 hover:text-white'
                                             }`}
                                         >
-                                            Outro valor
+                                            Receber outro valor
                                         </button>
                                     </div>
 
@@ -433,11 +461,10 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                                         </div>
                                     ) : (
                                         <div className="space-y-2 animate-in fade-in duration-200">
-                                            <input
-                                                type="number"
-                                                step="0.01"
+                                            <BrazilianCentsInput
+                                                aria-label="Valor recebido"
                                                 value={paymentAmount}
-                                                onChange={e => setPaymentAmount(e.target.value)}
+                                                onValueChange={setPaymentAmount}
                                                 className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-white font-bold text-center text-sm outline-none focus:border-blue-500 transition-colors"
                                                 placeholder="Digite o valor..."
                                                 autoFocus
@@ -450,39 +477,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
 
                         {confirmAction === 'PAY' && <AgreementReceiptDestinationField key={selectedInst.id} agreementId={agreement.id} value={destination} onChange={setDestination} disabled={submitting}/>}
                         {receiptError && <p role="alert" className="text-sm text-rose-300">{receiptError}</p>}
-                        <div className="flex flex-col gap-2">
-                            <button type="button"
-                                disabled={submitting || (confirmAction === 'PAY' && (!destination || !Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0))}
-                                onClick={async () => {
-                                    if (receiptLock.current) return;
-                                    if (confirmAction === 'PAY') {
-                                        const amount = Number(paymentAmount);
-                                        if (!destination || !Number.isFinite(amount) || amount <= 0) return;
-                                        receiptLock.current = true;
-                                        setSubmitting(true); setReceiptError('');
-                                        try {
-                                            const result = await onPayment(selectedInst, amount, forgiveLateFee, destination);
-                                            if (result === false) { setReceiptError('Recebimento não concluído. Confira os dados e tente novamente.'); return; }
-                                        } catch { setReceiptError('Não foi possível confirmar o recebimento. Confira o histórico antes de tentar novamente.'); return; }
-                                        finally { receiptLock.current = false; setSubmitting(false); }
-                                    } else onReversePayment?.(selectedInst);
-                                    setDestination(null); setReceiptError('');
-                                    setConfirmAction(null);
-                                    setSelectedInst(null);
-                                    setPaymentAmount('');
-                                    setShowCustomAmount(false);
-                                    setForgiveLateFee(false);
-                                }}
-                                className={`w-full min-h-12 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-                                    confirmAction === 'PAY'
-                                        ? 'bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-900/20'
-                                        : 'bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-900/20'
-                                }`}
-                            >
-                                {submitting ? 'Registrando recebimento…' : confirmAction === 'PAY' ? 'Confirmar recebimento' : 'Confirmar estorno'}
-                            </button>
 
-                        </div>
                     </div>
                 </Modal>
                 );

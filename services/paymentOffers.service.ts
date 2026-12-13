@@ -35,23 +35,28 @@ export const isPaymentOfferActive = (installment: Installment | any, referenceDa
   && Number(installment?.paymentOfferAmount ?? installment?.payment_offer_amount ?? 0) > 0.05;
 
 export const paymentOffersService = {
-  async save(loan: Loan, installment: Installment, input: PaymentOfferInput) {
+  async save(loan: Loan, installment: Installment, input: PaymentOfferInput, expected?: { subtotal: number; amount: number }) {
     const discount = Number(input.discount || 0);
-    const { data, error } = await supabase.rpc('set_installment_payment_offer_v4', {
+    const common = {
       p_loan_id: loan.id,
       p_installment_id: installment.id,
       p_agreed_date: input.agreedDate,
       p_valid_until: input.validUntil,
-      p_discount_percent: input.discountMode === 'PERCENT' ? discount : 0,
       p_discount_value: input.discountMode === 'VALUE' ? discount : 0,
       p_waive_fine: input.waiveFine,
       p_waive_daily_interest: input.waiveDailyInterest,
       p_note: input.note?.trim() || null,
-      p_offer_type: input.offerType,
-    });
+    };
+    if (expected && (input.offerType !== 'SETTLEMENT' || input.discountMode !== 'VALUE' || !Number.isFinite(expected.subtotal) || !Number.isFinite(expected.amount))) {
+      throw new Error('Confira o valor negociado antes de salvar.');
+    }
+    const { data, error } = expected
+      ? await supabase.rpc('set_installment_payment_offer_checked', { ...common, p_expected_subtotal: expected.subtotal, p_expected_amount: expected.amount })
+      : await supabase.rpc('set_installment_payment_offer_v4', { ...common, p_discount_percent: input.discountMode === 'PERCENT' ? discount : 0, p_offer_type: input.offerType });
 
     if (error) {
       const raw = String(error.message || '').toLowerCase();
+      if (error.code === '40001' || raw.includes('saldo alterado')) throw new Error('O saldo mudou. Feche e reabra a condição para revisar o valor negociado.');
       if (raw.includes('condicao') && raw.includes('valor positivo')) {
         throw new Error('O desconto deixou um valor muito baixo para receber. Ajuste o percentual ou o valor.');
       }

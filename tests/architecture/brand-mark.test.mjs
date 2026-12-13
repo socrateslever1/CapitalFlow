@@ -31,7 +31,7 @@ test('launch surface remains opaque and native icons retain safe canvas', () => 
   const screen = read('components/ui/LoadingScreen.tsx');
   const css = read('brand.css');
   assert.match(screen, /cf-launch-screen fixed inset-0/);
-  assert.match(css, /\.cf-launch-screen\s*\{[^}]*isolation: isolate;[^}]*contain: paint;[^}]*background-color: #111B30;/);
+  assert.match(css, /\.cf-launch-screen\s*\{[^}]*isolation: isolate;[^}]*contain: paint;[^}]*background-color: #020617;/);
   assert.match(css, /\.cf-launch-sequence\s*\{[^}]*width: min\(100%, 390px\);[^}]*overflow: hidden;/);
   assert.doesNotMatch(css, /mix-blend-mode|cf-launch-logo-shine/);
   const splash = read('public/brand/capitalflow-splash.svg');
@@ -74,5 +74,23 @@ test('launcher blue gradient is independent of transparent monogram and shared w
   assert.match(icon, /<rect width="240" height="240" fill="url\(#cfLauncherBlue\)"\/>/);
   for (const color of ['#225A9D','#0B3B6F','#102D59']) assert.ok(icon.includes(color) && generator.includes(color));
   assert.match(generator, /@drawable\/cf_launcher_background/);
-  assert.match(generator, /SPLASH_BACKGROUND = '#111B30'/);
+  assert.match(generator, /SPLASH_BACKGROUND = '#020617'/);
+});
+
+test('historical page and launch canvas are preserved independently of launcher artwork', () => {
+  const html = read('index.html');
+  assert.match(html, /<meta name="theme-color" content="#020617">/);
+  assert.match(html, /html, body, #root\s*\{[^}]*background: #020617;/);
+  assert.match(html, /body\s*\{[^}]*background-color: #020617;/);
+  assert.match(read('index.css'), /@apply bg-slate-950 text-slate-50;/);
+  assert.match(read('layout/AppShell.tsx'), /cf-app-shell w-full bg-slate-950/);
+  assert.match(read('layout/HeaderBar.tsx'), /id="app-header"[^>]*bg-slate-950\/90/);
+  assert.match(read('layout/BottomNav.tsx'), /bottom-nav-mobile[^>]*bg-slate-950\/95/);
+  assert.ok(read('components/ui/LoadingScreen.tsx').includes('bg-[#020617]'));
+  const manifest = JSON.parse(read('public/manifest.json'));
+  assert.equal(manifest.background_color, '#020617');
+  assert.equal(manifest.theme_color, '#020617');
+  const legacy = JSON.parse(read('manifest.json'));
+  assert.equal(legacy.background_color, '#0f172a');
+  assert.equal(legacy.theme_color, '#4f46e5');
 });

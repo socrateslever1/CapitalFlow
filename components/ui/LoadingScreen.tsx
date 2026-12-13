@@ -38,7 +38,7 @@ export const LoadingScreen: React.FC = () => {
   };
 
   return (
-    <div className="cf-launch-screen fixed inset-0 flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#111B30] px-6 py-10 text-white">
+    <div className="cf-launch-screen fixed inset-0 flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#020617] px-6 py-10 text-white">
 
       <main className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
         <div className="cf-launch-sequence" role="img" aria-label="CapitalFlow">

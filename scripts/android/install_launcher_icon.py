@@ -14,7 +14,7 @@ SPLASH = ROOT / 'public/brand/capitalflow-splash.svg'
 RES = ROOT / 'android/app/src/main/res'
 MANIFEST = ROOT / 'android/app/src/main/AndroidManifest.xml'
 NAVY = '#0B3B6F'
-SPLASH_BACKGROUND = '#111B30'
+SPLASH_BACKGROUND = '#020617'
 DENSITIES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 def render(svg: str, size: int) -> Image.Image:

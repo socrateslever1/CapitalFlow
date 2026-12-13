@@ -254,7 +254,7 @@ O modal é renderizado em portal para `document.body`; não recriar essas garant
 
 ### Brand / Loading
 
-O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O carregamento usa fundo azul-marinho #111B30, sem caixa no símbolo. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O carregamento preserva a sequência histórica nome → monograma, adaptada à marca oficial. A animação não interfere na autenticação ou no tempo real de carregamento.
+O símbolo oficial de quatro curvas está em `public/brand/capitalflow-mark-dark.svg` e em `components/branding/LogoCF.tsx`, compartilhado pelo cabeçalho, login e carregamento. O carregamento usa o fundo histórico #020617, sem caixa no símbolo; o ícone externo mantém seu gradiente azul independente. A folha usa #0E5A38, #1B8A5A, #26A96C e a camada interna aprovada. O carregamento preserva a sequência histórica nome → monograma, adaptada à marca oficial. A animação não interfere na autenticação ou no tempo real de carregamento.
 
 ## Do's and Don'ts
 

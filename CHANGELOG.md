@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Restaurar fundo histórico (candidato)
+- Recuperadas as cores do HTML, carregamento e manifests anteriores ao PR #167 (base 31bc46e), inclusive splash nativa. Mantidas as classes históricas do painel, navegação e cabeçalho; marca transparente e ícone azul preservados. Sem alterações financeiras. CI, revisão independente e validação visual de produção pendentes.
+
 ## 13/12/2026 — Condição e recebimento por valor negociado (candidato)
 - Valor final editável, quitação negociada com revisão SETTLE, opções compactas e proteção transacional de divergência de saldo por nova RPC compatível. Migration e testes de execução ainda pendentes de homologação; não altera dados históricos.
 

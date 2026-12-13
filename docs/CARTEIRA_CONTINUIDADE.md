@@ -1,5 +1,7 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+- **13/12/2026 — Fundo histórico (candidato):** referência 31bc46e anterior ao #167; restaurar HTML, carregamento, splash nativa e manifests, preservar ícone azul, marca transparente, animação, painel e navegação. Regressão estrutural adicionada; conferência estática das substituições realizada; suíte integral, revisão independente, deploy e aparelho pendentes. Rollback por revert; sem banco ou dados.
+
 ## 13/12/2026 — Inventário recuperado de solicitações históricas (PR #174)
 - [ ] Janelas e navegação: conferir modal flutuante, margens/safe-area, foco central de cards, rolagem interna sem esconder ações, botão Voltar padrão no cabeçalho, fechamento nativo e retorno de foco, inclusive tablet/teclado. Condição de recebimento já usa variant wallet e footer custom na main; calendário tem appearance-none e data civil Manaus. Preservar #175 e validar visualmente; não generalizar remoção de controles necessários.
 - [ ] Formulários: seletor bancário, teclado/viewport, autofill, cofre e cópia individual dos campos do cartão; entrada monetária em centavos, zero inicial apagável, porcentagem sem .00 e erros junto ao campo. PR #81 teve implementação histórica sem confirmação de integração; conferir código atual e dados fictícios.

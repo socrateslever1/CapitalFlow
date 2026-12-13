@@ -138,3 +138,14 @@ test('negotiated receipt explicitly reviews SETTLE and confirms actual received 
  assert.ok(grid.includes('reviewPreview.after?.total'));
  assert.ok(model.includes("quickMode !== 'NEGOTIATED_SETTLEMENT'"));
 });
+
+test('quick receipt uses the floating dialog with fixed action footer, current Manaus date and single calendar icon', () => {
+  const grid = read('components/cards/components/InstallmentGrid.tsx');
+  assert.match(grid, /<Modal onClose=\{resetSelection\}[^>]*variant="wallet" footerMode="custom" footer=\{receiptActions\} busy=\{isPreparingReview \|\| isSubmittingReceipt\}/);
+  assert.match(grid, /const receiptActions = \(/);
+  assert.match(grid, /setPaymentDateStr\(businessDateInManaus\(\)\)/);
+  assert.match(grid, /<Calendar size=\{16\}/);
+  assert.match(grid, /\[&::-webkit-calendar-picker-indicator\]:opacity-0/);
+  assert.match(grid, /'NEGOTIATED_SETTLEMENT' \? 'Quitar por'/);
+  assert.match(grid, /expectedPreview: reviewPreview \|\| undefined/);
+});

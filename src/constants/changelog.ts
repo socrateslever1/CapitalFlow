@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.20', codeOnly: true, date: '13/12/2026', title: 'Recebimento rápido em janela', summary: 'Recebimento em janela flutuante com ação fixa.', items: [{ kind: 'CORRECAO', text: 'Calendário único, data atual e valor de quitação personalizado com revisão.' }] },
   { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Fundo original', summary: 'Restauradas as cores históricas do aplicativo.', items: [{ kind: 'CORRECAO', text: 'Fundo de inicialização e carregamento restaurado, mantendo a marca transparente e o ícone azul.' }] },
   { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Recebimento negociado', summary: 'Valor final editável e condições mais compactas.', items: [{kind:'MELHORIA',text:'Quitação por valor negociado após revisão, com rejeição de divergência de saldo.'}] },
   { version: '3.7.19', codeOnly: true, date: '13/12/2026', title: 'Condição de recebimento', summary: 'Janela flutuante, calendário e navegação simplificados.', items: [{kind:'CORRECAO',text:'Removido retorno redundante do rodapé, datas atuais para condições novas e vencidas e campos de calendário sem aparência de seletor.'}] },

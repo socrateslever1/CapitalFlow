@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Recebimento rápido flutuante (candidato)
+- Janela compacta no padrão compartilhado, ação fixa no rodapé sem fechar redundante, calendário único e data civil de Manaus. Campo Quitar por e prévia obrigatória SETTLE preservados. Sem mudança de RPC, descontos, ledger ou dados. Verificação estrutural local PASS; suíte integral, revisão independente e visual em produção pendentes. Rollback: revert deste commit.
+
 ## 13/12/2026 — Restaurar fundo histórico (candidato)
 - Recuperadas as cores do HTML, carregamento e manifests anteriores ao PR #167 (base 31bc46e), inclusive splash nativa. Mantidas as classes históricas do painel, navegação e cabeçalho; marca transparente e ícone azul preservados. Sem alterações financeiras. CI, revisão independente e validação visual de produção pendentes.
 

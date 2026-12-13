@@ -1,8 +1,8 @@
 import React from 'react';
 import { BrazilianCentsInput } from '../../forms/BrazilianCentsInput';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, CheckCircle2, Loader2, WalletCards, ChevronRight, Check } from 'lucide-react';
-import { Modal } from '../../ui/Modal';
+import { ArrowLeft, Calendar, CheckCircle2, Loader2, WalletCards, ChevronRight, Check } from 'lucide-react';
+import { Modal, modalPrimaryActionClass } from '../../ui/Modal';
 import { LateFeeWaiverOptions } from '../../modals/payment/LateFeeWaiverOptions';
 import { DebtCompositionSummary } from '../../modals/payment/DebtCompositionSummary';
 import { ReceiptRemainderDecision } from '../../modals/payment/ReceiptRemainderDecision';
@@ -52,7 +52,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
     const [selectedDebt, setSelectedDebt] = React.useState<any>(null);
     const [pixModalTarget, setPixModalTarget] = React.useState<{ inst: Installment; debt?: any } | null>(null);
     const [receiptAmount, setReceiptAmount] = React.useState('');
-    const [paymentDateStr, setPaymentDateStr] = React.useState(toISODateOnlyUTC(new Date()));
+    const [paymentDateStr, setPaymentDateStr] = React.useState(businessDateInManaus);
     const [targetBalance, setTargetBalance] = React.useState('');
     const [targetPrincipalBalance, setTargetPrincipalBalance] = React.useState('');
     const [showCustomAmount, setShowCustomAmount] = React.useState(false);
@@ -164,7 +164,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                     && String(targetInst.paymentOfferValidUntil || '') >= businessDateInManaus()
                                     && offerAmount > 0.05;
                                 setReceiptAmount(String(Number(offerIsActive ? offerAmount : targetDebt?.total || targetInst.amount || 0).toFixed(2)));
-                                setPaymentDateStr(toISODateOnlyUTC(new Date()));
+                                setPaymentDateStr(businessDateInManaus());
                                 setTargetBalance('');
                                 setTargetPrincipalBalance('');
                                 setShowCustomAmount(false);
@@ -235,8 +235,153 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                 const instNumber = selectedInst.number ?? 1;
                 const dueDateFormatted = formatBRDate(selectedInst.dueDate);
 
+                const receiptActions = (
+                        <div className="flex flex-col gap-2">
+                            {isReviewReady && (
+                                <button
+                                    type="button"
+                                    disabled={isSubmittingReceipt}
+                                    onClick={() => {
+                                        setIsReviewReady(false);
+                                        setReviewPreview(null);
+                                        setReceiptError(null);
+                                    }}
+                                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 py-2.5 text-[10px] font-black uppercase text-slate-300 transition-all hover:bg-slate-800 disabled:opacity-50"
+                                >
+                                    <ArrowLeft size={13} /> Voltar e ajustar
+                                </button>
+                            )}
+                            <button
+                                disabled={isPreparingReview || isSubmittingReceipt || !paymentDateStr || (quickMode === 'NEGOTIATED_SETTLEMENT' && (!isOnline || hasActiveOffer || displayedAmount > totalAmount)) || displayedAmount <= 0.05 || (needsBusinessChoice && businessAction === 'AUTOMATIC') || (hasActiveOffer && displayedAmount > activeOfferAmount + ZERO_BALANCE_THRESHOLD) || (quickMode === 'PRINCIPAL_REDUCTION' && displayedAmount > principal + ZERO_BALANCE_THRESHOLD)}
+                                onClick={async () => {
+                                    const amount = quickMode === 'CUSTOM' || quickMode === 'PRINCIPAL_REDUCTION' || quickMode === 'NEGOTIATED_SETTLEMENT'
+                                        ? Number(receiptAmount)
+                                        : displayedAmount;
+                                    if (!paymentDateStr) { setReceiptError('Informe a data do recebimento.'); return; }
+                                    if (!Number.isFinite(amount) || amount <= 0.05 || (hasActiveOffer && amount > activeOfferAmount + ZERO_BALANCE_THRESHOLD)) return;
+                                    if (quickMode === 'NEGOTIATED_SETTLEMENT' && (!isOnline || hasActiveOffer || amount > totalAmount)) { setReceiptError('Confira o valor e a conexão antes de quitar.'); return; }
+                                    if (needsBusinessChoice && businessAction === 'AUTOMATIC') {
+                                        setReceiptError('Escolha como tratar a diferença dos juros antes de continuar.');
+                                        return;
+                                    }
+                                    if (quickMode === 'PRINCIPAL_REDUCTION' && amount > principal + ZERO_BALANCE_THRESHOLD) {
+                                        setReceiptError('O valor a abater não pode ser maior que o capital em aberto.');
+                                        return;
+                                    }
+                                    if (receiptDestinationAccountId && (
+                                        !walletReceiptAllowed || !walletReceiptLoaded ||
+                                        !walletReceiptAccounts.some(account => account.id === receiptDestinationAccountId)
+                                    )) {
+                                        setReceiptError('A conta selecionada está indisponível. Escolha uma conta ativa ou mantenha o recebimento padrão.');
+                                        return;
+                                    }
+                                    const chosenWalletAccount = receiptDestinationAccountId
+                                        ? walletReceiptAccounts.find(account => account.id === receiptDestinationAccountId)
+                                        : null;
+                                    if (receiptDestinationSourceId && chosenWalletAccount?.capital_source_id && chosenWalletAccount.capital_source_id !== receiptDestinationSourceId) {
+                                        setReceiptError('A conta da Carteira escolhida está vinculada a outra fonte de capital. Desmarque a conta ou escolha a fonte correspondente.');
+                                        return;
+                                    }
+                                    if (receiptDestinationSourceId && !destinationSources.some(source => source.id === receiptDestinationSourceId)) {
+                                        setReceiptError('A fonte selecionada está indisponível. Escolha outra ou mantenha o recebimento padrão.');
+                                        return;
+                                    }
+                                    const finalDecision = quickMode === 'PRINCIPAL_REDUCTION'
+                                        ? resolveReceiptDecision({
+                                            amountReceived: amount,
+                                            principal,
+                                            interest,
+                                            lateFee: effectiveLateFee,
+                                            billingCycle: loan.billingCycle,
+                                            businessAction: 'PRINCIPAL_REDUCTION',
+                                        })
+                                        : needsBusinessChoice
+                                            ? resolveReceiptDecision({
+                                                amountReceived: amount,
+                                                principal,
+                                                interest,
+                                                lateFee: effectiveLateFee,
+                                                billingCycle: loan.billingCycle,
+                                                businessAction,
+                                            })
+                                            : automaticDecision;
+                                    const effectiveOperation = hasActiveOffer ? 'KEEP_PENDING' : quickMode === 'NEGOTIATED_SETTLEMENT' ? 'SETTLE' : finalDecision.operationType;
+                                    const paymentDate = parseDateOnlyUTC(paymentDateStr);
+                                    const advancesDueDate = ['RENEW_KEEP_PENDING', 'CAPITALIZE_RENEWAL', 'DISCOUNT_RENEWAL'].includes(effectiveOperation);
+                                    const automaticMonthlyRenewal = effectiveOperation === 'RENEW_KEEP_PENDING' && ['MONTHLY', 'GIRO', 'REVOLVING'].includes(String(loan.billingCycle || '').toUpperCase());
+                                    const suggestedRenewalDate = advancesDueDate && !automaticMonthlyRenewal
+                                        ? suggestRenewalDueDate({
+                                            loan,
+                                            inst: selectedInst,
+                                            paymentDate,
+                                            preserveOriginalCycle: needsBusinessChoice || appliedLateFeeForgiveness > ZERO_BALANCE_THRESHOLD,
+                                        })
+                                        : null;
+                                    const preferredMethod = String(loan.preferredPaymentMethod || 'OTHER').toUpperCase();
+                                    const paymentMethod = (['PIX', 'CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'BOLETO'].includes(preferredMethod)
+                                        ? preferredMethod
+                                        : 'OTHER') as FinancialPaymentMethod;
+                                    setReceiptError(null);
+                                    if (!isReviewReady) {
+                                        setIsPreparingReview(true);
+                                        try {
+                                            if (!hasActiveOffer) {
+                                                const preview = await previewFinancialOperation({
+                                                    loanId: String(loan.id),
+                                                    installmentId: String(selectedInst.id),
+                                                     operationType: effectiveOperation,
+                                                    amountReceived: amount,
+                                                    paymentMethod,
+                                                    paymentDate: toISODateOnlyUTC(paymentDate),
+                                                    forgivenessMode,
+                                                    requestedLateFeeForgiven: appliedLateFeeForgiveness,
+                                                    manualDueDate: suggestedRenewalDate ? toISODateOnlyUTC(suggestedRenewalDate) : null,
+                                                });
+                                                if (effectiveOperation === 'SETTLE' && (!Number.isFinite(Number(preview.after?.total)) || Number(preview.after?.total) > ZERO_BALANCE_THRESHOLD || Math.round(Number(preview.amount_received) * 100) !== Math.round(amount * 100))) throw new Error('A revisão não confirmou a quitação pelo valor informado.');
+                                                setReviewPreview(preview);
+                                            }
+                                            setIsReviewReady(true);
+                                        } catch (error: any) {
+                                            setReceiptError(error?.message || 'Não foi possível revisar este recebimento. Tente novamente.');
+                                        } finally {
+                                            setIsPreparingReview(false);
+                                        }
+                                        return;
+                                    }
+                                    if (effectiveOperation === 'SETTLE' && (!reviewPreview || !Number.isFinite(Number(reviewPreview.after?.total)) || Number(reviewPreview.after?.total) > ZERO_BALANCE_THRESHOLD || Math.round(Number(reviewPreview.amount_received) * 100) !== Math.round(amount * 100))) { setIsReviewReady(false); setReceiptError('Revise a quitação antes de confirmar.'); return; }
+                                    const paymentOptions: QuickPaymentOptions = {
+                                        forgivenessMode,
+                                        lateFeeForgiven: appliedLateFeeForgiveness,
+                                        operationType: effectiveOperation,
+                                        paymentMethod,
+                                        paymentDate,
+                                        manualDate: suggestedRenewalDate,
+                                        expectedPreview: reviewPreview || undefined,
+                                        receiptDestinationAccountId: walletReceiptAllowed
+                                            ? receiptDestinationAccountId || null : null,
+                                        receiptDestinationSourceId: receiptDestinationSourceId || null,
+                                    };
+                                    setIsSubmittingReceipt(true);
+                                    try {
+                                        const succeeded = await onInstallmentPayment?.(loan, selectedInst, selectedDebt, amount, paymentOptions);
+                                        if (succeeded !== false) resetSelection();
+                                    } catch (error: unknown) {
+                                        setReceiptError(error instanceof Error ? error.message : 'Não foi possível registrar. Confira o histórico antes de tentar novamente.');
+                                    } finally {
+                                        setIsSubmittingReceipt(false);
+                                    }
+                                }}
+                                className={modalPrimaryActionClass}
+                            >
+                                {isPreparingReview || isSubmittingReceipt ? (
+                                    <span className="flex items-center justify-center gap-2"><Loader2 size={14} className="animate-spin" /> {isPreparingReview ? 'Preparando revisão' : 'Registrando'}</span>
+                                ) : isReviewReady ? 'Registrar recebimento' : 'Revisar recebimento'}
+                            </button>
+
+                        </div>
+                );
                 const modalContent = (
-                <Modal onClose={resetSelection} title="Registrar recebimento" subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="sm">
+                <Modal onClose={resetSelection} title="Registrar recebimento" subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt}>
                     <div className="space-y-3.5">
                         <div className="space-y-3">
                             <DebtCompositionSummary
@@ -250,12 +395,15 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
 
                             <label className="block rounded-lg border border-slate-800 bg-slate-950/55 p-2.5">
                                 <span className="block text-[8px] font-black uppercase tracking-wider text-slate-400">Data real do recebimento</span>
-                                <input
-                                    type="date"
-                                    value={paymentDateStr}
-                                    onChange={(event) => setPaymentDateStr(event.target.value)}
-                                    className="mt-1 w-full bg-transparent text-sm font-bold text-white outline-none [color-scheme:dark]"
-                                />
+                                <span className="relative mt-1 block">
+                                    <input
+                                        type="date"
+                                        value={paymentDateStr}
+                                        onChange={(event) => setPaymentDateStr(event.target.value)}
+                                        className="h-11 w-full min-w-0 appearance-none rounded-md bg-transparent pr-10 text-sm font-bold text-white outline-none [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+                                    />
+                                    <Calendar size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-blue-400" />
+                                </span>
                             </label>
 
                             <div className="flex items-center justify-between gap-2 px-0.5">
@@ -421,7 +569,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                 <div className="rounded-xl border border-blue-500/30 bg-blue-500/[0.04] p-3 space-y-2">
                                     <div className="flex items-center justify-between">
                                         <label className="text-[8.5px] font-black uppercase tracking-wider text-blue-300">
-                                            {quickMode === 'PRINCIPAL_REDUCTION' ? 'Valor a abater do capital principal' : 'Valor recebido em dinheiro ou Pix'}
+                                            {quickMode === 'PRINCIPAL_REDUCTION' ? 'Valor a abater do capital principal' : quickMode === 'NEGOTIATED_SETTLEMENT' ? 'Quitar por' : 'Valor recebido em dinheiro ou Pix'}
                                         </label>
                                         {quickMode === 'PRINCIPAL_REDUCTION' && (
                                             <span className="text-[8px] font-bold text-slate-400">
@@ -701,146 +849,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                 </p>
                             )}
                         </div>
-                        <div className="flex flex-col gap-2">
-                            {isReviewReady && (
-                                <button
-                                    type="button"
-                                    disabled={isSubmittingReceipt}
-                                    onClick={() => {
-                                        setIsReviewReady(false);
-                                        setReviewPreview(null);
-                                        setReceiptError(null);
-                                    }}
-                                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 py-2.5 text-[10px] font-black uppercase text-slate-300 transition-all hover:bg-slate-800 disabled:opacity-50"
-                                >
-                                    <ArrowLeft size={13} /> Voltar e ajustar
-                                </button>
-                            )}
-                            <button
-                                disabled={isPreparingReview || isSubmittingReceipt || (quickMode === 'NEGOTIATED_SETTLEMENT' && (!isOnline || hasActiveOffer || displayedAmount > totalAmount)) || displayedAmount <= 0.05 || (needsBusinessChoice && businessAction === 'AUTOMATIC') || (hasActiveOffer && displayedAmount > activeOfferAmount + ZERO_BALANCE_THRESHOLD) || (quickMode === 'PRINCIPAL_REDUCTION' && displayedAmount > principal + ZERO_BALANCE_THRESHOLD)}
-                                onClick={async () => {
-                                    const amount = quickMode === 'CUSTOM' || quickMode === 'PRINCIPAL_REDUCTION' || quickMode === 'NEGOTIATED_SETTLEMENT'
-                                        ? Number(receiptAmount)
-                                        : displayedAmount;
-                                    if (!Number.isFinite(amount) || amount <= 0.05 || (hasActiveOffer && amount > activeOfferAmount + ZERO_BALANCE_THRESHOLD)) return;
-                                    if (quickMode === 'NEGOTIATED_SETTLEMENT' && (!isOnline || hasActiveOffer || amount > totalAmount)) { setReceiptError('Confira o valor e a conexão antes de quitar.'); return; }
-                                    if (needsBusinessChoice && businessAction === 'AUTOMATIC') {
-                                        setReceiptError('Escolha como tratar a diferença dos juros antes de continuar.');
-                                        return;
-                                    }
-                                    if (quickMode === 'PRINCIPAL_REDUCTION' && amount > principal + ZERO_BALANCE_THRESHOLD) {
-                                        setReceiptError('O valor a abater não pode ser maior que o capital em aberto.');
-                                        return;
-                                    }
-                                    if (receiptDestinationAccountId && (
-                                        !walletReceiptAllowed || !walletReceiptLoaded ||
-                                        !walletReceiptAccounts.some(account => account.id === receiptDestinationAccountId)
-                                    )) {
-                                        setReceiptError('A conta selecionada está indisponível. Escolha uma conta ativa ou mantenha o recebimento padrão.');
-                                        return;
-                                    }
-                                    const chosenWalletAccount = receiptDestinationAccountId
-                                        ? walletReceiptAccounts.find(account => account.id === receiptDestinationAccountId)
-                                        : null;
-                                    if (receiptDestinationSourceId && chosenWalletAccount?.capital_source_id && chosenWalletAccount.capital_source_id !== receiptDestinationSourceId) {
-                                        setReceiptError('A conta da Carteira escolhida está vinculada a outra fonte de capital. Desmarque a conta ou escolha a fonte correspondente.');
-                                        return;
-                                    }
-                                    if (receiptDestinationSourceId && !destinationSources.some(source => source.id === receiptDestinationSourceId)) {
-                                        setReceiptError('A fonte selecionada está indisponível. Escolha outra ou mantenha o recebimento padrão.');
-                                        return;
-                                    }
-                                    const finalDecision = quickMode === 'PRINCIPAL_REDUCTION'
-                                        ? resolveReceiptDecision({
-                                            amountReceived: amount,
-                                            principal,
-                                            interest,
-                                            lateFee: effectiveLateFee,
-                                            billingCycle: loan.billingCycle,
-                                            businessAction: 'PRINCIPAL_REDUCTION',
-                                        })
-                                        : needsBusinessChoice
-                                            ? resolveReceiptDecision({
-                                                amountReceived: amount,
-                                                principal,
-                                                interest,
-                                                lateFee: effectiveLateFee,
-                                                billingCycle: loan.billingCycle,
-                                                businessAction,
-                                            })
-                                            : automaticDecision;
-                                    const effectiveOperation = hasActiveOffer ? 'KEEP_PENDING' : quickMode === 'NEGOTIATED_SETTLEMENT' ? 'SETTLE' : finalDecision.operationType;
-                                    const paymentDate = parseDateOnlyUTC(paymentDateStr);
-                                    const advancesDueDate = ['RENEW_KEEP_PENDING', 'CAPITALIZE_RENEWAL', 'DISCOUNT_RENEWAL'].includes(effectiveOperation);
-                                    const automaticMonthlyRenewal = effectiveOperation === 'RENEW_KEEP_PENDING' && ['MONTHLY', 'GIRO', 'REVOLVING'].includes(String(loan.billingCycle || '').toUpperCase());
-                                    const suggestedRenewalDate = advancesDueDate && !automaticMonthlyRenewal
-                                        ? suggestRenewalDueDate({
-                                            loan,
-                                            inst: selectedInst,
-                                            paymentDate,
-                                            preserveOriginalCycle: needsBusinessChoice || appliedLateFeeForgiveness > ZERO_BALANCE_THRESHOLD,
-                                        })
-                                        : null;
-                                    const preferredMethod = String(loan.preferredPaymentMethod || 'OTHER').toUpperCase();
-                                    const paymentMethod = (['PIX', 'CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'BOLETO'].includes(preferredMethod)
-                                        ? preferredMethod
-                                        : 'OTHER') as FinancialPaymentMethod;
-                                    setReceiptError(null);
-                                    if (!isReviewReady) {
-                                        setIsPreparingReview(true);
-                                        try {
-                                            if (!hasActiveOffer) {
-                                                const preview = await previewFinancialOperation({
-                                                    loanId: String(loan.id),
-                                                    installmentId: String(selectedInst.id),
-                                                     operationType: effectiveOperation,
-                                                    amountReceived: amount,
-                                                    paymentMethod,
-                                                    paymentDate: toISODateOnlyUTC(paymentDate),
-                                                    forgivenessMode,
-                                                    requestedLateFeeForgiven: appliedLateFeeForgiveness,
-                                                    manualDueDate: suggestedRenewalDate ? toISODateOnlyUTC(suggestedRenewalDate) : null,
-                                                });
-                                                if (effectiveOperation === 'SETTLE' && (!Number.isFinite(Number(preview.after?.total)) || Number(preview.after?.total) > ZERO_BALANCE_THRESHOLD || Math.round(Number(preview.amount_received) * 100) !== Math.round(amount * 100))) throw new Error('A revisão não confirmou a quitação pelo valor informado.');
-                                                setReviewPreview(preview);
-                                            }
-                                            setIsReviewReady(true);
-                                        } catch (error: any) {
-                                            setReceiptError(error?.message || 'Não foi possível revisar este recebimento. Tente novamente.');
-                                        } finally {
-                                            setIsPreparingReview(false);
-                                        }
-                                        return;
-                                    }
-                                    if (effectiveOperation === 'SETTLE' && (!reviewPreview || !Number.isFinite(Number(reviewPreview.after?.total)) || Number(reviewPreview.after?.total) > ZERO_BALANCE_THRESHOLD || Math.round(Number(reviewPreview.amount_received) * 100) !== Math.round(amount * 100))) { setIsReviewReady(false); setReceiptError('Revise a quitação antes de confirmar.'); return; }
-                                    const paymentOptions: QuickPaymentOptions = {
-                                        forgivenessMode,
-                                        lateFeeForgiven: appliedLateFeeForgiveness,
-                                        operationType: effectiveOperation,
-                                        paymentMethod,
-                                        paymentDate,
-                                        manualDate: suggestedRenewalDate,
-                                        expectedPreview: reviewPreview || undefined,
-                                        receiptDestinationAccountId: walletReceiptAllowed
-                                            ? receiptDestinationAccountId || null : null,
-                                        receiptDestinationSourceId: receiptDestinationSourceId || null,
-                                    };
-                                    setIsSubmittingReceipt(true);
-                                    try {
-                                        const succeeded = await onInstallmentPayment?.(loan, selectedInst, selectedDebt, amount, paymentOptions);
-                                        if (succeeded !== false) resetSelection();
-                                    } finally {
-                                        setIsSubmittingReceipt(false);
-                                    }
-                                }}
-                                className="w-full py-2.5 rounded-lg text-[10px] font-black uppercase bg-blue-600 hover:bg-blue-500 text-white transition-all disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                {isPreparingReview || isSubmittingReceipt ? (
-                                    <span className="flex items-center justify-center gap-2"><Loader2 size={14} className="animate-spin" /> {isPreparingReview ? 'Preparando revisão' : 'Registrando'}</span>
-                                ) : isReviewReady ? 'Registrar recebimento' : 'Revisar recebimento'}
-                            </button>
 
-                        </div>
                     </div>
                 </Modal>
                 );

@@ -144,6 +144,9 @@ export const App: React.FC = () => {
 
   const routerNavigate = useNavigate();
   const location = useLocation();
+  const profileQuery = new URLSearchParams(location.search);
+  const isProfileConnectionPath = CHAT_INTEGRATION_ENABLED && !isPublicView && location.pathname === '/'
+    && profileQuery.get('secao') === 'integracoes' && profileQuery.get('conexao') === 'ia';
 
   const handleSetActiveTab = useCallback((tab: any) => {
     const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab;
@@ -204,8 +207,8 @@ export const App: React.FC = () => {
       routerNavigate('/?secao=integracoes&conexao=ia', { replace: true });
       return;
     }
-    const profileQuery = new URLSearchParams(location.search);
-    if (CHAT_INTEGRATION_ENABLED && !isPublicView && activeUser && location.pathname === '/' && profileQuery.get('secao') === 'integracoes' && profileQuery.get('conexao') === 'ia') {
+    if (isProfileConnectionPath) {
+      if (!activeUser) return;
       processedPathRef.current = location.pathname;
       if (activeTab !== 'PROFILE') setActiveTab('PROFILE');
       return;
@@ -242,13 +245,13 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
+}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isProfileConnectionPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const navigate = (path: string) => {
   routerNavigate(path);
 };
 
-usePersistedTab(activeTab, handleSetActiveTab);
+usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath);
 
 useEffect(() => {
   if (moduleInstallations.loading) return;

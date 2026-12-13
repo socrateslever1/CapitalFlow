@@ -62,3 +62,12 @@ test('conexões IA abrem no Perfil, com retorno local e compatibilidade de ender
   assert.match(access, /<Connections onNavigate=\{onBack\} onBack=\{onBack\}/);
   assert.match(shell, /!isSimulator && !isProfileConnections/);
 });
+
+test('URL explícita das conexões não é apagada durante hidratação da sessão', () => {
+  const app = read('App.tsx');
+  const restore = read('hooks/usePersistedTab.ts');
+  assert.match(app, /const isProfileConnectionPath = CHAT_INTEGRATION_ENABLED/);
+  assert.match(app, /if \(isProfileConnectionPath\) \{\s*if \(!activeUser\) return;/);
+  assert.match(app, /usePersistedTab\(activeTab, handleSetActiveTab, isProfileConnectionPath\)/);
+  assert.ok(restore.indexOf('if (skipInitialRestore) return;') < restore.indexOf("localStorage.getItem('cm_last_tab')"));
+});

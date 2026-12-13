@@ -67,6 +67,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, availableMobileTabs, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, addNotification, onCloseSupport, clients, onRefresh
 }) => {
   const remindersState = useReminders(activeUser?.id);
+  const [fabCollapsed, setFabCollapsed] = useState(false);
   const [termsPending, setTermsPending] = useState(false);
   const [termsSubmitting, setTermsSubmitting] = useState(false);
 
@@ -262,7 +263,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {FLUX_ASSISTANT_ENABLED && !isModuleStore && !isSimulator && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
-      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute || isModuleStore || isSimulator ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
+      <main ref={mainRef} className={`flex-1 overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${walletModuleRoute || isModuleStore || isSimulator || isProfileConnections ? 'pb-28 md:pb-12' : 'pb-[19rem] md:pb-60'}`}>
         <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} isReady={isReady} />
         <div className="w-full max-w-[1500px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
           {children}
@@ -272,6 +273,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && !isProfileConnections && (
         <QuickActionsFab
           key={`${activeUser.id}:${activeTab}:${location.pathname}`}
+          fabCollapsed={fabCollapsed}
+          suspended={remindersState.isManagerOpen || remindersState.isFormOpen || !!remindersState.activeAlertReminder}
+          setFabCollapsed={setFabCollapsed}
+          brandColor={activeUser.brandColor}
           onNewLoan={onNewLoan}
           onReminders={() => remindersState.setIsManagerOpen(true)}
           onSupport={onOpenSupport}

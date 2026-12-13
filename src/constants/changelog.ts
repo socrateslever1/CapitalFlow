@@ -24,10 +24,8 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
     title: 'Conexões com IA no Perfil',
-    summary: 'Acesso próprio, sem abrir a Carteira.',
-    items: [
-      { kind: 'CORRECAO', text: 'Integrações de IA abrem diretamente no Perfil e retornam à seção de integrações.' },
-    ],
+    summary: 'Tela independente da Carteira, com retorno e recarga corrigidos.',
+    items: [{ kind: 'CORRECAO', text: 'Integrações de IA abrem no Perfil, sem cabeçalho, saldos ou FAB da Carteira.' }],
   },
   {
     version: '3.7.19', codeOnly: true, date: '13/12/2026',
@@ -36,6 +34,22 @@ export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
     items: [
       { kind: 'MELHORIA', text: 'Conexões, permissões e auditoria em uma tela mais enxuta; prompt pronto para copiar.' },
       { kind: 'CORRECAO', text: 'Botão Voltar no padrão do sistema, à esquerda.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Nova identidade visual CapitalFlow',
+    summary: 'Monograma CF branco e verde-esmeralda e nova abertura estática.',
+    items: [
+      { kind: 'MELHORIA', text: 'Novo símbolo no login, cabeçalho padrão, carregamento e ícones do aplicativo.' },
+    ],
+  },
+  {
+    version: '3.7.19', codeOnly: true, date: '13/12/2026',
+    title: 'Restauração dos atalhos flutuantes',
+    summary: 'Retorno ao conjunto circular original.',
+    items: [
+      { kind: 'CORRECAO', text: 'Atalhos de contrato, lembretes e atendimento voltaram ao formato circular; recolhidos deixam somente o pequeno botão de mais.' },
     ],
   },
   {

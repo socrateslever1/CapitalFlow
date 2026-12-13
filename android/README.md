@@ -172,11 +172,7 @@ fisico com navegacao por gestos e por tres botoes.
 
 ## Ícone oficial de instalação e inicialização
 
-O ícone do CapitalFlow usa o monograma **CF** branco e verde-água,
-sem marcas genéricas do Capacitor, sobre fundo azul-marinho. A origem
-revisável é `assets/branding/capitalflow-mark.webp`, derivada da
-arte minimalista oficial selecionada. O recurso não depende de IA em
-tempo de execução.
+O ícone do CapitalFlow usa o monograma **CF** branco e verde-esmeralda sobre fundo #060D1A. A origem oficial é `public/brand/capitalflow-app-icon.svg` e o símbolo independente é `public/brand/capitalflow-mark-dark.svg`. A geração de densidades utiliza esses vetores; não depende de IA em tempo de execução.
 
 Como o GitHub Actions recria completamente a pasta `android/`,
 a etapa **Install official CapitalFlow icon into Android installer**

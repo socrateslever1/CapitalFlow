@@ -168,7 +168,10 @@ export const App: React.FC = () => {
     setActiveTab(resolvedTab);
   }, [moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability, setActiveTab, routerNavigate]);
 
-  const openNavHub = useCallback(() => ui.setShowNavHub(true), [ui.setShowNavHub]);
+  const openNavHub = useCallback(() => {
+    if (ui.activeModal?.type === 'SUPPORT_CHAT') ui.closeModal();
+    ui.setShowNavHub(true);
+  }, [ui.activeModal?.type, ui.closeModal, ui.setShowNavHub]);
   const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const goBack = isAppleMobile() || isNativeAndroid ? goBackPage : goBackStack;
@@ -554,7 +557,7 @@ return (
             setActiveTab={handleSetActiveTab}
             activeUser={activeUser}
             isLoadingData={isLoadingData}
-            onOpenNav={() => ui.setShowNavHub(true)}
+            onOpenNav={openNavHub}
             onNewLoan={() => {
               ui.setEditingLoan(null);
               ui.openModal('LOAN_FORM');

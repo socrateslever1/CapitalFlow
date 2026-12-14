@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Atendimento e menu de módulos (candidato)
+- Fechamento mútuo entre atendimento modal e menu de módulos, sem sobreposição residual; preserva navegação e mensagens. Teste de rodapé do cartão atualizado para ação única padrão e duas ações explícitas, com teste de renderização adicional. Gate anterior reprovou nesse contrato visual; nova execução e revisão pendentes. Sem alteração financeira ou banco. Rollback por revert.
+
 ## 13/12/2026 — Proteção de saída web e cabeçalhos (candidato)
 - Confirmação nativa do navegador na saída do documento autenticado, sem interferir em navegação interna; saída e atualização explícitas têm permissão única temporária. Ícones próprios em recebimentos/mensagens e cabeçalhos Dossiê, módulos e detalhes do contrato. Sem alteração financeira. Testes adicionados, execução integral/revisão e validação em navegador pendentes. Rollback por revert.
 

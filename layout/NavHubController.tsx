@@ -22,12 +22,12 @@ interface NavHubControllerProps {
 
 export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiveTab, activeUser, hubOrder, installed, loadingModules, pendingKeys, walletAvailability, installModule, uninstallModule, onOpenStore, showToast, activeTab }) => {
   const handleNavNavigate = (tab: string, modal?: string) => {
+      ui.setShowNavHub(false);
       if (modal) {
           setActiveTab(modal as any);
       } else {
           setActiveTab(tab as any);
       }
-      ui.setShowNavHub(false);
   };
 
   const runModuleAction = async (key: ModuleKey, install: boolean) => {
@@ -41,7 +41,7 @@ export const NavHubController: React.FC<NavHubControllerProps> = ({ ui, setActiv
     }
   };
 
-  if (!ui.showNavHub) return null;
+  if (!ui.showNavHub || ui.activeModal?.type === 'SUPPORT_CHAT') return null;
 
   return (
     <NavHub

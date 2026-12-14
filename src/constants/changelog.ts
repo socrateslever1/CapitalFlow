@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.21', codeOnly: true, date: '13/12/2026', title: 'Atendimento e menu de módulos', summary: 'Transição entre menu e atendimento sem sobreposição.', items: [{ kind: 'CORRECAO', text: 'O menu de módulos fecha ao abrir o atendimento.' }] },
   { version: '3.7.21', codeOnly: true, date: '13/12/2026', title: 'Proteção de saída e cabeçalhos', summary: 'Confirmação de saída web e títulos consistentes.', items: [{ kind: 'CORRECAO', text: 'Alerta de saída do site, ícones e cabeçalhos compartilhados.' }] },
   { version: '3.7.21', codeOnly: true, date: '13/12/2026', title: 'Janelas e cabeçalhos', summary: 'Janelas suspensas e cabeçalhos consistentes.', items: [{ kind: 'MELHORIA', text: 'Ícones circulares animados, ações sem duplicação e padrão compartilhado de títulos.' }] },
   { version: '3.7.21', codeOnly: true, date: '13/12/2026', title: 'Retorno web e recebimento de acordo', summary: 'Janela flutuante e confirmação de saída no painel web.', items: [{ kind: 'CORRECAO', text: 'Recebimento de acordo com valor em centavos e ação fixa.' }] },

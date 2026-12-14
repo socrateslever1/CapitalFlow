@@ -44,3 +44,16 @@ test('janela suspensa é o padrão; tela inteira exige opção explícita', () =
   const explicit = renderToStaticMarkup(<Modal onClose={() => {}} title="Confirmação" footerMode="default"><div>Conteúdo</div></Modal>);
   assert.match(explicit, /Cancelar/);
 });
+
+test('form footer defaults to a single save; explicit cancellation retains two responsive cells', () => {
+  const props = { onClose: () => {}, title: 'Novo cartão', footer: <button type="submit" form="card">Salvar cartão</button> };
+  const single = renderToStaticMarkup(<Modal {...props}><form id="card" /></Modal>);
+  assert.match(single, /form="card"/);
+  assert.equal((single.match(/Salvar cartão/g) || []).length, 1);
+  assert.doesNotMatch(single, />Cancelar</);
+  const pair = renderToStaticMarkup(<Modal {...props} footerMode="default"><form id="card" /></Modal>);
+  assert.match(pair, /sm:grid-cols-2/);
+  assert.match(pair, /sm:col-start-1 sm:row-start-1/);
+  assert.match(pair, /sm:col-start-2 sm:row-start-1/);
+  assert.match(pair, />Cancelar</);
+});

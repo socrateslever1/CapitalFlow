@@ -130,6 +130,29 @@ export function extractPersonalLink(raw: string): string {
   return /cfk_[0-9a-f]{64}/.exec(raw)?.[0] ?? raw.trim();
 }
 
+/**
+ * Identidade da origem para o limite anti-spam do DCR: HMAC-SHA256 do IP
+ * com segredo que já existe no servidor (a service role key da Edge
+ * Function, sem secret novo de deploy). SHA-256 puro de IPv4 é reversível
+ * por força bruta (2^32 candidatos); com HMAC, vazar a tabela de clientes
+ * não revela os IPs. Sem IP ou sem segredo devolve null e o banco limita
+ * todo mundo no balde comum 'sem-origem' (nunca ilimitado). Rotacionar a
+ * chave muda os hashes e zera a janela de 1h do limite — aceitável.
+ */
+export async function originHashForRateLimit(
+  ip: string, secret: string | undefined,
+): Promise<string | null> {
+  if (!ip || !secret) return null;
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign(
+    'HMAC', key, new TextEncoder().encode(`capitalflow-dcr-origin:v1:${ip}`));
+  const hex = [...new Uint8Array(signature)]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `hmac1:${hex}`;
+}
+
 export const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');

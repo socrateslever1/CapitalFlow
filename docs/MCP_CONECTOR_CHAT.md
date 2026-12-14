@@ -32,8 +32,12 @@ não. Sem discovery/DCR/authorize/token, a conexão morria no cadastro.
   caminho da RFC 9728) encontram os metadados. Se algum cliente insistir na
   raiz, a saída é domínio próprio/proxy na frente da função.
 - DCR aberto sem teto permanente (teto fixo viraria DoS do cadastro):
-  limite de 20 registros/hora por origem (hash do IP, calculado na Edge
-  Function), cliente registrado sem uso (sem código nem token) expira em
+  limite de 20 registros/hora por origem (HMAC do IP com a service role
+  key, calculado na Edge Function — SHA-256 puro de IPv4 seria reversível;
+  sem IP, todo mundo cai no balde comum `sem-origem` com o mesmo limite),
+  com contagem e insert serializados por travas consultivas de transação
+  (global + por origem) para registros paralelos não furarem o limite nem
+  o teto de 1000; cliente registrado sem uso (sem código nem token) expira em
   7 dias e, sob pressão (≥ 1000), saem os não usados mais antigos com mais
   de 1 hora. Cliente público (sem segredo), redirect URI https (http só
   loopback), igualdade exata conferida no authorize e no token. O

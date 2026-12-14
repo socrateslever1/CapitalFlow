@@ -4,7 +4,7 @@ import {
 } from "./protocol.ts";
 import {
   authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES, extractPersonalLink,
-  isOAuthScope, isValidCodeChallenge, isValidRedirectUri, parseScopeParam,
+  isOAuthScope, isValidCodeChallenge, isValidRedirectUri, originHashForRateLimit, parseScopeParam,
   protectedResourceMetadata, sanitizeClientName, wwwAuthenticate,
 } from "./oauth.ts";
 
@@ -69,15 +69,15 @@ Deno.serve(async (req) => {
       return json({ error: "invalid_redirect_uri",
         error_description: "Informe de 1 a 10 redirect_uris https (http só em localhost), sem fragmento." }, 400);
     }
-    // Origem do registro para o limite anti-spam do DCR: só o hash do IP
-    // (sobrescreve qualquer _origin_hash mandado pelo cliente).
+    // Origem do registro para o limite anti-spam do DCR: HMAC do IP com a
+    // service role key (já presente no ambiente; SHA-256 puro de IPv4
+    // seria reversível). Sobrescreve qualquer _origin_hash do cliente;
+    // sem IP vai null e o banco limita no balde comum 'sem-origem'.
     const hops = (req.headers.get("x-forwarded-for") ?? "").split(",")
       .map((hop) => hop.trim()).filter(Boolean);
     const originIp = req.headers.get("cf-connecting-ip") || hops[hops.length - 1] || "";
-    const originHash = originIp
-      ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(originIp)))]
-          .map((b) => b.toString(16).padStart(2, "0")).join("")
-      : null;
+    const originHash = await originHashForRateLimit(
+      originIp, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
     const outcome = await callDb("integration_oauth_register",
       { p_metadata: { ...body.value, _origin_hash: originHash } });
     if (!outcome.ok) return oauthError(outcome);

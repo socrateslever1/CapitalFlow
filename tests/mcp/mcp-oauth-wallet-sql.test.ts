@@ -961,3 +961,143 @@ test('P3: nome declarado sanitizado, URL inteira colada e verifier PKCE validado
   assert.equal((await token(verifier)).ok, true);
   await db.close();
 });
+
+test('P2-3b: DCR serializado por trava e origem ausente limitada no balde comum', async () => {
+  const db = await createDb();
+  const register = (extra: Record<string, unknown> = {}) => db.query<{ r: any }>(
+    'select public.integration_oauth_register($1::jsonb) as r',
+    [JSON.stringify({ client_name: 'App', redirect_uris: ['https://exemplo.com/cb'], ...extra })],
+  ).then(({ rows }) => rows[0].r);
+
+  // Serialização determinística: as travas consultivas (global + origem)
+  // são tomadas ANTES da contagem — ordem travada no texto da migration e
+  // travas de verdade seguradas na transação (pg_locks). O PGlite é uma
+  // conexão só e serializa as queries, então ele não reproduz a corrida
+  // entre conexões do Postgres real; quem fecha a corrida lá é a trava.
+  const lockGlobal = migration.indexOf("pg_advisory_xact_lock(hashtextextended('integration_oauth_register:global'");
+  const lockOrigem = migration.indexOf("pg_advisory_xact_lock(hashtextextended('integration_oauth_register:origem:'");
+  const contagem = migration.indexOf('where origin_hash = v_origin');
+  assert.ok(lockGlobal >= 0 && lockOrigem > lockGlobal && contagem > lockOrigem,
+    'travas global e por origem antes da contagem, nessa ordem');
+  await db.query('begin');
+  assert.equal((await register({ _origin_hash: 'origem-trava' })).ok, true);
+  const travas = await count(db,
+    `select count(*) n from pg_locks
+      where locktype = 'advisory' and pid = pg_backend_pid() and granted`);
+  assert.ok(travas >= 2, `esperava >=2 travas consultivas, vi ${travas}`);
+  await db.query('commit');
+
+  // Teto por origem vale também com pedidos "paralelos" (Promise.all).
+  const resultados = await Promise.all(
+    Array.from({ length: 30 }, () => register({ _origin_hash: 'origem-paralela' })));
+  assert.equal(resultados.filter((r) => r.ok).length, 20);
+  assert.equal(resultados.filter((r) => !r.ok && r.error === 'temporarily_unavailable').length, 10);
+
+  // Origem ausente não é ilimitada: 20 no balde 'sem-origem', 21º recusado,
+  // e vazio/nulo caem no mesmo balde. Outra origem segue registrando.
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await register()).ok, true, `sem origem ${i}`);
+  }
+  const barrado = await register();
+  assert.equal(barrado.ok, false);
+  assert.equal(barrado.error, 'temporarily_unavailable');
+  assert.equal((await register({ _origin_hash: '' })).ok, false);
+  assert.equal((await register({ _origin_hash: null })).ok, false);
+  assert.equal((await register({ _origin_hash: 'origem-outra' })).ok, true);
+  await db.close();
+});
+
+test('P3: teto no resumo/execução, sinal por direção e categoria reservada', async () => {
+  const db = await createDb();
+  const money = await insertToken(db, `cfk_${'2'.repeat(64)}`, ['read', 'write', 'money']);
+  const conta = await call(db, CFK_FULL, 'criar_conta', { nome: 'Principal', saldo_inicial: 5000 });
+  assert.equal(conta.ok, true, JSON.stringify(conta));
+
+  // P3-1: saldo_real/valor acima do teto do amount_arg é recusado no
+  // resumo (aprovação) e na execução direta — nunca vira 'R$ ########'.
+  const ajusteResumo = await call(db, money, 'ajustar_saldo_conta',
+    { conta_id: conta.id, saldo_real: 1000000000, confirmar: true });
+  assert.equal(ajusteResumo.ok, false, JSON.stringify(ajusteResumo));
+  assert.match(ajusteResumo.erro, /999\.999\.999,99/);
+  const ajusteDireto = await call(db, CFK_FULL, 'ajustar_saldo_conta',
+    { conta_id: conta.id, saldo_real: 1000000000, confirmar: true });
+  assert.equal(ajusteDireto.ok, false, JSON.stringify(ajusteDireto));
+  assert.equal(await count(db,
+    `select count(*) n from public.integration_pending_actions where status = 'PENDING'`), 0);
+
+  const agendamento = await call(db, CFK_FULL, 'agendar_pagamento',
+    { conta_id: conta.id, valor: 100, descricao: 'Internet',
+      data_prevista: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) });
+  assert.equal(agendamento.ok, true, JSON.stringify(agendamento));
+  const efetivarResumo = await call(db, money, 'efetivar_agendamento',
+    { agendamento_id: agendamento.id, valor: 1000000000 });
+  assert.equal(efetivarResumo.ok, false, JSON.stringify(efetivarResumo));
+  const efetivarDireto = await call(db, CFK_FULL, 'efetivar_agendamento',
+    { agendamento_id: agendamento.id, valor: 1000000000 });
+  assert.equal(efetivarDireto.ok, false, JSON.stringify(efetivarDireto));
+  // Valor já gravado acima do teto (legado) também não passa sem valor novo.
+  const legado = (await db.query<{ id: string }>(
+    `insert into public.personal_wallet_pending_operations(
+       owner_user_id, account_id, direction, description, amount, expected_date, request_id)
+     values ($1, $2, 'OUT', 'Legado gigante', 2000000000, current_date,
+             '55555555-5555-4555-8555-555555555555') returning id`,
+    [OWNER, conta.id])).rows[0].id;
+  assert.equal((await call(db, money, 'efetivar_agendamento',
+    { agendamento_id: legado })).ok, false);
+  assert.equal((await call(db, CFK_FULL, 'efetivar_agendamento',
+    { agendamento_id: legado })).ok, false);
+  assert.equal(await count(db,
+    `select count(*) n from public.personal_wallet_pending_operations where status = 'PENDING'`), 2);
+
+  // P3-2: sinal/tipo pela direção — LOAN_REPAYMENT e CAPITAL_SYNC positivo
+  // (só to_account) são entrada; desembolso/sync negativo/externa, saída.
+  await db.query(`insert into public.personal_wallet_account_operations(
+      owner_user_id, request_id, operation_type, from_account_id, to_account_id,
+      amount, description, category, operation_date)
+    values
+      ($1, '66666666-6666-4666-8666-666666666661', 'LOAN_REPAYMENT', null, $2, 700, 'Recebimento emprestimo', 'Emprestimo', current_date),
+      ($1, '66666666-6666-4666-8666-666666666662', 'CAPITAL_SYNC', null, $2, 300, 'Sync positivo', 'Capital', current_date),
+      ($1, '66666666-6666-4666-8666-666666666663', 'CAPITAL_SYNC', $2, null, 50, 'Sync negativo', 'Capital', current_date),
+      ($1, '66666666-6666-4666-8666-666666666664', 'LOAN_DISBURSEMENT', $2, null, 400, 'Desembolso', 'Emprestimo', current_date),
+      ($1, '66666666-6666-4666-8666-666666666665', 'EXTERNAL_TRANSFER', $2, null, 60, 'Transferencia externa', 'Outros', current_date)`,
+    [OWNER, conta.id]);
+  const extrato = await call(db, CFK_FULL, 'extrato', {});
+  assert.equal(Number(extrato.total_entradas), 1000, JSON.stringify(extrato));
+  assert.equal(Number(extrato.total_saidas), 510, JSON.stringify(extrato));
+  const porDescricao = new Map<string, any>(extrato.lancamentos.map((l: any) => [l.descricao, l]));
+  assert.equal(porDescricao.get('Recebimento emprestimo').sinal, 1);
+  assert.equal(porDescricao.get('Recebimento emprestimo').tipo, 'receita');
+  assert.equal(porDescricao.get('Sync positivo').sinal, 1);
+  assert.equal(porDescricao.get('Sync negativo').sinal, -1);
+  assert.equal(porDescricao.get('Desembolso').sinal, -1);
+  const ultimos = await call(db, CFK_FULL, 'ultimos_lancamentos', { limite: 30 });
+  const ultimoPorDescricao = new Map<string, any>(ultimos.lancamentos.map((l: any) => [l.descricao, l]));
+  assert.equal(ultimoPorDescricao.get('Recebimento emprestimo').tipo, 'receita');
+  assert.equal(ultimoPorDescricao.get('Sync positivo').tipo, 'receita');
+  assert.equal(ultimoPorDescricao.get('Desembolso').tipo, 'saida');
+  const doc = await call(db, CFK_FULL, 'gerar_documento_carteira', { tipo: 'extrato' });
+  assert.match(doc.texto, /\+ R\$ 700/);
+  assert.equal(Number(doc.total_entradas), 1000);
+
+  // P3-3: trocar categoria de PAYMENT para a reservada é recusado e a
+  // saída continua em total_saidas; edição comum segue funcionando.
+  const pagamento = (await db.query<{ id: string }>(
+    `insert into public.personal_wallet_account_operations(
+       owner_user_id, request_id, operation_type, from_account_id, amount, description, category, operation_date)
+     values ($1, '77777777-7777-4777-8777-777777777777', 'PAYMENT', $2, 200,
+             'Pagamento: Loja', 'Contas a pagar', current_date) returning id`,
+    [OWNER, conta.id])).rows[0].id;
+  const forjado = await call(db, CFK_FULL, 'editar_lancamento',
+    { id: pagamento, categoria: 'Cartao de credito' });
+  assert.equal(forjado.ok, false, JSON.stringify(forjado));
+  assert.match(forjado.erro, /reservada/);
+  assert.equal((await call(db, CFK_FULL, 'editar_lancamento',
+    { id: pagamento, categoria: 'cartão de crédito' })).ok, false);
+  const extrato2 = await call(db, CFK_FULL, 'extrato', {});
+  assert.equal(Number(extrato2.total_saidas), 710);
+  assert.equal(Number(extrato2.total_pagamentos_fatura), 0);
+  const edicaoComum = await call(db, CFK_FULL, 'editar_lancamento',
+    { id: pagamento, categoria: 'Moradia' });
+  assert.equal(edicaoComum.ok, true, JSON.stringify(edicaoComum));
+  await db.close();
+});

@@ -39,8 +39,9 @@ create table if not exists public.integration_oauth_clients (
   client_name text not null default 'Assistente de IA'
     check (char_length(btrim(client_name)) between 1 and 120),
   redirect_uris text[] not null check (cardinality(redirect_uris) between 1 and 10),
-  -- Hash da origem do registro (IP, calculado na Edge Function): só para o
-  -- limite anti-spam do DCR, nunca o IP em claro.
+  -- HMAC da origem do registro (IP, calculado na Edge Function com segredo
+  -- do servidor; 'sem-origem' quando nao ha IP): só para o limite anti-spam
+  -- do DCR, nunca o IP em claro nem hash reversivel dele.
   origin_hash text,
   created_at timestamptz not null default now(),
   last_used_at timestamptz
@@ -149,8 +150,16 @@ begin
   end loop;
   -- Anti-abuso do registro aberto SEM teto permanente (teto fixo viraria
   -- DoS do cadastro legítimo para sempre):
-  -- 1) limite por origem: 20 registros/hora do mesmo IP (hash vindo da Edge
-  --    Function, que sobrescreve qualquer valor mandado pelo cliente);
+  -- 1) limite por origem: 20 registros/hora do mesmo IP (HMAC vindo da Edge
+  --    Function, que sobrescreve qualquer valor mandado pelo cliente).
+  --    Origem ausente (sem cf-connecting-ip/x-forwarded-for) NÃO é
+  --    ilimitada: cai no balde comum 'sem-origem', com o mesmo limite.
+  --    Contagem+insert são check-then-act: sem trava, registros paralelos
+  --    furavam o limite e o teto de 1000. Travas consultivas de transação
+  --    serializam o registro (global primeiro — fecha a race do total e da
+  --    limpeza —, depois por origem; ordem fixa, sem deadlock entre
+  --    registros). DCR é raro, serializar custa nada; a trava cai no fim
+  --    da transação de cada chamada.
   -- 2) expiração: cliente registrado que nunca autorizou (sem código nem
   --    token) some depois de 7 dias; token revogado/expirado há 30+ dias
   --    também sai, liberando o cliente dele para expirar;
@@ -158,8 +167,11 @@ begin
   --    1 hora (quem acabou de registrar e está no meio do fluxo fica).
   -- Só recusa se, mesmo assim, houver 1000 clientes em uso de verdade —
   -- estado temporário, que a expiração resolve, não trava eterna.
-  v_origin := nullif(left(btrim(coalesce(p_metadata ->> '_origin_hash', '')), 128), '');
-  if v_origin is not null and (select count(*) from public.integration_oauth_clients
+  v_origin := coalesce(nullif(left(btrim(coalesce(p_metadata ->> '_origin_hash', '')), 128), ''),
+                       'sem-origem');
+  perform pg_advisory_xact_lock(hashtextextended('integration_oauth_register:global', 0));
+  perform pg_advisory_xact_lock(hashtextextended('integration_oauth_register:origem:' || v_origin, 0));
+  if (select count(*) from public.integration_oauth_clients
         where origin_hash = v_origin and created_at > now() - interval '1 hour') >= 20 then
     return jsonb_build_object('ok', false, 'error', 'temporarily_unavailable',
       'error_description', 'Muitos registros desta origem na ultima hora. Tente de novo em instantes.');
@@ -466,17 +478,21 @@ as $$
        and e.expense_date between p_inicio and p_fim
     union all
     select o.id,
-           case when o.operation_type in ('INCOME', 'RECEIPT') then 'receita'
-                when o.operation_type = 'TRANSFER' then 'transferencia'
-                when o.operation_type = 'PAYMENT' then 'pagamento' else 'despesa' end,
+           -- Tipo/sinal pela DIRECAO (from/to), nao so pelo operation_type:
+           -- tipos legados (LOAN_REPAYMENT, CAPITAL_SYNC positivo) so tem
+           -- to_account e sao entrada; LOAN_DISBURSEMENT/EXTERNAL_TRANSFER
+           -- so tem from_account e sao saida; os dois lados = transferencia.
+           case when o.operation_type = 'PAYMENT' then 'pagamento'
+                when o.from_account_id is not null and o.to_account_id is not null then 'transferencia'
+                when o.to_account_id is not null then 'receita' else 'despesa' end,
            o.description, o.category, o.operation_date, o.amount,
-           case when o.operation_type in ('INCOME', 'RECEIPT') then 1
-                when o.operation_type = 'TRANSFER' then 0
-                when o.operation_type = 'PAYMENT' and (
+           case when o.operation_type = 'PAYMENT' and (
                        o.category = 'Cartao de credito'
                        or exists (select 1 from public.personal_wallet_invoice_payments ip
                                    where ip.owner_user_id = o.owner_user_id
                                      and ip.request_id = o.request_id)) then 0
+                when o.from_account_id is not null and o.to_account_id is not null then 0
+                when o.to_account_id is not null then 1
                 else -1 end,
            coalesce(o.from_account_id, o.to_account_id), null::uuid, 'conta',
            o.operation_type = 'PAYMENT' and (
@@ -970,6 +986,13 @@ begin
     return jsonb_build_object('ok', true, 'id', v_installment_id, 'mensagem', 'Recebimento registrado.');
 
   elsif p_tool = 'editar_lancamento' then
+    -- 'Cartao de credito' e categoria reservada: e o marcador legado que
+    -- identifica pagamento de fatura no extrato (sinal 0). Trocar a
+    -- categoria de um PAYMENT para ela esconderia a saida de total_saidas.
+    if lower(btrim(coalesce(p_args ->> 'categoria', '')))
+         in ('cartao de credito', 'cartão de crédito') then
+      raise exception 'Categoria reservada: pagamento de fatura e identificado pelo sistema, nao pela categoria editavel. Escolha outra categoria.';
+    end if;
     v_id := private.integration_uuid_arg(p_args, 'id');
     if exists (select 1 from public.personal_wallet_expenses
                 where id = v_id and owner_user_id = p_owner and status <> 'CANCELED') then
@@ -1063,8 +1086,11 @@ begin
     perform private.integration_require_confirm(p_args, 'ajustar saldo');
     v_acc := private.integration_uuid_arg(p_args, 'conta_id');
     v_total := nullif(p_args ->> 'saldo_real', '')::numeric;
-    if v_total is null or v_total < 0 or v_total <> round(v_total, 2) then
-      raise exception 'Informe saldo_real maior ou igual a zero, com ate duas casas.';
+    -- Mesmo teto do amount_arg: acima disso o resumo de aprovacao esconderia
+    -- o valor atras de 'R$ ########' (to_char sem largura).
+    if v_total is null or v_total < 0 or v_total <> round(v_total, 2)
+       or v_total > 999999999.99 then
+      raise exception 'Informe saldo_real entre zero e 999.999.999,99, com ate duas casas.';
     end if;
     select balance into v_amount from public.personal_wallet_accounts
      where id = v_acc and owner_user_id = p_owner and archived_at is null for update;
@@ -1251,6 +1277,9 @@ begin
      where id = v_id and owner_user_id = p_owner and status = 'PENDING';
     if not found then raise exception 'Agendamento pendente nao encontrado.'; end if;
     if p_args ? 'valor' then v_amount := private.integration_amount_arg(p_args, 'valor'); end if;
+    if v_amount is null or v_amount <= 0 or v_amount > 999999999.99 then
+      raise exception 'Valor do agendamento fora do limite suportado (ate 999.999.999,99). Ajuste no app.';
+    end if;
     v_date := private.integration_date_arg(p_args, 'data');
     v_preview := public.personal_wallet_post_pending_operation(v_id, v_amount, v_date, p_request);
     return jsonb_build_object('ok', true, 'id', v_id, 'resultado', v_preview,
@@ -1278,13 +1307,20 @@ declare
   v_txt text;
 begin
   if p_tool = 'efetivar_agendamento' then
-    select po.description, coalesce(nullif(p_args ->> 'valor', '')::numeric, po.amount), a.nickname
+    select po.description,
+           case when p_args ? 'valor' then null else po.amount end, a.nickname
       into v_a, v_amount, v_b
       from public.personal_wallet_pending_operations po
       left join public.personal_wallet_accounts a on a.id = po.account_id
      where po.id = private.integration_uuid_arg(p_args, 'agendamento_id')
        and po.owner_user_id = p_owner and po.status = 'PENDING';
     if v_a is null then raise exception 'Agendamento pendente nao encontrado.'; end if;
+    -- Valor informado passa pelo mesmo teto do amount_arg e o gravado
+    -- tambem: resumo aprovado nunca mostra 'R$ ########' no lugar do valor.
+    if p_args ? 'valor' then v_amount := private.integration_amount_arg(p_args, 'valor'); end if;
+    if v_amount is null or v_amount <= 0 or v_amount > 999999999.99 then
+      raise exception 'Valor do agendamento fora do limite suportado (ate 999.999.999,99). Ajuste no app.';
+    end if;
     return 'Efetivar agora o agendamento "' || v_a || '" de R$ '
       || to_char(v_amount, 'FM999G999G990D00')
       || coalesce(' na conta ' || v_b, '');
@@ -1293,8 +1329,9 @@ begin
       raise exception 'Acao destrutiva (ajustar saldo): mostre o que sera afetado, espere o usuario confirmar e reenvie com confirmar=true.';
     end if;
     v_amount := nullif(p_args ->> 'saldo_real', '')::numeric;
-    if v_amount is null or v_amount < 0 or v_amount <> round(v_amount, 2) then
-      raise exception 'Informe saldo_real maior ou igual a zero, com ate duas casas.';
+    if v_amount is null or v_amount < 0 or v_amount <> round(v_amount, 2)
+       or v_amount > 999999999.99 then
+      raise exception 'Informe saldo_real entre zero e 999.999.999,99, com ate duas casas.';
     end if;
     select nickname, balance into v_a, v_balance
       from public.personal_wallet_accounts
@@ -1302,7 +1339,7 @@ begin
        and owner_user_id = p_owner and archived_at is null;
     if v_a is null then raise exception 'Conta nao encontrada.'; end if;
     return 'Ajustar o saldo da conta ' || v_a || ' de R$ '
-      || to_char(v_balance, 'FM999G999G990D00') || ' para R$ '
+      || to_char(v_balance, 'FM999G999G999G990D00') || ' para R$ '
       || to_char(v_amount, 'FM999G999G990D00')
       || ' (diferenca lancada como ajuste auditavel)';
   end if;
@@ -1579,7 +1616,8 @@ begin
           select id, 'despesa'::text as tipo, description as descricao, amount as valor, expense_date as data, category as categoria
             from public.personal_wallet_expenses where owner_user_id = v_tok.owner_user_id and status <> 'CANCELED' and not coalesce(is_opening_summary, false)
           union all
-          select id, case when operation_type in ('INCOME', 'RECEIPT') then 'receita' when operation_type = 'TRANSFER' then 'transferencia' else 'saida' end,
+          select id, case when from_account_id is not null and to_account_id is not null then 'transferencia'
+                          when to_account_id is not null then 'receita' else 'saida' end,
                  description, amount, operation_date, category
             from public.personal_wallet_account_operations where owner_user_id = v_tok.owner_user_id and voided_at is null
         ) u order by data desc, id limit least(greatest(coalesce(nullif(v_args ->> 'limite', '')::int, 10), 1), 30)) t), '[]'::jsonb));

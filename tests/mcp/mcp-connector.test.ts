@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
   extractToken, handleRpc, openApiDocument, SERVER_INSTRUCTIONS, TOOLS,
 } from '../../supabase/functions/capitalflow-mcp/protocol';
 import {
   authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES,
-  extractPersonalLink, isValidCodeVerifier, isValidRedirectUri,
+  extractPersonalLink, isValidCodeVerifier, isValidRedirectUri, originHashForRateLimit,
   parseScopeParam, protectedResourceMetadata, sanitizeClientName, wwwAuthenticate,
 } from '../../supabase/functions/capitalflow-mcp/oauth';
 
@@ -173,4 +174,19 @@ test('P2: editar_cartao expõe CANCELED com confirmar e dinheiro exige aprovaç�
     assert.match(byName.get(nome)!.description, /chave_idempotencia/, nome);
   }
   assert.match(byName.get('extrato')!.description, /total_pagamentos_fatura/);
+});
+
+test('origem do DCR: HMAC com segredo do servidor, nunca SHA-256 puro do IP', async () => {
+  const ip = '203.0.113.7';
+  const hash = await originHashForRateLimit(ip, 'segredo-do-servidor');
+  assert.match(hash!, /^hmac1:[0-9a-f]{64}$/);
+  // Determinístico p/ o rate limit, mas não é o SHA-256 reversível do IPv4
+  // nem sobrevive à troca do segredo.
+  assert.equal(hash, await originHashForRateLimit(ip, 'segredo-do-servidor'));
+  assert.notEqual(hash, createHash('sha256').update(ip).digest('hex'));
+  assert.notEqual(hash, await originHashForRateLimit(ip, 'outro-segredo'));
+  assert.notEqual(hash, await originHashForRateLimit('203.0.113.8', 'segredo-do-servidor'));
+  // Sem IP ou sem segredo: null — o banco limita no balde 'sem-origem'.
+  assert.equal(await originHashForRateLimit('', 'segredo-do-servidor'), null);
+  assert.equal(await originHashForRateLimit(ip, undefined), null);
 });

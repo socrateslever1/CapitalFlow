@@ -155,6 +155,7 @@ export const translateFilter = (filter: string): string => {
     QUITADO: 'Quitados',
     PAGOS: 'Quitados',
     RENEGOCIADO: 'Renegociados',
+    PRAZO_EXTRA: 'Prazo extra',
     ARQUIVADOS: 'Arquivados',
     PENDENTES: 'Pendentes',
   };

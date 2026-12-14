@@ -5,6 +5,7 @@ import { ShieldAlert, ArrowDownWideNarrow, Search, X, Users, ChevronDown, AlertT
 import { SortOption, UserProfile, Loan, CapitalSource } from '../../types';
 import { translateFilter } from '../../utils/translationHelpers';
 import { exportLoansToExcel, exportLoansToCSV } from '../../utils/loanExport';
+import { filterLoans } from '../../domain/filters/loanFilters';
 import { SelectOptionList } from '../ui/SelectOptionList';
 
 interface DashboardControlsProps {
@@ -20,13 +21,19 @@ interface DashboardControlsProps {
     onStaffChange: (id: string) => void;
     isMaster: boolean;
     filteredLoans?: Loan[];
+    /** Todos os contratos visíveis, para a contagem do filtro de prazo extra. */
+    allLoans?: Loan[];
     sources?: CapitalSource[];
 }
 
 export const DashboardControls: React.FC<DashboardControlsProps> = ({
     statusFilter, setStatusFilter, sortOption, setSortOption, searchTerm, setSearchTerm, showToast,
-    staffMembers = [], selectedStaffId, onStaffChange, isMaster, filteredLoans = [], sources = []
+    staffMembers = [], selectedStaffId, onStaffChange, isMaster, filteredLoans = [], allLoans = [], sources = []
 }) => {
+    const extraTermCount = React.useMemo(
+        () => filterLoans(allLoans, '', 'PRAZO_EXTRA').length,
+        [allLoans],
+    );
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [isSortOpen, setIsSortOpen] = useState(false);
     const [isExportOpen, setIsExportOpen] = useState(false);
@@ -230,6 +237,7 @@ export const DashboardControls: React.FC<DashboardControlsProps> = ({
                           { id: 'ATRASADOS', iconName: 'late' as const },
                           { id: 'ATRASO_CRITICO', iconName: 'critical' as const },
                           { id: 'RENEGOCIADO', iconName: 'renegotiated' as const },
+                          { id: 'PRAZO_EXTRA', iconName: 'calendar' as const },
                           { id: 'EM_DIA', iconName: 'onTime' as const },
                           { id: 'PAGOS', iconName: 'paid' as const },
                           { id: 'ARQUIVADOS', iconName: 'archived' as const }
@@ -249,6 +257,11 @@ export const DashboardControls: React.FC<DashboardControlsProps> = ({
                             >
                                 <AppIcon name={filter.iconName} size={16} onColor={isActive} />
                                 <span className="inline">{translateFilter(filter.id)}</span>
+                                {filter.id === 'PRAZO_EXTRA' && extraTermCount > 0 && (
+                                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-black tabular-nums ${isActive ? 'bg-white/20 text-white' : 'bg-sky-500/15 text-sky-400'}`}>
+                                        {extraTermCount}
+                                    </span>
+                                )}
                             </button>
                             );
                         })}

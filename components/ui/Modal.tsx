@@ -2,6 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { XCircle } from 'lucide-react';
 import { SystemBackButton } from './SystemBackButton';
+import { HeaderIcon } from './PageHeader';
+import { AppIcon } from '../icons/AppIcons';
 import { registerDialogBack } from '../../utils/dialogNavigation';
 
 export const modalPrimaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-50';
@@ -23,19 +25,19 @@ interface ModalProps {
   footerMode?: 'default' | 'custom';
   /** Narrow visual override for a specific modal without changing the shared shell. */
   panelClassName?: string;
-  /** Floating wallet dialog variant with mobile margins, safe-area padding, and internal scroll. */
-  variant?: 'default' | 'wallet';
+  /** Floating by default; fullscreen is an explicit exception. */
+  variant?: 'default' | 'wallet' | 'fullscreen';
   /** Delays onClose briefly so the dialog can leave without interrupting focus/scroll handling. */
   animateClose?: boolean;
 }
 const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl', xl: 'max-w-5xl' };
-// No celular o painel padrão ocupa a tela toda; a largura máxima só vale a partir de sm.
+// Explicit fullscreen viewers occupy the full mobile viewport.
 const sheetWidths = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-2xl', xl: 'sm:max-w-5xl' };
 let openDialogs = 0;
 let previousOverflow = '';
 let previousOverscroll = '';
 
-export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, icon, children, footer, compact = false, size = compact ? 'md' : 'lg', busy = false, cancelLabel = 'Cancelar', footerMode = 'default', panelClassName = '', variant = 'default', animateClose = false }) => {
+export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, icon, children, footer, compact = false, size = compact ? 'md' : 'lg', busy = false, cancelLabel, footerMode, panelClassName = '', variant = 'wallet', animateClose = false }) => {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | null>(null);
@@ -118,7 +120,8 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
     };
   }, []);
 
-  const isWalletVariant = variant === 'wallet';
+  const isWalletVariant = variant !== 'fullscreen';
+  const showCancel = footerMode === 'default' || (footerMode !== 'custom' && !!cancelLabel);
   const dialog = (
     <div
       role="dialog"
@@ -138,13 +141,13 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
         className={`cf-motion-dialog-panel group flex min-h-0 w-full min-w-0 flex-col overflow-hidden bg-slate-900 shadow-2xl ${isWalletVariant ? 'h-auto max-h-full rounded-2xl border border-slate-700/80 sm:max-h-[min(90dvh,960px)]' : 'h-full border-0 border-slate-800 sm:h-auto sm:max-h-[min(90dvh,960px)] sm:rounded-2xl sm:border'} motion-safe:transition-[transform,opacity] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none motion-reduce:transition-none ${isClosing && animateClose ? 'translate-y-2 scale-[0.98] opacity-0' : 'translate-y-0 scale-100 opacity-100'} ${isWalletVariant ? widths[size] : sheetWidths[size]} ${panelClassName}`}
       >
         <header className="relative flex shrink-0 flex-col items-start gap-2 overflow-hidden border-b border-slate-800/80 bg-slate-900 px-4 sm:px-6 py-3.5 sm:py-4">
-          <SystemBackButton appleOnly local onClick={back} disabled={busy} />
+          {onBack && <SystemBackButton local onClick={back} disabled={busy} />}
           <div className="flex w-full items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {icon && <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-950/70 text-blue-400">{icon}</div>}
+              <HeaderIcon className="border-slate-700/70 bg-slate-950/70 text-blue-400 shadow-black/30">{icon || <AppIcon name="details" size={26} />}</HeaderIcon>
               <div className="min-w-0 text-left">
-                <h2 ref={titleRef} id={titleId} className="break-words text-balance text-sm font-semibold leading-snug tracking-tight text-white outline-none sm:text-base">{title}</h2>
-                {subtitle && <p className="mt-0.5 line-clamp-2 text-xs font-normal text-slate-400">{subtitle}</p>}
+                <h2 ref={titleRef} id={titleId} tabIndex={-1} className="page-header-title break-words text-balance leading-snug text-white outline-none">{title}</h2>
+                {subtitle && <p className="page-header-subtitle mt-0.5 line-clamp-2 text-slate-400">{subtitle}</p>}
               </div>
             </div>
             <button
@@ -168,22 +171,22 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
           <fieldset disabled={busy} className={`min-w-0 border-0 p-0 m-0 ${isWalletVariant ? 'pb-3 sm:pb-6' : 'pb-16 sm:pb-6'}`}>{children}</fieldset>
         </div>
 
-        <footer className={`grid min-w-0 shrink-0 grid-cols-1 gap-2 border-t border-slate-800/80 bg-slate-950/95 px-4 py-3 shadow-2xl backdrop-blur-md sm:px-6 sm:py-4 [padding-bottom:max(0.875rem,env(safe-area-inset-bottom))] ${footer && footerMode === 'default' ? 'sm:grid-cols-2' : ''}`}>
+        {(footer || showCancel) && <footer className={`grid min-w-0 shrink-0 grid-cols-1 gap-2 border-t border-slate-800/80 bg-slate-950/95 px-4 py-3 shadow-2xl backdrop-blur-md sm:px-6 sm:py-4 [padding-bottom:max(0.875rem,env(safe-area-inset-bottom))] ${footer && showCancel ? 'sm:grid-cols-2' : ''}`}>
           {footer && (
             <div
               data-modal-footer-actions
-              className={`min-w-0 w-full max-w-full [&>*]:min-w-0 [&>*]:max-w-full ${footerMode === 'default' ? 'sm:col-start-2 sm:row-start-1' : ''}`}
+              className={`min-w-0 w-full max-w-full [&>*]:min-w-0 [&>*]:max-w-full ${showCancel ? 'sm:col-start-2 sm:row-start-1' : ''}`}
             >
               {footer}
             </div>
           )}
-          {footerMode === 'default' && <button
+          {showCancel && <button
             type="button" onClick={close} disabled={busy}
             className={`cf-motion-press flex min-h-11 min-w-0 w-full items-center justify-center gap-1 rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-2 text-[11px] font-bold uppercase text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-800/60 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${footer ? 'sm:col-start-1 sm:row-start-1' : 'sm:w-auto sm:justify-self-center sm:px-8'}`}
           >
-            <XCircle size={13} /> {cancelLabel}
+            <XCircle size={13} /> {cancelLabel || 'Cancelar'}
           </button>}
-        </footer>
+        </footer>}
       </div>
     </div>
   );

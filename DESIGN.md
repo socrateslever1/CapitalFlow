@@ -214,7 +214,7 @@ Movimento existente: transições de cor do Tailwind, entradas e expansões com 
 
 ## Shapes
 
-O raio predominante de cartões e botões é `lg`; controles menores usam `md` e `sm`. Ícones de modal usam `xl`, e o painel de modal recebe `2xl` a partir de `sm`. No celular, esse painel não recebe o arredondamento aplicado em telas maiores. Círculos e cápsulas aparecem em avatares, ícones de cabeçalho e controles de fechar.
+O raio predominante de cartões e botões é `lg`; controles menores usam `md` e `sm`. Cabeçalhos de páginas e modais compartilham `HeaderIcon` circular e animado, respeitando movimento reduzido. Modais flutuantes usam `2xl` em todas as larguras; captura e documentos podem declarar `fullscreen`.
 
 Bordas comuns têm 1px e pouco contraste em ardósia; estados acrescentam cor. Alguns cartões financeiros usam borda lateral de 4px. O recorte por overflow é frequente nos cartões, mas nomes, valores e ações têm regras próprias de truncamento ou quebra: preservar o comportamento do componente-alvo.
 
@@ -248,7 +248,7 @@ Rótulos compactos, frequentemente em caixa alta, combinam texto, borda e fundo 
 
 `components/ui/Modal.tsx` é o padrão compartilhado, com título, subtítulo opcional, ícone opcional, corpo rolável e rodapé separado. O tamanho padrão é `lg`; `compact` muda o padrão para `md`. As larguras máximas são 320px (`sm`), 28rem (`md`), 42rem (`lg`) e 64rem (`xl`).
 
-Abaixo de `sm`, o painel ocupa a altura disponível e toda a largura permitida pelo tamanho; a partir de `sm`, fica centralizado, com altura automática e limite de 90dvh. O cabeçalho usa gradiente azul/ardósia/esmeralda, linha de acento superior e título em gradiente. O corpo acomoda rolagem e teclado por `visualViewport`. O componente contém foco, restaura o foco de origem, trata Escape/voltar e bloqueia ações durante `busy`.
+O padrão é centralizado, com margens, altura automática, limite do viewport e rolagem interna em celular e desktop. Tela inteira no celular exige `variant="fullscreen"`. O rodapé só aparece com ações explícitas; cancelamento extra deve ser intencional. O cabeçalho usa título e ícone circular compartilhados. O corpo acomoda rolagem e teclado por `visualViewport`. O componente contém foco, restaura o foco de origem, trata Escape/voltar e bloqueia ações durante `busy`.
 
 O modal é renderizado em portal para `document.body`; não recriar essas garantias em uma implementação visual isolada. O `size="md"` controla a largura máxima, não garante um modal de altura compacta no celular.
 

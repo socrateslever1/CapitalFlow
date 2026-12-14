@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Janelas e cabeçalhos compartilhados (candidato)
+- Modal flutuante por padrão, ícones circulares animados compartilhados e rodapé sem cancelamento automático; exceções explícitas de câmera e documentos. Notas e renegociação compactadas; subpáginas tituladas da Carteira usam PageHeader. Sem alteração de regras financeiras ou dados. Testes atualizados; execução integral, revisão e validação visual pendentes. Rollback por revert.
+
 ## 13/12/2026 — Retorno web e recebimento de acordo (candidato)
 - Proteção de retorno no painel web autenticado após interação, janela flutuante de acordo, ação fixa e campo monetário em centavos. Preservados destino e RPC de pagamento. Inspeção estrutural PASS; CI, revisão independente e navegador/aparelho pendentes. Quitação total com desconto de principal exige operação contábil própria e permanece pendente; nenhuma alteração de dados. Reversão por revert.
 

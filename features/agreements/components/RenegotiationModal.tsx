@@ -1,4 +1,5 @@
 
+import { AppIcon } from '../../../components/icons/AppIcons';
 import React, { useState, useEffect } from 'react';
 import { Loan, LoanStatus } from "../../../types";
 import { Modal } from "../../../components/ui/Modal";
@@ -590,10 +591,10 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
     return (
         <Modal
             onClose={onClose}
-            title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'}
+            title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'} icon={<AppIcon name="renegotiated" size={26} />}
             size="lg"
             busy={isSaving}
-            onBack={step === 2 ? () => setStep(1) : onClose}
+            onBack={step === 2 ? () => setStep(1) : undefined}
             footerMode="custom"
             footer={
                 <div className="flex w-full items-center gap-2">
@@ -612,8 +613,7 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                             </button>
                         </>
                     )}
-                    <button type="button" onClick={onClose} disabled={isSaving}
-                        className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-slate-400 hover:text-slate-100 disabled:opacity-50">Fechar</button>
+
                 </div>
             }
         >

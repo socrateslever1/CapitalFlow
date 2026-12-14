@@ -12,7 +12,7 @@ test('cartão mantém conteúdo e ação externa ligada ao formulário', () => {
   assert.match(html, /data-dialog-body/);
   assert.match(html, /form="contract" type="submit"/);
   assert.equal((html.match(/Emitir Contrato/g) || []).length, 1);
-  assert.match(html, /Cancelar/);
+  assert.doesNotMatch(html, />Cancelar</);
 });
 
 test('ocupado bloqueia edição e cancelamento sem remover dados', () => {
@@ -23,15 +23,24 @@ test('ocupado bloqueia edição e cancelamento sem remover dados', () => {
   assert.match(html, /button type="button" disabled=""/);
 });
 
-test('variante wallet aplica janela suspensa com margem, safe-area e rolagem interna sem alterar modais padrão', () => {
+test('janela suspensa é o padrão; tela inteira exige opção explícita', () => {
   const defaultHtml = renderToStaticMarkup(<Modal onClose={() => {}} title="Padrão"><div>Conteúdo</div></Modal>);
   const walletHtml = renderToStaticMarkup(<Modal variant="wallet" onClose={() => {}} title="Carteira" footer={<button type="submit">Confirmar</button>}><div>Conteúdo</div></Modal>);
-  assert.match(defaultHtml, /data-modal-variant="default"/);
+  assert.match(defaultHtml, /data-modal-variant="wallet"/);
+  assert.match(defaultHtml, /rounded-2xl/);
+  assert.match(defaultHtml, /page-header-icon cf-icon-header-in/);
+  assert.match(defaultHtml, /rounded-full/);
+  assert.doesNotMatch(defaultHtml, /<footer/);
+  const fullscreen = renderToStaticMarkup(<Modal variant="fullscreen" onClose={() => {}} title="Documento"><div>Conteúdo</div></Modal>);
+  assert.match(fullscreen, /data-modal-variant="fullscreen"/);
+  assert.match(fullscreen, /h-full border-0/);
   assert.match(walletHtml, /data-modal-variant="wallet"/);
   assert.match(walletHtml, /p-3/);
   assert.match(walletHtml, /safe-area-inset-top/);
   assert.match(walletHtml, /safe-area-inset-bottom/);
   assert.match(walletHtml, /data-dialog-body/);
   assert.match(walletHtml, /Confirmar/);
-  assert.match(walletHtml, /Cancelar/);
+  assert.doesNotMatch(walletHtml, />Cancelar</);
+  const explicit = renderToStaticMarkup(<Modal onClose={() => {}} title="Confirmação" footerMode="default"><div>Conteúdo</div></Modal>);
+  assert.match(explicit, /Cancelar/);
 });

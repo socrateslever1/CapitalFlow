@@ -1,6 +1,7 @@
+import { AppIcon } from '../../icons/AppIcons';
 import React from 'react';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import { Calendar, CalendarClock, Check, ChevronDown, RefreshCcw } from 'lucide-react';
+import { Calendar, Check, ChevronDown, RefreshCcw } from 'lucide-react';
 import { BrazilianCentsInput } from '../../forms/BrazilianCentsInput';
 import { Modal, modalPrimaryActionClass } from '../../ui/Modal';
 import type { Installment, Loan } from '../../../types';
@@ -171,7 +172,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   );
 
   return (
-    <Modal onClose={onClose} title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving} variant="wallet"
+    <Modal onClose={onClose} title="Condição de recebimento" icon={<AppIcon name="offer" size={26} />} size="lg" busy={isSaving} variant="wallet"
       footerMode="custom"
       footer={<div className="grid w-full min-w-0 gap-2">
         <button type="button" onClick={submit} disabled={isSaving || invalidTarget || preview.finalAmount <= 0.05} className={modalPrimaryActionClass}>

@@ -1,4 +1,5 @@
 
+import { AppIcon } from '../icons/AppIcons';
 import React, { useMemo, useState } from 'react';
 import { HandCoins, CalendarClock, ShieldAlert, CheckCircle2, UserRound, Phone, Clock3, Send, Settings2, Copy, ExternalLink, MessageSquareText } from 'lucide-react';
 import { Installment, Loan } from '../../types';
@@ -210,7 +211,7 @@ export const MessageHubModal = ({ loan, client, onClose }: { loan: Loan, client?
     };
 
     return (
-        <Modal onClose={onClose} title="Mensagens do contrato" compact>
+        <Modal onClose={onClose} title="Mensagens do contrato" icon={<AppIcon name="whatsapp" size={26} />} compact>
             <div className="space-y-3">
                 <div className="rounded-lg border border-slate-800/70 bg-slate-950/45 p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">

@@ -3,6 +3,7 @@ import React from 'react';
 interface PageHeaderProps {
   icon: React.ReactNode;
   title: React.ReactNode;
+  titleId?: string;
   subtitle?: string;
   actions?: React.ReactNode;
   actionsInline?: boolean;
@@ -20,6 +21,7 @@ export const HeaderIcon: React.FC<{ children: React.ReactNode; className?: strin
 export const PageHeader: React.FC<PageHeaderProps> = ({
   icon,
   title,
+  titleId,
   subtitle,
   actions,
   actionsInline = false,
@@ -30,7 +32,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   <header className={`grid w-full items-center gap-x-3 gap-y-4 border-b border-slate-800/70 pb-4 ${stackActionsUntilLg ? 'grid-cols-[3rem_minmax(0,1fr)] lg:grid-cols-[3rem_minmax(0,1fr)_auto]' : actionsInline ? 'grid-cols-[3rem_minmax(0,1fr)_auto]' : 'grid-cols-[3rem_minmax(0,1fr)] sm:grid-cols-[3rem_minmax(0,1fr)_auto]'} ${className}`}>
     <HeaderIcon className={iconClassName}>{icon}</HeaderIcon>
     <div className="min-w-0">
-      <h1 className="page-header-title uppercase text-white">
+      <h1 id={titleId} className="page-header-title uppercase text-white">
         {title}
       </h1>
       {subtitle && <p className="page-header-subtitle text-slate-400">{subtitle}</p>}

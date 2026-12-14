@@ -1,5 +1,8 @@
 # Changelog
 
+## 13/12/2026 — Proteção de saída web e cabeçalhos (candidato)
+- Confirmação nativa do navegador na saída do documento autenticado, sem interferir em navegação interna; saída e atualização explícitas têm permissão única temporária. Ícones próprios em recebimentos/mensagens e cabeçalhos Dossiê, módulos e detalhes do contrato. Sem alteração financeira. Testes adicionados, execução integral/revisão e validação em navegador pendentes. Rollback por revert.
+
 ## 13/12/2026 — Janelas e cabeçalhos compartilhados (candidato)
 - Modal flutuante por padrão, ícones circulares animados compartilhados e rodapé sem cancelamento automático; exceções explícitas de câmera e documentos. Notas e renegociação compactadas; subpáginas tituladas da Carteira usam PageHeader. Sem alteração de regras financeiras ou dados. Testes atualizados; execução integral, revisão e validação visual pendentes. Rollback por revert.
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { getRouteBackFallback, resolveBackTarget } from '../../utils/nativeBackNavigation';
+import { allowNextDocumentExit, handleDocumentExit } from '../../utils/webExitGuard';
 import { createCardBackRegistry } from '../../utils/cardBackNavigation';
 
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -201,4 +202,31 @@ test('authenticated browser home re-arms the back anchor after local Back', () =
   assert.match(guard, /event\.state\?\.cfBackBase/);
   assert.match(guard, /ensureAnchor\(\);\s*backRef\.current\(\)/);
   assert.match(guard, /window\.history\.go\(-2\)/);
+});
+
+test('document exit warns, explicit exit bypasses once, expired permission cannot bypass', () => {
+  const makeEvent = () => {
+    let prevented = false;
+    const event = { returnValue: 'initial', preventDefault: () => { prevented = true; } };
+    return { event: event as unknown as BeforeUnloadEvent, prevented: () => prevented };
+  };
+  const normal = makeEvent();
+  handleDocumentExit(normal.event, 1000);
+  assert.equal(normal.prevented(), true);
+  assert.equal(normal.event.returnValue, '');
+  allowNextDocumentExit(2000);
+  const confirmed = makeEvent();
+  handleDocumentExit(confirmed.event, 2100);
+  assert.equal(confirmed.prevented(), false);
+  const second = makeEvent();
+  handleDocumentExit(second.event, 2200);
+  assert.equal(second.prevented(), true);
+  allowNextDocumentExit(3000);
+  const expired = makeEvent();
+  handleDocumentExit(expired.event, 5000);
+  assert.equal(expired.prevented(), true);
+  const source = read('hooks/useExitGuard.ts');
+  assert.match(source, /if \(Capacitor\.isNativePlatform\(\) \|\| !activeUser \|\| isPublicView\) return/);
+  assert.match(source, /removeEventListener\('beforeunload', handleDocumentExit\)/);
+  assert.match(source, /allowNextDocumentExit\(\)/);
 });

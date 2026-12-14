@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import type { NavigateFunction } from 'react-router-dom';
+import { allowNextDocumentExit, handleDocumentExit } from '../utils/webExitGuard';
 import { requestDialogBack } from '../utils/dialogNavigation';
 import { requestCardBack } from '../utils/cardBackNavigation';
 import { getRouteBackFallback, resolveBackTarget } from '../utils/nativeBackNavigation';
@@ -37,6 +38,7 @@ export const useExitGuard = (
     if (isNativeAndroid) {
       void NativeApp.exitApp();
     } else {
+      allowNextDocumentExit();
       // A confirmed browser exit may cross the document boundary. The root
       // anchor adds exactly one entry, so skip it and its underlying home entry.
       if (window.history.state?.cfBackAnchor && window.history.length > 2) {
@@ -160,19 +162,25 @@ export const useExitGuard = (
     // Create the root guard on first interaction in ordinary browser tabs.
     if (window.matchMedia('(display-mode: standalone)').matches || navigator.userActivation?.hasBeenActive) ensureAnchor();
     window.addEventListener('pointerdown', ensureAnchor, { passive: true });
+    window.addEventListener('click', ensureAnchor, { capture: true });
     window.addEventListener('keydown', ensureAnchor);
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('pointerdown', ensureAnchor);
+      window.removeEventListener('click', ensureAnchor, true);
       window.removeEventListener('keydown', ensureAnchor);
       window.removeEventListener('popstate', onPopState);
     };
   }, [isNativeAndroid, isPublicView, !!activeUser, options.pathname]);
 
-  // Never use Chrome's generic "Sair do site?" confirmation for routine
-  // navigation. Native Android exits through the app's own confirmation;
-  // overlays are dismissed by their registered back handlers. Browsers do
-  // not permit replacing the tab-close confirmation with custom UI.
+  // Document-level fallback: browser tab close, external navigation and reload.
+  // Browsers own this prompt and may suppress it before a user gesture.
+  // Internal SPA history and dialog dismissal do not fire beforeunload.
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() || !activeUser || isPublicView) return;
+    window.addEventListener('beforeunload', handleDocumentExit);
+    return () => window.removeEventListener('beforeunload', handleDocumentExit);
+  }, [!!activeUser, isPublicView]);
 
   // Preserve the existing protection against accidental browser refreshes.
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { AppIcon } from '../../icons/AppIcons';
 import React from 'react';
 import { BrazilianCentsInput } from '../../forms/BrazilianCentsInput';
 import { createPortal } from 'react-dom';
@@ -381,7 +382,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                         </div>
                 );
                 const modalContent = (
-                <Modal onClose={resetSelection} title="Registrar recebimento" subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt}>
+                <Modal onClose={resetSelection} title="Registrar recebimento" icon={<AppIcon name="receive" size={26} />} subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt}>
                     <div className="space-y-3.5">
                         <div className="space-y-3">
                             <DebtCompositionSummary

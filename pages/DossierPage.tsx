@@ -1,3 +1,5 @@
+import { AppIcon } from '../components/icons/AppIcons';
+import { PageHeader } from '../components/ui/PageHeader';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -8,7 +10,6 @@ import {
   CheckCircle2,
   Clipboard,
   FileSignature,
-  FolderSearch,
   Gavel,
   MessageCircle,
   PhoneOff,
@@ -386,17 +387,7 @@ export const DossierPage: React.FC<DossierPageProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-300">
-            <FolderSearch size={20} />
-          </div>
-          <div>
-            <h1 className="text-xl font-black text-white uppercase tracking-wider leading-none">Dossiê</h1>
-            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Mesa de ações, cobrança e histórico do cliente</p>
-          </div>
-        </div>
-
+      <PageHeader icon={<AppIcon name="details" size={28} />} iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30" title="Dossiê" subtitle="Cobrança e histórico do cliente" actions={
         <div className="flex flex-wrap gap-2">
           <button onClick={onOpenSimulator} className="px-4 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
             <Calculator size={14} /> Simulador
@@ -407,7 +398,7 @@ export const DossierPage: React.FC<DossierPageProps> = ({
             </button>
           )}
         </div>
-      </div>
+      } />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">

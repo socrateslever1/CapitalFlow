@@ -1,58 +1,47 @@
-# Pendências consolidadas — reunidas no #147 a pedido do Sócrates (14/12/2026)
+# Pedidos reais do Sócrates — verificados nas conversas do ChatGPT (14/12/2026)
 
-Entrega só conta quando está publicada E funcionando no aparelho. Commit, CI verde e PR mergeada não são entrega.
+Correção da lista anterior: aquela misturava sugestões do assistente com pedidos dele.
+Esta lista contém só o que ele pediu, com as palavras dele. Entrega só conta publicada E validada no aparelho.
 
-## Pedidos ainda não entregues
+## Regras que ele deu
+- "Corrija sem quebrar o sistema" / "Trabalhe nisso sem quebrar o sistema"
+- "Não execute merge, deploy ou mudanças no banco de produção sem autorização" (out/2026; depois ele passou a pedir merge na main explicitamente)
+- Consolidar/unificar: "consolide tudo", "multiplos comits cada uma mod diferente nao unifica", "Verifique as comit espalhadas", "Veja os comits do capitalflow, o que esta no maian e o que esta fora"
+- "Então reauna todas mundancas, verifique a integridade, a arquitetura, a engenharia se esta tudo ok" (07/12)
+- "Então não deixe regredir" (07/12) — origem do laboratório de regressão
+- Finalizar pendências e colocar na main + APK: repetido em 11, 12, 13 e 14/12 ("Finaliza as pendências de implementação", "Realiza a finalização das pendências... e coloca no main", "resolva essas pendências aí e coloca publicação no ar", "não esquece que tem que colocar isso também no Supabase")
+- "Liste todos os pedidos que ja pedi e não foi antendido" (06/12)
 
-### InfinitePay individual
-- [ ] Remover o fallback global de vez (decisão do Sócrates)
-- [ ] Webhook automático sem expor URLs
-- [ ] Teste real de recebimento caindo na conta certa do usuário
+## Correções e funções pedidas por ele
+- Compromissos/faturas confusos: "extremamente confunso. Muita informacao"; fatura mês 10 paga mês 11
+- Editar compromissos/dívidas e opções com ícones, sem fugir do padrão: "Nao vou conseguir mesmo editar isso? Vao ficar diferentes mesmo?", "Essas opções estao feias, de verdade, sem ícones", "Lembre que nao pode fugir muito do padrão"
+- Instalação em outro celular e em rede diferente: "corrija a instalação do capitalflow que nao esta instalando em outro celular"
+- Recebimentos: "O que combinamos", "Pra onde foi a outra parte", "Analise onde esta o pagamento recebido … foi pra onde?"
+- Página do CapitalFlow no GitHub, com telas de verdade: "crie uma pagina no github", "faltou mais detalhes, mais telas de verdade, ficou genérico"
+- Descrição empresarial do CapitalFlow para WhatsApp (08/12)
+- "Configura o mcp" (12/12)
+- Aparência sem slop, padrão visual estabelecido, alinhamento, textos explicativos removidos, botão voltar no padrão e do lado certo
+- Atualização: "Não esta compilando a atualização"; remover buscador de atualização, "deixa atualização notificar naturalmente"
+- Ao receber parcela: "cade o seletor de fonte ou conta?"
+- Simulador: fontes bancárias/cartão/conta na simulação; zero que não apaga e campo que começa em zero em vez de vazio; porcentagem sem contar juros além de 30 dias; varredura completa do módulo atrás de erros
+- Botões do CapitalFlow corrigidos junto com o ajuste do SimpleCapital (dívida legada quitada/juntada), mobile e web, sem quebrar o resto
+- Auditoria de refatoração de arquivos com muitas funções (aceitou plano em etapas)
+- "corrija o adicionar WhatsApp, não está funcionando. E a mudança no fab esta feia" (12/12)
+- Identidade visual nova com a geometria exata da marca; merge na main incluindo a identidade
+- FAB restaurado: "um FAB q fecha total e fica so um + para reabrir. Resteire full esse fab"
+- Efeito na abertura do app; depois: remover/refazer a abertura ("alguem pediu a abertura?")
+- Fundo preto dos ícones corrigido (fazia par com o fundo da página)
+- Portal do cliente mostrando os contratos, não um valor só; parcelas associadas ao contrato certo
+- Tela de condição de recebimento provando que mudou; Quality Gates resolvido e integração na main
+- Padronização dos cabeçalhos das janelas suspensas e aviso antes de sair na web mobile — "Nada do que foi pedido foi aplicado" (14/12 1h01, ainda pendente segundo ele)
 
-### Carteira e compromissos
-- [ ] Validar no aparelho: editar/excluir dívida (migration 20261207043000 aplicada?)
-- [ ] Validar estornos e pagamentos com fontes divididas no aparelho
-- [ ] Conferir resumos financeiros por conta/cartão e consolidados no aparelho
-- [ ] Importação inteligente de extrato por imagem com extrato real
-- [ ] Cards de dívida mais baixos
-- [ ] Alertas padronizados junto aos campos inválidos
+## Aceitou sugestão do assistente (não partiu dele)
+- Não remover a Fonte de Capital: "Melhor deixar então"
+- Embutir correções futuras nas PRs citadas pelo agente (#147/#156): "Ok, fica de olho, quando entrar as correções novas, vc ja embute essas"
+- Modernização visual proposta em 07/12: "Implementa" / "Perfeiro. Implementa tudo"
+- Ideias de plugin/conexão: "Me de idias, cuida" — a proposta "CapitalFlow Connect" foi do assistente
 
-### Integridade e homologação
-- [ ] Regularizar migrations divergentes
-- [ ] Laboratório de regressão (esta PR): decisão CAPITAL_SYNC + destravar push (`gh auth refresh -s workflow`) + baseline de replay das migrations
-- [ ] Eliminar divergência entre acordo e contrato (quem investiga: a decidir)
-- [ ] Tratar intenções de pagamento órfãs
-- [ ] Auditoria completa das permissões privilegiadas
-- [ ] Ambiente de homologação espelhando produção
-- [ ] Roteiro de testes fim a fim executado e aprovado
-
-### Inteligência artificial
-- [ ] Conexão simplificada e individual com ChatGPT e Claude, testada nos dois
-- [ ] QR Code com instruções para IA
-- [ ] Plugin próprio do CapitalFlow
-- [ ] Criar clientes/contratos pela IA (bloqueador: MCP de negócio é só-leitura; escrita precisa de aprovação no app)
-- [ ] Agendar operações e consultas financeiras pela IA
-
-### WhatsApp e CRM
-- [ ] WhatsApp funcional por usuário
-- [ ] CRM funcional de ponta a ponta
-- [ ] Régua automática de cobrança pelo WhatsApp, com envio comprovado
-
-### Android e notificações
-- [ ] Notificações unificadas Web/Android/Supabase, zero duplicadas
-- [ ] Notificação abrir direto a dívida correspondente (validar no aparelho)
-- [ ] Atualizador automático validado no aparelho
-- [ ] Botão Voltar fechar primeiro o card expandido (validar no aparelho)
-- [ ] FCM completo
-- [ ] Criptografia do cache local
-
-## Travado esperando decisão ou verificação do Sócrates
-
-- [ ] Revert cirúrgico do `130c066b` (money_direct sem aprovação, criar_contrato só com write, fronteira do MCP de negócio furada): pronto em branch local, revisado. Falta verificar no Supabase se as migrations 20261208180000 e 20261208200000 foram aplicadas em produção, revogar tokens money_direct existentes e decidir o merge. Enquanto isso, link novo de IA nasce com `money_direct`.
-- [ ] Migration `20261212003000` (recebimentos de acordo com destino obrigatório, na main desde 12/12): aplicação em produção não verificada.
-- [ ] Migration `20261213203500` (quitação negociada, na main desde 13/12): NÃO aplicada — editar "Quitar por" no app novo falha com erro genérico. Aplicar e verificar antes de publicar, ou manter a entrada desabilitada.
-- [ ] P2 aberto na main: campo de observação do modal de recebimento sem limite de 500 caracteres; observação maior é rejeitada pelo backend com erro genérico.
-- [ ] Fechar PRs redundantes: #165 (só vídeo, vermelha), #161 (mesma área da #163 já mergeada), #157 (núcleo já na main), #156 (conflitando; filtro "Em aberto" esconde vencidas).
-- [ ] 943 commits fora da main em 145 branches (contagem de 13/12; só 49 nas PRs abertas): classificar o que já entrou por squash/commit direto e o que se perdeu; apagar as 36 branches já mergeadas.
-- [ ] Remoção do guia de gastos da Visão Geral (9fdb2150) foi intencional?
-- [ ] Congelamento de função nova (07/12) segue furado na prática: simulador, loja de módulos, branding/FAB, quitação negociada entraram sem liberação registrada.
+## Não é pedido dele (não cobrar como pedido)
+- Reunir tudo na PR #147: não encontrado nas conversas; a #147 foi criada pelo assistente após "Corrija sem quebrar o sistema" (03/12)
+- Congelamento de função nova: decisão registrada com a Maitê em 07/12, não ordem no ChatGPT
+- InfinitePay individual/fallback, CRM, régua de cobrança, FCM, cache criptografado, QR Code, homologação completa: levantamento/sugestão do assistente, sem pedido dele localizado

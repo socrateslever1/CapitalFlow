@@ -51,3 +51,6 @@ Esta lista contém só o que ele pediu, com as palavras dele. Entrega só conta 
 - Janelas das subpáginas em janela suspensa (flutuante), não tela cheia.
 - Aviso antes de sair na web mobile (pedido de 14/12 1h01, ainda não aplicado segundo ele).
 - Nos prints de 14/12 os cabeçalhos estão inconsistentes: "Condição de recebimento", "Ajustar Contrato" e "Novo Aporte" têm caixa de ícone; "Registrar recebimento", "Mensagens do contrato", "Notas" e "Renegociar dívida" não têm ícone. Rodapés também variam: CANCELAR em largura total, "Fechar" em texto, botões duplos em Notas.
+
+## Atualização 14/12/2026
+- [x] Cabeçalhos padronizados (ícone redondo animado) e janelas suspensas: PR #176 mergeada na main (967ae1ea), CI verde, validado pelo Sócrates no aparelho ("Ficou bom").

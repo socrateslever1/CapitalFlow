@@ -6,7 +6,7 @@ import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { buildAssistantPrompt } from '../domain/assistantConnectionPrompt';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import {
-  chatIntegrationService, connectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
+  chatIntegrationService, connectorUrl, oauthConnectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
   type IntegrationAuditEntry, type IntegrationPending, type IntegrationScope, type IntegrationToken,
 } from '../../../services/chatIntegration.service';
 
@@ -183,6 +183,10 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
         <div className="space-y-2 pb-4 text-xs leading-relaxed text-slate-300">
           <p>Crie uma conexão, copie o prompt e cole na sua IA.</p>
           <p>Claude e ChatGPT: use o endereço do prompt em Conectores. GPT personalizado: importe o esquema e use a chave pessoal do prompt como Bearer.</p>
+          <p>Gemini (Apps personalizados): adicione o endereço abaixo, sem chave. Ele abre a autorização do CapitalFlow; cole o link pessoal do prompt e confirme as permissões.</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2"><code className="min-w-0 flex-1 select-all break-all text-xs text-slate-300">{oauthConnectorUrl()}</code>
+            <button type="button" onClick={() => void copy('oauth', oauthConnectorUrl())} className={`${actionClass} border border-slate-700 text-slate-200`}><Copy size={14} aria-hidden="true" />{copied === 'oauth' ? 'Copiado' : 'Copiar para o Gemini'}</button>
+          </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2"><code className="min-w-0 flex-1 select-all break-all text-xs text-slate-300">{openApiUrl()}</code>
             <button type="button" onClick={() => void copy('openapi', openApiUrl())} className={`${actionClass} border border-slate-700 text-slate-200`}><Copy size={14} aria-hidden="true" />{copied === 'openapi' ? 'Copiado' : 'Copiar esquema'}</button>
           </div>
@@ -223,7 +227,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
           <textarea readOnly autoComplete="off" spellCheck={false} className="mt-2 min-h-40 w-full select-all rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200" value={buildAssistantPrompt({ connectorUrl: connectorUrl(created.secret), permissions: created.scopes.map(scope => SCOPE_LABEL[scope]) })} onFocus={event => event.currentTarget.select()} />
         </label>}
         <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-200"><LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span>Contém sua chave pessoal, exibida uma única vez. Não compartilhe em público. Se perder, revogue e crie outra conexão.</span></p>
-        <details className="text-xs text-slate-400"><summary className="cursor-pointer text-slate-300">Compatibilidade</summary><p className="mt-2">Conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas. Use um conector ou GPT personalizado.</p></details>
+        <details className="text-xs text-slate-400"><summary className="cursor-pointer text-slate-300">Compatibilidade</summary><p className="mt-2">Conversas comuns do ChatGPT não conseguem chamar o endereço sozinhas: use um conector ou GPT personalizado. No Gemini, use Apps personalizados com o endereço da ajuda acima e autorize colando este link pessoal.</p></details>
       </div>
     </Modal>}
     </WalletPageFrame>

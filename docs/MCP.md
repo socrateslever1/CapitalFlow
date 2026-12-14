@@ -1,5 +1,7 @@
 # MCP CapitalFlow
 
+> Conector de chat do dono (Claude/ChatGPT/Gemini, conta pessoal): ver `docs/MCP_CONECTOR_CHAT.md`. Este documento é o MCP V1 interno somente-leitura.
+
 ## Arquitetura
 
 ```text

@@ -1,0 +1,686 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+
+/**
+ * SQL real da migration 20261214180000 (OAuth/DCR + CRUD da Carteira via MCP)
+ * sobre schema mínimo fiel: tabelas da Carteira/integração com as colunas que
+ * as funções usam e stubs das RPCs canônicas com o mesmo contrato (saldo,
+ * idempotência por request_id, cancelamento preservando histórico).
+ * gen_random_bytes é pgcrypto (existe no Supabase; PGlite não traz a extensão).
+ */
+const OWNER = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+const CFK_FULL = `cfk_${'a'.repeat(64)}`;
+const CFK_READ = `cfk_${'c'.repeat(64)}`;
+
+const schema = `
+  create role anon; create role authenticated; create role service_role;
+  create schema auth; create schema private;
+  create table auth.users(id uuid primary key);
+  insert into auth.users values ('${OWNER}'), ('${OTHER}');
+  create table public.test_auth(uid uuid);
+  insert into public.test_auth values ('${OWNER}');
+  create function auth.uid() returns uuid language sql as $$ select uid from public.test_auth limit 1 $$;
+  create function public.can_access_personal_wallet() returns boolean language sql as $$ select true $$;
+  create function public.is_platform_super_admin() returns boolean language sql as $$ select true $$;
+  create function public.gen_random_bytes(n int) returns bytea language sql volatile as $$
+    select decode(string_agg(md5(random()::text || clock_timestamp()::text || g::text), ''), 'hex')
+      from generate_series(1, ceil(n / 16.0)::int) g $$;
+
+  create table public.integration_tokens(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null references auth.users(id),
+    name text not null, token_hash text not null unique, token_prefix text not null,
+    scopes text[] not null, created_at timestamptz not null default now(),
+    expires_at timestamptz not null default (now() + interval '365 days'),
+    last_used_at timestamptz, revoked_at timestamptz);
+  create table public.integration_audit(
+    id bigint generated always as identity primary key,
+    token_id uuid, owner_user_id uuid not null, tool text not null,
+    ok boolean not null, message text, result_id uuid,
+    created_at timestamptz not null default now());
+  create table public.integration_pending_actions(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, token_id uuid, tool text not null,
+    args jsonb not null, summary text not null,
+    request_id uuid not null default gen_random_uuid(),
+    status text not null default 'PENDING', result_message text,
+    created_at timestamptz not null default now(),
+    expires_at timestamptz not null default (now() + interval '15 minutes'),
+    decided_at timestamptz);
+  create table public.integration_admin_reports(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, token_id uuid, category text not null,
+    severity text not null default 'MEDIA', title text not null,
+    description text not null, context_json jsonb not null default '{}'::jsonb,
+    status text not null default 'OPEN', created_at timestamptz not null default now());
+
+  create function private.integration_request_uuid(p_seed text)
+  returns uuid language sql immutable as $$
+    select (substr(h,1,8)||'-'||substr(h,9,4)||'-4'||substr(h,14,3)||'-8'||substr(h,18,3)||'-'||substr(h,21,12))::uuid
+      from (select md5(p_seed) as h) s $$;
+  create function private.integration_manaus_today()
+  returns date language sql stable as $$ select (now() at time zone 'America/Manaus')::date $$;
+  create function private.integration_uuid_arg(p_args jsonb, p_key text, p_required boolean default true)
+  returns uuid language plpgsql immutable as $$
+  declare v text := nullif(btrim(coalesce(p_args ->> p_key, '')), '');
+  begin
+    if v is null then
+      if p_required then raise exception 'Informe %.', p_key; end if;
+      return null;
+    end if;
+    begin return v::uuid;
+    exception when others then raise exception 'O campo % deve ser um identificador valido.', p_key; end;
+  end $$;
+  create function private.integration_amount_arg(p_args jsonb, p_key text)
+  returns numeric language plpgsql immutable as $$
+  declare v numeric;
+  begin
+    begin v := (p_args ->> p_key)::numeric;
+    exception when others then raise exception 'O valor informado e invalido.'; end;
+    if v is null or v <= 0 or v <> round(v, 2) or v > 999999999.99 then
+      raise exception 'Informe um valor positivo com ate duas casas decimais.';
+    end if;
+    return v;
+  end $$;
+  create function private.integration_date_arg(p_args jsonb, p_key text)
+  returns date language plpgsql stable as $$
+  declare v text := nullif(btrim(coalesce(p_args ->> p_key, '')), ''); d date;
+  begin
+    if v is null then return private.integration_manaus_today(); end if;
+    begin d := v::date;
+    exception when others then raise exception 'Data invalida: use AAAA-MM-DD.'; end;
+    if d > private.integration_manaus_today() + 1 then
+      raise exception 'A data nao pode estar no futuro.';
+    end if;
+    return d;
+  end $$;
+  create function private.integration_summarize(p_owner uuid, p_tool text, p_args jsonb)
+  returns text language sql stable as $$ select 'resumo ' || p_tool $$;
+
+  create table public.personal_wallet_accounts(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, nickname text not null, bank_name text,
+    account_type text not null default 'CHECKING',
+    balance numeric(14,2) not null default 0, notes text, archived_at timestamptz,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create table public.personal_wallet_cards(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, nickname text not null, issuer text, brand text,
+    last_four text, credit_limit numeric(14,2) not null default 0,
+    used_limit numeric(14,2) not null default 0,
+    available_limit numeric(14,2) generated always as (greatest(0, credit_limit - used_limit)) stored,
+    closing_day smallint, due_day smallint,
+    current_bill numeric(14,2) not null default 0,
+    status text not null default 'ACTIVE', account_id uuid, notes text,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create table public.personal_wallet_expenses(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, description text not null,
+    amount numeric(14,2) not null, category text not null, expense_date date not null,
+    due_date date, account_id uuid, card_id uuid,
+    status text not null default 'PENDING',
+    installment_count integer not null default 1, notes text,
+    is_opening_summary boolean not null default false,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create table public.personal_wallet_expense_installments(
+    id uuid primary key default gen_random_uuid(),
+    expense_id uuid not null, owner_user_id uuid not null,
+    installment_number integer not null, due_month date not null,
+    amount numeric(14,2) not null, status text not null default 'PENDING');
+  create table public.personal_wallet_account_operations(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, request_id uuid not null,
+    operation_type text not null, from_account_id uuid, to_account_id uuid,
+    amount numeric(14,2) not null, description text not null,
+    category text not null default 'Outros', operation_date date not null,
+    voided_at timestamptz, voids_operation_id uuid,
+    contract_id uuid, installment_id uuid, charge_id uuid,
+    created_at timestamptz not null default now(),
+    unique(owner_user_id, request_id));
+  create table public.personal_wallet_payables(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, creditor_name text not null,
+    creditor_type text not null default 'COMPANY', description text not null,
+    category text not null default 'Despesas', origin_type text,
+    origin_account_id uuid, origin_card_id uuid,
+    amount numeric(14,2) not null, total_amount numeric(14,2) not null,
+    outstanding_balance numeric(14,2) not null, due_date date,
+    status text not null default 'PENDING',
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create table public.personal_wallet_recurring_obligations(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, kind text not null default 'EXPENSE',
+    description text not null, creditor_name text not null,
+    creditor_type text not null default 'COMPANY', category text not null,
+    amount numeric(12,2) not null, due_day int not null,
+    origin_type text not null, origin_account_id uuid, origin_card_id uuid,
+    start_month date not null, end_month date, archived_at timestamptz,
+    active boolean not null default true, created_at timestamptz not null default now());
+  create table public.personal_wallet_pending_operations(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, account_id uuid not null,
+    direction text not null, description text not null,
+    category text not null default 'Outros', amount numeric(14,2) not null,
+    posted_amount numeric(14,2) not null default 0,
+    expected_date date not null, status text not null default 'PENDING',
+    request_id uuid not null, mutation_requests jsonb not null default '{}'::jsonb,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create table public.personal_wallet_invoice_payments(
+    id uuid primary key default gen_random_uuid(),
+    owner_user_id uuid not null, card_id uuid not null, due_month date not null,
+    account_id uuid, amount numeric(14,2) not null, request_id uuid not null,
+    source text not null default 'ACCOUNT', created_at timestamptz not null default now());
+  create table public.clientes(
+    id uuid primary key, owner_id uuid not null, name text not null, phone text,
+    document text, address text, notes text, access_code text, client_number text,
+    created_at timestamptz not null default now());
+  create table public.contratos(
+    id uuid primary key, owner_id uuid, client_id uuid, debtor_name text,
+    principal numeric, interest_rate numeric, total_to_receive numeric,
+    start_date date, status text, notes text, is_archived boolean default false);
+  create table public.parcelas(
+    id uuid primary key, loan_id uuid, profile_id uuid, numero_parcela int,
+    data_vencimento date, valor_parcela numeric, principal_remaining numeric,
+    interest_remaining numeric, status text);
+  create table public.fontes(
+    id uuid primary key, profile_id uuid, name text, type text,
+    balance numeric, archived_at timestamptz);
+
+  -- Stubs das RPCs canônicas (contrato fiel ao uso do integration_execute)
+  create function public.personal_wallet_record_account_operation(
+    p_type text, p_from uuid, p_to uuid, p_amount numeric, p_desc text,
+    p_cat text, p_date date, p_request uuid)
+  returns uuid language plpgsql as $$
+  declare v_id uuid; v_owner uuid := auth.uid();
+  begin
+    select id into v_id from public.personal_wallet_account_operations
+     where owner_user_id = v_owner and request_id = p_request;
+    if found then return v_id; end if;
+    if p_from is not null then
+      update public.personal_wallet_accounts set balance = balance - p_amount
+       where id = p_from and owner_user_id = v_owner and balance >= p_amount;
+      if not found then raise exception 'Saldo insuficiente ou conta nao encontrada.'; end if;
+    end if;
+    if p_to is not null then
+      update public.personal_wallet_accounts set balance = balance + p_amount
+       where id = p_to and owner_user_id = v_owner;
+      if not found then raise exception 'Conta nao encontrada.'; end if;
+    end if;
+    insert into public.personal_wallet_account_operations(
+      owner_user_id, request_id, operation_type, from_account_id, to_account_id,
+      amount, description, category, operation_date)
+    values (v_owner, p_request, p_type, p_from, p_to, p_amount, p_desc, p_cat, p_date)
+    returning id into v_id;
+    return v_id;
+  end $$;
+  create function public.personal_wallet_create_expense(
+    p_desc text, p_amount numeric, p_cat text, p_date date, p_due date,
+    p_account uuid, p_card uuid, p_status text, p_inst int, p_recurrence text,
+    p_notes text, p_request uuid)
+  returns uuid language plpgsql as $$
+  declare v_id uuid;
+  begin
+    insert into public.personal_wallet_expenses(
+      owner_user_id, description, amount, category, expense_date, due_date,
+      account_id, card_id, status, installment_count, notes)
+    values (auth.uid(), p_desc, p_amount, p_cat, p_date, p_due, p_account,
+            p_card, p_status, p_inst, p_notes)
+    returning id into v_id;
+    insert into public.personal_wallet_expense_installments(
+      expense_id, owner_user_id, installment_number, due_month, amount)
+    select v_id, auth.uid(), g,
+           date_trunc('month', p_date)::date + ((g - 1) || ' months')::interval,
+           round(p_amount / p_inst, 2)
+      from generate_series(1, p_inst) g;
+    update public.personal_wallet_cards
+       set used_limit = used_limit + p_amount, current_bill = current_bill + round(p_amount / p_inst, 2)
+     where id = p_card and owner_user_id = auth.uid();
+    return v_id;
+  end $$;
+  create function public.personal_wallet_update_expense_idempotent(
+    p_id uuid, p_desc text, p_amount numeric, p_cat text, p_date date,
+    p_due date, p_notes text, p_request uuid)
+  returns jsonb language plpgsql as $$
+  begin
+    update public.personal_wallet_expenses
+       set description = p_desc, amount = p_amount, category = p_cat,
+           expense_date = p_date, due_date = p_due, updated_at = now()
+     where id = p_id and owner_user_id = auth.uid();
+    if not found then raise exception 'Lancamento nao encontrado.'; end if;
+    return jsonb_build_object('ok', true);
+  end $$;
+  create function public.personal_wallet_cancel_expense_idempotent(p_id uuid, p_request uuid)
+  returns jsonb language plpgsql as $$
+  begin
+    update public.personal_wallet_expenses set status = 'CANCELED'
+     where id = p_id and owner_user_id = auth.uid();
+    if not found then raise exception 'Lancamento nao encontrado.'; end if;
+    update public.personal_wallet_expense_installments set status = 'CANCELED'
+     where expense_id = p_id;
+    return jsonb_build_object('ok', true);
+  end $$;
+  create function public.personal_wallet_void_manual_operation(p_id uuid)
+  returns uuid language plpgsql as $$
+  declare v_op public.personal_wallet_account_operations%rowtype; v_rev uuid;
+  begin
+    select * into v_op from public.personal_wallet_account_operations
+     where id = p_id and owner_user_id = auth.uid() and voided_at is null for update;
+    if not found then raise exception 'Lancamento nao encontrado.'; end if;
+    if v_op.operation_type not in ('EXPENSE', 'INCOME', 'RECEIPT') then
+      raise exception 'Este registro exige procedimento proprio de estorno.';
+    end if;
+    v_rev := public.personal_wallet_record_account_operation(
+      case when v_op.operation_type = 'EXPENSE' then 'INCOME' else 'EXPENSE' end,
+      case when v_op.operation_type = 'EXPENSE' then null else v_op.to_account_id end,
+      case when v_op.operation_type = 'EXPENSE' then v_op.from_account_id else null end,
+      v_op.amount, 'Estorno: ' || v_op.description, 'Estorno de lançamento',
+      current_date, gen_random_uuid());
+    update public.personal_wallet_account_operations set voided_at = now() where id = p_id;
+    update public.personal_wallet_account_operations
+       set voided_at = now(), voids_operation_id = p_id where id = v_rev;
+    return v_rev;
+  end $$;
+  create function public.personal_wallet_initialize_account_opening(
+    p_account uuid, p_amount numeric, p_at timestamptz, p_request uuid)
+  returns jsonb language plpgsql as $$
+  begin
+    update public.personal_wallet_accounts set balance = p_amount
+     where id = p_account and owner_user_id = auth.uid();
+    return jsonb_build_object('ok', true);
+  end $$;
+  create function public.personal_wallet_archive_account(p_id uuid, p_request uuid)
+  returns jsonb language plpgsql as $$
+  declare v_balance numeric;
+  begin
+    select balance into v_balance from public.personal_wallet_accounts
+     where id = p_id and owner_user_id = auth.uid();
+    if not found then raise exception 'Conta nao encontrada.'; end if;
+    if v_balance <> 0 then raise exception 'Zere o saldo da conta antes de arquiva-la.'; end if;
+    update public.personal_wallet_accounts set archived_at = now() where id = p_id;
+    return jsonb_build_object('archived', true);
+  end $$;
+  create function public.personal_wallet_archive_card(p_id uuid, p_request uuid)
+  returns jsonb language plpgsql as $$
+  begin
+    update public.personal_wallet_cards set status = 'CANCELED'
+     where id = p_id and owner_user_id = auth.uid()
+       and used_limit = 0 and current_bill = 0;
+    if not found then raise exception 'Quite a fatura antes de arquivar o cartao.'; end if;
+    return jsonb_build_object('archived', true);
+  end $$;
+  create function public.personal_wallet_update_card_metadata(
+    p_id uuid, p_nick text, p_issuer text, p_brand text, p_account uuid,
+    p_limit numeric, p_closing int, p_due int, p_status text)
+  returns void language plpgsql as $$
+  begin
+    update public.personal_wallet_cards
+       set nickname = p_nick, issuer = p_issuer, brand = p_brand,
+           account_id = p_account, credit_limit = p_limit,
+           closing_day = p_closing, due_day = p_due, status = p_status
+     where id = p_id and owner_user_id = auth.uid();
+    if not found then raise exception 'Cartao nao encontrado.'; end if;
+  end $$;
+  create function public.personal_wallet_revise_payable(
+    p_id uuid, p_action text, p_expected timestamptz, p_request uuid, p_patch jsonb)
+  returns jsonb language plpgsql as $$
+  begin
+    if p_action = 'CANCEL' then
+      update public.personal_wallet_payables set status = 'CANCELED', updated_at = now()
+       where id = p_id and owner_user_id = auth.uid();
+    else
+      update public.personal_wallet_payables set
+        creditor_name = coalesce(p_patch ->> 'creditor_name', creditor_name),
+        description = coalesce(p_patch ->> 'description', description),
+        category = coalesce(p_patch ->> 'category', category),
+        total_amount = coalesce((p_patch ->> 'total_amount')::numeric, total_amount),
+        due_date = coalesce((p_patch ->> 'due_date')::date, due_date),
+        updated_at = now()
+       where id = p_id and owner_user_id = auth.uid();
+    end if;
+    if not found then raise exception 'Conta a pagar nao encontrada.'; end if;
+    return jsonb_build_object('ok', true);
+  end $$;
+  create function public.personal_wallet_create_recurring_obligation(
+    p_kind text, p_desc text, p_creditor text, p_ctype text, p_cat text,
+    p_amount numeric, p_due_day int, p_otype text, p_oid uuid, p_start date)
+  returns uuid language plpgsql as $$
+  declare v_id uuid;
+  begin
+    insert into public.personal_wallet_recurring_obligations(
+      owner_user_id, kind, description, creditor_name, creditor_type, category,
+      amount, due_day, origin_type, origin_account_id, origin_card_id, start_month)
+    values (auth.uid(), p_kind, p_desc, p_creditor, p_ctype, p_cat, p_amount,
+            p_due_day, p_otype,
+            case when p_otype = 'ACCOUNT' then p_oid end,
+            case when p_otype = 'CARD' then p_oid end, p_start)
+    returning id into v_id;
+    return v_id;
+  end $$;
+  create function public.personal_wallet_update_recurring_obligation(
+    p_id uuid, p_desc text, p_creditor text, p_ctype text, p_cat text,
+    p_amount numeric, p_due_day int, p_otype text, p_oid uuid, p_from date)
+  returns integer language plpgsql as $$
+  begin
+    update public.personal_wallet_recurring_obligations
+       set description = p_desc, creditor_name = p_creditor, category = p_cat,
+           amount = p_amount, due_day = p_due_day
+     where id = p_id and owner_user_id = auth.uid();
+    if not found then raise exception 'Recorrencia inexistente'; end if;
+    return 0;
+  end $$;
+  create function public.personal_wallet_set_recurring_obligation_active(p_id uuid, p_active boolean)
+  returns void language plpgsql as $$
+  begin
+    update public.personal_wallet_recurring_obligations set active = p_active
+     where id = p_id and owner_user_id = auth.uid();
+    if not found then raise exception 'Recorrencia inexistente'; end if;
+  end $$;
+  create function public.personal_wallet_generate_recurring_obligations(p_month date, p_months int)
+  returns integer language plpgsql as $$ begin return 0; end $$;
+  create function public.personal_wallet_create_pending_operation(
+    p_account uuid, p_dir text, p_amount numeric, p_desc text, p_cat text,
+    p_date date, p_request uuid)
+  returns uuid language plpgsql as $$
+  declare v_id uuid;
+  begin
+    insert into public.personal_wallet_pending_operations(
+      owner_user_id, account_id, direction, description, category, amount,
+      expected_date, request_id)
+    values (auth.uid(), p_account, p_dir, p_desc, p_cat, p_amount, p_date, p_request)
+    returning id into v_id;
+    return v_id;
+  end $$;
+  create function public.personal_wallet_cancel_pending_operation(p_id uuid)
+  returns text language plpgsql as $$
+  begin
+    update public.personal_wallet_pending_operations set status = 'CANCELED'
+     where id = p_id and owner_user_id = auth.uid() and status = 'PENDING';
+    if not found then raise exception 'Lancamento ja efetivado nao pode ser cancelado.'; end if;
+    return 'CANCELED';
+  end $$;
+  create function public.personal_wallet_post_pending_operation(
+    p_id uuid, p_amount numeric, p_date date, p_request uuid)
+  returns jsonb language plpgsql as $$
+  declare v_p public.personal_wallet_pending_operations%rowtype;
+  begin
+    select * into v_p from public.personal_wallet_pending_operations
+     where id = p_id and owner_user_id = auth.uid() and status = 'PENDING' for update;
+    if not found then raise exception 'Lancamento pendente nao encontrado.'; end if;
+    perform public.personal_wallet_record_account_operation(
+      case when v_p.direction = 'IN' then 'INCOME' else 'EXPENSE' end,
+      case when v_p.direction = 'OUT' then v_p.account_id end,
+      case when v_p.direction = 'IN' then v_p.account_id end,
+      p_amount, v_p.description, v_p.category, p_date, p_request);
+    update public.personal_wallet_pending_operations
+       set posted_amount = posted_amount + p_amount,
+           status = case when posted_amount + p_amount >= amount then 'POSTED' else 'PENDING' end
+     where id = p_id;
+    return jsonb_build_object('pending_id', p_id, 'amount', p_amount);
+  end $$;
+  create function public.personal_wallet_pay_invoice_partial(
+    p_card uuid, p_month date, p_account uuid, p_amount numeric, p_request uuid)
+  returns jsonb language plpgsql as $$ begin return jsonb_build_object('ok', true); end $$;
+  create function public.personal_wallet_pay_payable(
+    p_id uuid, p_amount numeric, p_account uuid, p_x uuid, p_request uuid, p_date date)
+  returns jsonb language plpgsql as $$ begin return jsonb_build_object('ok', true); end $$;
+  create function public.personal_wallet_record_card_purchase_atomic(
+    p_card uuid, p_hash text, p_key text, p_date date, p_desc text,
+    p_amount numeric, p_cat text, p_month date, p_a boolean, p_b boolean,
+    p_atual int, p_total int)
+  returns jsonb language plpgsql as $$ begin return jsonb_build_object('ok', true); end $$;
+  create function public.personal_wallet_set_receipt_destination(
+    p_request uuid, p_loan uuid, p_account uuid, p_x uuid)
+  returns void language plpgsql as $$ begin end $$;
+  create function public.create_contract_atomic_v2(
+    p_contract jsonb, p_inst jsonb, p_owner uuid, p_request uuid,
+    p_kind text, p_origin uuid, p_x uuid, p_n int)
+  returns jsonb language plpgsql as $$ begin return jsonb_build_object('ok', true); end $$;
+  create function public.preview_financial_operation_v4(
+    p_loan_id uuid, p_installment_id uuid, p_operation_type text,
+    p_amount_received numeric, p_payment_method text, p_payment_date date,
+    p_competence_date date, p_forgiveness_mode text,
+    p_requested_late_fee_forgiven numeric, p_manual_due_date date)
+  returns jsonb language sql as $$ select jsonb_build_object('success', true) $$;
+  create function public.process_financial_operation_v4(
+    p_idempotency_key uuid, p_loan_id uuid, p_installment_id uuid,
+    p_operation_type text, p_amount_received numeric, p_payment_method text,
+    p_payment_date date, p_competence_date date, p_forgiveness_mode text,
+    p_requested_late_fee_forgiven numeric, p_manual_due_date date,
+    p_caixa_livre_id uuid, p_reason text, p_expected_preview jsonb)
+  returns jsonb language sql as $$ select jsonb_build_object('ok', true) $$;
+`;
+
+const migration = readFileSync(
+  new URL('../../supabase/migrations/20261214180000_mcp_oauth_e_acesso_total.sql', import.meta.url),
+  'utf8');
+
+async function createDb(): Promise<PGlite> {
+  const db = new PGlite();
+  await db.exec(schema);
+  await db.exec(migration);
+  await db.exec(migration); // idempotente: rodar de novo não quebra
+  const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+  await db.query(
+    `insert into public.integration_tokens(owner_user_id, name, token_hash, token_prefix, scopes)
+     values ($1, 'completo', $2, 'cfk_aaaa', array['read','write','money_direct','report_admin']),
+            ($1, 'leitura', $3, 'cfk_cccc', array['read'])`,
+    [OWNER, hash(CFK_FULL), hash(CFK_READ)]);
+  return db;
+}
+
+const call = async (db: PGlite, token: string, tool: string, args: unknown = {}) => {
+  const { rows } = await db.query<{ r: any }>(
+    'select public.integration_call($1, $2, $3::jsonb) as r',
+    [token, tool, JSON.stringify(args)]);
+  return rows[0].r;
+};
+
+test('OAuth: DCR, consentimento limitado ao link, PKCE, refresh e revogação', async () => {
+  const db = await createDb();
+  const reg = (await db.query<{ r: any }>(
+    `select public.integration_oauth_register($1::jsonb) as r`,
+    [JSON.stringify({ client_name: 'Gemini', redirect_uris: ['https://oauth-redirect.googleusercontent.com/r/x'] })],
+  )).rows[0].r;
+  assert.equal(reg.ok, true);
+  const clientId = reg.client.client_id as string;
+  assert.match(clientId, /^cfc_[0-9a-f]{32}$/);
+  assert.equal(reg.client.token_endpoint_auth_method, 'none');
+
+  const badRedirect = (await db.query<{ r: any }>(
+    `select public.integration_oauth_register($1::jsonb) as r`,
+    [JSON.stringify({ redirect_uris: ['http://exemplo.com/cb'] })])).rows[0].r;
+  assert.equal(badRedirect.error, 'invalid_redirect_uri');
+
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const authorize = (link: string, scopes: string[]) => db.query<{ r: any }>(
+    'select public.integration_oauth_authorize($1,$2,$3,$4::text[],$5,$6) as r',
+    [clientId, link, 'https://oauth-redirect.googleusercontent.com/r/x', scopes, challenge, null],
+  ).then(({ rows }) => rows[0].r);
+
+  // Escopo além do link de leitura é negado: token existente não ganha poder.
+  const negado = await authorize(CFK_READ, ['read', 'write']);
+  assert.equal(negado.ok, false);
+  assert.equal(negado.error, 'invalid_scope');
+
+  const ok = await authorize(CFK_FULL, ['read', 'write', 'money_direct', 'report_admin']);
+  assert.equal(ok.ok, true);
+  const token = (params: unknown) => db.query<{ r: any }>(
+    'select public.integration_oauth_token($1::jsonb) as r', [JSON.stringify(params)],
+  ).then(({ rows }) => rows[0].r);
+
+  const wrongVerifier = await token({ grant_type: 'authorization_code', client_id: clientId,
+    code: ok.code, redirect_uri: 'https://oauth-redirect.googleusercontent.com/r/x',
+    code_verifier: randomBytes(32).toString('base64url') });
+  assert.equal(wrongVerifier.error, 'invalid_grant');
+
+  const issued = await token({ grant_type: 'authorization_code', client_id: clientId,
+    code: ok.code, redirect_uri: 'https://oauth-redirect.googleusercontent.com/r/x',
+    code_verifier: verifier });
+  assert.equal(issued.ok, true);
+  assert.match(issued.access_token, /^cfo_[0-9a-f]{64}$/);
+  assert.match(issued.refresh_token, /^cfr_[0-9a-f]{64}$/);
+  assert.equal(issued.expires_in, 3600);
+
+  // Código é de uso único.
+  const replay = await token({ grant_type: 'authorization_code', client_id: clientId,
+    code: ok.code, redirect_uri: 'https://oauth-redirect.googleusercontent.com/r/x',
+    code_verifier: verifier });
+  assert.equal(replay.error, 'invalid_grant');
+
+  // Access token OAuth opera a conta; link cfk_ segue funcionando igual.
+  assert.equal((await call(db, issued.access_token, 'resumo_carteira')).ok, true);
+  assert.equal((await call(db, CFK_FULL, 'resumo_carteira')).ok, true);
+
+  // Refresh emite access novo sem rotacionar o refresh (guia do Google).
+  const refreshed = await token({ grant_type: 'refresh_token', client_id: clientId,
+    refresh_token: issued.refresh_token });
+  assert.equal(refreshed.ok, true);
+  assert.notEqual(refreshed.access_token, issued.access_token);
+  assert.equal(refreshed.refresh_token, undefined);
+  assert.equal((await call(db, refreshed.access_token, 'resumo_carteira')).ok, true);
+
+  // Revogar o link pai mata o token OAuth.
+  const { rows } = await db.query<{ id: string }>(
+    `select id from public.integration_tokens where name = 'completo'`);
+  await db.query('select public.revoke_integration_token($1)', [rows[0].id]);
+  const morto = await call(db, refreshed.access_token, 'resumo_carteira');
+  assert.equal(morto.ok, false);
+  const refreshMorto = await token({ grant_type: 'refresh_token', client_id: clientId,
+    refresh_token: issued.refresh_token });
+  assert.equal(refreshMorto.error, 'invalid_grant');
+  await db.close();
+});
+
+test('escopo negado, destrutivo sem confirmação e idempotência', async () => {
+  const db = await createDb();
+  const conta = await call(db, CFK_FULL, 'criar_conta',
+    { nome: 'Conta teste', saldo_inicial: 1000 });
+  assert.equal(conta.ok, true, JSON.stringify(conta));
+
+  const semEscopo = await call(db, CFK_READ, 'registrar_despesa',
+    { descricao: 'Mercado', valor: 50, conta_id: conta.id });
+  assert.equal(semEscopo.ok, false);
+  assert.match(semEscopo.erro, /permissao/);
+
+  const despesa = await call(db, CFK_FULL, 'registrar_despesa',
+    { descricao: 'Mercado', valor: 50, conta_id: conta.id, chave_idempotencia: 'op-1' });
+  assert.equal(despesa.ok, true, JSON.stringify(despesa));
+  const repetida = await call(db, CFK_FULL, 'registrar_despesa',
+    { descricao: 'Mercado', valor: 50, conta_id: conta.id, chave_idempotencia: 'op-1' });
+  assert.equal(repetida.id, despesa.id);
+  const saldo = await call(db, CFK_FULL, 'listar_contas');
+  assert.equal(Number(saldo.contas[0].saldo), 950);
+
+  const semConfirmar = await call(db, CFK_FULL, 'excluir_lancamento', { id: despesa.id });
+  assert.equal(semConfirmar.ok, false);
+  assert.match(semConfirmar.erro, /confirmar=true/);
+
+  const excluido = await call(db, CFK_FULL, 'excluir_lancamento',
+    { id: despesa.id, confirmar: true });
+  assert.equal(excluido.ok, true, JSON.stringify(excluido));
+  const saldo2 = await call(db, CFK_FULL, 'listar_contas');
+  assert.equal(Number(saldo2.contas[0].saldo), 1000);
+  await db.close();
+});
+
+test('CRUD da Carteira, extrato, documento, fatura e simulação', async () => {
+  const db = await createDb();
+  const conta = await call(db, CFK_FULL, 'criar_conta',
+    { nome: 'Principal', banco: 'Banco X', saldo_inicial: 2000 });
+  assert.equal(conta.ok, true, JSON.stringify(conta));
+  const editada = await call(db, CFK_FULL, 'editar_conta',
+    { conta_id: conta.id, nome: 'Principal editada' });
+  assert.equal(editada.ok, true, JSON.stringify(editada));
+
+  const cartao = await call(db, CFK_FULL, 'criar_cartao',
+    { nome: 'Cartão teste', emissor: 'Banco X', limite: 5000, fecha_dia: 5, vence_dia: 12,
+      conta_id: conta.id, final: '1234' });
+  assert.equal(cartao.ok, true, JSON.stringify(cartao));
+  const compra = await call(db, CFK_FULL, 'registrar_despesa',
+    { descricao: 'Notebook', valor: 1200, cartao_id: cartao.id, parcelas: 3, categoria: 'Compras' });
+  assert.equal(compra.ok, true, JSON.stringify(compra));
+  const receita = await call(db, CFK_FULL, 'registrar_receita',
+    { descricao: 'Salário', valor: 3000, conta_id: conta.id, categoria: 'Receita' });
+  assert.equal(receita.ok, true, JSON.stringify(receita));
+
+  const extrato = await call(db, CFK_FULL, 'extrato', {});
+  assert.equal(extrato.ok, true, JSON.stringify(extrato));
+  assert.equal(Number(extrato.total_entradas), 3000);
+  assert.equal(Number(extrato.total_saidas), 1200);
+  const categorias = await call(db, CFK_FULL, 'listar_categorias');
+  assert.ok(categorias.categorias.some((c: any) => c.categoria === 'Compras'));
+
+  const fatura = await call(db, CFK_FULL, 'detalhar_fatura', { cartao_id: cartao.id });
+  assert.equal(fatura.ok, true, JSON.stringify(fatura));
+  assert.equal(Number(fatura.total), 400);
+  assert.equal(Number(fatura.aberto), 400);
+  assert.equal(fatura.itens.length, 1);
+
+  const simulacao = await call(db, CFK_FULL, 'simular_modalidades', { valor: 500 });
+  assert.equal(simulacao.ok, true, JSON.stringify(simulacao));
+  assert.equal(simulacao.opcoes_conta[0].viavel, true);
+  assert.equal(Number(simulacao.opcoes_conta[0].saldo_depois), 4500);
+  assert.equal(simulacao.opcoes_cartao[0].viavel, true);
+  assert.ok(simulacao.opcoes_cartao[0].dias_ate_vencer >= 1);
+
+  const doc = await call(db, CFK_FULL, 'gerar_documento_carteira', { tipo: 'extrato' });
+  assert.equal(doc.ok, true, JSON.stringify(doc));
+  assert.match(doc.texto, /Extrato de/);
+  assert.match(doc.texto, /Notebook/, JSON.stringify(doc).slice(0, 600));
+  assert.match(doc.csv, /^data;descricao;categoria;tipo;valor/m);
+  assert.match(doc.csv, /-1200,00/);
+  const resumo = await call(db, CFK_FULL, 'gerar_documento_carteira',
+    { tipo: 'resumo_mensal', formato: 'texto' });
+  assert.match(resumo.texto, /Resumo por categoria/);
+  assert.equal(resumo.csv, undefined);
+
+  const recorrencia = await call(db, CFK_FULL, 'criar_recorrencia',
+    { credor: 'Imobiliária', descricao: 'Aluguel', valor: 900, dia_vencimento: 10,
+      conta_id: conta.id });
+  assert.equal(recorrencia.ok, true, JSON.stringify(recorrencia));
+  assert.equal((await call(db, CFK_FULL, 'editar_recorrencia',
+    { recorrencia_id: recorrencia.id, valor: 950 })).ok, true);
+  assert.equal((await call(db, CFK_FULL, 'ativar_pausar_recorrencia',
+    { recorrencia_id: recorrencia.id, ativa: false })).ok, true);
+  assert.equal((await call(db, CFK_FULL, 'gerar_vencimentos_recorrencias',
+    { meses: 3 })).ok, true);
+
+  const agendamento = await call(db, CFK_FULL, 'agendar_pagamento',
+    { conta_id: conta.id, valor: 100, descricao: 'Internet',
+      data_prevista: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) });
+  assert.equal(agendamento.ok, true, JSON.stringify(agendamento));
+  const vencimentos = await call(db, CFK_FULL, 'proximos_vencimentos', { dias: 60 });
+  assert.equal(vencimentos.ok, true, JSON.stringify(vencimentos));
+  assert.ok(vencimentos.vencimentos.some((v: any) => v.tipo === 'agendamento'));
+  assert.equal((await call(db, CFK_FULL, 'cancelar_agendamento',
+    { agendamento_id: agendamento.id, confirmar: true })).ok, true);
+
+  const ajuste = await call(db, CFK_FULL, 'ajustar_saldo_conta',
+    { conta_id: conta.id, saldo_real: 4990, confirmar: true, motivo: 'Conferência' });
+  assert.equal(ajuste.ok, true, JSON.stringify(ajuste));
+  assert.equal(Number(ajuste.saldo_antes), 5000);
+  assert.equal(Number(ajuste.saldo_depois), 4990);
+
+  const pagar = await call(db, CFK_FULL, 'criar_conta_a_pagar',
+    { credor: 'Loja', descricao: 'Parcela loja', valor: 200 });
+  assert.equal(pagar.ok, true, JSON.stringify(pagar));
+  const docPagar = await call(db, CFK_FULL, 'gerar_documento_carteira',
+    { tipo: 'contas_a_pagar' });
+  assert.equal(Number(docPagar.total_aberto), 200);
+  assert.equal((await call(db, CFK_FULL, 'cancelar_conta_a_pagar',
+    { conta_a_pagar_id: pagar.id, confirmar: true })).ok, true);
+
+  // Isolamento: outro dono não enxerga nada desta conta.
+  const hash = createHash('sha256').update(`cfk_${'d'.repeat(64)}`).digest('hex');
+  await db.query(
+    `insert into public.integration_tokens(owner_user_id, name, token_hash, token_prefix, scopes)
+     values ($1, 'outro', $2, 'cfk_dddd', array['read','write'])`, [OTHER, hash]);
+  const alheio = await call(db, `cfk_${'d'.repeat(64)}`, 'listar_contas');
+  assert.deepEqual(alheio.contas, []);
+  await db.close();
+});

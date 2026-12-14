@@ -1,5 +1,7 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+- **14/12/2026 — Cabeçalhos padronizados e janelas suspensas (PR #176, candidato):** pedido do Sócrates com prints — cabeçalho único com ícone redondo animado ao abrir e subpáginas em janela suspensa. Componente compartilhado `Modal`: variante padrão deixou de ser tela cheia no celular e usa o mesmo invólucro suspenso da wallet (margem, safe-area, cantos arredondados, rolagem interna); ícone do cabeçalho em círculo com `cf-icon-header-in` sempre, respeitando movimento reduzido. Ícones adicionados em Registrar recebimento, Mensagens do contrato, Notas e Renegociar dívida. Padrão travado em `tests/architecture/modal-header-standard.test.mjs`, ligado ao `test:architecture`. Evidência local: tsc limpo, build ok, `test:quality` completo exit 0. Sem mudança financeira/RPC/migration. Pendente: CI da PR, merge decidido pelo Sócrates e validação visual no aparelho. Rollback por revert.
+
 - **13/12/2026 — Fundo histórico (candidato):** referência 31bc46e anterior ao #167; restaurar HTML, carregamento, splash nativa e manifests, preservar ícone azul, marca transparente, animação, painel e navegação. Regressão estrutural adicionada; conferência estática das substituições realizada; suíte integral, revisão independente, deploy e aparelho pendentes. Rollback por revert; sem banco ou dados.
 
 ## 13/12/2026 — Inventário recuperado de solicitações históricas (PR #174)

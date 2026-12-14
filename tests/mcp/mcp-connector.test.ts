@@ -6,7 +6,7 @@ import {
 } from '../../supabase/functions/capitalflow-mcp/protocol';
 import {
   authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES,
-  extractPersonalLink, isValidCodeVerifier, isValidRedirectUri, originHashForRateLimit,
+  extractPersonalLink, httpsBaseUrl, isValidCodeVerifier, isValidRedirectUri, originHashForRateLimit,
   parseScopeParam, protectedResourceMetadata, sanitizeClientName, wwwAuthenticate,
 } from '../../supabase/functions/capitalflow-mcp/oauth';
 
@@ -111,6 +111,29 @@ test('descoberta OAuth: metadados RFC 9728/8414 e WWW-Authenticate', () => {
   // money_direct nunca é sugerido/pré-marcado: padrão é dinheiro com aprovação.
   assert.ok(header.includes('scope="read write money report_admin"'));
   assert.ok(!DEFAULT_OAUTH_SCOPES.includes('money_direct'));
+});
+
+test('discovery sempre https: base http do proxy vira https em tudo que é anunciado', () => {
+  // Regressão pós-deploy (Gemini, 14/12/2026): req.url chega http:// atrás do
+  // proxy do Supabase e o discovery anunciava http://. Nenhum endereço
+  // anunciado pode sair http fora de loopback.
+  const HTTP_BASE = 'http://exemplo.supabase.co/functions/v1/capitalflow-mcp';
+  assert.equal(httpsBaseUrl(HTTP_BASE), BASE);
+  assert.equal(httpsBaseUrl(BASE), BASE);
+  assert.equal(httpsBaseUrl(`${BASE}/`), BASE);
+  assert.equal(httpsBaseUrl('http://localhost:54321/functions/v1/capitalflow-mcp'),
+    'http://localhost:54321/functions/v1/capitalflow-mcp');
+  const resource = protectedResourceMetadata(HTTP_BASE);
+  assert.equal(resource.resource, BASE);
+  assert.deepEqual(resource.authorization_servers, [BASE]);
+  const as = authorizationServerMetadata(HTTP_BASE);
+  for (const campo of ['issuer', 'authorization_endpoint', 'token_endpoint',
+    'registration_endpoint', 'revocation_endpoint'] as const) {
+    assert.ok(as[campo].startsWith('https://'), `${campo} http: ${as[campo]}`);
+  }
+  assert.ok(wwwAuthenticate(HTTP_BASE)
+    .includes(`resource_metadata="${BASE}/.well-known/oauth-protected-resource"`));
+  assert.ok(!JSON.stringify([resource, as]).includes('http://'));
 });
 
 test('redirect URI e escopos: https ou loopback, sem fragmento', () => {

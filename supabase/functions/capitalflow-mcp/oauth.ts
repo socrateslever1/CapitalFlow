@@ -43,9 +43,29 @@ export function parseScopeParam(raw: string | null | undefined): OAuthScope[] {
   return [...seen];
 }
 
+/**
+ * Base pública sempre https. Dentro da Edge Function, req.url chega como
+ * http:// (o proxy do Supabase termina o TLS antes), então montar a base de
+ * url.origin anunciava discovery/endpoints http:// — cliente OAuth sério
+ * (Gemini) recusa ou não segue. Fora de loopback (dev local), http vira
+ * https aqui, na origem, para nenhum endereço anunciado sair http.
+ */
+export function httpsBaseUrl(baseUrl: string): string {
+  const base = baseUrl.replace(/\/$/, '');
+  try {
+    const url = new URL(base);
+    const loopback = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+      || url.hostname === '[::1]';
+    if (url.protocol === 'http:' && !loopback) url.protocol = 'https:';
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return base;
+  }
+}
+
 /** RFC 9728: o cliente MCP acha o servidor de autorização a partir daqui. */
 export function protectedResourceMetadata(baseUrl: string) {
-  const base = baseUrl.replace(/\/$/, '');
+  const base = httpsBaseUrl(baseUrl);
   return {
     resource: base,
     authorization_servers: [base],
@@ -57,7 +77,7 @@ export function protectedResourceMetadata(baseUrl: string) {
 
 /** RFC 8414 (também servido como openid-configuration, que o Gemini tenta em seguida). */
 export function authorizationServerMetadata(baseUrl: string) {
-  const base = baseUrl.replace(/\/$/, '');
+  const base = httpsBaseUrl(baseUrl);
   return {
     issuer: base,
     authorization_endpoint: `${base}/oauth/authorize`,
@@ -78,7 +98,7 @@ export function authorizationServerMetadata(baseUrl: string) {
 
 /** Cabeçalho que dispara a descoberta OAuth num cliente MCP sem token (RFC 9728). */
 export function wwwAuthenticate(baseUrl: string): string {
-  const base = baseUrl.replace(/\/$/, '');
+  const base = httpsBaseUrl(baseUrl);
   return `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource", scope="${DEFAULT_OAUTH_SCOPES.join(' ')}"`;
 }
 

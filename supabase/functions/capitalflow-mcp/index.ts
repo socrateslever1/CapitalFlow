@@ -4,7 +4,7 @@ import {
 } from "./protocol.ts";
 import {
   authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES, extractPersonalLink,
-  isOAuthScope, isValidCodeChallenge, isValidRedirectUri, originHashForRateLimit, parseScopeParam,
+  httpsBaseUrl, isOAuthScope, isValidCodeChallenge, isValidRedirectUri, originHashForRateLimit, parseScopeParam,
   protectedResourceMetadata, sanitizeClientName, wwwAuthenticate,
 } from "./oauth.ts";
 
@@ -42,7 +42,10 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   // Caminho depois do nome da função: /capitalflow-mcp/<resto>
   const rest = url.pathname.split(`/${FUNCTION_NAME}`).slice(1).join("") || "/";
-  const base = `${url.origin}/functions/v1/${FUNCTION_NAME}`;
+  // req.url chega http:// atrás do proxy do Supabase (TLS termina antes):
+  // a base anunciada (discovery, resource_metadata, endpoints, iss, OpenAPI)
+  // é sempre https fora de loopback — ver httpsBaseUrl em oauth.ts.
+  const base = httpsBaseUrl(`${url.origin}/functions/v1/${FUNCTION_NAME}`);
   const token = extractToken(url.pathname, req.headers.get("authorization"));
 
   // --- Descoberta OAuth (Gemini e clientes MCP com OAuth) ---

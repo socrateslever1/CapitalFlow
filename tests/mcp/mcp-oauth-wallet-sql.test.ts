@@ -9,7 +9,11 @@ import { PGlite } from '@electric-sql/pglite';
  * sobre schema mínimo fiel: tabelas da Carteira/integração com as colunas que
  * as funções usam e stubs das RPCs canônicas com o mesmo contrato (saldo,
  * idempotência por request_id, cancelamento preservando histórico).
- * gen_random_bytes é pgcrypto (existe no Supabase; PGlite não traz a extensão).
+ * gen_random_bytes é pgcrypto e no Supabase vive no schema extensions
+ * (PGlite não traz a extensão): o stub fica em extensions, igual produção,
+ * para travar a regressão pós-deploy em que a chamada sem qualificar, sob
+ * search_path public,pg_temp, quebrava o DCR. A migration corretiva
+ * 20261214182000 qualifica extensions.gen_random_bytes.
  */
 const OWNER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -18,7 +22,7 @@ const CFK_READ = `cfk_${'c'.repeat(64)}`;
 
 const schema = `
   create role anon; create role authenticated; create role service_role;
-  create schema auth; create schema private;
+  create schema auth; create schema private; create schema extensions;
   create table auth.users(id uuid primary key);
   insert into auth.users values ('${OWNER}'), ('${OTHER}');
   create table public.test_auth(uid uuid);
@@ -26,7 +30,7 @@ const schema = `
   create function auth.uid() returns uuid language sql as $$ select uid from public.test_auth limit 1 $$;
   create function public.can_access_personal_wallet() returns boolean language sql as $$ select true $$;
   create function public.is_platform_super_admin() returns boolean language sql as $$ select true $$;
-  create function public.gen_random_bytes(n int) returns bytea language sql volatile as $$
+  create function extensions.gen_random_bytes(n int) returns bytea language sql volatile as $$
     select decode(string_agg(md5(random()::text || clock_timestamp()::text || g::text), ''), 'hex')
       from generate_series(1, ceil(n / 16.0)::int) g $$;
 
@@ -457,12 +461,24 @@ const schema = `
 const migration = readFileSync(
   new URL('../../supabase/migrations/20261214180000_mcp_oauth_e_acesso_total.sql', import.meta.url),
   'utf8');
+const migrationFix = readFileSync(
+  new URL('../../supabase/migrations/20261214182000_fix_mcp_oauth_pgcrypto_extensions.sql', import.meta.url),
+  'utf8');
 
-async function createDb(): Promise<PGlite> {
+async function createDb(withFix = true): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(schema);
+  // Sessão que aplica migration no Supabase enxerga extensions; a sessão
+  // chamadora em produção (PostgREST/service_role) roda public,pg_temp —
+  // foi essa diferença que escondeu o bug até o deploy.
+  await db.exec(`set search_path to public, extensions, pg_temp`);
   await db.exec(migration);
   await db.exec(migration); // idempotente: rodar de novo não quebra
+  if (withFix) {
+    await db.exec(migrationFix);
+    await db.exec(migrationFix); // corretiva também idempotente
+  }
+  await db.exec(`set search_path to public, pg_temp`);
   const hash = (s: string) => createHash('sha256').update(s).digest('hex');
   await db.query(
     `insert into public.integration_tokens(owner_user_id, name, token_hash, token_prefix, scopes)
@@ -478,6 +494,42 @@ const call = async (db: PGlite, token: string, tool: string, args: unknown = {})
     [token, tool, JSON.stringify(args)]);
   return rows[0].r;
 };
+
+test('regressão pós-deploy: gen_random_bytes em extensions quebra DCR sem a corretiva', async () => {
+  // Reproduz produção 14/12/2026: pgcrypto em extensions, funções sob
+  // search_path public,pg_temp e chamada sem qualificar -> DCR quebra.
+  const db = await createDb(false);
+  const register = () => db.query<{ r: any }>(
+    `select public.integration_oauth_register($1::jsonb) as r`,
+    [JSON.stringify({ client_name: 'Gemini', redirect_uris: ['https://oauth-redirect.googleusercontent.com/r/x'] })],
+  ).then(({ rows }) => rows[0].r);
+  await assert.rejects(register(), /gen_random_bytes/);
+
+  await db.exec(migrationFix);
+  await db.exec(migrationFix); // idempotente
+  const reg = await register();
+  assert.equal(reg.ok, true);
+  assert.match(reg.client.client_id, /^cfc_[0-9a-f]{32}$/);
+
+  // integration_oauth_secret (código + access/refresh) também qualificado:
+  // authorize e token completam sob o mesmo search_path de produção.
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const auth = (await db.query<{ r: any }>(
+    'select public.integration_oauth_authorize($1,$2,$3,$4::text[],$5,$6) as r',
+    [reg.client.client_id, CFK_FULL, 'https://oauth-redirect.googleusercontent.com/r/x',
+     ['read'], challenge, null])).rows[0].r;
+  assert.equal(auth.ok, true);
+  assert.match(auth.code, /^cfcode_[0-9a-f]{64}$/);
+  const tok = (await db.query<{ r: any }>(
+    'select public.integration_oauth_token($1::jsonb) as r',
+    [JSON.stringify({ grant_type: 'authorization_code', client_id: reg.client.client_id,
+      code: auth.code, redirect_uri: 'https://oauth-redirect.googleusercontent.com/r/x',
+      code_verifier: verifier })])).rows[0].r;
+  assert.equal(tok.ok, true);
+  assert.match(tok.access_token, /^cfo_[0-9a-f]{64}$/);
+  assert.match(tok.refresh_token, /^cfr_[0-9a-f]{64}$/);
+});
 
 test('OAuth: DCR, consentimento limitado ao link, PKCE, refresh e revogação', async () => {
   const db = await createDb();

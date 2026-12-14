@@ -171,7 +171,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
   );
 
   return (
-    <Modal onClose={onClose} title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving} variant="wallet"
+    <Modal onClose={onClose} guardUnsavedChanges title="Condição de recebimento" icon={<CalendarClock size={22} />} size="lg" busy={isSaving} variant="wallet"
       footerMode="custom"
       footer={<div className="grid w-full min-w-0 gap-2">
         <button type="button" onClick={submit} disabled={isSaving || invalidTarget || preview.finalAmount <= 0.05} className={modalPrimaryActionClass}>

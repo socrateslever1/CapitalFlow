@@ -1,5 +1,9 @@
 # Changelog
 
+## 14/12/2026 — Anti-fechar acidental nos formulários de valores (candidato)
+- Pedido do Sócrates com print da tela Receita: fechar janela de lançamento/edição com alterações não salvas pede "Descartar alterações?" ("Continuar editando" preserva tudo; "Descartar" fecha), no padrão visual do aviso de saída. Gatilhos: X, Cancelar, toque fora da janela, Esc e voltar do Android/navegador. Formulário limpo fecha direto e salvar com sucesso não pergunta.
+- Mecanismo compartilhado `components/ui/unsavedChangesGuard.tsx` + opt-in `guardUnsavedChanges` no `Modal`: fotografia dos campos ao abrir (data de hoje, pré-seleções e edição carregada não marcam sujo), sujo explícito nas abas de Transferir/Movimentar e Despesa rápida. Cobertura: receita/despesa/transferência/pagamento/recebimento em conta, receber valor, despesa rápida e edição de lançamento, contas (nova/editar/reajustar saldo/saldo inicial/pendente), cartões (novo/editar/situação inicial/dados completos/fechamento e correção de fatura/pagar fatura/antecipar parcelas), dívidas e recorrências, contrato (novo/ajustar, anexos incluídos), recebimento e condição de recebimento, acordo/renegociação, aporte/resgate/fonte/cadastro, cobrança e depósito PIX. Sem mudança financeira/RPC/migration. Teste `unsaved-changes-guard` no gate de arquitetura; validação no aparelho pendente. Rollback: revert.
+
 ## 14/12/2026 — Confirmação de saída única
 - Quem confirma a saída no diálogo do app (Voltar na página inicial) não recebe a confirmação nativa do navegador de novo; o aviso ao fechar continua valendo para fechamento direto. Sem mudança financeira/RPC/migration.
 

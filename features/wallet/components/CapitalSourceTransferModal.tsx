@@ -113,7 +113,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
     } finally { busyRef.current = false; setWorking(false); }
   };
 
-  return <Modal title="Transferir capital para conta" subtitle="Movimentação contábil interna — não é Pix ou transferência bancária" onClose={working ? () => {} : onClose} busy={working}
+  return <Modal title="Transferir capital para conta" subtitle="Movimentação contábil interna — não é Pix ou transferência bancária" onClose={working ? () => {} : onClose} busy={working} guardUnsavedChanges
     footer={confirmingAmount !== null && source && account ? (
       <div role="alertdialog" aria-label="Confirmar transferência contábil" className="w-full space-y-2.5 rounded-xl border border-blue-500/40 bg-slate-950 p-3 text-xs text-slate-200">
         <p className="leading-relaxed">

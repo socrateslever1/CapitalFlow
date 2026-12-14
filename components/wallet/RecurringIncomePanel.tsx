@@ -50,7 +50,7 @@ export const RecurringIncomePanel:React.FC<Props>=({accounts,incomes,receivedIds
    </div>
   </div>)}</div>}
   {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
-  {open&&<Modal onClose={closeCreate} title="Cadastrar receita fixa" icon={<AppIcon name="calendar" size={18}/>} size="md" busy={busy}
+  {open&&<Modal onClose={closeCreate} guardUnsavedChanges title="Cadastrar receita fixa" icon={<AppIcon name="calendar" size={18}/>} size="md" busy={busy}
    footer={<button type="submit" form="recurring-income-form" disabled={busy} className={modalPrimaryActionClass}><Save size={15}/>Salvar</button>}>
    <form id="recurring-income-form" onSubmit={save} className="grid gap-3 sm:grid-cols-2">
      <label className="text-xs text-slate-300 sm:col-span-2">Descrição<input required maxLength={240} value={form.description} onChange={e=>update('description',e.target.value)} className={field} placeholder="Salário, aluguel recebido..."/></label>

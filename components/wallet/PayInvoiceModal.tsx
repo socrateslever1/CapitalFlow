@@ -12,6 +12,7 @@ import { businessMonthInManaus } from '../../utils/businessDate';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import { WalletAccountLogo, WalletOptionGlyph } from './WalletAccountLogo';
+import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 export type InvoiceRemainderAction =
   | { mode: 'KEEP_IN_CURRENT' }
@@ -61,6 +62,8 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   const fieldId=useFieldErrorId();
   // Reuse request ID after a network failure; changing the payment creates a new operation.
   const operation = useRef({ signature: '', id: generateUUID() });
+  const guard = useUnsavedCloseGuard({ enabled: true, busy: loading, resetKey: card.id });
+  const requestClose = useGuardedSheetClose(guard, onClose);
   const amount = (() => { try { return parseWalletMoney(paymentText); } catch { return Number.NaN; } })();
   const isValid = paymentText.trim() !== '' && Number.isFinite(amount)
     && amount > 0 && Math.abs(amount * 100 - Math.round(amount * 100)) < 0.000001
@@ -139,8 +142,9 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
 
   return createPortal((
     <div role="dialog" aria-modal="true" data-modal-open="true"
-      className="fixed inset-0 z-[2000] flex flex-col justify-end sm:justify-center sm:items-center bg-slate-950/85 sm:p-4 backdrop-blur-sm overflow-hidden">
-      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-y-auto max-h-[100dvh] sm:max-h-[92dvh]">
+      className="fixed inset-0 z-[2000] flex flex-col justify-end sm:justify-center sm:items-center bg-slate-950/85 sm:p-4 backdrop-blur-sm overflow-hidden"
+      onClick={event => { if (event.target === event.currentTarget) requestClose(); }}>
+      <div ref={guard.containerRef} className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-y-auto max-h-[100dvh] sm:max-h-[92dvh]">
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex gap-2 items-center">
             <AppIcon name="paid" size={24} />
@@ -149,7 +153,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
               <p className="text-xs text-slate-400">{card.nickname} •••• {card.last_four || '----'}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" disabled={loading} className="cf-motion-press rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"><X size={18} /></button>
+          <button type="button" onClick={requestClose} aria-label="Fechar" disabled={loading} className="cf-motion-press rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"><X size={18} /></button>
         </div>
         <form onSubmit={onSubmit} className="p-4 sm:p-5 space-y-4">
           {error && <div role="alert" className="flex gap-2 rounded-lg border border-rose-700/40 bg-rose-950/30 p-3 text-xs text-rose-200">
@@ -299,7 +303,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
             <strong className="text-white">{formatMoney(isValid ? remaining - amount : remaining)}</strong>
           </div>
           <div className="flex items-center justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button type="button" onClick={onClose} disabled={loading} className="cf-motion-press rounded-lg bg-slate-800 px-3 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700">Cancelar</button>
+            <button type="button" onClick={requestClose} disabled={loading} className="cf-motion-press rounded-lg bg-slate-800 px-3 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700">Cancelar</button>
             <button type="submit" disabled={loading}
               className="cf-motion-press flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40">
               {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
@@ -308,6 +312,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
           </div>
         </form>
       </div>
+      <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />
     </div>
   ), document.body);
 };

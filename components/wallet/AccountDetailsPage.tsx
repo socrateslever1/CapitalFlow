@@ -464,6 +464,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
           subtitle={account.nickname}
           icon={<Landmark size={17} />}
           busy={saving}
+          guardUnsavedChanges
           onClose={() => !saving && setAdjustBalanceOpen(false)}
           footer={
             <button
@@ -599,6 +600,8 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
           subtitle={account.nickname}
           icon={<Pencil size={17} />}
           busy={saving}
+          guardUnsavedChanges
+          guardResetKey={account.id}
           onClose={reset}
           footer={
             <button

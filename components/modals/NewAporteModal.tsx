@@ -188,7 +188,7 @@ export const NewAporteModal: React.FC<Props> = ({
   };
 
   return (
-    <Modal onClose={onClose} title="Novo Aporte" icon={<AppIcon name="capital" size={24} className="cf-icon-header-in" />} size="md"
+    <Modal onClose={onClose} guardUnsavedChanges title="Novo Aporte" icon={<AppIcon name="capital" size={24} className="cf-icon-header-in" />} size="md"
       subtitle="Adiciona capital ao contrato com escolha de conta, cartão, taxas e parcela alvo." busy={loading}
       footer={
         <div className="w-full space-y-2">

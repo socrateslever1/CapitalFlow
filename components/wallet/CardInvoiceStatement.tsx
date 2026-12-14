@@ -426,6 +426,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
         <Modal
           compact
           title="Antecipar parcelas"
+          guardUnsavedChanges
           subtitle={`${advancingExpense.description} · ${advancePreview.futureInstallments.length} futura(s)`}
           icon={<FastForward size={17} />}
           onClose={() => !advancingBusy && setAdvancingExpense(null)}

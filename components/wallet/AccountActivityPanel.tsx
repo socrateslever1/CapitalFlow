@@ -569,6 +569,8 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
         subtitle={account.nickname}
         icon={<AccountOptionIcon account={account} />}
         busy={saving}
+        guardUnsavedChanges
+        guardResetKey={action}
         onClose={clear}
         footer={
           <button
@@ -685,6 +687,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
         title="Saldo inicial"
         subtitle={account.nickname}
         busy={openingSaving}
+        guardUnsavedChanges
         onClose={() => { if (!openingSaving) { setOpeningModalOpen(false); setError(''); } }}
         footer={
           <button
@@ -708,7 +711,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
     )}
     {editTarget && (
       <Modal variant="wallet" size="md" title="Editar movimentação" subtitle={account.nickname}
-        busy={editSaving} onClose={() => { if (!editSaving) {setEditTarget(null);setError('');} }}
+        busy={editSaving} guardUnsavedChanges guardResetKey={editTarget.id} onClose={() => { if (!editSaving) {setEditTarget(null);setError('');} }}
         footer={<button type="submit" form="wallet-edit-operation-form" disabled={editSaving}
           className={modalPrimaryActionClass}>{editSaving?'Salvando...':'Salvar alterações'}</button>}>
         <form id="wallet-edit-operation-form" onSubmit={saveEdited} className="space-y-3">

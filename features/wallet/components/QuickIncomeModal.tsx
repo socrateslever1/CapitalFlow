@@ -226,7 +226,7 @@ const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment 
 
 export const QuickIncomeModal: React.FC<Props> = ({ onClose }) => {
   const [mode, setMode] = useState<ReceiveMode>('COMMON');
-  return <Modal onClose={onClose} title="Receber valor" subtitle="Entrada na conta ou pagamento de cliente"
+  return <Modal onClose={onClose} guardUnsavedChanges guardResetKey={mode} title="Receber valor" subtitle="Entrada na conta ou pagamento de cliente"
     icon={<HandCoins size={18}/>} size="md">
     <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Origem do recebimento">
       <button type="button" role="tab" aria-selected={mode==='COMMON'} onClick={() => setMode('COMMON')}

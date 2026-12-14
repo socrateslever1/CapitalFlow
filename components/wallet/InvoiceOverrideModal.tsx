@@ -11,6 +11,7 @@ import { getInvoiceCycleDates } from './invoiceStatementDomain';
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { calculateBalanceAdjustment } from '../../features/wallet/utils/minhasFinancasWalletTools';
+import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 type Props = {
   card: PersonalWalletCard;
@@ -45,6 +46,8 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
   const [savingFacts,setSavingFacts]=useState(false);
   const [error,setError]=useState('');
   const request=useRef<{key:string;id:string}>({key:'',id:generateUUID()});
+  const guard=useUnsavedCloseGuard({enabled:true,busy:saving||savingFacts,resetKey:card.id+':'+originalMonth});
+  const requestClose=useGuardedSheetClose(guard,onClose);
   const visualMonth=/^\d{4}-(0[1-9]|1[0-2])$/.test(month)?month:originalMonth;
   const validMonth=/^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   const dates=getInvoiceCycleDates(visualMonth+'-01', card.closing_day, card.due_day, dueDate, card);
@@ -111,14 +114,14 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
   const field='mt-1.5 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
   const dialog = <div role="dialog" aria-modal="true" aria-labelledby="invoice-override-title"
     className="fixed inset-0 z-[2300] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:p-4">
-    <button type="button" aria-label="Fechar ajuste da fatura" className="absolute inset-0 cursor-default" onClick={()=>!saving&&!savingFacts&&onClose()}/>
-    <div className="relative max-h-[min(90dvh,850px)] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-2xl">
+    <button type="button" aria-label="Fechar ajuste da fatura" className="absolute inset-0 cursor-default" onClick={requestClose}/>
+    <div ref={guard.containerRef} className="relative max-h-[min(90dvh,850px)] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-2xl">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h3 id="invoice-override-title" className="flex items-center gap-2 text-lg font-bold text-white"><PencilLine size={18}/>{isNew ? 'Adicionar fatura' : 'Corrigir fatura'}</h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-300">{isNew ? 'Informe o mês de pagamento, o vencimento e o valor da fatura.' : card.nickname + ' · ajuste valor, mês e vencimento.'}</p>
         </div>
-        <button type="button" aria-label="Fechar" disabled={saving||savingFacts} onClick={onClose}
+        <button type="button" aria-label="Fechar" disabled={saving||savingFacts} onClick={requestClose}
           className="rounded-full bg-slate-800 p-2 text-slate-300 hover:text-white"><X size={17}/></button>
       </div>
 
@@ -267,6 +270,7 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
               : isNew ? 'Adicionar fatura' : 'Salvar correção sem duplicar'}
       </button>
     </div>
+    <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />
   </div>;
   return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body);
 };

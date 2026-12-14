@@ -470,7 +470,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
           </button>
         </div>
       </Modal>}
-      {creating && <Modal title="Nova conta a pagar" subtitle="Dívida, parcela ou obrigação pontual" icon={<AppIcon name="notes" size={18} />} panelClassName="sm:rounded-xl" onClose={() => setCreating(false)} busy={saving}
+      {creating && <Modal title="Nova conta a pagar" subtitle="Dívida, parcela ou obrigação pontual" icon={<AppIcon name="notes" size={18} />} panelClassName="sm:rounded-xl" onClose={() => setCreating(false)} busy={saving} guardUnsavedChanges
         footer={<button type="submit" form="new-payable-form" disabled={saving} className={modalPrimaryActionClass}>{saving ? 'Salvando...' : 'Salvar compromisso'}</button>}>
         <form id="new-payable-form" onSubmit={event => { void create(event); }} className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs text-slate-300">Descrição

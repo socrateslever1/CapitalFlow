@@ -131,7 +131,7 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
   }
 
   return (
-    <Modal onClose={onClose} title="Depósito via PIX (Mercado Pago)">
+    <Modal onClose={onClose} guardUnsavedChanges unsavedChanges={result ? false : undefined} title="Depósito via PIX (Mercado Pago)">
       <div className="space-y-4">
         {source && (
           <SourceWalletReferencePanel

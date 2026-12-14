@@ -381,7 +381,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                         </div>
                 );
                 const modalContent = (
-                <Modal onClose={resetSelection} title="Registrar recebimento" subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt} icon={<HandCoins size={20} />}>
+                <Modal onClose={resetSelection} guardUnsavedChanges guardResetKey={selectedInst.id} title="Registrar recebimento" subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt} icon={<HandCoins size={20} />}>
                     <div className="space-y-3.5">
                         <div className="space-y-3">
                             <DebtCompositionSummary

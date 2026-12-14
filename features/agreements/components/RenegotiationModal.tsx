@@ -590,6 +590,7 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
     return (
         <Modal
             onClose={onClose}
+            guardUnsavedChanges
             title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'}
             icon={<HandCoins size={20} />}
             size="lg"

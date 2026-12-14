@@ -46,7 +46,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
 
   return (
     <>
-      <Modal onClose={() => { if (showCamera.active) stopCamera(); props.onCancel(); }}
+      <Modal guardUnsavedChanges guardResetKey={props.initialData?.id || 'new'} onClose={() => { if (showCamera.active) stopCamera(); props.onCancel(); }}
         title={props.initialData ? 'Ajustar Contrato' : 'Novo Contrato'} subtitle="Configuração de Empréstimo"
         icon={<AppIcon name={props.initialData ? 'edit' : 'contracts'} size={26} className="cf-icon-header-in" />} size="xl" busy={isSubmitting || isUploading}
         footer={<LoanFormActions formId={formId} isSubmitting={isSubmitting || isUploading} isEditing={!!props.initialData} />}>
@@ -79,6 +79,8 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
             )}
 
             <form id={formId} onSubmit={handleSubmit} className="space-y-10">
+              {/* Anexos não são campos: expõe a contagem para a guarda anti-fechar. */}
+              <span hidden data-dirty-key="attachments" data-dirty-value={`${attachments.length}:${customDocuments.length}`} />
               {formNotice && (
                 <div ref={noticeRef} role={formNotice.type === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-lg border px-4 py-3 ${formNotice.type === 'error' ? 'border-rose-500/30 bg-rose-500/10 text-rose-200' : formNotice.type === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-blue-500/30 bg-blue-500/10 text-blue-200'}`}>
                   <div className="mt-0.5 shrink-0">

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CreditCard } from 'lucide-react';
+import { WalletPageFrame } from '../../features/wallet/components/WalletPageFrame';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
 import { CardProtectedFields, emptyProtectedCard } from '../../components/wallet/CardProtectedFields';
@@ -50,4 +51,14 @@ test('optional bank identity and products retain leading zeros and decimal cents
   const summary=renderToStaticMarkup(<BankAccountDetailsSummary details={normalized} linkedCards={2}/>);
   assert.ok(summary.includes('000123'));assert.ok(summary.includes('10.000,25'));
   assert.throws(()=>normalizeBankDetails({...draft,loan_balance:'-1'}),/válido/i);
+});
+
+test('wallet frame preserves responsive header actions and content',()=>{
+  const html=renderToStaticMarkup(<WalletPageFrame title="Cartões" actions={<button type="button">Importar fatura</button>}><div>Lista de cartões</div></WalletPageFrame>);
+  assert.match(html,/grid-cols-\[3rem_minmax\(0,1fr\)\]/);
+  assert.match(html,/sm:grid-cols-\[3rem_minmax\(0,1fr\)_auto\]/);
+  assert.match(html,/col-span-2 w-full sm:col-span-1 sm:w-auto/);
+  assert.equal((html.match(/Importar fatura/g)||[]).length,1);
+  assert.match(html,/Lista de cartões/);
+  assert.match(html,/page-header-icon cf-icon-header-in/);
 });

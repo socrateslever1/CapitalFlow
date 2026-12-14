@@ -7,6 +7,7 @@ import { filterLoans } from '../../domain/filters/loanFilters';
 import { resolveBillingNotificationInstallments } from '../../domain/finance/billingNotificationSchedule';
 import { extraTermBadgeLabel, getExtraTerm, hasActiveExtraTerm } from '../../domain/finance/extraTerm';
 import { calculateExtraTermFreezePreview, extraTermFreezeBlocker } from '../../services/extraTerm.service';
+import { calculateTotalDue } from '../../domain/finance/calculations';
 
 const shiftDays = (dateKey: string, days: number): string => {
   const date = new Date(`${dateKey}T12:00:00Z`);
@@ -213,4 +214,49 @@ test('previa exclui parcela renegociada e saldo de ate cinco centavos, como a RP
   });
   const preview = calculateExtraTermFreezePreview(loan);
   assert.ok(preview >= 1150 && preview < 1350, `previa ${preview}`);
+});
+
+test('previa DAILY_FREE inclui o juro diario acumulado ate hoje, igual ao motor', () => {
+  // Capital 1000, taxa 10%/mes, vencido ha 10 dias: diaria do motor
+  // round(1000 x ((10/30)/100)) = 3,33; acumulado 33,30. Nenhuma coluna
+  // guarda esse valor (interest/late zerados) e a previa nao pode ficar
+  // nos 1000 gravados.
+  const loan = makeLoan({
+    billingCycle: 'DAILY_FREE' as Loan['billingCycle'],
+    principal: 1000,
+    interestRate: 10,
+    finePercent: 2,
+    dailyInterestPercent: 1,
+    installments: [{
+      id: 'inst-1', number: 1, dueDate: shiftDays(today, -10), amount: 1000,
+      scheduledPrincipal: 1000, scheduledInterest: 0,
+      principalRemaining: 1000, interestRemaining: 0, lateFeeAccrued: 0, status: 'PENDING',
+    } as Loan['installments'][number]],
+  });
+  const motor = calculateTotalDue(loan, loan.installments[0], today).total;
+  assert.equal(motor, 1033.3);
+  assert.equal(calculateExtraTermFreezePreview(loan), motor);
+});
+
+test('previa DAILY_FIXED com parcial ja pago usa o capital restante, igual ao motor', () => {
+  // Parcial de 400 ja abateu o capital (1000 -> 600) e restam 20 de juros
+  // gravados; taxa 30%/mes, 10 dias: diaria round(600 x 1%) = 6,00,
+  // acumulado 60,00. DAILY_FIXED cai na mesma estrategia do DAILY_FREE.
+  const loan = makeLoan({
+    billingCycle: 'DAILY_FIXED' as Loan['billingCycle'],
+    principal: 1000,
+    interestRate: 30,
+    finePercent: 0,
+    dailyInterestPercent: 0,
+    installments: [{
+      id: 'inst-1', number: 1, dueDate: shiftDays(today, -10), amount: 1000,
+      scheduledPrincipal: 1000, scheduledInterest: 0,
+      principalRemaining: 600, interestRemaining: 20, lateFeeAccrued: 0,
+      paidPrincipal: 400, paidTotal: 400, status: 'PARTIAL',
+    } as Loan['installments'][number]],
+  });
+  const motor = calculateTotalDue(loan, loan.installments[0], today).total;
+  assert.equal(motor, 680);
+  assert.equal(calculateExtraTermFreezePreview(loan), motor);
+  assert.equal(extraTermFreezeBlocker(loan), null);
 });

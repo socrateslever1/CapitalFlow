@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 import type { Loan } from '../types';
 import { businessDateInManaus } from '../utils/businessDate';
 import { generateUUID } from '../utils/generators';
-import { isInstallmentPaid, ZERO_BALANCE_THRESHOLD } from '../domain/finance/calculations';
+import { calculateTotalDue, isInstallmentPaid, ZERO_BALANCE_THRESHOLD } from '../domain/finance/calculations';
 import { calculatePaymentOfferPreview, isPaymentOfferActive } from './paymentOffers.service';
 
 /**
@@ -90,6 +90,12 @@ export const extraTermService = {
  * incluindo futuras com juros integrais — não é quitação antecipada com
  * desconto. Espelha as exclusões do snapshot da RPC; o valor exato, ao
  * centavo, é o fotografado no banco ao salvar.
+ *
+ * Diário livre/fixo: o juro diário acumulado até hoje não está em nenhuma
+ * coluna (o motor soma na leitura), então a prévia da condição — que só
+ * olha buckets gravados e multa/mora — congelaria a menor. Nessa
+ * modalidade a prévia é o total do motor (calculateTotalDue), o mesmo
+ * valor que a RPC fotografa.
  */
 export const calculateExtraTermFreezePreview = (loan: Loan): number => {
   const total = (loan.installments || [])
@@ -104,13 +110,17 @@ export const calculateExtraTermFreezePreview = (loan: Loan): number => {
         + Math.max(0, Number(installment.lateFeeAccrued || 0));
       return open > ZERO_BALANCE_THRESHOLD;
     })
-    .reduce((sum, installment) => sum + calculatePaymentOfferPreview(loan, installment, {
-      offerType: 'SETTLEMENT',
-      discountMode: 'NONE',
-      discount: 0,
-      waiveFine: false,
-      waiveDailyInterest: false,
-    }).finalAmount, 0);
+    .reduce((sum, installment) => sum + (
+      ['DAILY_FREE', 'DAILY_FIXED'].includes(String(loan.billingCycle || '').toUpperCase())
+        ? calculateTotalDue(loan, installment).total
+        : calculatePaymentOfferPreview(loan, installment, {
+          offerType: 'SETTLEMENT',
+          discountMode: 'NONE',
+          discount: 0,
+          waiveFine: false,
+          waiveDailyInterest: false,
+        }).finalAmount
+    ), 0);
   return Math.round((total + Number.EPSILON) * 100) / 100;
 };
 

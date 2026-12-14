@@ -233,3 +233,75 @@ test('instruções prontas para a IA: levam o endereço, a chave e as regras de 
   assert.match(page, /const visibleTokens = tokens\.filter\(token => !token\.revoked_at\)/);
   assert.match(page, /visibleTokens\.map\(token/);
 });
+
+test('Conector do Gemini: passo a passo, URL e instruções sem chave; estados antes/depois da ativação', async () => {
+  const { buildGeminiInstructions } = await import('../../features/wallet/domain/assistantConnectionPrompt');
+  const text = buildGeminiInstructions();
+  assert.doesNotMatch(text, /cfk_/i);
+  assert.doesNotMatch(text, /Bearer/i);
+  assert.doesNotMatch(text, /supabase\.co|functions\/v1|openapi/i);
+  assert.ok(!text.includes(TOKEN));
+  assert.match(text, /Gemini/);
+  assert.match(text, /gemini\.google\.com\/customize\/connectors/);
+  assert.match(text, /consentimento/);
+  assert.match(text, /Consulte antes de lançar/);
+  assert.match(text, /ok: true/);
+  assert.match(text, /desfazer_lancamento/);
+  assert.match(text, /registrar_ocorrencia_admin/);
+  // Permissões genéricas: quem manda é o consentimento, sem prometer escopo.
+  assert.match(text, /valem as que eu aprovei no consentimento/);
+  assert.match(text, /recusada por permissão/);
+  assert.doesNotMatch(text, /PERMISSÕES DESTA CONEXÃO:/);
+  // URL do servidor é a do contrato OAuth da PR #182, sem segredo no caminho.
+  const service = fs.readFileSync('services/chatIntegration.service.ts', 'utf8');
+  assert.match(service, /export const oauthConnectorUrl = \(\): string => \{[\s\S]*?return `\$\{base\}\/functions\/v1\/\$\{FUNCTION_NAME\}`;\n\};/);
+  // Ativação desligada até a correção do cadastro OAuth (DCR/https) validada no Gemini real.
+  const flags = fs.readFileSync('src/constants/featureFlags.ts', 'utf8');
+  assert.match(flags, /export const GEMINI_CONNECTOR_ENABLED = false;/);
+  const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
+  assert.match(page, /<GeminiConnectionSection enabled=\{GEMINI_CONNECTOR_ENABLED\} address=\{oauthConnectorUrl\(\)\}/);
+  assert.match(page, /buildGeminiInstructions\(/);
+  // Fluxo de prompt GPT/Claude/Muse inalterado.
+  assert.match(page, /Copiar prompt/);
+  assert.match(page, /buildAssistantPrompt\(\{ connectorUrl: connectorUrl\(created\.secret\)/);
+
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { GeminiConnectionSection } = await import('../../features/wallet/components/GeminiConnectionSection');
+  const address = 'https://x.supabase.co/functions/v1/capitalflow-mcp';
+  const instructions = buildGeminiInstructions();
+  const render = (enabled: boolean) => renderToStaticMarkup(React.createElement(GeminiConnectionSection, {
+    enabled, address, instructions, copied: '', manualCopy: '', onCopy: () => {},
+  }));
+  // Antes da ativação: avisa, não promete e não oferece copiar URL/instruções.
+  const before = render(false);
+  assert.match(before, /Conector do Gemini/);
+  assert.match(before, /Ativação em andamento/);
+  assert.match(before, /ainda não dá para conectar/);
+  assert.match(before, /só pela web/);
+  assert.match(before, /conta, a região ou o idioma/);
+  assert.doesNotMatch(before, /Copiar URL do servidor|Copiar instruções para o Gemini/);
+  assert.ok(!before.includes(address));
+  // Depois da ativação: passo a passo fiel à tela do Gemini, URL sem chave.
+  const after = render(true);
+  assert.doesNotMatch(after, /Ativação em andamento/);
+  assert.match(after, /gemini\.google\.com\/customize\/connectors/);
+  assert.match(after, /\+ Personalizado/);
+  assert.match(after, /diálogo de conectar a um servidor/);
+  assert.match(after, /URL do servidor/);
+  assert.match(after, /Avançar/);
+  assert.match(after, /Aprove o consentimento no CapitalFlow/);
+  // P2: criar a conexão e guardar o link pessoal vem antes de ir ao Gemini.
+  assert.match(after, /crie uma conexão acima e guarde o link pessoal/);
+  assert.match(after, /só é mostrado uma vez/);
+  assert.match(after, /consentimento aceita a URL inteira/);
+  assert.ok(after.indexOf('guarde o link pessoal') < after.indexOf('gemini.google.com/customize/connectors'));
+  assert.match(after, /Copiar URL do servidor/);
+  assert.match(after, /Copiar instruções para o Gemini/);
+  assert.match(after, /só pela web/);
+  assert.match(after, /conta, a região ou o idioma/);
+  assert.match(after, /trate como senha/);
+  assert.ok(after.includes(address));
+  assert.doesNotMatch(after, /cfk_/i);
+  assert.doesNotMatch(after, /Bearer/i);
+});

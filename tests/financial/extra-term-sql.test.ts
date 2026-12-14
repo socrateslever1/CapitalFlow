@@ -21,7 +21,9 @@ test('prazo extra: concessao, congelamento, alteracao, cancelamento e idempotenc
     await db.exec(`
       create role anon; create role authenticated; create role service_role;
       create schema auth; create schema private;
-      create function auth.uid() returns uuid language sql as $$ select '${id(1)}'::uuid $$;
+      create table public.test_auth(uid uuid);
+      insert into public.test_auth values ('${id(1)}');
+      create function auth.uid() returns uuid language sql as $$ select uid from public.test_auth limit 1 $$;
       create table public.perfis(
         id uuid primary key, user_id uuid, supervisor_id uuid, owner_profile_id uuid);
       create table public.contratos(
@@ -33,7 +35,7 @@ test('prazo extra: concessao, congelamento, alteracao, cancelamento e idempotenc
         principal_remaining numeric, interest_remaining numeric, late_fee_accrued numeric,
         payment_offer_status text, payment_offer_type text,
         payment_offer_agreed_date date, payment_offer_valid_until date,
-        payment_offer_amount numeric, payment_offer_updated_at timestamptz);
+        payment_offer_amount numeric, payment_offer_note text, payment_offer_updated_at timestamptz);
       create function private.financial_actor_profile_id() returns uuid
         language sql stable security definer set search_path = '' as $$
           select p.id from public.perfis p where p.user_id = (select auth.uid()) limit 1 $$;
@@ -58,7 +60,8 @@ test('prazo extra: concessao, congelamento, alteracao, cancelamento e idempotenc
           payment_offer_status = 'ACTIVE', payment_offer_type = p_offer_type,
           payment_offer_agreed_date = p_agreed_date,
           payment_offer_valid_until = p_valid_until,
-          payment_offer_amount = v_amount, payment_offer_updated_at = now()
+          payment_offer_amount = v_amount, payment_offer_note = p_note,
+          payment_offer_updated_at = now()
         where id = p_installment_id and loan_id = p_loan_id;
         return jsonb_build_object('success', true, 'offered_amount', v_amount);
       end $$;
@@ -76,8 +79,21 @@ test('prazo extra: concessao, congelamento, alteracao, cancelamento e idempotenc
       insert into public.contratos (id, profile_id, status)
         values ('${loan}', '${owner}', 'ATIVO');
       insert into public.parcelas values
-        ('${inst1}', '${loan}', 'PENDING', 1000, 100, 50, null, null, null, null, null, null),
-        ('${inst2}', '${loan}', 'PENDING', 500, 50, 0, null, null, null, null, null, null);
+        ('${inst1}', '${loan}', 'PENDING', 1000, 100, 50, null, null, null, null, null, null, null),
+        ('${inst2}', '${loan}', 'PENDING', 500, 50, 0, null, null, null, null, null, null, null);
+      -- Tabela de historico pre-existente com escrita concedida (default
+      -- privileges): a migration precisa revogar antes do GRANT SELECT.
+      create table public.contract_extra_term_history (
+        id uuid primary key default gen_random_uuid(),
+        profile_id uuid not null references public.perfis(id) on delete cascade,
+        loan_id uuid not null references public.contratos(id) on delete cascade,
+        action text not null check (action in ('SET', 'UPDATED', 'CANCELLED')),
+        until_date date, freeze_enabled boolean not null default false,
+        frozen_amount numeric(14,2), note text,
+        actor_profile_id uuid references public.perfis(id) on delete set null,
+        request_id uuid, metadata jsonb not null default '{}'::jsonb,
+        created_at timestamptz not null default now());
+      grant insert, update, delete on public.contract_extra_term_history to authenticated, anon;
     `);
 
     const migration = readFileSync(
@@ -85,6 +101,12 @@ test('prazo extra: concessao, congelamento, alteracao, cancelamento e idempotenc
     await db.exec(migration);
     // Idempotente: rodar de novo nao quebra nem duplica.
     await db.exec(migration);
+
+    const grants = (await db.query<any>(
+      `select has_table_privilege('authenticated', 'public.contract_extra_term_history', 'insert') as auth_insert,
+              has_table_privilege('authenticated', 'public.contract_extra_term_history', 'select') as auth_select,
+              has_table_privilege('anon', 'public.contract_extra_term_history', 'select') as anon_select`)).rows[0];
+    assert.deepEqual(grants, { auth_insert: false, auth_select: true, anon_select: false });
 
     const today = (await db.query<{ d: string }>(
       `select (now() at time zone 'America/Manaus')::date::text as d`)).rows[0].d;
@@ -185,6 +207,88 @@ test('prazo extra: concessao, congelamento, alteracao, cancelamento e idempotenc
       payment_offer_type = 'SETTLEMENT', payment_offer_valid_until = '${shift(5)}',
       payment_offer_amount = 900 where id = '${inst1}'`);
     await assert.rejects(set(shift(10), true, id(112)), /condicao de recebimento ativa/);
+    await db.exec(`update public.parcelas set payment_offer_status = 'CANCELLED' where id = '${inst1}'`);
+
+    // 8) P1: replay exige autorizacao e mesma operacao/parametros.
+    const historyCount = async () => (await db.query<{ n: number }>(
+      `select count(*)::int as n from public.contract_extra_term_history`)).rows[0].n;
+    const base = (await set(shift(15), false, id(200))).rows[0].r;
+    assert.equal(base.success, true);
+    const countAfterBase = await historyCount();
+
+    // Estranho com o request_id nao recebe data/valor/nota nem cancela.
+    await db.exec(`update public.test_auth set uid = '${id(999)}'`);
+    await assert.rejects(set(shift(15), false, id(200)), /Acesso negado/);
+    await assert.rejects(
+      db.query(`select public.cancel_contract_extra_term_v1($1::uuid, $2::text, $3::uuid)`,
+        [loan, 'cliente pediu prazo', id(200)]),
+      /Acesso negado/,
+    );
+    await db.exec(`update public.test_auth set uid = '${id(1)}'`);
+    assert.equal((await contract()).ate, shift(15));
+
+    // Reuso entre acoes: cancel com request_id do SET erra e nao cancela.
+    await assert.rejects(
+      db.query(`select public.cancel_contract_extra_term_v1($1::uuid, $2::text, $3::uuid)`,
+        [loan, 'cliente pediu prazo', id(200)]),
+      /outros parametros/,
+    );
+    assert.equal((await contract()).ate, shift(15));
+
+    // Mesmos request_id, parametros diferentes: erro, sem efeito.
+    await assert.rejects(set(shift(16), false, id(200)), /outros parametros/);
+    await assert.rejects(set(shift(15), true, id(200)), /outros parametros/);
+    assert.equal((await contract()).ate, shift(15));
+    assert.equal(await historyCount(), countAfterBase);
+
+    // Replay identico: already_processed e nenhuma linha nova.
+    const identical = (await set(shift(15), false, id(200))).rows[0].r;
+    assert.equal(identical.already_processed, true);
+    assert.equal(await historyCount(), countAfterBase);
+
+    // Cancel de verdade e reuso do request_id dele num SET: erro.
+    await db.query(`select public.cancel_contract_extra_term_v1($1::uuid, $2::text, $3::uuid)`,
+      [loan, 'fim', id(201)]);
+    await assert.rejects(set(shift(15), false, id(201)), /outros parametros/);
+    assert.equal((await contract()).ate, null);
+
+    // Retry tardio: operacao gravada com data ja passada devolve o resultado
+    // gravado em vez de erro de data.
+    await db.query(
+      `insert into public.contract_extra_term_history
+         (profile_id, loan_id, action, until_date, freeze_enabled, note, request_id)
+       values ($1, $2, 'SET', $3::date, false, 'cliente pediu prazo', $4)`,
+      [owner, loan, shift(-2), id(202)]);
+    const lateRetry = (await set(shift(-2), false, id(202))).rows[0].r;
+    assert.equal(lateRetry.already_processed, true);
+    assert.equal(lateRetry.prazo_extra_ate, shift(-2));
+
+    // 9) Marcador de origem: condicao manual com a mesma validade nao e
+    // estendida nem cancelada junto com o congelamento.
+    const inst3 = id(13);
+    await set(shift(20), true, id(203));
+    await db.exec(`insert into public.parcelas values
+      ('${inst3}', '${loan}', 'PENDING', 10, 0, 0, 'ACTIVE', 'SETTLEMENT',
+       '${today}', '${shift(20)}', 10, 'condicao manual', null)`);
+    await set(shift(25), true, id(204));
+    let manual = (await db.query<any>(
+      `select payment_offer_status as status, payment_offer_valid_until::text as valid_until
+       from public.parcelas where id = $1`, [inst3])).rows[0];
+    assert.deepEqual(manual, { status: 'ACTIVE', valid_until: shift(20) });
+    await db.query(`select public.cancel_contract_extra_term_v1($1::uuid, null, $2::uuid)`,
+      [loan, id(205)]);
+    manual = (await db.query<any>(
+      `select payment_offer_status as status, payment_offer_valid_until::text as valid_until
+       from public.parcelas where id = $1`, [inst3])).rows[0];
+    assert.deepEqual(manual, { status: 'ACTIVE', valid_until: shift(20) });
+    await db.exec(`delete from public.parcelas where id = '${inst3}'`);
+
+    // 10) Estender congelamento sem condicao ativa (consumidas) com saldo
+    // aberto: erro claro, valor nao fica sem trava em silencio.
+    await set(shift(20), true, id(206));
+    await db.exec(`update public.parcelas set payment_offer_status = 'USED'
+      where loan_id = '${loan}' and payment_offer_note like 'Prazo extra congelado%'`);
+    await assert.rejects(set(shift(30), true, id(207)), /nao estao mais ativas/);
   } finally {
     await db.close();
   }

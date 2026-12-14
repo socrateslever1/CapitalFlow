@@ -188,3 +188,29 @@ test('congelamento bloqueado em acordo, so-capital e com condicao manual ativa',
   assert.match(extraTermFreezeBlocker(withOffer) || '', /condição/i);
   assert.equal(extraTermFreezeBlocker(makeLoan()), null);
 });
+
+test('previa exclui parcela renegociada e saldo de ate cinco centavos, como a RPC', () => {
+  const loan = makeLoan({
+    installments: [
+      {
+        id: 'inst-1', number: 1, dueDate: shiftDays(today, -10), amount: 1100,
+        scheduledPrincipal: 1000, scheduledInterest: 100,
+        principalRemaining: 1000, interestRemaining: 100, lateFeeAccrued: 50, status: 'PENDING',
+      } as Loan['installments'][number],
+      {
+        id: 'inst-2', number: 2, dueDate: shiftDays(today, -10), amount: 500,
+        scheduledPrincipal: 500, scheduledInterest: 0,
+        principalRemaining: 500, interestRemaining: 0, lateFeeAccrued: 0, status: 'RENEGOCIADO',
+      } as Loan['installments'][number],
+      {
+        // Saldo residual de centavos fica fora do snapshot (limite da
+        // condicao); ele nao trava o congelamento das demais parcelas.
+        id: 'inst-3', number: 3, dueDate: shiftDays(today, -10), amount: 0.03,
+        scheduledPrincipal: 0.03, scheduledInterest: 0,
+        principalRemaining: 0.03, interestRemaining: 0, lateFeeAccrued: 0, status: 'PENDING',
+      } as Loan['installments'][number],
+    ],
+  });
+  const preview = calculateExtraTermFreezePreview(loan);
+  assert.ok(preview >= 1150 && preview < 1350, `previa ${preview}`);
+});

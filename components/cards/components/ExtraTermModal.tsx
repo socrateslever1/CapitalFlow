@@ -151,7 +151,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
             </span>
             <span className="block text-[11px] font-semibold text-slate-400">
               {freeze
-                ? `Valor travado em ${formatMoney(shownFrozenAmount)} até a data.`
+                ? `Valor da concessão travado em ${formatMoney(shownFrozenAmount)} até a data.`
                 : 'Desligado: juros, multa e mora continuam correndo normalmente.'}
             </span>
           </span>
@@ -160,13 +160,18 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
         {freeze && !freezeBlocker && (
           <section className="rounded-2xl border border-sky-500/30 bg-slate-950/65 p-4">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>{keepingFreeze ? 'Valor congelado' : 'Valor que será congelado'}</span>
+              <span>{keepingFreeze ? 'Valor congelado na concessão' : 'Estimativa do valor a congelar'}</span>
               <strong className="text-base text-sky-300">{formatMoney(shownFrozenAmount)}</strong>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              É o total devido de hoje. Pagando até a data, o cliente quita por esse valor,
-              sem novos encargos. Se o prazo vencer sem pagamento, juros, multa e mora
-              voltam a contar normalmente sobre o saldo, como na condição de recebimento.
+              É o total devido de hoje de todas as parcelas abertas, incluindo as futuras
+              com juros integrais — não é quitação antecipada com desconto. O valor exato é
+              confirmado ao salvar. Pagando até a data, o cliente quita por esse valor, sem
+              novos encargos. Se o prazo vencer sem pagamento, juros, multa e mora são
+              recalculados desde o vencimento original, como na condição de recebimento.
+              Atenção: pagamento parcial durante o congelamento seguido de vencimento do
+              prazo pode fazer parte dos encargos já pagos voltar no recálculo — confira o
+              saldo antes de cobrar.
             </p>
           </section>
         )}

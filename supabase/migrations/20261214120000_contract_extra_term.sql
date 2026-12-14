@@ -17,8 +17,15 @@
 --     desconto zero, sem dispensa de encargos, validade = prazo. Assim
 --     CapitalFlow, recebimento rapido, portal e webhooks ja honram o valor
 --     congelado pelos caminhos atuais, sem alterar RPC de recebimento.
---     Vencido o prazo sem quitacao, a condicao expira e os encargos voltam
---     a contar normalmente, igual a condicao de recebimento atual.
+--     Vencido o prazo sem quitacao, a condicao expira e os encargos sao
+--     recalculados desde o vencimento original (retroativo), igual a
+--     condicao de recebimento atual. Limitacao herdada dessa maquinaria:
+--     parcial durante o congelamento abate encargos primeiro, mas o
+--     recalculo pos-expiracao (prepare_installment_for_online_payment e a
+--     previa do app) parte do vencimento sem subtrair paid_late_fee, entao
+--     parte dos encargos ja pagos pode voltar a aparecer. Nao corrigido
+--     aqui: exige substituir funcao central de recebimento e a previa,
+--     decisao do proprietario registrada no PR.
 --
 -- Migration 100% aditiva e idempotente: nenhuma RPC existente e alterada e
 -- o app atual em producao nao e afetado (colunas novas nascem vazias).
@@ -64,7 +71,7 @@ CREATE INDEX IF NOT EXISTS idx_contract_extra_term_history_loan_created
   ON public.contract_extra_term_history (loan_id, created_at DESC);
 
 ALTER TABLE public.contract_extra_term_history ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.contract_extra_term_history FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.contract_extra_term_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.contract_extra_term_history TO authenticated;
 
 DROP POLICY IF EXISTS contract_extra_term_history_owner_select
@@ -116,38 +123,15 @@ DECLARE
   v_action text;
   v_previous jsonb;
   v_existing public.contract_extra_term_history%ROWTYPE;
+  v_rows integer;
 BEGIN
   IF p_loan_id IS NULL OR p_until IS NULL THEN
     RAISE EXCEPTION 'Informe o contrato e a data do prazo extra.';
   END IF;
-  IF p_until < v_today THEN
-    RAISE EXCEPTION 'A data do prazo extra precisa ser de hoje em diante.';
-  END IF;
-  IF length(coalesce(p_note, '')) > 500 THEN
-    RAISE EXCEPTION 'A observacao deve ter no maximo 500 caracteres.';
-  END IF;
 
-  -- Replay idempotente: mesmo request_id devolve o resultado ja gravado.
-  IF p_request_id IS NOT NULL THEN
-    SELECT h.* INTO v_existing
-    FROM public.contract_extra_term_history h
-    WHERE h.request_id = p_request_id;
-    IF FOUND THEN
-      IF v_existing.loan_id IS DISTINCT FROM p_loan_id THEN
-        RAISE EXCEPTION 'Identificador de requisicao ja usado em outro contrato.';
-      END IF;
-      RETURN jsonb_build_object(
-        'success', true,
-        'already_processed', true,
-        'loan_id', v_existing.loan_id,
-        'prazo_extra_ate', v_existing.until_date,
-        'prazo_extra_congelar', v_existing.freeze_enabled,
-        'prazo_extra_valor_congelado', v_existing.frozen_amount,
-        'prazo_extra_nota', v_existing.note
-      );
-    END IF;
-  END IF;
-
+  -- Lock + autorizacao ANTES de qualquer replay: request_id nao e credencial
+  -- e nunca devolve data/valor/nota de contrato alheio. O lock tambem
+  -- serializa retries concorrentes do mesmo contrato.
   SELECT c.* INTO v_contract
   FROM public.contratos c
   WHERE c.id = p_loan_id
@@ -164,6 +148,42 @@ BEGIN
     RAISE EXCEPTION 'Acesso negado para alterar o prazo deste contrato.';
   END IF;
   v_actor_id := private.financial_actor_profile_id();
+
+  -- Replay idempotente: so devolve o resultado gravado se for a MESMA
+  -- operacao (contrato, acao e parametros). Reuso com outra acao/parametros
+  -- e erro claro, sem efeito. Retry tardio (data ja passada) de operacao
+  -- identica devolve o resultado gravado: por isso a validacao de data vem
+  -- depois do replay.
+  IF p_request_id IS NOT NULL THEN
+    SELECT h.* INTO v_existing
+    FROM public.contract_extra_term_history h
+    WHERE h.request_id = p_request_id;
+    IF FOUND THEN
+      IF v_existing.loan_id IS DISTINCT FROM p_loan_id
+         OR v_existing.action NOT IN ('SET', 'UPDATED')
+         OR v_existing.until_date IS DISTINCT FROM p_until
+         OR v_existing.freeze_enabled IS DISTINCT FROM v_freeze
+         OR v_existing.note IS DISTINCT FROM v_note THEN
+        RAISE EXCEPTION 'Identificador de requisicao ja usado com outros parametros. Gere um novo identificador para uma nova operacao.';
+      END IF;
+      RETURN jsonb_build_object(
+        'success', true,
+        'already_processed', true,
+        'loan_id', v_existing.loan_id,
+        'prazo_extra_ate', v_existing.until_date,
+        'prazo_extra_congelar', v_existing.freeze_enabled,
+        'prazo_extra_valor_congelado', v_existing.frozen_amount,
+        'prazo_extra_nota', v_existing.note
+      );
+    END IF;
+  END IF;
+
+  IF p_until < v_today THEN
+    RAISE EXCEPTION 'A data do prazo extra precisa ser de hoje em diante.';
+  END IF;
+  IF length(coalesce(p_note, '')) > 500 THEN
+    RAISE EXCEPTION 'A observacao deve ter no maximo 500 caracteres.';
+  END IF;
 
   IF coalesce(v_contract.is_archived, false)
      OR upper(coalesce(v_contract.status, '')) IN ('ARQUIVADO', 'ARCHIVED') THEN
@@ -204,27 +224,50 @@ BEGIN
     IF coalesce(v_contract.capital_only_recovery, false) THEN
       RAISE EXCEPTION 'Contrato em recuperacao so de capital: o valor ja esta limitado ao capital, sem encargos para congelar.';
     END IF;
+    -- Congelar cria condicoes por parcela, cuja autorizacao e a do operador
+    -- autenticado (auth.uid). Service role/delegado sem perfil de operador
+    -- pode dar prazo sem congelar, mas nao congelar: erro claro, sem efeito.
+    IF v_actor_id IS NULL THEN
+      RAISE EXCEPTION 'Congelar exige operador autenticado. O prazo sem congelar pode ser dado normalmente.';
+    END IF;
 
     IF v_was_frozen THEN
       -- Manter o congelamento so troca a validade das condicoes ja criadas:
       -- o valor fotografado na concessao original nao e recalculado.
       v_frozen_amount := v_contract.prazo_extra_valor_congelado;
+      -- Casa somente as condicoes criadas pelo prazo extra (nota-marcador +
+      -- validade); condicao manual externa com a mesma validade nao e tocada.
       UPDATE public.parcelas p
       SET payment_offer_agreed_date = v_today,
           payment_offer_valid_until = p_until,
+          payment_offer_note = 'Prazo extra congelado ate ' || to_char(p_until, 'DD/MM/YYYY'),
           payment_offer_updated_at = now()
       WHERE p.loan_id = p_loan_id
         AND p.payment_offer_status = 'ACTIVE'
         AND p.payment_offer_type = 'SETTLEMENT'
         AND p.payment_offer_valid_until = v_contract.prazo_extra_ate
+        AND p.payment_offer_note LIKE 'Prazo extra congelado%'
         AND upper(coalesce(p.status, '')) NOT IN
           ('PAID', 'PAGO', 'QUITADO', 'QUITADA', 'FINALIZADO', 'RENEGOCIADO', 'CANCELADO');
+      GET DIAGNOSTICS v_rows = ROW_COUNT;
+      IF v_rows = 0 AND EXISTS (
+        SELECT 1 FROM public.parcelas p
+        WHERE p.loan_id = p_loan_id
+          AND upper(coalesce(p.status, '')) NOT IN
+            ('PAID', 'PAGO', 'QUITADO', 'QUITADA', 'FINALIZADO', 'RENEGOCIADO', 'CANCELADO')
+          AND greatest(coalesce(p.principal_remaining, 0), 0)
+            + greatest(coalesce(p.interest_remaining, 0), 0)
+            + greatest(coalesce(p.late_fee_accrued, 0), 0) > 0.05
+      ) THEN
+        RAISE EXCEPTION 'As condicoes do congelamento nao estao mais ativas. Cancele o prazo extra e conceda novamente para travar o valor.';
+      END IF;
       SELECT coalesce(array_agg(p.id), '{}') INTO v_installment_ids
       FROM public.parcelas p
       WHERE p.loan_id = p_loan_id
         AND p.payment_offer_status = 'ACTIVE'
         AND p.payment_offer_type = 'SETTLEMENT'
-        AND p.payment_offer_valid_until = p_until;
+        AND p.payment_offer_valid_until = p_until
+        AND p.payment_offer_note LIKE 'Prazo extra congelado%';
     ELSE
       -- Congelamento novo: nao misturar com condicao manual ja combinada.
       IF EXISTS (
@@ -251,12 +294,19 @@ BEGIN
         -- Condicao SETTLEMENT sem desconto e sem dispensa: o valor da
         -- condicao e exatamente o total devido de hoje da parcela
         -- (a v3 sincroniza multa/mora antes de fotografar).
-        v_offer := public.set_installment_payment_offer_v4(
-          p_loan_id, v_inst.id, v_today, p_until,
-          0, 0, false, false,
-          'Prazo extra congelado ate ' || to_char(p_until, 'DD/MM/YYYY'),
-          'SETTLEMENT'
-        );
+        BEGIN
+          v_offer := public.set_installment_payment_offer_v4(
+            p_loan_id, v_inst.id, v_today, p_until,
+            0, 0, false, false,
+            'Prazo extra congelado ate ' || to_char(p_until, 'DD/MM/YYYY'),
+            'SETTLEMENT'
+          );
+        EXCEPTION WHEN raise_exception THEN
+          IF SQLERRM LIKE 'Acesso negado%' THEN
+            RAISE EXCEPTION 'Congelar exige operador com permissao de condicao neste contrato. O prazo sem congelar pode ser dado normalmente.';
+          END IF;
+          RAISE;
+        END;
         v_frozen_amount := round(v_frozen_amount + coalesce((v_offer->>'offered_amount')::numeric, 0), 2);
         v_installment_ids := v_installment_ids || v_inst.id;
       END LOOP;
@@ -268,8 +318,10 @@ BEGIN
   ELSE
     v_frozen_amount := NULL;
     IF v_was_frozen THEN
-      -- Descongelar: cancela as condicoes criadas pelo prazo extra e os
-      -- encargos voltam a contar normalmente a partir de agora.
+      -- Descongelar: cancela as condicoes criadas pelo prazo extra. Os
+      -- encargos voltam a ser recalculados desde o vencimento original
+      -- (retroativo, como na expiracao de qualquer condicao), nao so daqui
+      -- para frente.
       FOR v_inst IN
         SELECT p.id
         FROM public.parcelas p
@@ -277,6 +329,7 @@ BEGIN
           AND p.payment_offer_status = 'ACTIVE'
           AND p.payment_offer_type = 'SETTLEMENT'
           AND p.payment_offer_valid_until = v_contract.prazo_extra_ate
+          AND p.payment_offer_note LIKE 'Prazo extra congelado%'
         ORDER BY p.id
       LOOP
         PERFORM public.cancel_installment_payment_offer(
@@ -299,17 +352,23 @@ BEGIN
       prazo_extra_atualizado_em = now()
   WHERE id = p_loan_id;
 
-  INSERT INTO public.contract_extra_term_history (
-    profile_id, loan_id, action, until_date, freeze_enabled, frozen_amount, note,
-    actor_profile_id, request_id, metadata
-  ) VALUES (
-    v_owner_id, p_loan_id, v_action, p_until, v_freeze, v_frozen_amount,
-    v_note, v_actor_id, p_request_id,
-    jsonb_build_object(
-      'previous', v_previous,
-      'installment_ids', to_jsonb(v_installment_ids)
-    )
-  );
+  BEGIN
+    INSERT INTO public.contract_extra_term_history (
+      profile_id, loan_id, action, until_date, freeze_enabled, frozen_amount, note,
+      actor_profile_id, request_id, metadata
+    ) VALUES (
+      v_owner_id, p_loan_id, v_action, p_until, v_freeze, v_frozen_amount,
+      v_note, v_actor_id, p_request_id,
+      jsonb_build_object(
+        'previous', v_previous,
+        'installment_ids', to_jsonb(v_installment_ids)
+      )
+    );
+  EXCEPTION WHEN unique_violation THEN
+    -- Corrida com o mesmo request_id fora deste contrato (o lock serializa
+    -- o mesmo contrato): erro claro em vez de unique violation crua.
+    RAISE EXCEPTION 'Identificador de requisicao ja usado com outros parametros. Gere um novo identificador para uma nova operacao.';
+  END;
 
   RETURN jsonb_build_object(
     'success', true,
@@ -350,30 +409,8 @@ BEGIN
   IF p_loan_id IS NULL THEN
     RAISE EXCEPTION 'Informe o contrato.';
   END IF;
-  IF length(coalesce(p_reason, '')) > 500 THEN
-    RAISE EXCEPTION 'O motivo deve ter no maximo 500 caracteres.';
-  END IF;
 
-  IF p_request_id IS NOT NULL THEN
-    SELECT h.* INTO v_existing
-    FROM public.contract_extra_term_history h
-    WHERE h.request_id = p_request_id;
-    IF FOUND THEN
-      IF v_existing.loan_id IS DISTINCT FROM p_loan_id THEN
-        RAISE EXCEPTION 'Identificador de requisicao ja usado em outro contrato.';
-      END IF;
-      RETURN jsonb_build_object(
-        'success', true,
-        'already_processed', true,
-        'loan_id', v_existing.loan_id,
-        'prazo_extra_ate', NULL,
-        'prazo_extra_congelar', false,
-        'prazo_extra_valor_congelado', NULL,
-        'prazo_extra_nota', NULL
-      );
-    END IF;
-  END IF;
-
+  -- Lock + autorizacao ANTES de qualquer replay (request_id nao e credencial).
   SELECT c.* INTO v_contract
   FROM public.contratos c
   WHERE c.id = p_loan_id
@@ -390,6 +427,35 @@ BEGIN
     RAISE EXCEPTION 'Acesso negado para alterar o prazo deste contrato.';
   END IF;
   v_actor_id := private.financial_actor_profile_id();
+
+  -- Replay idempotente: mesma operacao (contrato, acao CANCELLED, motivo).
+  -- Reusar request_id de um SET aqui e erro claro, sem efeito (nada e
+  -- cancelado por engano nem dado como cancelado).
+  IF p_request_id IS NOT NULL THEN
+    SELECT h.* INTO v_existing
+    FROM public.contract_extra_term_history h
+    WHERE h.request_id = p_request_id;
+    IF FOUND THEN
+      IF v_existing.loan_id IS DISTINCT FROM p_loan_id
+         OR v_existing.action IS DISTINCT FROM 'CANCELLED'
+         OR v_existing.note IS DISTINCT FROM v_reason THEN
+        RAISE EXCEPTION 'Identificador de requisicao ja usado com outros parametros. Gere um novo identificador para uma nova operacao.';
+      END IF;
+      RETURN jsonb_build_object(
+        'success', true,
+        'already_processed', true,
+        'loan_id', v_existing.loan_id,
+        'prazo_extra_ate', NULL,
+        'prazo_extra_congelar', false,
+        'prazo_extra_valor_congelado', NULL,
+        'prazo_extra_nota', NULL
+      );
+    END IF;
+  END IF;
+
+  IF length(coalesce(p_reason, '')) > 500 THEN
+    RAISE EXCEPTION 'O motivo deve ter no maximo 500 caracteres.';
+  END IF;
 
   -- Sem prazo gravado: cancelar e idempotente e nao grava historico.
   IF v_contract.prazo_extra_ate IS NULL THEN
@@ -413,8 +479,9 @@ BEGIN
 
   IF coalesce(v_contract.prazo_extra_congelar, false)
      AND v_contract.prazo_extra_ate >= v_today THEN
-    -- Libera as condicoes criadas pelo congelamento; encargos voltam a
-    -- contar normalmente. Condicao manual com outra validade nao e tocada.
+    -- Libera somente as condicoes criadas pelo congelamento (nota-marcador
+    -- + validade); condicao manual nao e tocada. Encargos voltam a ser
+    -- recalculados desde o vencimento original (retroativo).
     FOR v_inst IN
       SELECT p.id
       FROM public.parcelas p
@@ -422,6 +489,7 @@ BEGIN
         AND p.payment_offer_status = 'ACTIVE'
         AND p.payment_offer_type = 'SETTLEMENT'
         AND p.payment_offer_valid_until = v_contract.prazo_extra_ate
+        AND p.payment_offer_note LIKE 'Prazo extra congelado%'
       ORDER BY p.id
     LOOP
       PERFORM public.cancel_installment_payment_offer(
@@ -441,17 +509,21 @@ BEGIN
       prazo_extra_atualizado_em = now()
   WHERE id = p_loan_id;
 
-  INSERT INTO public.contract_extra_term_history (
-    profile_id, loan_id, action, until_date, freeze_enabled, frozen_amount, note,
-    actor_profile_id, request_id, metadata
-  ) VALUES (
-    v_owner_id, p_loan_id, 'CANCELLED', NULL, false, NULL,
-    v_reason, v_actor_id, p_request_id,
-    jsonb_build_object(
-      'previous', v_previous,
-      'installment_ids', to_jsonb(v_installment_ids)
-    )
-  );
+  BEGIN
+    INSERT INTO public.contract_extra_term_history (
+      profile_id, loan_id, action, until_date, freeze_enabled, frozen_amount, note,
+      actor_profile_id, request_id, metadata
+    ) VALUES (
+      v_owner_id, p_loan_id, 'CANCELLED', NULL, false, NULL,
+      v_reason, v_actor_id, p_request_id,
+      jsonb_build_object(
+        'previous', v_previous,
+        'installment_ids', to_jsonb(v_installment_ids)
+      )
+    );
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'Identificador de requisicao ja usado com outros parametros. Gere um novo identificador para uma nova operacao.';
+  END;
 
   RETURN jsonb_build_object(
     'success', true,

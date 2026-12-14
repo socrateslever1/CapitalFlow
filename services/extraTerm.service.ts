@@ -46,24 +46,38 @@ const friendlyError = (error: any, fallback: string): Error => {
   return new Error(fallback);
 };
 
+// Idempotencia de verdade: retry com os mesmos parametros reusa o mesmo
+// p_request_id (a RPC devolve already_processed); mudar qualquer parametro
+// gera um identificador novo.
+const requestIds = new Map<string, string>();
+const requestIdFor = (key: string): string => {
+  const existing = requestIds.get(key);
+  if (existing) return existing;
+  const created = generateUUID();
+  requestIds.set(key, created);
+  return created;
+};
+
 export const extraTermService = {
   async set(loan: Loan, input: ExtraTermInput): Promise<ExtraTermResult> {
+    const note = input.note?.trim() || null;
     const { data, error } = await supabase.rpc('set_contract_extra_term_v1', {
       p_loan_id: loan.id,
       p_until: input.until,
       p_freeze: input.freeze,
-      p_note: input.note?.trim() || null,
-      p_request_id: generateUUID(),
+      p_note: note,
+      p_request_id: requestIdFor(`set:${loan.id}:${input.until}:${input.freeze}:${note || ''}`),
     });
     if (error) throw friendlyError(error, 'Não foi possível salvar o prazo extra. Confira a data e tente novamente.');
     return data as ExtraTermResult;
   },
 
   async cancel(loan: Loan, reason?: string): Promise<ExtraTermResult> {
+    const trimmed = reason?.trim() || null;
     const { data, error } = await supabase.rpc('cancel_contract_extra_term_v1', {
       p_loan_id: loan.id,
-      p_reason: reason?.trim() || null,
-      p_request_id: generateUUID(),
+      p_reason: trimmed,
+      p_request_id: requestIdFor(`cancel:${loan.id}:${trimmed || ''}`),
     });
     if (error) throw friendlyError(error, 'Não foi possível cancelar o prazo extra. Tente novamente.');
     return data as ExtraTermResult;
@@ -71,14 +85,25 @@ export const extraTermService = {
 };
 
 /**
- * Prévia do valor congelado: soma do total devido de hoje (capital + juros
- * + multa/mora já corridos) de cada parcela aberta, espelhando a condição
- * de quitação sem desconto que a RPC cria por parcela. O valor exato é o
- * fotografado no banco ao salvar.
+ * Prévia (estimativa) do valor congelado: soma do total devido de hoje
+ * (capital + juros + multa/mora já corridos) de TODAS as parcelas abertas,
+ * incluindo futuras com juros integrais — não é quitação antecipada com
+ * desconto. Espelha as exclusões do snapshot da RPC; o valor exato, ao
+ * centavo, é o fotografado no banco ao salvar.
  */
 export const calculateExtraTermFreezePreview = (loan: Loan): number => {
   const total = (loan.installments || [])
-    .filter((installment) => !isInstallmentPaid(installment, loan.status))
+    .filter((installment) => {
+      // Mesmas exclusoes do snapshot da RPC: quitadas, renegociadas,
+      // canceladas e saldo aberto de ate cinco centavos ficam fora.
+      const status = String(installment.status || '').toUpperCase();
+      if (['RENEGOCIADO', 'CANCELADO'].includes(status)) return false;
+      if (isInstallmentPaid(installment, loan.status)) return false;
+      const open = Math.max(0, Number(installment.principalRemaining || 0))
+        + Math.max(0, Number(installment.interestRemaining || 0))
+        + Math.max(0, Number(installment.lateFeeAccrued || 0));
+      return open > ZERO_BALANCE_THRESHOLD;
+    })
     .reduce((sum, installment) => sum + calculatePaymentOfferPreview(loan, installment, {
       offerType: 'SETTLEMENT',
       discountMode: 'NONE',

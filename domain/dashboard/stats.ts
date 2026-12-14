@@ -6,6 +6,7 @@ import { rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../finance/c
 import { resolveProfitBalance } from '../../utils/profitBalance';
 import { isTestSource } from '../../utils/testSource';
 import { businessMonthInManaus, shiftBusinessMonth } from '../../utils/businessDate';
+import { getExtraTerm } from '../finance/extraTerm';
 
 const LEND_TYPES = new Set(['LOAN_INITIAL', 'LOAN_CREATED', 'NEW_LOAN', 'LEND_MORE', 'NOVO_APORTE', 'APORTE']);
 
@@ -87,7 +88,17 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
       const balance = loanEngine.computeRemainingBalance(c.loan);
       const loanInterest = balance.interestRemaining;
       const loanLateFee = balance.lateFeeRemaining;
-      const totalRemaining = loanInterest + loanLateFee;
+      let totalRemaining = loanInterest + loanLateFee;
+      // Prazo extra congelado: o lucro a receber nao passa do valor travado
+      // na concessao menos o capital restante (encargos dinamicos alem do
+      // congelamento nao sao receita esperada enquanto o prazo vigora).
+      const extraTerm = getExtraTerm(c.loan);
+      if (extraTerm.active && extraTerm.freeze && extraTerm.frozenAmount != null) {
+          totalRemaining = Math.min(
+              totalRemaining,
+              Math.max(0, extraTerm.frozenAmount - balance.principalRemaining),
+          );
+      }
       if (totalRemaining <= ZERO_BALANCE_THRESHOLD) return acc;
       return acc + totalRemaining;
   }, 0);

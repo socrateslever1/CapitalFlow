@@ -1,0 +1,110 @@
+import { supabase } from '../lib/supabase';
+import type { Loan } from '../types';
+import { businessDateInManaus } from '../utils/businessDate';
+import { generateUUID } from '../utils/generators';
+import { isInstallmentPaid, ZERO_BALANCE_THRESHOLD } from '../domain/finance/calculations';
+import { calculatePaymentOfferPreview, isPaymentOfferActive } from './paymentOffers.service';
+
+/**
+ * Prazo extra: escrita somente pelas RPCs atômicas/idempotentes no Supabase
+ * (fonte única, compartilhada com o SimpleCapital). Nunca gravar direto em
+ * `contratos` nem em marcador local.
+ */
+
+export interface ExtraTermInput {
+  until: string;
+  freeze: boolean;
+  note?: string;
+}
+
+export interface ExtraTermResult {
+  success: boolean;
+  loan_id: string;
+  prazo_extra_ate: string | null;
+  prazo_extra_congelar: boolean;
+  prazo_extra_valor_congelado: number | null;
+  prazo_extra_nota: string | null;
+  already_processed?: boolean;
+}
+
+const friendlyError = (error: any, fallback: string): Error => {
+  const raw = String(error?.message || '');
+  const lower = raw.toLowerCase();
+  // Pré-migration: RPC ainda não existe em produção. Erro claro, sem quebrar o app.
+  if (
+    error?.code === 'PGRST202'
+    || lower.includes('set_contract_extra_term_v1')
+    || lower.includes('cancel_contract_extra_term_v1')
+    || (lower.includes('function') && lower.includes('does not exist'))
+    || lower.includes('could not find the function')
+  ) {
+    return new Error('O prazo extra ainda não foi ativado no banco. Tente novamente depois da atualização do sistema.');
+  }
+  if (lower.includes('acesso negado')) return new Error('Você não tem permissão para alterar o prazo deste contrato.');
+  // Mensagens de validação da RPC já são legíveis para o operador.
+  if (raw && !lower.includes('duplicate key') && raw.length <= 240) return new Error(raw);
+  return new Error(fallback);
+};
+
+export const extraTermService = {
+  async set(loan: Loan, input: ExtraTermInput): Promise<ExtraTermResult> {
+    const { data, error } = await supabase.rpc('set_contract_extra_term_v1', {
+      p_loan_id: loan.id,
+      p_until: input.until,
+      p_freeze: input.freeze,
+      p_note: input.note?.trim() || null,
+      p_request_id: generateUUID(),
+    });
+    if (error) throw friendlyError(error, 'Não foi possível salvar o prazo extra. Confira a data e tente novamente.');
+    return data as ExtraTermResult;
+  },
+
+  async cancel(loan: Loan, reason?: string): Promise<ExtraTermResult> {
+    const { data, error } = await supabase.rpc('cancel_contract_extra_term_v1', {
+      p_loan_id: loan.id,
+      p_reason: reason?.trim() || null,
+      p_request_id: generateUUID(),
+    });
+    if (error) throw friendlyError(error, 'Não foi possível cancelar o prazo extra. Tente novamente.');
+    return data as ExtraTermResult;
+  },
+};
+
+/**
+ * Prévia do valor congelado: soma do total devido de hoje (capital + juros
+ * + multa/mora já corridos) de cada parcela aberta, espelhando a condição
+ * de quitação sem desconto que a RPC cria por parcela. O valor exato é o
+ * fotografado no banco ao salvar.
+ */
+export const calculateExtraTermFreezePreview = (loan: Loan): number => {
+  const total = (loan.installments || [])
+    .filter((installment) => !isInstallmentPaid(installment, loan.status))
+    .reduce((sum, installment) => sum + calculatePaymentOfferPreview(loan, installment, {
+      offerType: 'SETTLEMENT',
+      discountMode: 'NONE',
+      discount: 0,
+      waiveFine: false,
+      waiveDailyInterest: false,
+    }).finalAmount, 0);
+  return Math.round((total + Number.EPSILON) * 100) / 100;
+};
+
+/** Motivo pelo qual "Congelar tudo" não pode ser ligado agora (ou null). */
+export const extraTermFreezeBlocker = (loan: Loan): string | null => {
+  if (loan.activeAgreement && ['ACTIVE', 'ATIVO'].includes(String(loan.activeAgreement.status).toUpperCase())) {
+    return 'Contrato em acordo: o congelamento não alcança as parcelas do acordo. O prazo extra sem congelar pausa os alertas normalmente.';
+  }
+  if (loan.capitalOnlyRecovery) {
+    return 'Contrato em recuperação só de capital: o valor já está limitado ao capital, sem encargos para congelar.';
+  }
+  const manualOffer = (loan.installments || []).some((installment) =>
+    isPaymentOfferActive(installment, businessDateInManaus())
+    && String(installment.paymentOfferValidUntil || '').slice(0, 10) !== String(loan.prazoExtraAte || '').slice(0, 10));
+  if (manualOffer && !loan.prazoExtraCongelar) {
+    return 'Já existe uma condição de recebimento ativa neste contrato. Cancele a condição antes de congelar pelo prazo extra, para não misturar dois valores combinados.';
+  }
+  if (calculateExtraTermFreezePreview(loan) <= ZERO_BALANCE_THRESHOLD) {
+    return 'Não há saldo aberto para congelar neste contrato.';
+  }
+  return null;
+};

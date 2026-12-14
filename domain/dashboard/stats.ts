@@ -50,7 +50,7 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
 
   // Filtra empréstimos operacionais (Ativos) - desconsiderando contratos unificados legados
   const activeLoans = classifiedLoans.filter(c =>
-    ['EM_DIA', 'ATRASADO', 'CRITICO', 'RENEGOCIADO'].includes(c.classification) && !isUnifiedChildLoan(c.loan)
+    ['EM_DIA', 'ATRASADO', 'CRITICO', 'RENEGOCIADO', 'PRAZO_EXTRA'].includes(c.classification) && !isUnifiedChildLoan(c.loan)
   );
 
   // 1. CAPITAL NA RUA & CONTAGEM
@@ -112,6 +112,11 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
   ];
   if (renegotiatedCount > 0) {
       rawPieData.push({ name: 'Renegociados', value: renegotiatedCount, color: '#7e22ce' });
+  }
+  // Prazo extra vigente não é atraso: fatia própria, fora de "Atrasados".
+  const extraTermCount = classifiedLoans.filter(c => c.classification === 'PRAZO_EXTRA' && !isUnifiedChildLoan(c.loan)).length;
+  if (extraTermCount > 0) {
+      rawPieData.push({ name: 'Prazo extra', value: extraTermCount, color: '#0ea5e9' });
   }
 
   const totalPieValue = rawPieData.reduce((acc, item) => acc + item.value, 0);

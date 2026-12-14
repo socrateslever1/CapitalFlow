@@ -36,6 +36,12 @@ export const isPaymentOfferActive = (installment: Installment | any, referenceDa
 
 export const paymentOffersService = {
   async save(loan: Loan, installment: Installment, input: PaymentOfferInput, expected?: { subtotal: number; amount: number }) {
+    // Prazo extra congelado usa a condição por parcela como trava do valor.
+    // Alterar a condição por fora furaria o congelamento: o caminho é
+    // alterar/cancelar o prazo extra do contrato.
+    if (loan.prazoExtraCongelar && String(loan.prazoExtraAte || '').slice(0, 10) >= businessDateInManaus()) {
+      throw new Error('Este contrato está com prazo extra congelado. Altere ou cancele o prazo extra para mudar o valor combinado.');
+    }
     const discount = Number(input.discount || 0);
     const common = {
       p_loan_id: loan.id,
@@ -67,6 +73,9 @@ export const paymentOffersService = {
   },
 
   async cancel(loan: Loan, installment: Installment, reason?: string) {
+    if (loan.prazoExtraCongelar && String(loan.prazoExtraAte || '').slice(0, 10) >= businessDateInManaus()) {
+      throw new Error('Este contrato está com prazo extra congelado. Cancele o prazo extra para liberar o valor combinado.');
+    }
     const { data, error } = await supabase.rpc('cancel_installment_payment_offer', {
       p_loan_id: loan.id,
       p_installment_id: installment.id,

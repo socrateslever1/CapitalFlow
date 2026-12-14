@@ -76,7 +76,7 @@ export const filterLoans = (
 
     switch (statusFilter) {
       case 'TODOS':
-        return ['EM_DIA', 'ATRASADO', 'CRITICO', 'RENEGOCIADO'].includes(classification);
+        return ['EM_DIA', 'ATRASADO', 'CRITICO', 'RENEGOCIADO', 'PRAZO_EXTRA'].includes(classification);
       
       case 'EM_DIA':
         return classification === 'EM_DIA';
@@ -92,7 +92,11 @@ export const filterLoans = (
         return classification === 'QUITADO';
       
       case 'RENEGOCIADO':
-        return classification === 'RENEGOCIADO' || hasActiveLoanAgreement(loan);
+        return classification === 'RENEGOCIADO'
+          || (classification !== 'PRAZO_EXTRA' && hasActiveLoanAgreement(loan));
+
+      case 'PRAZO_EXTRA':
+        return classification === 'PRAZO_EXTRA';
 
       case 'ARQUIVADOS':
         return classification === 'ARQUIVADO';

@@ -12,6 +12,8 @@ import { Footer } from './LoanCardComposition/Footer';
 import { Ledger } from './LoanCardComposition/Ledger';
 import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../utils/loanFilterResolver';
+import { hasActiveExtraTerm } from '../../domain/finance/extraTerm';
+import { ExtraTermModal } from './components/ExtraTermModal';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
 import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
@@ -29,6 +31,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
   } = props;
 
   const [isExpandedInternal, setIsExpandedInternal] = React.useState(false);
+  const [showExtraTerm, setShowExtraTerm] = React.useState(false);
   const isAccordionControlled = props.setSelectedLoanId !== undefined;
   const isExpanded = isExpandedProp !== undefined
     ? isExpandedProp
@@ -66,6 +69,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
   let borderLeftColor = "border-l-slate-700"; // Padrão
   if (isFullyFinalized) borderLeftColor = "border-l-emerald-500";
   else if (archived) borderLeftColor = "border-l-amber-500";
+  else if (hasActiveExtraTerm(loan)) borderLeftColor = "border-l-sky-500";
   else if (isCapitalOnlyRecovery) borderLeftColor = "border-l-rose-600";
   else if (hasActiveAgreement) borderLeftColor = "border-l-indigo-500";
   else if (isLate) borderLeftColor = "border-l-rose-500 cf-overdue-card-pulse";
@@ -245,6 +249,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
               onNewAporte={() => { keepCardOpen(); onNewAporte(loan); }}
               onToggleCapitalOnly={() => { keepCardOpen(); onToggleCapitalOnly?.(loan); }}
               onEdit={(e) => { e.stopPropagation(); keepCardOpen(); onEdit(loan); }}
+              onExtraTerm={() => { keepCardOpen(); setShowExtraTerm(true); }}
               isFullyFinalized={isFullyFinalized}
               hasActiveAgreement={hasActiveAgreement}
               isLate={isLate}
@@ -252,6 +257,13 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           </div>
         )}
       </div>
+      {showExtraTerm && (
+        <ExtraTermModal
+          loan={loan}
+          onClose={() => setShowExtraTerm(false)}
+          onSaved={async () => { await onRefresh?.(); }}
+        />
+      )}
     </div>
   );
 };

@@ -24,6 +24,7 @@ export const useExitGuard = (
 ) => {
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const exitOpenRef = useRef(false);
+  const confirmedExitRef = useRef(false);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
   const cancelExit = useCallback(() => {
@@ -34,6 +35,12 @@ export const useExitGuard = (
   const confirmExit = useCallback(() => {
     exitOpenRef.current = false;
     setShowExitConfirm(false);
+    // Saída já confirmada no diálogo do app: não pedir a confirmação
+    // nativa do navegador de novo no beforeunload.
+    confirmedExitRef.current = true;
+    // Se a navegação continuar dentro do app, o bypass expira: o aviso
+    // ao fechar volta a valer nas próximas vezes.
+    window.setTimeout(() => { confirmedExitRef.current = false; }, 1500);
     if (isNativeAndroid) {
       void NativeApp.exitApp();
     } else {
@@ -175,6 +182,7 @@ export const useExitGuard = (
   useEffect(() => {
     if (isNativeAndroid || isPublicView || !activeUser) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (confirmedExitRef.current) return;
       event.preventDefault();
       event.returnValue = '';
     };

@@ -39,6 +39,7 @@ import {
 } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
+import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 export function resolveQuickExpenseDescription(
   rawDescription: string,
@@ -227,6 +228,22 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
   const [descriptionError,setDescriptionError]=useState('');
   const descriptionErrorId=useFieldErrorId();
   const requestIdRef = useRef<string>(notificationPrefill?.requestId || generateUUID());
+  // Anti-fechar acidental: as abas cartão/conta trocam os campos do DOM,
+  // então o sujo é explícito contra o estado inicial (pré-preenchimento de
+  // notificação e pré-seleções não contam; salvar e continuar reinicia).
+  const formSnapshot = (overrides: Partial<Record<string, string | boolean>> = {}) => JSON.stringify({
+    amountFormatted, description, expenseDate, category, categoryManuallySelected,
+    selectedCardId, selectedAccountId, conditionMode, amountMode, startInstallment,
+    installmentCount, firstInvoiceMonth, notes, newCategoryDraft, ...overrides,
+  });
+  const initialFormRef = useRef<string | null>(null);
+  if (initialFormRef.current === null) initialFormRef.current = formSnapshot();
+  const guard = useUnsavedCloseGuard({
+    enabled: true, busy: saving,
+    unsavedChanges: formSnapshot() !== initialFormRef.current,
+  });
+  const requestClose = useGuardedSheetClose(guard, onClose);
+  const backdropHandlers = useBackdropCloseHandlers(requestClose);
 
   const resetIdempotencyKey = () => {
     requestIdRef.current = generateUUID();
@@ -395,6 +412,10 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
         setCategory('Outros');
         setCategoryManuallySelected(false);
         setNotes('');
+        initialFormRef.current = formSnapshot({
+          amountFormatted: '', description: '', category: 'Outros',
+          categoryManuallySelected: false, notes: '',
+        });
         setBatchFeedback(`"${cleanDescription}" registrado! Preencha o próximo lançamento.`);
       } else {
         onClose();
@@ -416,16 +437,6 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 
   const isCardInstallments = paymentMode === 'CARD' && conditionMode === 'INSTALLMENTS';
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [saving, onClose]);
 
   return createPortal(
     <div
@@ -433,6 +444,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
       aria-modal="true"
       aria-labelledby="quick-expense-modal-title"
       className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 backdrop-blur-sm sm:items-center sm:p-4 animate-in fade-in"
+      {...backdropHandlers}
     >
       <form
         onSubmit={handleSubmit}
@@ -462,7 +474,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Fechar"
             className="flex min-h-10 min-w-10 items-center justify-center rounded-full bg-slate-800 p-2 text-slate-400 hover:text-white"
           >
@@ -1086,7 +1098,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
             <button
               type="button"
               disabled={saving}
-              onClick={onClose}
+              onClick={requestClose}
               className="rounded-xl border border-slate-700 px-4 py-2.5 text-xs font-bold text-slate-300 hover:text-white"
             >
               Cancelar
@@ -1102,6 +1114,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
           </div>
         </footer>
       </form>
+      <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />
     </div>,
     document.body,
   );

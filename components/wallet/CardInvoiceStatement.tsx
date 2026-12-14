@@ -7,6 +7,7 @@ import { generateUUID } from '../../utils/generators';
 import { ExpenseEditModal } from './ExpenseEditModal';
 import { getCardInvoiceEntries, getInvoiceOpeningBreakdown, type InvoiceCycleDates } from './invoiceStatementDomain';
 import { Modal, modalPrimaryActionClass, modalSecondaryActionClass } from '../ui/Modal';
+import { GuardedCloseButton } from '../ui/unsavedChangesGuard';
 import { formatInstallmentBadgeLabel } from '../../features/wallet/utils/cardInstallmentPlan';
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
@@ -426,6 +427,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
         <Modal
           compact
           title="Antecipar parcelas"
+          guardUnsavedChanges
           subtitle={`${advancingExpense.description} · ${advancePreview.futureInstallments.length} futura(s)`}
           icon={<FastForward size={17} />}
           onClose={() => !advancingBusy && setAdvancingExpense(null)}
@@ -483,9 +485,9 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
               <button type="submit" disabled={advancingBusy} className={modalPrimaryActionClass}>
                 <FastForward size={14} /> {advancingBusy ? 'Antecipando...' : 'Confirmar antecipação'}
               </button>
-              <button type="button" disabled={advancingBusy} onClick={() => setAdvancingExpense(null)} className={modalSecondaryActionClass}>
+              <GuardedCloseButton disabled={advancingBusy} className={modalSecondaryActionClass}>
                 Cancelar
-              </button>
+              </GuardedCloseButton>
             </div>
           </form>
         </Modal>

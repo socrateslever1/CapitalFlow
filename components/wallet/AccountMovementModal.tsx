@@ -72,6 +72,16 @@ export const AccountMovementModal: React.FC<Props> = ({
   const changeAmount=(next:string)=>{setAmount(next);setAmountError('');};
   const [success, setSuccess] = useState('');
   const requestRef = useRef({ signature: '', id: generateUUID() });
+  // Anti-fechar acidental: abas trocam os campos do DOM, então o sujo é
+  // explícito, comparado com o estado inicial (pré-seleções e data de hoje
+  // não contam). Após salvar, a referência acompanha o formulário limpo.
+  const formSnapshot = (amountValue = amount, descriptionValue = description) => JSON.stringify({
+    sourceId, destinationId, amount: amountValue, date, occurredAt,
+    description: descriptionValue, recipientName, pixKey, externalIdentifier, invoiceKey,
+  });
+  const initialFormRef = useRef<string | null>(null);
+  if (initialFormRef.current === null) initialFormRef.current = formSnapshot();
+  const unsavedChanges = formSnapshot() !== initialFormRef.current;
 
   const selectedInvoice = invoiceOptions.find(option => `${option.cardId}|${option.dueMonth}` === invoiceKey);
   const numericAmount = parseAmount(amount);
@@ -84,7 +94,8 @@ export const AccountMovementModal: React.FC<Props> = ({
   const resetRequest = () => { requestRef.current = { signature: '', id: generateUUID() }; };
   const changeTab = (next: Tab) => {
     if (saving) return;
-    setTab(next); setError(''); setAmountError(''); setSuccess(''); setAmount(''); setDescription(''); resetRequest();
+    // Valor e descrição preenchidos sobrevivem à troca de aba (anti-perda).
+    setTab(next); setError(''); setAmountError(''); setSuccess(''); resetRequest();
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -128,6 +139,7 @@ export const AccountMovementModal: React.FC<Props> = ({
       await onSaved();
       resetRequest();
       setAmount(''); setDescription('');
+      initialFormRef.current = formSnapshot('', '');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a movimentação.');
     } finally {
@@ -157,7 +169,7 @@ export const AccountMovementModal: React.FC<Props> = ({
     </div>
   );
 
-  return <Modal onClose={onClose} title="Transferir / Movimentar" subtitle="Entre suas contas, para fora ou pagando fatura" icon={<AppIcon name="transfer" size={18}/>} size="lg" busy={saving}>
+  return <Modal onClose={onClose} guardUnsavedChanges unsavedChanges={unsavedChanges} title="Transferir / Movimentar" subtitle="Entre suas contas, para fora ou pagando fatura" icon={<AppIcon name="transfer" size={18}/>} size="lg" busy={saving}>
     <div role="tablist" aria-label="Tipo de movimentação" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
       {([
         ['INTERNAL', 'Minhas contas', 'transfer'],

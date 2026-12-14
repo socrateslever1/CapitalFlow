@@ -92,6 +92,8 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
           disabled={disabled}
           aria-expanded={open}
           aria-label={`${ariaLabel}: ${selectedOption?.label || placeholder}`}
+          data-dirty-key={`select:${ariaLabel}`}
+          data-dirty-value={value}
           onClick={() => setOpen((current) => !current)}
           className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-sm font-semibold text-slate-100 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50"
         >
@@ -153,6 +155,7 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                data-dirty-ignore
                 disabled={disabled || option.disabled}
                 onClick={() => {
                   onChange(option.value);

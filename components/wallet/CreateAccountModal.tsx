@@ -314,7 +314,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
 
   return (
     <Modal title="Nova conta / carteira" subtitle="Dados bancários e produtos opcionais" icon={isPhysicalWallet?<Wallet size={18}/>:<Landmark size={18}/>}
-      onClose={onClose} busy={saving} footer={<button type="submit" form="create-wallet-account-form" disabled={saving} className={modalPrimaryActionClass}>
+      onClose={onClose} busy={saving} guardUnsavedChanges footer={<button type="submit" form="create-wallet-account-form" disabled={saving} className={modalPrimaryActionClass}>
         {saving?<Loader2 size={16} className="animate-spin"/>:<CheckCircle2 size={16}/>} {saving?'Criando...':'Salvar conta / carteira'}
       </button>}>
 

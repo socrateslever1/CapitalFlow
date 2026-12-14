@@ -79,6 +79,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
   return (
     <Modal
       onClose={onClose}
+      guardUnsavedChanges
       title="Prazo extra"
       icon={<CalendarClock size={22} />}
       size="lg"

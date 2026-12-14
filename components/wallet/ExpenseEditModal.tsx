@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Loader2, Save, X } from 'lucide-react';
 import type { PersonalWalletExpense, UpdatePersonalWalletExpense } from '../../services/personalWallet.service';
@@ -6,6 +6,7 @@ import { generateUUID } from '../../utils/generators';
 import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { CategoryPickerField } from './CategoryIconPicker';
+import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 type ExpenseEditModalProps = {
   expense: PersonalWalletExpense;
@@ -25,11 +26,8 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => event.key === 'Escape' && !saving && onClose();
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, [onClose, saving]);
+  const guard = useUnsavedCloseGuard({ enabled: true, busy: saving, resetKey: expense.id });
+  const requestClose = useGuardedSheetClose(guard, onClose);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -62,15 +60,15 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
 
   return createPortal((
     <div role="dialog" aria-modal="true" aria-labelledby="edit-expense-title" className="fixed inset-0 z-[2200] flex items-end justify-center bg-slate-950/80 backdrop-blur-sm sm:items-center sm:p-4">
-      <button type="button" aria-label="Fechar edição" className="absolute inset-0 cursor-default" onClick={() => !saving && onClose()} />
-      <form onSubmit={submit} className="relative max-h-full w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-md sm:rounded-2xl">
+      <button type="button" aria-label="Fechar edição" className="absolute inset-0 cursor-default" onClick={requestClose} />
+      <form ref={guard.containerRef} onSubmit={submit} className="relative max-h-full w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-md sm:rounded-2xl">
         <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-600 sm:hidden" />
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
             <h3 id="edit-expense-title" className="text-lg font-bold text-white">Editar lançamento</h3>
             <p className="mt-1 text-xs text-slate-400">A fatura e o limite serão recalculados ao salvar.</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Fechar" className="rounded-full bg-slate-800 p-2 text-slate-400 hover:text-white"><X size={17} /></button>
+          <button type="button" onClick={requestClose} disabled={saving} aria-label="Fechar" className="rounded-full bg-slate-800 p-2 text-slate-400 hover:text-white"><X size={17} /></button>
         </div>
 
         <div className="space-y-3">
@@ -102,6 +100,7 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
           {saving ? 'Salvando…' : 'Salvar alterações'}
         </button>
       </form>
+      <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />
     </div>
   ), document.body);
 };

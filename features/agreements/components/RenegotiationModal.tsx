@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Loan, LoanStatus } from "../../../types";
 import { Modal } from "../../../components/ui/Modal";
+import { GuardedCloseButton } from "../../../components/ui/unsavedChangesGuard";
 import { Calculator, CheckCircle2, AlertTriangle, HandCoins } from "lucide-react";
 import { simulateAgreement, CalculationMode, InterestApplicationMode, InterestBaseMode } from "../logic/calculations";
 import { buildAgreementBreakdown, parseAgreementInteger, parseAgreementMoney, parseAgreementRate } from "../logic/agreementInputs";
@@ -590,6 +591,7 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
     return (
         <Modal
             onClose={onClose}
+            guardUnsavedChanges
             title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'}
             icon={<HandCoins size={20} />}
             size="lg"
@@ -613,8 +615,8 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                             </button>
                         </>
                     )}
-                    <button type="button" onClick={onClose} disabled={isSaving}
-                        className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-slate-400 hover:text-slate-100 disabled:opacity-50">Fechar</button>
+                    <GuardedCloseButton disabled={isSaving}
+                        className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-slate-400 hover:text-slate-100 disabled:opacity-50">Fechar</GuardedCloseButton>
                 </div>
             }
         >

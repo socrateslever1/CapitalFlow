@@ -30,7 +30,7 @@ export const ClientModals = () => {
     const clientNumber = editingClient?.client_number || ui.clientDraftNumber;
 
     return (
-       <Modal onClose={closeModal} title={editingClient ? 'Editar Cadastro' : 'Novo Cadastro'} busy={ui.isSaving} size="lg" icon={<User size={22} />} footer={<button
+       <Modal onClose={closeModal} guardUnsavedChanges guardResetKey={editingClient?.id || 'new'} title={editingClient ? 'Editar Cadastro' : 'Novo Cadastro'} busy={ui.isSaving} size="lg" icon={<User size={22} />} footer={<button
                 onClick={clientCtrl.handleSaveClient}
                 disabled={ui.isSaving}
                 className={modalPrimaryActionClass}
@@ -192,7 +192,7 @@ export const FinanceModals = () => {
                 const detectedBrand = findBankBrand(ui.sourceForm.name);
                 const detectedLogo = resolveBankLogo(ui.sourceForm.name);
                 return (
-                <Modal onClose={closeModal} title="Configuração de Fundo" busy={ui.isSaving} footer={<button onClick={sourceCtrl.handleSaveSource} disabled={ui.isSaving} className={modalPrimaryActionClass}>{ui.isSaving ? 'Sincronizando...' : 'Salvar Fonte'}</button>}>
+                <Modal onClose={closeModal} guardUnsavedChanges title="Configuração de Fundo" busy={ui.isSaving} footer={<button onClick={sourceCtrl.handleSaveSource} disabled={ui.isSaving} className={modalPrimaryActionClass}>{ui.isSaving ? 'Sincronizando...' : 'Salvar Fonte'}</button>}>
                     <div className="space-y-5">
                         <div>
                             <label className="text-[10px] uppercase text-slate-500 font-black ml-1 mb-2 block">Identificação</label>
@@ -297,7 +297,7 @@ export const FinanceModals = () => {
             })()}
 
             {activeModal?.type === 'ADD_FUNDS' && (
-                <Modal onClose={closeModal} title={`Aporte: ${activeModal.payload.name}`} busy={financeBusy} footer={<button onClick={() => runFinanceAction(sourceCtrl.handleAddFunds)} disabled={financeBusy} className={modalPrimaryActionClass}>Confirmar Aporte</button>}>
+                <Modal onClose={closeModal} guardUnsavedChanges title={`Aporte: ${activeModal.payload.name}`} busy={financeBusy} footer={<button onClick={() => runFinanceAction(sourceCtrl.handleAddFunds)} disabled={financeBusy} className={modalPrimaryActionClass}>Confirmar Aporte</button>}>
                     <div className="space-y-4">
                         <input type="text" inputMode="decimal" placeholder="Valor (R$)" className="w-full bg-slate-950 p-4 rounded-full text-white text-xl font-bold outline-none border border-slate-800" value={ui.addFundsValue || ''} onChange={e => ui.setAddFundsValue(e.target.value.replace(/[^0-9.,]/g, ''))} autoFocus />
 
@@ -310,7 +310,7 @@ export const FinanceModals = () => {
             )}
 
             {activeModal?.type === 'WITHDRAW' && (
-                <Modal onClose={closeModal} title="Resgatar Lucros" busy={financeBusy} footer={<button
+                <Modal onClose={closeModal} guardUnsavedChanges title="Resgatar Lucros" busy={financeBusy} footer={<button
                             onClick={() => runFinanceAction(() => sourceCtrl.handleWithdrawProfit(withdrawAccountId || null))} disabled={financeBusy}
                             className={modalPrimaryActionClass}
                         >

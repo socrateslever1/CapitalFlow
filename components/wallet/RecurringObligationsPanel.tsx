@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {Repeat,Plus,Check,CalendarDays,PauseCircle,PlayCircle,Pencil,Trash2,Archive,ArchiveRestore,CalendarX2,Settings2} from 'lucide-react';
 import {Modal,modalPrimaryActionClass} from '../ui/Modal';
+import {GuardedCloseButton} from '../ui/unsavedChangesGuard';
 import {AppIcon} from '../icons/AppIcons';
 import {CommitmentCard} from './CommitmentCard';
 import {CategoryPickerField} from './CategoryIconPicker';
@@ -121,7 +122,7 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
    {archivedItems.length>0&&<button type="button" aria-expanded={showArchived} onClick={()=>setShowArchived(value=>!value)} className="w-full rounded-lg border border-dashed border-slate-700 py-2 text-xs font-semibold text-slate-400 lg:col-span-2">{showArchived?'Ocultar arquivadas':`Arquivadas (${archivedItems.length})`}</button>}</div>
   {notice&&<p role="status" className="text-xs text-emerald-300">{notice}</p>}
   {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
-  {open&&<Modal onClose={closeForm} title={editingId?'Editar despesa ou dívida fixa':'Nova despesa ou dívida fixa'} icon={<AppIcon name="calendar" size={18}/>} size="lg" busy={busy}
+  {open&&<Modal onClose={closeForm} guardUnsavedChanges guardResetKey={editingId || 'new'} title={editingId?'Editar despesa ou dívida fixa':'Nova despesa ou dívida fixa'} icon={<AppIcon name="calendar" size={18}/>} size="lg" busy={busy}
    footer={<button type="submit" form="recurring-obligation-form" disabled={busy} className={modalPrimaryActionClass}><Check size={16}/>{busy?'Salvando...':editingId?'Salvar alterações':'Salvar recorrência'}</button>}>
    <form id="recurring-obligation-form" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
     <div className="grid grid-cols-2 gap-3 sm:col-span-2">
@@ -145,8 +146,8 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
     {error&&<p role="alert" className="text-xs text-rose-300 sm:col-span-2">{error}</p>}
    </form>
   </Modal>}
-  {managed&&<Modal compact onClose={()=>setManageId(null)} title={managed.description} subtitle={`${managed.creditor_name} · dia ${managed.due_day}`} icon={<Settings2 size={16}/>} busy={busy} footerMode="custom"
-   footer={<button type="button" onClick={()=>setManageId(null)} className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Fechar</button>}>
+  {managed&&<Modal compact guardUnsavedChanges guardResetKey={managed.id} onClose={()=>setManageId(null)} title={managed.description} subtitle={`${managed.creditor_name} · dia ${managed.due_day}`} icon={<Settings2 size={16}/>} busy={busy} footerMode="custom"
+   footer={<GuardedCloseButton className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Fechar</GuardedCloseButton>}>
    <div className="grid gap-2">
     <button type="button" disabled={busy} onClick={()=>startEdit(managed)} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-sm font-semibold text-white"><Pencil size={17} className="text-blue-300"/>Editar valor, dia, credor ou origem</button>
     <button type="button" disabled={busy||Boolean(managed.archived_at)} onClick={()=>run(()=>personalWalletService.setRecurringObligationActive(managed.id,!managed.active),managed.active?'Recorrência pausada.':'Recorrência reativada.')} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-sm font-semibold text-white disabled:opacity-50">{managed.active?<PauseCircle size={17} className="text-amber-300"/>:<PlayCircle size={17} className="text-emerald-300"/>}{managed.active?'Pausar (não gera novos vencimentos)':'Reativar'}</button>

@@ -30,5 +30,5 @@ test('teclado: janelas seguem a área visível em vez de subir para fora da tela
   assert.match(helper, /--cf-vv-height/);
   assert.match(helper, /data-keyboard-open/);
   assert.match(css, /html\[data-keyboard-open="true"\] \[role="dialog"\]\[aria-modal="true"\]\.fixed \{\s*top: var\(--cf-vv-top, 0px\);\s*height: var\(--cf-vv-height, 100%\);/);
-  assert.match(sheet, /<form onSubmit=\{submit\} className="relative max-h-full w-full overflow-y-auto/);
+  assert.match(sheet, /<form[^>]*onSubmit=\{submit\} className="relative max-h-full w-full overflow-y-auto/);
 });

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { XCircle } from 'lucide-react';
 import { SystemBackButton } from './SystemBackButton';
 import { registerDialogBack } from '../../utils/dialogNavigation';
+import { GuardedCloseProvider, UnsavedChangesConfirm, useBackdropCloseHandlers, useUnsavedCloseGuard } from './unsavedChangesGuard';
 
 export const modalPrimaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-50';
 export const modalSecondaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50';
@@ -27,15 +28,35 @@ interface ModalProps {
   variant?: 'default' | 'wallet';
   /** Delays onClose briefly so the dialog can leave without interrupting focus/scroll handling. */
   animateClose?: boolean;
+  /**
+   * Anti-fechar acidental: fechar (X, Cancelar, fora da janela, Esc, voltar)
+   * com alterações não salvas pede "Descartar alterações?". Limpo fecha
+   * direto; salvar desmonta pelo pai e não pergunta.
+   */
+  guardUnsavedChanges?: boolean;
+  /** Sujo explícito do formulário; quando definido, substitui a fotografia dos campos. */
+  unsavedChanges?: boolean;
+  /** Troca de contexto sem desmontar (ex.: aba do formulário) reinicia a fotografia. */
+  guardResetKey?: string | number;
 }
 const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl', xl: 'max-w-5xl' };
 let openDialogs = 0;
 let previousOverflow = '';
 let previousOverscroll = '';
 
-export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, icon, children, footer, compact = false, size = compact ? 'md' : 'lg', busy = false, cancelLabel = 'Cancelar', footerMode = 'default', panelClassName = '', variant = 'default', animateClose = false }) => {
+export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, icon, children, footer, compact = false, size = compact ? 'md' : 'lg', busy = false, cancelLabel = 'Cancelar', footerMode = 'default', panelClassName = '', variant = 'default', animateClose = false, guardUnsavedChanges = false, unsavedChanges, guardResetKey }) => {
   const titleId = useId();
+  const guard = useUnsavedCloseGuard({
+    enabled: guardUnsavedChanges, busy, unsavedChanges, resetKey: guardResetKey,
+  });
   const panelRef = useRef<HTMLDivElement>(null);
+  const setPanelRef = (element: HTMLDivElement | null) => {
+    panelRef.current = element;
+    guard.containerRef(element);
+  };
+  // Esc/voltar são registrados uma vez; leem a guarda atual por referência.
+  const guardRef = useRef(guard);
+  guardRef.current = guard;
   const closeTimer = useRef<number | null>(null);
   const closingRef = useRef(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -57,8 +78,18 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
       callback();
     }, 200);
   };
-  const close = () => requestClose(() => callbacks.current.onClose());
-  const back = () => requestClose(() => (callbacks.current.onBack || callbacks.current.onClose)());
+  const close = () => guardRef.current.requestClose(() => requestClose(() => callbacks.current.onClose()));
+  // Toque fora só fecha (guardado) se o gesto começou fora da janela.
+  const backdropHandlers = useBackdropCloseHandlers(close, guardUnsavedChanges);
+  const back = () => {
+    // Voltar para etapa anterior não perde dados; só o fechamento é guardado.
+    if (callbacks.current.onBack && callbacks.current.onBack !== callbacks.current.onClose) {
+      if (guardRef.current.confirmOpen) { guardRef.current.continueEditing(); return; }
+      requestClose(() => callbacks.current.onBack?.());
+      return;
+    }
+    close();
+  };
 
   useEffect(() => {
     const update = () => {
@@ -127,10 +158,11 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
       data-modal-state={isClosing ? 'closing' : 'open'}
       className={`cf-motion-dialog fixed inset-0 z-[2000] flex min-h-0 flex-col overflow-hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-4 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${isClosing && animateClose ? 'opacity-0' : 'opacity-100'}`}
       style={viewport ? { top: viewport.top, height: viewport.height, bottom: 'auto' } : undefined}
-      onClick={event => event.stopPropagation()}
+      {...backdropHandlers}
     >
+      <GuardedCloseProvider requestClose={close}>
       <div
-        ref={panelRef}
+        ref={setPanelRef}
         data-dialog-panel
         className={`cf-motion-dialog-panel group flex min-h-0 w-full min-w-0 flex-col overflow-hidden bg-slate-900 shadow-2xl h-auto max-h-full rounded-2xl border border-slate-700/80 sm:max-h-[min(90dvh,960px)] motion-safe:transition-[transform,opacity] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none motion-reduce:transition-none ${isClosing && animateClose ? 'translate-y-2 scale-[0.98] opacity-0' : 'translate-y-0 scale-100 opacity-100'} ${widths[size]} ${panelClassName}`}
       >
@@ -182,6 +214,12 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
           </button>}
         </footer>
       </div>
+      <UnsavedChangesConfirm
+        open={guard.confirmOpen}
+        onContinue={guard.continueEditing}
+        onDiscard={guard.discard}
+      />
+      </GuardedCloseProvider>
     </div>
   );
   // Escape transformed card ancestors and their stacking/overflow contexts.

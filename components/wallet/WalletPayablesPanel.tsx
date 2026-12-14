@@ -17,6 +17,7 @@ import {SelectOptionList} from '../ui/SelectOptionList';
 import {walletOriginOptions} from './WalletAccountLogo';
 import {Modal,modalPrimaryActionClass} from '../ui/Modal';
 import {CategoryPickerField} from './CategoryIconPicker';
+import {UnsavedChangesConfirm,useBackdropCloseHandlers,useGuardedSheetClose,useUnsavedCloseGuard} from '../ui/unsavedChangesGuard';
 type Props={
  payables:PersonalWalletPayable[];accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];
  recurringObligationsByPayable?:ReadonlyMap<string,WalletRecurringObligation>;
@@ -146,14 +147,9 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
  const isFutureDate=Boolean(paymentDate&&paymentDate>todayDate);
  const isPastDate=Boolean(paymentDate&&paymentDate<todayDate);
  const reset=()=>{setSelected(null);setValue('');setPaymentDate(radarToday());setSource('');setAccountSource('');setCardSource('');setSplitMode(false);setAccountAmount('');setCardAmount('');setCardInterestRate('');setPaymentTotal('');setSplitSources([]);setReceipt(null);setError('');request.current=generateUUID();};
- useEffect(() => {
-  if (!selected) return;
-  const onKeyDown = (event: KeyboardEvent) => {
-   if (event.key === 'Escape' && !saving) reset();
-  };
-  window.addEventListener('keydown', onKeyDown);
-  return () => window.removeEventListener('keydown', onKeyDown);
- }, [selected, saving]);
+ const payGuard=useUnsavedCloseGuard({enabled:Boolean(selected),busy:busy||saving,resetKey:selected?.id});
+ const requestPayClose=useGuardedSheetClose(payGuard,reset,Boolean(selected));
+ const payBackdropHandlers=useBackdropCloseHandlers(requestPayClose);
  const start=(p:PersonalWalletPayable)=>{
   setSelected(p);setValue(String(p.outstanding_balance));setPaymentDate(radarToday());setPaymentTotal(String(p.outstanding_balance));setAccountAmount('');setCardAmount('');setCardInterestRate('');setAccountSource(p.origin_type==='ACCOUNT'&&p.origin_account_id?'account:'+p.origin_account_id:'');setCardSource(p.origin_type==='CARD'&&p.origin_card_id?'card:'+p.origin_card_id:'');setSplitSources([{kind:'ACCOUNT',id:p.origin_account_id||'',amount:'',interestRate:''},{kind:'CARD',id:p.origin_card_id||'',amount:'',interestRate:''}]);setSplitMode(false);setError('');
   request.current=generateUUID();
@@ -259,7 +255,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
    />;
   })}</div>}
   {listMode==='open'&&radarSplit.upcoming.length>0&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)} className="min-h-11 w-full rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
-  {revision && <Modal variant="wallet" compact title={revision.action==='EDIT'?'Editar dívida':'Excluir dívida?'} busy={revisionBusy} onClose={closeRevision}
+  {revision && <Modal variant="wallet" compact title={revision.action==='EDIT'?'Editar dívida':'Excluir dívida?'} busy={revisionBusy} guardUnsavedChanges={revision.action==='EDIT'} guardResetKey={revision.payable?.id || revision.action} onClose={closeRevision}
     footer={<button form="revise-payable-form" type="submit" disabled={revisionBusy||saving} className={revision.action==='EDIT'?modalPrimaryActionClass:'min-h-11 w-full rounded-lg bg-rose-700 text-sm font-bold text-white disabled:opacity-50'}>{revisionBusy?'Salvando...':revision.action==='EDIT'?'Salvar alterações':'Confirmar exclusão'}</button>}>
     <form id="revise-payable-form" onSubmit={submitRevision} className="grid gap-3 sm:grid-cols-2">
      {revision.action==='EDIT'?<>
@@ -309,9 +305,9 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
       {historySuccess&&<p role="status" className="text-xs text-emerald-300">{historySuccess}</p>}
     </div>
   </Modal>}
-  {selected&&createPortal(<div role="dialog" aria-modal="true" aria-label="Pagar dívida" className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4">
-   <form onSubmit={submit} className="max-h-[calc(100dvh-1rem)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 pb-8 text-white sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
-    <header className="flex items-center justify-between"><div><span className={`text-xs ${isFutureDate?'text-blue-400':'text-emerald-400'}`}>{isFutureDate?'Agendar pagamento':'Registrar pagamento'}</span><h3 className="text-lg font-bold">{selected.creditor_name}</h3></div><button type="button" aria-label="Fechar" onClick={reset}><X size={18}/></button></header>
+  {selected&&createPortal(<div role="dialog" aria-modal="true" aria-label="Pagar dívida" className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4" {...payBackdropHandlers}><UnsavedChangesConfirm open={payGuard.confirmOpen} onContinue={payGuard.continueEditing} onDiscard={payGuard.discard}/>
+   <form ref={payGuard.containerRef} onSubmit={submit} className="max-h-[calc(100dvh-1rem)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 pb-8 text-white sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
+    <header className="flex items-center justify-between"><div><span className={`text-xs ${isFutureDate?'text-blue-400':'text-emerald-400'}`}>{isFutureDate?'Agendar pagamento':'Registrar pagamento'}</span><h3 className="text-lg font-bold">{selected.creditor_name}</h3></div><button type="button" aria-label="Fechar" onClick={requestPayClose}><X size={18}/></button></header>
     <p className="text-xs text-slate-400">Saldo devedor: <PrivateMoney value={formatMoney(selected.outstanding_balance)} /></p>
     {!isFutureDate && <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200"><input type="checkbox" checked={splitMode} onChange={e=>activateSplit(e.target.checked)} className="h-4 w-4 accent-emerald-500"/> Dividir entre conta e cartão</label>}
     {!splitMode ? <label className="block text-xs text-slate-300">Valor pago<FinancialCalculatorInput required value={value} onCommit={setValue} fieldLabel="valor pago" placeholder="0,00" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"/></label> : <div className="space-y-3">

@@ -158,6 +158,8 @@ export const CardInitialBalancesModal: React.FC<CardInitialBalancesModalProps> =
       subtitle={card.nickname}
       onClose={onClose}
       busy={saving}
+      guardUnsavedChanges
+      guardResetKey={card.id}
       size="md"
       footer={
         <button

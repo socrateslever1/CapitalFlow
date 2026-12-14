@@ -1015,7 +1015,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 }} className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{reopenSaving ? 'Reabrindo…' : 'Reabrir fatura'}</button>
               </div>
             </Modal>}
-            {closingEditOpen && selected && statementMonth && <Modal compact title="Fechamento desta fatura"
+            {closingEditOpen && selected && statementMonth && <Modal compact guardUnsavedChanges busy={closingEditSaving} title="Fechamento desta fatura"
               subtitle="Informe a data em que o banco fechou esta fatura. Vale só para este mês; para mudar as próximas, edite o cartão."
               onClose={() => setClosingEditOpen(false)}>
               <form className="space-y-3" onSubmit={async event => {
@@ -1185,7 +1185,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
           </div>
         </div>
       </Modal>}
-      {creating && <Modal title="Novo cartão" subtitle="Identificação e valores opcionais" icon={<AppIcon name="walletGreen" size={18} />} onClose={() => {
+      {creating && <Modal guardUnsavedChanges title="Novo cartão" subtitle="Identificação e valores opcionais" icon={<AppIcon name="walletGreen" size={18} />} onClose={() => {
         setCreating(false);
         setThirdPartyCard(false);
         setCreateError('');

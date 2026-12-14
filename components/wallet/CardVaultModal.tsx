@@ -77,7 +77,7 @@ export const CardVaultModal: React.FC<{
   };
 
   return <Modal title="Dados completos do cartão" subtitle={card.nickname}
-    icon={<LockKeyhole size={18}/>} onClose={onClose} busy={busy}
+    icon={<LockKeyhole size={18}/>} onClose={onClose} busy={busy} guardUnsavedChanges guardResetKey={card.id}
     footer={<button type="submit" form="wallet-card-vault-form" disabled={busy || !loaded}
       className={modalPrimaryActionClass}>{busy ? 'Aguarde...' : 'Salvar dados protegidos'}</button>}>
     {!loaded && !error && <p role="status" className="text-sm text-slate-400">Carregando dados protegidos...</p>}

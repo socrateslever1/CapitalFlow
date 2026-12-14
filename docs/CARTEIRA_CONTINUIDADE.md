@@ -1,5 +1,6 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+- **14/12/2026 — Aviso ao fechar (candidato):** `beforeunload` na web autenticada; Voltar na inicial já confirmava saída. Observação da condição de recebimento com `maxLength=500`. Teste `exit-warning` no gate. Sem financeiro/RPC/migration; validação no aparelho pendente. Rollback por revert.
 - **14/12/2026 — Cabeçalhos padronizados e janelas suspensas (PR #176, candidato):** pedido do Sócrates com prints — cabeçalho único com ícone redondo animado ao abrir e subpáginas em janela suspensa. Componente compartilhado `Modal`: variante padrão deixou de ser tela cheia no celular e usa o mesmo invólucro suspenso da wallet (margem, safe-area, cantos arredondados, rolagem interna); ícone do cabeçalho em círculo com `cf-icon-header-in` sempre, respeitando movimento reduzido. Ícones adicionados em Registrar recebimento, Mensagens do contrato, Notas e Renegociar dívida. Padrão travado em `tests/architecture/modal-header-standard.test.mjs`, ligado ao `test:architecture`. Evidência local: tsc limpo, build ok, `test:quality` completo exit 0. Sem mudança financeira/RPC/migration. Pendente: CI da PR, merge decidido pelo Sócrates e validação visual no aparelho. Rollback por revert.
 
 - **13/12/2026 — Fundo histórico (candidato):** referência 31bc46e anterior ao #167; restaurar HTML, carregamento, splash nativa e manifests, preservar ícone azul, marca transparente, animação, painel e navegação. Regressão estrutural adicionada; conferência estática das substituições realizada; suíte integral, revisão independente, deploy e aparelho pendentes. Rollback por revert; sem banco ou dados.
@@ -309,7 +310,6 @@
 - O topo organiza seletor de mês e resumo de saldo lado a lado a partir de `lg`. A grade de contas usa duas colunas no modo dividido; mobile permanece empilhado.
 - Nenhum cálculo, RPC ou operação financeira foi alterado. Evidências: TypeScript e testes de arquitetura da Carteira aprovados. Estado local, sem commit/publicação.
 ## 01/12/2026 - Texto auxiliar removido do resumo de Contas
-
 - Removido o parágrafo explicativo abaixo de “Saldo atual” e “Previsto” em `features/wallet/pages/WalletAccountsPage.tsx`. Os cálculos, projeções e dados exibidos permanecem inalterados.
 - Validação estrutural: TypeScript deve ser executado após a alteração. Estado local, sem commit/publicação.
 

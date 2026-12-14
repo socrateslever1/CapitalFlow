@@ -234,7 +234,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
         <details className="group rounded-xl border border-slate-700">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3 text-sm text-slate-300 [&::-webkit-details-marker]:hidden">Observações e histórico <ChevronDown size={15} className="group-open:rotate-180"/></summary>
           <div className="space-y-2 border-t border-slate-800 p-3">
-            <textarea aria-label="Observação" placeholder="Observação (opcional)" value={form.note || ''} onChange={event => update('note',event.target.value)} className="min-h-16 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white"/>
+            <textarea aria-label="Observação" placeholder="Observação (opcional)" maxLength={500} value={form.note || ''} onChange={event => update('note',event.target.value)} className="min-h-16 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white"/>
             {historyError && <p className="text-xs text-rose-300">{historyError}</p>}
             {history.map(item => <div key={item.id} className="flex justify-between gap-2 border-b border-slate-800 py-2 text-xs text-slate-300"><span>{actionLabel(item.action)} · {String(item.createdAt || '').slice(0,10).split('-').reverse().join('/')}</span><strong>{formatMoney(item.offeredAmount)}</strong></div>)}
           </div>

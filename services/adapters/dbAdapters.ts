@@ -295,6 +295,17 @@ export const mapLoanFromDB = (l: any, clientsData: any[] = []): Loan => {
     last_billed_at: safeDateString(l.last_billed_at),
     billing_count: asNumber(l.billing_count),
 
+    // Prazo extra: ausente antes da migration (fallback seguro).
+    prazoExtraAte: safeDateOnlyString(l.prazo_extra_ate ?? l.prazoExtraAte) || null,
+    prazoExtraCongelar: !!(l.prazo_extra_congelar ?? l.prazoExtraCongelar),
+    prazoExtraValorCongelado: (l.prazo_extra_valor_congelado ?? l.prazoExtraValorCongelado) == null
+      ? null
+      : asNumber(l.prazo_extra_valor_congelado ?? l.prazoExtraValorCongelado),
+    prazoExtraNota: asString(l.prazo_extra_nota ?? l.prazoExtraNota) || null,
+    prazoExtraCriadoEm: safeDateString(l.prazo_extra_criado_em ?? l.prazoExtraCriadoEm) || null,
+    prazoExtraCriadoPor: asString(l.prazo_extra_criado_por ?? l.prazoExtraCriadoPor) || null,
+    prazoExtraAtualizadoEm: safeDateString(l.prazo_extra_atualizado_em ?? l.prazoExtraAtualizadoEm) || null,
+
     status: asString(l.status) as LoanStatus,
   };
 };

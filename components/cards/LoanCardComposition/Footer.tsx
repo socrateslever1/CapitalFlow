@@ -1,8 +1,9 @@
 import React from 'react';
-import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2, ShieldAlert } from 'lucide-react';
+import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2, ShieldAlert, CalendarClock } from 'lucide-react';
 import { Loan } from '../../../types';
 import { isCapitalOnlyRecoveryLoan } from '../../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
+import { hasActiveExtraTerm } from '../../../domain/finance/extraTerm';
 
 interface FooterProps {
     loan: Loan;
@@ -17,11 +18,12 @@ interface FooterProps {
     onArchive: () => void;
     onRestore: () => void;
     onDelete: () => void;
+    onExtraTerm?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
     loan, isFullyFinalized, hasActiveAgreement, isLate,
-    onNewAporte, onToggleCapitalOnly, onEdit, onRenegotiate, onActivate, onArchive, onRestore, onDelete
+    onNewAporte, onToggleCapitalOnly, onEdit, onRenegotiate, onActivate, onArchive, onRestore, onDelete, onExtraTerm
 }) => {
     const isCapitalOnlyRecovery = isCapitalOnlyRecoveryLoan(loan);
     const isArchived = isLoanArchived(loan);
@@ -50,7 +52,9 @@ export const Footer: React.FC<FooterProps> = ({
     const showEdit = !isArchived && !isFullyFinalized && !hasActiveAgreement;
     const showRenegotiate = !isArchived && !isFullyFinalized && !hasActiveAgreement && isLate;
     const showCapitalOnly = !isArchived && !isFullyFinalized && !hasActiveAgreement && Boolean(onToggleCapitalOnly);
-    const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly;
+    const extraTermActive = hasActiveExtraTerm(loan);
+    const showExtraTerm = !isArchived && !isFullyFinalized && Boolean(onExtraTerm);
+    const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly || showExtraTerm;
 
     const actionBtn =
         'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70';
@@ -101,6 +105,22 @@ export const Footer: React.FC<FooterProps> = ({
                             >
                                 <Handshake size={14} className="shrink-0 text-indigo-400" />
                                 <span>Renegociar</span>
+                            </button>
+                        )}
+
+                        {showExtraTerm && onExtraTerm && (
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); onExtraTerm(); }}
+                                title={extraTermActive ? 'Alterar ou cancelar o prazo extra' : 'Dar um prazo extra sem alertas nem cobrança até a data combinada'}
+                                className={
+                                    extraTermActive
+                                        ? 'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-200 transition-colors hover:bg-sky-500/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300'
+                                        : actionBtn
+                                }
+                            >
+                                <CalendarClock size={14} className="shrink-0 text-sky-400" />
+                                <span>{extraTermActive ? 'Prazo extra' : 'Dar prazo extra'}</span>
                             </button>
                         )}
 

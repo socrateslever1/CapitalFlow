@@ -83,11 +83,21 @@ Deno.serve(async (req) => {
     const overrides = new Map((policies || []).filter((policy) => policy.loan_id).map((policy) => [policy.loan_id, policy]));
     const clientOverrides = new Map((policies || []).filter((policy) => policy.client_id && !policy.loan_id).map((policy) => [policy.client_id, policy]));
 
-    const { data: contracts, error: contractError } = await supabase.from("contratos")
-      .select("id, client_id, status, portal_token, portal_shortcode")
+    // Prazo extra vigente pausa a cobrança automática até a data combinada.
+    // Fallback pré-migration: se a coluna ainda não existir, segue sem a pausa.
+    let contractsQuery = await supabase.from("contratos")
+      .select("id, client_id, status, portal_token, portal_shortcode, prazo_extra_ate")
       .or(`profile_id.eq.${profileId},owner_id.eq.${profileId}`).eq("is_archived", false);
+    if (contractsQuery.error) {
+      contractsQuery = await supabase.from("contratos")
+        .select("id, client_id, status, portal_token, portal_shortcode")
+        .or(`profile_id.eq.${profileId},owner_id.eq.${profileId}`).eq("is_archived", false);
+    }
+    const { data: contracts, error: contractError } = contractsQuery;
     if (contractError) throw contractError;
-    const activeContracts = (contracts || []).filter((contract) => !closed.includes(String(contract.status || "").toUpperCase()));
+    const activeContracts = (contracts || []).filter((contract) =>
+      !closed.includes(String(contract.status || "").toUpperCase())
+      && !(contract.prazo_extra_ate && String(contract.prazo_extra_ate).slice(0, 10) >= today));
     const contractIds = activeContracts.map((contract) => contract.id);
     const clientIds = [...new Set(activeContracts.map((contract) => contract.client_id).filter(Boolean))];
     if (!contractIds.length || !clientIds.length) return json({ ok: true, messages: [] });

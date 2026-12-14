@@ -24,6 +24,7 @@ import { rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../../../dom
 import { getDisplayedLoanBalance } from '../../../domain/finance/displayedBalance';
 import { isPaymentOfferActive } from '../../../services/paymentOffers.service';
 import { formatBRDate } from '../../../utils/dateHelpers';
+import { extraTermBadgeLabel, getExtraTerm } from '../../../domain/finance/extraTerm';
 
 interface HeaderProps {
   loan: Loan;
@@ -138,9 +139,12 @@ export const Header: React.FC<HeaderProps> = ({
 
   const shortDueDate = nextDueDate ? formatBRDate(nextDueDate).slice(0, 5) : null;
   const archived = isLoanArchived(loan);
+  const extraTerm = getExtraTerm(loan);
+  const extraTermLabel = !archived && !isFullyFinalized ? extraTermBadgeLabel(loan) : null;
   const dueHeadline = React.useMemo(() => {
     if (archived) return 'Arquivado';
     if (isFullyFinalized) return 'Quitado';
+    if (extraTermLabel) return extraTermLabel;
     const statusLabel = daysUntilDue > 3
       ? `Em ${daysUntilDue}d`
       : getDueBadgeLabel(daysUntilDue);
@@ -150,7 +154,7 @@ export const Header: React.FC<HeaderProps> = ({
         : `${statusLabel} • ${shortDueDate}`;
     }
     return statusLabel;
-  }, [daysUntilDue, isFullyFinalized, archived, shortDueDate]);
+  }, [daysUntilDue, isFullyFinalized, archived, shortDueDate, extraTermLabel]);
 
   const amountSummaryLabel = React.useMemo(() => {
     if (isFullyFinalized) return 'Contrato finalizado';
@@ -192,6 +196,13 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex min-w-0 max-w-full items-center gap-1 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-emerald-500">
         <CheckCircle2 size={8} />
         <span className="truncate text-[7px] font-black uppercase">Finalizado</span>
+      </div>
+    );
+  } else if (extraTermLabel) {
+    Badge = (
+      <div className="flex min-w-0 max-w-full items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-sky-400">
+        <CalendarClock size={8} />
+        <span className="truncate text-[7px] font-black uppercase">{extraTermLabel}</span>
       </div>
     );
   } else if (hasActiveAgreement) {
@@ -257,8 +268,10 @@ export const Header: React.FC<HeaderProps> = ({
 
   const compactBadges: Array<{ key: string; label: string; node: React.ReactNode }> = [];
   if (RiskBadge) compactBadges.push({ key: 'risk', label: riskProfile?.label || 'Risco', node: RiskBadge });
-  if (Badge) compactBadges.push({ key: 'status', label: getDueBadgeLabel(daysUntilDue), node: Badge });
-  if (activePaymentOffer) {
+  if (Badge) compactBadges.push({ key: 'status', label: extraTermLabel || getDueBadgeLabel(daysUntilDue), node: Badge });
+  // Com prazo extra vigente o selo do prazo já explica a pausa (e, congelado,
+  // a condição por parcela é a trava interna do valor, não uma oferta à parte).
+  if (activePaymentOffer && !extraTerm.active) {
     const offerLabel = `${activeOfferLabel} ${activePaymentOffer.paymentOfferType === 'INTEREST_RENEWAL' ? 'Renovação' : 'Condição'} até ${formatBRDate(activePaymentOffer.paymentOfferValidUntil)}`;
     compactBadges.push({
       key: 'offer',

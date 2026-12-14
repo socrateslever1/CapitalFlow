@@ -6,6 +6,7 @@ import { rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../finance/c
 import { resolveProfitBalance } from '../../utils/profitBalance';
 import { isTestSource } from '../../utils/testSource';
 import { businessMonthInManaus, shiftBusinessMonth } from '../../utils/businessDate';
+import { getExtraTerm } from '../finance/extraTerm';
 
 const LEND_TYPES = new Set(['LOAN_INITIAL', 'LOAN_CREATED', 'NEW_LOAN', 'LEND_MORE', 'NOVO_APORTE', 'APORTE']);
 
@@ -50,7 +51,7 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
 
   // Filtra empréstimos operacionais (Ativos) - desconsiderando contratos unificados legados
   const activeLoans = classifiedLoans.filter(c =>
-    ['EM_DIA', 'ATRASADO', 'CRITICO', 'RENEGOCIADO'].includes(c.classification) && !isUnifiedChildLoan(c.loan)
+    ['EM_DIA', 'ATRASADO', 'CRITICO', 'RENEGOCIADO', 'PRAZO_EXTRA'].includes(c.classification) && !isUnifiedChildLoan(c.loan)
   );
 
   // 1. CAPITAL NA RUA & CONTAGEM
@@ -87,7 +88,17 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
       const balance = loanEngine.computeRemainingBalance(c.loan);
       const loanInterest = balance.interestRemaining;
       const loanLateFee = balance.lateFeeRemaining;
-      const totalRemaining = loanInterest + loanLateFee;
+      let totalRemaining = loanInterest + loanLateFee;
+      // Prazo extra congelado: o lucro a receber nao passa do valor travado
+      // na concessao menos o capital restante (encargos dinamicos alem do
+      // congelamento nao sao receita esperada enquanto o prazo vigora).
+      const extraTerm = getExtraTerm(c.loan);
+      if (extraTerm.active && extraTerm.freeze && extraTerm.frozenAmount != null) {
+          totalRemaining = Math.min(
+              totalRemaining,
+              Math.max(0, extraTerm.frozenAmount - balance.principalRemaining),
+          );
+      }
       if (totalRemaining <= ZERO_BALANCE_THRESHOLD) return acc;
       return acc + totalRemaining;
   }, 0);
@@ -112,6 +123,11 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
   ];
   if (renegotiatedCount > 0) {
       rawPieData.push({ name: 'Renegociados', value: renegotiatedCount, color: '#7e22ce' });
+  }
+  // Prazo extra vigente não é atraso: fatia própria, fora de "Atrasados".
+  const extraTermCount = classifiedLoans.filter(c => c.classification === 'PRAZO_EXTRA' && !isUnifiedChildLoan(c.loan)).length;
+  if (extraTermCount > 0) {
+      rawPieData.push({ name: 'Prazo extra', value: extraTermCount, color: '#0ea5e9' });
   }
 
   const totalPieValue = rawPieData.reduce((acc, item) => acc + item.value, 0);

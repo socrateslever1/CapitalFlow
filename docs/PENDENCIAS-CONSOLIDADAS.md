@@ -45,3 +45,9 @@ Esta lista contém só o que ele pediu, com as palavras dele. Entrega só conta 
 - Reunir tudo na PR #147: não encontrado nas conversas; a #147 foi criada pelo assistente após "Corrija sem quebrar o sistema" (03/12)
 - Congelamento de função nova: decisão registrada com a Maitê em 07/12, não ordem no ChatGPT
 - InfinitePay individual/fallback, CRM, régua de cobrança, FCM, cache criptografado, QR Code, homologação completa: levantamento/sugestão do assistente, sem pedido dele localizado
+
+## Especificação dele (14/12/2026, com prints)
+- Padronização dos cabeçalhos das janelas, com ícone redondo com animação ao abrir.
+- Janelas das subpáginas em janela suspensa (flutuante), não tela cheia.
+- Aviso antes de sair na web mobile (pedido de 14/12 1h01, ainda não aplicado segundo ele).
+- Nos prints de 14/12 os cabeçalhos estão inconsistentes: "Condição de recebimento", "Ajustar Contrato" e "Novo Aporte" têm caixa de ícone; "Registrar recebimento", "Mensagens do contrato", "Notas" e "Renegociar dívida" não têm ícone. Rodapés também variam: CANCELAR em largura total, "Fechar" em texto, botões duplos em Notas.

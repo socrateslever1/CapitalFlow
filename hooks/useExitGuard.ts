@@ -38,6 +38,9 @@ export const useExitGuard = (
     // Saída já confirmada no diálogo do app: não pedir a confirmação
     // nativa do navegador de novo no beforeunload.
     confirmedExitRef.current = true;
+    // Se a navegação continuar dentro do app, o bypass expira: o aviso
+    // ao fechar volta a valer nas próximas vezes.
+    window.setTimeout(() => { confirmedExitRef.current = false; }, 1500);
     if (isNativeAndroid) {
       void NativeApp.exitApp();
     } else {

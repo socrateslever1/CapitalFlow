@@ -260,7 +260,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   if (!profileEditForm) return null;
-  if (connectionsOpen) return <ProfileChatConnections key={activeUser.id} userId={activeUser.id} onBack={closeConnections} />;
+  if (connectionsOpen) return <ProfileChatConnections key={activeUser.id} onBack={closeConnections} />;
 
   return (
     <div className="space-y-5 pb-20 w-full max-w-[1500px] mx-auto animate-in fade-in">

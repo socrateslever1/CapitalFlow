@@ -4,7 +4,7 @@ import { Check, Copy, LockKeyhole, Sparkles } from 'lucide-react';
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:opacity-50';
 
 export type GeminiConnectionSectionProps = {
-  /** Ligado só depois da ativação do conector do Gemini (migration + função publicadas). */
+  /** Ligado só depois da correção do cadastro OAuth (DCR/https) validada no Gemini real. */
   enabled: boolean;
   /** Endereço específico do Gemini (URL do servidor), sem chave embutida. */
   address: string;
@@ -30,16 +30,17 @@ export const GeminiConnectionSection: React.FC<GeminiConnectionSectionProps> = (
     {!enabled ? (
       <div className="mt-2 space-y-2 text-xs leading-relaxed text-slate-300">
         <p>O Gemini conecta por um caminho próprio, sem colar chave em conversa. O servidor novo já está no ar e o cadastro está em correção final; por enquanto, ainda não dá para conectar. Quando fechar, esta seção libera o passo a passo completo.</p>
-        <p>O passo a passo vai ser: abrir gemini.google.com/customize/connectors no navegador, tocar em + Personalizado, colar a URL do servidor e aprovar o consentimento.</p>
+        <p>O passo a passo vai ser: criar uma conexão aqui e guardar o link pessoal, abrir gemini.google.com/customize/connectors no navegador, tocar em + Personalizado, colar a URL do servidor e aprovar o consentimento com o link guardado.</p>
         <p className="text-slate-400">O cadastro é só pela web e a opção pode não aparecer conforme a conta, a região ou o idioma.</p>
       </div>
     ) : (
       <div className="mt-2 space-y-3 text-xs leading-relaxed text-slate-300">
         <ol className="list-decimal space-y-1.5 pl-5">
+          <li>Antes de sair daqui: crie uma conexão acima e guarde o link pessoal que aparece — ele só é mostrado uma vez e é ele que você vai colar no consentimento. Se já guardou o prompt completo de outra conexão, serve também: o consentimento aceita a URL inteira.</li>
           <li>No navegador, abra <span className="font-semibold text-slate-100">gemini.google.com/customize/connectors</span> (cadastro só pela web; a opção pode não aparecer conforme a conta, a região ou o idioma).</li>
           <li>Toque em <span className="font-semibold text-slate-100">+ Personalizado</span>.</li>
           <li>No diálogo de conectar a um servidor que o Gemini abre, cole a URL do servidor abaixo e toque em <span className="font-semibold text-slate-100">Avançar</span>. A URL não contém chave nenhuma.</li>
-          <li>Aprove o consentimento no CapitalFlow: é lá que você cola o link pessoal de uma conexão criada acima e escolhe as permissões.</li>
+          <li>Aprove o consentimento no CapitalFlow: cole o link pessoal que você guardou no primeiro passo e escolha as permissões.</li>
           <li>Depois de conectado, cole as instruções do Gemini na conversa para ele saber as regras.</li>
         </ol>
         <div className="flex min-w-0 flex-wrap items-center gap-2">

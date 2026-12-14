@@ -181,7 +181,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     </section>
 
     <GeminiConnectionSection enabled={GEMINI_CONNECTOR_ENABLED} address={oauthConnectorUrl()}
-      instructions={buildGeminiInstructions({ permissions: (activeTokens[0]?.scopes ?? scopes).map(scope => SCOPE_LABEL[scope]) })}
+      instructions={buildGeminiInstructions()}
       copied={copied} manualCopy={manualGemini} onCopy={(key, text) => void copy(key, text)} />
 
     <p className="flex items-center gap-2 px-1 text-xs text-slate-400"><LockKeyhole size={14} className="shrink-0 text-emerald-400" aria-hidden="true" />Acesso limitado à sua conta, com auditoria.</p>

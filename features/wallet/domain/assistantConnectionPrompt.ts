@@ -41,9 +41,10 @@ export function buildAssistantPrompt({ connectorUrl, permissions }: AssistantPro
  * Instruções específicas para colar no Gemini depois de conectado pelo app
  * personalizado (endereço sem chave + consentimento). Sem segredo: a ligação
  * da conta é o consentimento, não um texto colado no chat. Por isso esta
- * função nem recebe a chave — só os rótulos das permissões.
+ * função nem recebe a chave nem as permissões: quem manda é o consentimento,
+ * e o texto não pode prometer permissão que ele não deu.
  */
-export function buildGeminiInstructions({ permissions }: { permissions: readonly string[] }): string {
+export function buildGeminiInstructions(): string {
   return [
     'Você, Gemini, vai operar a MINHA conta pessoal no CapitalFlow (Carteira, clientes, contratos e faturas), em meu nome, usando as ferramentas do CapitalFlow ligadas pelo app personalizado que autorizei.',
     '',
@@ -60,7 +61,7 @@ export function buildGeminiInstructions({ permissions }: { permissions: readonly
     '6. Nunca repita, peça ou exponha a chave em nenhuma resposta.',
     '7. Se encontrar erro ou inconsistência no sistema, use registrar_ocorrencia_admin.',
     '',
-    `PERMISSÕES DESTA CONEXÃO: ${permissions.length ? permissions.join('; ') : 'somente consulta'}.`,
+    'PERMISSÕES: valem as que eu aprovei no consentimento. Se uma ferramenta for recusada por permissão, não insista nem tente outro caminho: me avise qual permissão faltou.',
     '',
     'COMECE chamando resumo_carteira e me diga, em uma frase, o que você vê. Depois aguarde o meu pedido.',
   ].join('\n');

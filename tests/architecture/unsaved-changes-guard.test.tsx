@@ -137,6 +137,7 @@ test('cobertura: formulários de valores usam a guarda compartilhada', () => {
     'components/modals/NewAporteModal.tsx',
     'components/modals/ModalGroups.tsx', // cadastro, fonte, aporte, resgate
     'components/modals/PixDepositModal.tsx',
+    'components/cards/components/ExtraTermModal.tsx', // prazo extra (main pós-#179)
   ];
   for (const file of modalForms) {
     assert.match(read(file), /guardUnsavedChanges/, file);

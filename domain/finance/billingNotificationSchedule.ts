@@ -7,6 +7,7 @@ import {
   ZERO_BALANCE_THRESHOLD,
 } from './calculations';
 import { isValidDate } from '../../utils/dateHelpers';
+import { hasActiveExtraTerm } from './extraTerm';
 
 export interface BillingNotificationInstallment {
   id: string;
@@ -34,6 +35,11 @@ export function resolveBillingNotificationInstallments(
   loan: Loan | null | undefined,
 ): BillingNotificationInstallment[] {
   if (!loan || loan.isArchived || isLoanSettledByStatus(loan) || ['ARCHIVED', 'ARQUIVADO', 'ENCERRADO', 'CANCELADO'].includes(String(loan.status).toUpperCase().trim())) return [];
+
+  // Prazo extra vigente pausa alertas/cobrança até a data combinada
+  // (encargos seguem correndo, salvo congelamento). Ao vencer, os avisos
+  // voltam sozinhos pela derivação de data.
+  if (hasActiveExtraTerm(loan)) return [];
 
   // O registro pode carregar antes das parcelas do acordo. Nunca reativar
   // avisos do contrato antigo durante esse intervalo.

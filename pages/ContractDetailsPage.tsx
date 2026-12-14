@@ -16,7 +16,7 @@ import { SystemBackButton } from '../components/ui/SystemBackButton';
 import { resolveAuthenticatedStorageUrl } from '../utils/storageUrl';
 import {
     TrendingUp, AlertTriangle, MessageSquare, ShieldCheck,
-    FileText, Download, RefreshCcw, Loader2, User, FileEdit, History, ArrowLeft, QrCode, Coins, Percent
+    FileText, Download, RefreshCcw, Loader2, User, FileEdit, History, ArrowLeft, QrCode, Coins, Percent, CalendarClock
 } from 'lucide-react';
 import { Loan, LedgerEntry, UserProfile, CapitalSource } from '../types';
 import { formatMoney } from '../utils/formatters';
@@ -27,6 +27,8 @@ import { ScopedCollectionAutomation } from '../features/collections/components/S
 import { supabase } from '../lib/supabase';
 import { safeUUID } from '../utils/uuid';
 import { InstallmentPixModal } from '../components/modals/InstallmentPixModal';
+import { ExtraTermModal } from '../components/cards/components/ExtraTermModal';
+import { extraTermBadgeLabel } from '../domain/finance/extraTerm';
 
 // Subcomponentes e Hooks Refatorados
 import { useContractDetailsState } from './ContractDetails/useContractDetailsState';
@@ -135,6 +137,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
     } = useContractDetailsState({ loanId, loans, onPayment, onAgreementPayment });
 
     const [isPixModalOpen, setIsPixModalOpen] = React.useState(false);
+    const [isExtraTermOpen, setIsExtraTermOpen] = React.useState(false);
 
     if (!loan) {
         return (
@@ -185,6 +188,9 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                         <div className="flex items-center gap-2 mb-0.5">
                             <h1 className="text-base font-semibold text-white uppercase tracking-tight">{loan.debtorName}</h1>
                             <span className={`px-2 py-0.5 rounded-full text-[9px] font-black text-white uppercase tracking-widest ${statusColor}`}>{String(loan.status).toUpperCase() === 'RENEGOCIADO' && status === 'PAID' ? 'Renegociado' : status === 'OVERDUE' ? 'Atrasado' : status === 'PAID' ? 'Quitado' : 'Ativo'}</span>
+                            {extraTermBadgeLabel(loan) && (
+                                <span className="px-2 py-0.5 bg-sky-500/15 border border-sky-500/40 text-sky-300 rounded-full text-[9px] font-black uppercase tracking-widest">{extraTermBadgeLabel(loan)}</span>
+                            )}
                             {loan.last_billed_at && new Date(loan.last_billed_at).toDateString() === new Date().toDateString() && (
                                 <span className="px-2 py-0.5 bg-emerald-500 rounded-full text-[9px] font-black text-white uppercase tracking-widest animate-in fade-in zoom-in duration-300">Cobrado Hoje</span>
                             )}
@@ -245,6 +251,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                             <ContractQuickAction icon={QrCode} label="Pix" tone="pix" disabled={!data} onClick={() => setIsPixModalOpen(true)} />
                             <ContractQuickAction icon={FileEdit} label="Editar" tone="edit" onClick={() => onEdit(loan)} />
                             <ContractQuickAction icon={Download} label="Extrato" tone="statement" onClick={() => onExportExtrato(loan)} />
+                            <ContractQuickAction icon={CalendarClock} label={extraTermBadgeLabel(loan) ? 'Prazo extra' : 'Dar prazo extra'} tone="pix" onClick={() => setIsExtraTermOpen(true)} />
                         </div>
                     </section>
 
@@ -297,6 +304,14 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     <div className="md:hidden grid grid-cols-1 gap-4"><button disabled={!data} onClick={() => onOpenMessage(loan)} className="flex items-center justify-center gap-2 p-4 bg-slate-900 border border-slate-800 rounded-lg text-[10px] font-black uppercase text-slate-400"><MessageSquare size={16}/> Cobrar</button></div>
                 </div>
             </div>
+
+            {isExtraTermOpen && (
+                <ExtraTermModal
+                    loan={loan}
+                    onClose={() => setIsExtraTermOpen(false)}
+                    onSaved={async () => { await onRefresh?.(); }}
+                />
+            )}
 
             {isPixModalOpen && data && (
                 <InstallmentPixModal

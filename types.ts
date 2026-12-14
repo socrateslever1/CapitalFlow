@@ -390,6 +390,20 @@ export interface Loan {
   witnesses?: LegalWitness[];
   last_billed_at?: string;
   billing_count?: number;
+  /**
+   * Prazo extra (Supabase `contratos.prazo_extra_*`, fonte única também do
+   * SimpleCapital). Ausentes antes da migration: o app não pode quebrar.
+   * Sem congelar, só pausam alerta/cobrança; com `prazoExtraCongelar`, o
+   * total devido fotografado em `prazoExtraValorCongelado` é imposto no
+   * recebimento pelas condições por parcela até `prazoExtraAte`.
+   */
+  prazoExtraAte?: string | null;
+  prazoExtraCongelar?: boolean;
+  prazoExtraValorCongelado?: number | null;
+  prazoExtraNota?: string | null;
+  prazoExtraCriadoEm?: string | null;
+  prazoExtraCriadoPor?: string | null;
+  prazoExtraAtualizadoEm?: string | null;
 }
 
 /* =====================================================
@@ -507,6 +521,7 @@ export type LoanStatusFilter =
   | 'PAGOS'
   | 'RENEGOCIADO'
   | 'ARQUIVADOS'
+  | 'PRAZO_EXTRA'
   | 'ATRASO_CRITICO';
 
 export type AccessLevel = 'ADMIN' | 'OPERATOR' | 'VIEWER';

@@ -3,6 +3,7 @@ import { loanEngine } from '../domain/loanEngine';
 import { getDaysDiff } from './dateHelpers';
 import { businessDateInManaus } from './businessDate';
 import { ZERO_BALANCE_THRESHOLD, isInstallmentPaid } from '../domain/finance/calculations';
+import { hasActiveExtraTerm } from '../domain/finance/extraTerm';
 
 export type LoanVisualClassification =
   | 'EM_DIA'
@@ -10,6 +11,7 @@ export type LoanVisualClassification =
   | 'CRITICO'
   | 'QUITADO'
   | 'RENEGOCIADO'
+  | 'PRAZO_EXTRA'
   | 'ARQUIVADO'
   | 'IGNORAR';
 
@@ -67,6 +69,15 @@ export const resolveLoanVisualClassification = (loan: Loan): LoanVisualClassific
 
   if (hasPaidStatus || allInstallmentsPaid || isZeroBalance || isAgreementFinalized) {
     return 'QUITADO';
+  }
+
+  // Prazo extra vigente: situacao propria, antes de atrasado/critico e de
+  // renegociado-atrasado. Sem congelar, nenhum calculo financeiro muda:
+  // so a classificacao (e, por ela, alertas/cobranca) pausa ate a data.
+  // Vencido o prazo, a derivacao por data devolve o contrato ao atraso
+  // automaticamente, sem job.
+  if (hasActiveExtraTerm(loan)) {
+    return 'PRAZO_EXTRA';
   }
 
   // Atraso para acordos ativos

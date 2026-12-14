@@ -102,7 +102,7 @@ interface DashboardPageProps {
   onStaffChange: (id: string) => void;
   mobileDashboardTab: 'CONTRACTS' | 'BALANCE';
   setMobileDashboardTab: (val: 'CONTRACTS' | 'BALANCE') => void;
-  statusFilter: 'TODOS' | 'ATRASADOS' | 'EM_DIA' | 'PAGOS' | 'ARQUIVADOS' | 'ATRASO_CRITICO';
+  statusFilter: 'TODOS' | 'ATRASADOS' | 'EM_DIA' | 'PAGOS' | 'ARQUIVADOS' | 'ATRASO_CRITICO' | 'RENEGOCIADO' | 'PRAZO_EXTRA';
   setStatusFilter: (val: any) => void;
   sortOption: SortOption;
   setSortOption: (val: SortOption) => void;
@@ -199,6 +199,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 selectedStaffId={selectedStaffId}
                 onStaffChange={onStaffChange}
                 filteredLoans={filteredLoans}
+                allLoans={loans}
                 sources={sources}
               />
               </div>

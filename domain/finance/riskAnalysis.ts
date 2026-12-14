@@ -2,6 +2,7 @@ import { AgreementInstallment, Installment, Loan } from '../../types';
 import { hasActiveAgreement, isInstallmentPaid } from './calculations';
 import { getDaysDiff, parseDateOnlyUTC } from '../../utils/dateHelpers';
 import { businessDateInManaus } from '../../utils/businessDate';
+import { hasActiveExtraTerm } from './extraTerm';
 
 export type RiskLevel = 'BAIXO' | 'MODERADO' | 'ALTO' | 'CRITICO';
 export type RiskCategory = 'REGULAR' | 'PAGAMENTO' | 'COBRANCA' | 'HISTORICO' | 'DOCUMENTAL';
@@ -34,6 +35,8 @@ const getCurrentSchedule = (loan: Loan): RiskInstallment[] => {
 };
 
 const getCurrentDaysLate = (loan: Loan): number => {
+  // Prazo extra vigente: o atraso atual está pausado por acordo com o cliente.
+  if (hasActiveExtraTerm(loan)) return 0;
   const overdueDays = getCurrentSchedule(loan)
     .filter((installment) => !isInstallmentPaid(installment, loan.status) && !hasValidPaymentOffer(installment))
     .map((installment) => ({

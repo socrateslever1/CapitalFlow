@@ -6,7 +6,7 @@ import { resolveLoanVisualClassification } from '../../utils/loanFilterResolver'
 import { filterLoans } from '../../domain/filters/loanFilters';
 import { resolveBillingNotificationInstallments } from '../../domain/finance/billingNotificationSchedule';
 import { extraTermBadgeLabel, getExtraTerm, hasActiveExtraTerm } from '../../domain/finance/extraTerm';
-import { calculateExtraTermFreezePreview, extraTermFreezeBlocker } from '../../services/extraTerm.service';
+import { calculateExtraTermFreezePreview, createExtraTermService, extraTermFreezeBlocker } from '../../services/extraTerm.service';
 import { calculateTotalDue } from '../../domain/finance/calculations';
 
 const shiftDays = (dateKey: string, days: number): string => {
@@ -259,4 +259,84 @@ test('previa DAILY_FIXED com parcial ja pago usa o capital restante, igual ao mo
   assert.equal(motor, 680);
   assert.equal(calculateExtraTermFreezePreview(loan), motor);
   assert.equal(extraTermFreezeBlocker(loan), null);
+});
+
+// --- Idempotencia no cliente (P1 da re-revisao) ---
+// O mapa de p_request_id precisa invalidar apos sucesso confirmado: sem
+// isso, cancelar -> dar prazo novo -> cancelar de novo na mesma sessao
+// reusa o id do primeiro cancelamento, a RPC devolve o replay
+// already_processed e a UI fecha como sucesso com o prazo ainda vigente.
+// Em erro/ambiguidade a chave fica, que e o retry legitimo.
+const makeFakeRpc = () => {
+  const calls: Array<{ fn: string; params: Record<string, unknown> }> = [];
+  let failNext = 0;
+  let emptyNext = 0;
+  const rpc = async (fn: string, params: Record<string, unknown>) => {
+    calls.push({ fn, params });
+    if (failNext > 0) { failNext -= 1; return { data: null, error: { message: 'rede caiu' } }; }
+    if (emptyNext > 0) { emptyNext -= 1; return { data: null, error: null }; }
+    return {
+      data: {
+        success: true, loan_id: params.p_loan_id,
+        prazo_extra_ate: fn.startsWith('set') ? params.p_until : null,
+        prazo_extra_congelar: false, prazo_extra_valor_congelado: null, prazo_extra_nota: null,
+      },
+      error: null,
+    };
+  };
+  return {
+    rpc, calls,
+    failOnce: () => { failNext += 1; },
+    emptyOnce: () => { emptyNext += 1; },
+    ids: () => calls.map((c) => String(c.params.p_request_id)),
+  };
+};
+
+test('cancelar -> dar prazo novo -> cancelar de novo gera id novo apos sucesso', async () => {
+  const fake = makeFakeRpc();
+  const service = createExtraTermService(fake.rpc);
+  const loan = makeLoan();
+  await service.cancel(loan, 'Cancelado pelo operador');
+  await service.set(loan, { until: shiftDays(today, 20), freeze: false });
+  await service.cancel(loan, 'Cancelado pelo operador');
+  const [firstCancel, , secondCancel] = fake.ids();
+  assert.notEqual(secondCancel, firstCancel);
+});
+
+test('dar -> cancelar -> dar com os mesmos parametros gera id novo apos sucesso', async () => {
+  const fake = makeFakeRpc();
+  const service = createExtraTermService(fake.rpc);
+  const loan = makeLoan();
+  const input = { until: shiftDays(today, 20), freeze: false, note: 'combinado' };
+  await service.set(loan, input);
+  await service.cancel(loan, 'Cancelado pelo operador');
+  await service.set(loan, input);
+  const [firstSet, , secondSet] = fake.ids();
+  assert.notEqual(secondSet, firstSet);
+});
+
+test('retry apos erro reusa o mesmo p_request_id (set e cancel)', async () => {
+  const fake = makeFakeRpc();
+  const service = createExtraTermService(fake.rpc);
+  const loan = makeLoan();
+  fake.failOnce();
+  await assert.rejects(service.set(loan, { until: shiftDays(today, 20), freeze: false }));
+  await service.set(loan, { until: shiftDays(today, 20), freeze: false });
+  fake.failOnce();
+  await assert.rejects(service.cancel(loan, 'Cancelado pelo operador'));
+  await service.cancel(loan, 'Cancelado pelo operador');
+  const [setRetry1, setRetry2, cancelRetry1, cancelRetry2] = fake.ids();
+  assert.equal(setRetry2, setRetry1);
+  assert.equal(cancelRetry2, cancelRetry1);
+});
+
+test('resposta vazia sem erro e ambiguidade: mantem a chave para o retry', async () => {
+  const fake = makeFakeRpc();
+  const service = createExtraTermService(fake.rpc);
+  const loan = makeLoan();
+  fake.emptyOnce();
+  await assert.rejects(service.cancel(loan, 'Cancelado pelo operador'));
+  await service.cancel(loan, 'Cancelado pelo operador');
+  const [first, second] = fake.ids();
+  assert.equal(second, first);
 });

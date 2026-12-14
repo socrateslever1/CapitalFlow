@@ -32,6 +32,11 @@ export const connectorUrl = (secret: string): string => {
   const base = String((supabase as unknown as { supabaseUrl?: string }).supabaseUrl || '').replace(/\/$/, '');
   return `${base}/functions/v1/${FUNCTION_NAME}/${secret}`;
 };
+/** Endereço OAuth do conector (sem segredo): é o que o Gemini pede em Apps personalizados. */
+export const oauthConnectorUrl = (): string => {
+  const base = String((supabase as unknown as { supabaseUrl?: string }).supabaseUrl || '').replace(/\/$/, '');
+  return `${base}/functions/v1/${FUNCTION_NAME}`;
+};
 export const openApiUrl = (): string => {
   const base = String((supabase as unknown as { supabaseUrl?: string }).supabaseUrl || '').replace(/\/$/, '');
   return `${base}/functions/v1/${FUNCTION_NAME}/openapi.json`;

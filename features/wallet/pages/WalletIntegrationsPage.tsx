@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Copy, History, Link2, LockKeyhole, Plus, Trash2 } from 'lucide-react';
 import { SystemBackButton } from '../../../components/ui/SystemBackButton';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
-import { buildAssistantPrompt } from '../domain/assistantConnectionPrompt';
+import { buildAssistantPrompt, buildGeminiInstructions } from '../domain/assistantConnectionPrompt';
 import { WalletPageFrame } from '../components/WalletPageFrame';
+import { GeminiConnectionSection } from '../components/GeminiConnectionSection';
+import { GEMINI_CONNECTOR_ENABLED } from '../../../src/constants/featureFlags';
 import {
-  chatIntegrationService, connectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
+  chatIntegrationService, connectorUrl, oauthConnectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
   type IntegrationAuditEntry, type IntegrationPending, type IntegrationScope, type IntegrationToken,
 } from '../../../services/chatIntegration.service';
 
@@ -45,6 +47,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const [created, setCreated] = useState<{ secret: string; scopes: IntegrationScope[] } | null>(null);
   const [copied, setCopied] = useState('');
   const [showManualPrompt, setShowManualPrompt] = useState(false);
+  const [manualGemini, setManualGemini] = useState('');
   const copyTimer = useRef<number | undefined>(undefined);
   const copyAttempt = useRef(0);
   useEffect(() => () => { copyAttempt.current++; window.clearTimeout(copyTimer.current); }, []);
@@ -81,10 +84,12 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       if (attempt !== copyAttempt.current) return;
       setCopied(key);
       if (key === 'prompt') setShowManualPrompt(false);
+      if (key === 'gemini-instructions') setManualGemini('');
       copyTimer.current = window.setTimeout(() => setCopied(''), 2500);
     } catch {
       if (attempt !== copyAttempt.current) return;
       if (key === 'prompt') setShowManualPrompt(true);
+      else if (key === 'gemini-instructions') setManualGemini(key);
       else setError('Não foi possível copiar. Selecione o endereço e copie.');
     }
   };
@@ -174,6 +179,10 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
           </li>;
         })}</ul>}
     </section>
+
+    <GeminiConnectionSection enabled={GEMINI_CONNECTOR_ENABLED} address={oauthConnectorUrl()}
+      instructions={buildGeminiInstructions({ permissions: (activeTokens[0]?.scopes ?? scopes).map(scope => SCOPE_LABEL[scope]) })}
+      copied={copied} manualCopy={manualGemini} onCopy={(key, text) => void copy(key, text)} />
 
     <p className="flex items-center gap-2 px-1 text-xs text-slate-400"><LockKeyhole size={14} className="shrink-0 text-emerald-400" aria-hidden="true" />Acesso limitado à sua conta, com auditoria.</p>
 

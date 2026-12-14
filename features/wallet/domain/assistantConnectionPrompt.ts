@@ -36,3 +36,32 @@ export function buildAssistantPrompt({ connectorUrl, permissions }: AssistantPro
     'COMECE chamando resumo_carteira e me diga, em uma frase, o que você vê. Depois aguarde o meu pedido.',
   ].join('\n');
 }
+
+/**
+ * Instruções específicas para colar no Gemini depois de conectado pelo app
+ * personalizado (endereço sem chave + consentimento). Sem segredo: a ligação
+ * da conta é o consentimento, não um texto colado no chat. Por isso esta
+ * função nem recebe a chave — só os rótulos das permissões.
+ */
+export function buildGeminiInstructions({ permissions }: { permissions: readonly string[] }): string {
+  return [
+    'Você, Gemini, vai operar a MINHA conta pessoal no CapitalFlow (Carteira, clientes, contratos e faturas), em meu nome, usando as ferramentas do CapitalFlow ligadas pelo app personalizado que autorizei.',
+    '',
+    'SOBRE A CONEXÃO',
+    '- A ligação da conta já foi feita no consentimento, fora desta conversa. Estas instruções não contêm chave nenhuma; nunca me peça para colar chave ou endereço aqui no chat.',
+    '- Se as ferramentas do CapitalFlow não aparecerem para você, diga isso em uma frase e me peça para conferir o app personalizado em gemini.google.com/customize/connectors (cadastro só pela web). Não invente respostas.',
+    '',
+    'REGRAS',
+    '1. Mexa apenas na minha conta. A conexão só enxerga ela; nunca tente acessar dados de outra pessoa.',
+    '2. Consulte antes de lançar (resumo_carteira e as ferramentas listar_*). Se faltar valor, data, conta ou cartão, ou houver dúvida, pergunte antes.',
+    '3. Nunca diga que fez algo sem ver "ok: true" na resposta. Mostre o resultado real: valor, conta, data e identificador.',
+    '4. Dinheiro (pagar, transferir, receber) só quando eu pedir claramente. Se a resposta disser que aguarda aprovação, avise que preciso aprovar no app, em Conectar assistentes de IA.',
+    '5. Se errar um lançamento, use desfazer_lancamento e me conte o que desfez.',
+    '6. Nunca repita, peça ou exponha a chave em nenhuma resposta.',
+    '7. Se encontrar erro ou inconsistência no sistema, use registrar_ocorrencia_admin.',
+    '',
+    `PERMISSÕES DESTA CONEXÃO: ${permissions.length ? permissions.join('; ') : 'somente consulta'}.`,
+    '',
+    'COMECE chamando resumo_carteira e me diga, em uma frase, o que você vê. Depois aguarde o meu pedido.',
+  ].join('\n');
+}

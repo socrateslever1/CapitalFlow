@@ -1,5 +1,8 @@
 # Changelog
 
+## 14/12/2026 — Confirmação de saída única
+- Quem confirma a saída no diálogo do app (Voltar na página inicial) não recebe a confirmação nativa do navegador de novo; o aviso ao fechar continua valendo para fechamento direto. Sem mudança financeira/RPC/migration.
+
 ## 14/12/2026 — Aviso ao fechar e observação limitada
 - Web autenticada avisa antes de fechar a aba/janela (`beforeunload`); Voltar na página inicial já pedia confirmação de saída no app e na web. Campo de observação da condição de recebimento limitado a 500 caracteres, igual ao backend, sem erro genérico. Sem mudança financeira/RPC/migration. Teste de arquitetura `exit-warning` ligado ao gate.
 

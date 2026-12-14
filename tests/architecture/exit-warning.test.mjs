@@ -17,6 +17,11 @@ test('voltar na página inicial pede confirmação de saída', () => {
   assert.match(guard, /cfBackAnchor/);
 });
 
+test('saída confirmada não pede confirmação dupla', () => {
+  assert.match(guard, /confirmedExitRef\.current = true/);
+  assert.match(guard, /if \(confirmedExitRef\.current\) return/);
+});
+
 test('observação do recebimento limitada a 500 caracteres', () => {
   assert.match(offer, /maxLength=\{500\}/);
 });

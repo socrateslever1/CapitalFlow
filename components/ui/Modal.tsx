@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { XCircle } from 'lucide-react';
 import { SystemBackButton } from './SystemBackButton';
 import { registerDialogBack } from '../../utils/dialogNavigation';
-import { UnsavedChangesConfirm, useUnsavedCloseGuard } from './unsavedChangesGuard';
+import { GuardedCloseProvider, UnsavedChangesConfirm, useBackdropCloseHandlers, useUnsavedCloseGuard } from './unsavedChangesGuard';
 
 export const modalPrimaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-50';
 export const modalSecondaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50';
@@ -79,6 +79,8 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
     }, 200);
   };
   const close = () => guardRef.current.requestClose(() => requestClose(() => callbacks.current.onClose()));
+  // Toque fora só fecha (guardado) se o gesto começou fora da janela.
+  const backdropHandlers = useBackdropCloseHandlers(close, guardUnsavedChanges);
   const back = () => {
     // Voltar para etapa anterior não perde dados; só o fechamento é guardado.
     if (callbacks.current.onBack && callbacks.current.onBack !== callbacks.current.onClose) {
@@ -156,11 +158,9 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
       data-modal-state={isClosing ? 'closing' : 'open'}
       className={`cf-motion-dialog fixed inset-0 z-[2000] flex min-h-0 flex-col overflow-hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-4 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${isClosing && animateClose ? 'opacity-0' : 'opacity-100'}`}
       style={viewport ? { top: viewport.top, height: viewport.height, bottom: 'auto' } : undefined}
-      onClick={event => {
-        event.stopPropagation();
-        if (guardUnsavedChanges && event.target === event.currentTarget) close();
-      }}
+      {...backdropHandlers}
     >
+      <GuardedCloseProvider requestClose={close}>
       <div
         ref={setPanelRef}
         data-dialog-panel
@@ -219,6 +219,7 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
         onContinue={guard.continueEditing}
         onDiscard={guard.discard}
       />
+      </GuardedCloseProvider>
     </div>
   );
   // Escape transformed card ancestors and their stacking/overflow contexts.

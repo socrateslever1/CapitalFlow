@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { Modal } from "../ui/Modal";
+import { GuardedCloseButton } from "../ui/unsavedChangesGuard";
 import { supabase } from "../../lib/supabase";
 import { CheckCircle2, Copy, RefreshCw, AlertCircle } from "lucide-react";
 import { fetchChargeById } from "../../services/pix.service";
@@ -131,7 +132,7 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
   }
 
   return (
-    <Modal onClose={onClose} guardUnsavedChanges unsavedChanges={result ? false : undefined} title="Depósito via PIX (Mercado Pago)">
+    <Modal onClose={onClose} guardUnsavedChanges busy={loading} unsavedChanges={result ? false : undefined} title="Depósito via PIX (Mercado Pago)">
       <div className="space-y-4">
         {source && (
           <SourceWalletReferencePanel
@@ -150,12 +151,11 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
               <h3 className="text-xl font-black text-white uppercase tracking-tighter">Pagamento Confirmado!</h3>
               <p className="text-slate-400 text-sm">O saldo foi adicionado à sua carteira com sucesso.</p>
             </div>
-            <button
-              onClick={onClose}
+            <GuardedCloseButton
               className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-full uppercase transition-all shadow-lg mt-4"
             >
               Concluir
-            </button>
+            </GuardedCloseButton>
           </div>
         )}
 

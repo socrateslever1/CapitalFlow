@@ -94,7 +94,8 @@ export const AccountMovementModal: React.FC<Props> = ({
   const resetRequest = () => { requestRef.current = { signature: '', id: generateUUID() }; };
   const changeTab = (next: Tab) => {
     if (saving) return;
-    setTab(next); setError(''); setAmountError(''); setSuccess(''); setAmount(''); setDescription(''); resetRequest();
+    // Valor e descrição preenchidos sobrevivem à troca de aba (anti-perda).
+    setTab(next); setError(''); setAmountError(''); setSuccess(''); resetRequest();
   };
 
   const submit = async (event: React.FormEvent) => {

@@ -12,7 +12,7 @@ import { businessMonthInManaus } from '../../utils/businessDate';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import { WalletAccountLogo, WalletOptionGlyph } from './WalletAccountLogo';
-import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 export type InvoiceRemainderAction =
   | { mode: 'KEEP_IN_CURRENT' }
@@ -64,6 +64,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   const operation = useRef({ signature: '', id: generateUUID() });
   const guard = useUnsavedCloseGuard({ enabled: true, busy: loading, resetKey: card.id });
   const requestClose = useGuardedSheetClose(guard, onClose);
+  const backdropHandlers = useBackdropCloseHandlers(requestClose);
   const amount = (() => { try { return parseWalletMoney(paymentText); } catch { return Number.NaN; } })();
   const isValid = paymentText.trim() !== '' && Number.isFinite(amount)
     && amount > 0 && Math.abs(amount * 100 - Math.round(amount * 100)) < 0.000001
@@ -143,7 +144,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   return createPortal((
     <div role="dialog" aria-modal="true" data-modal-open="true"
       className="fixed inset-0 z-[2000] flex flex-col justify-end sm:justify-center sm:items-center bg-slate-950/85 sm:p-4 backdrop-blur-sm overflow-hidden"
-      onClick={event => { if (event.target === event.currentTarget) requestClose(); }}>
+      {...backdropHandlers}>
       <div ref={guard.containerRef} className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-y-auto max-h-[100dvh] sm:max-h-[92dvh]">
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex gap-2 items-center">

@@ -39,7 +39,7 @@ export const AccountPendingOperations: React.FC<{
   };
 
   return <>
-    {createOpen && <Modal compact variant="wallet" title="Lançamento pendente" subtitle="Só muda o saldo quando você efetivar." onClose={onCloseCreate} footerMode="custom" guardUnsavedChanges>
+    {createOpen && <Modal compact variant="wallet" title="Lançamento pendente" subtitle="Só muda o saldo quando você efetivar." onClose={onCloseCreate} footerMode="custom" guardUnsavedChanges busy={busy}>
     {error && <p role="alert" className="mb-2 text-xs text-rose-300">{error}</p>}
     <form className="grid grid-cols-2 gap-2"
       onSubmit={event => {

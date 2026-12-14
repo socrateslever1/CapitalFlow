@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { registerDialogBack } from '../../utils/dialogNavigation';
 
 /**
@@ -112,6 +112,85 @@ export const snapshotFormFields = (root: ParentNode): FormFieldSnapshot => {
   return snapshotFromFields(fields);
 };
 
+/**
+ * Fechamento guardado exposto aos descendentes do Modal (footer
+ * customizado e filhos): botão próprio de Fechar/Cancelar dentro de
+ * formulário guardado NUNCA chama o onClose direto — usa este pedido,
+ * que passa pela confirmação de descarte. Modal aninhado sobrescreve o
+ * contexto com o fechamento dele.
+ */
+const GuardedCloseContext = createContext<(() => void) | null>(null);
+
+export const GuardedCloseProvider: React.FC<{
+  requestClose: () => void;
+  children: React.ReactNode;
+}> = ({ requestClose, children }) => (
+  <GuardedCloseContext.Provider value={requestClose}>{children}</GuardedCloseContext.Provider>
+);
+
+/** Pedido guardado de fechamento do Modal ancestral, ou null fora dele. */
+export const useGuardedCloseRequest = (): (() => void) | null => useContext(GuardedCloseContext);
+
+/**
+ * Botão de Fechar/Cancelar para footer customizado/filhos de formulário
+ * guardado: fecha pelo pedido guardado do Modal. Sem Modal ancestral,
+ * usa `onClick` (fallback explícito); sem os dois, fica desabilitado em
+ * vez de fechar sem guarda.
+ */
+export const GuardedCloseButton: React.FC<{
+  className?: string;
+  disabled?: boolean;
+  onClick?: () => void;
+  children: React.ReactNode;
+}> = ({ className, disabled, onClick, children }) => {
+  const requestClose = useGuardedCloseRequest();
+  const handler = requestClose ?? onClick;
+  return (
+    <button type="button" className={className} disabled={disabled || !handler} onClick={handler}>
+      {children}
+    </button>
+  );
+};
+
+/**
+ * Toque fora só fecha se o gesto COMEÇOU fora: pressionar dentro do
+ * formulário (selecionar texto, arrastar) e soltar fora dispara click no
+ * backdrop (ancestral comum), mas não é intenção de fechar.
+ */
+export const shouldCloseOnBackdrop = (gesture: {
+  pointerDownOnBackdrop: boolean;
+  clickOnBackdrop: boolean;
+}): boolean => gesture.pointerDownOnBackdrop && gesture.clickOnBackdrop;
+
+/** Handlers de backdrop (pointerdown + click) para Modal e sheets. */
+export const useBackdropCloseHandlers = (
+  requestClose: () => void,
+  enabled = true,
+): {
+  onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
+  onClick: (event: React.MouseEvent<HTMLElement>) => void;
+} => {
+  const pointerDownOnBackdrop = useRef(false);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  return {
+    onPointerDown: event => {
+      pointerDownOnBackdrop.current = event.target === event.currentTarget;
+    },
+    onClick: event => {
+      event.stopPropagation();
+      const startedOnBackdrop = pointerDownOnBackdrop.current;
+      pointerDownOnBackdrop.current = false;
+      if (enabled && shouldCloseOnBackdrop({
+        pointerDownOnBackdrop: startedOnBackdrop,
+        clickOnBackdrop: event.target === event.currentTarget,
+      })) {
+        requestCloseRef.current();
+      }
+    },
+  };
+};
+
 interface UnsavedChangesConfirmProps {
   open: boolean;
   onContinue: () => void;
@@ -123,8 +202,11 @@ export const UnsavedChangesConfirm: React.FC<UnsavedChangesConfirmProps> = ({
   open, onContinue, onDiscard,
 }) => {
   const continueButton = useRef<HTMLButtonElement>(null);
+  const discardButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  // Arrastar de dentro para fora não dispensa; só gesto que começa fora.
+  const backdropHandlers = useBackdropCloseHandlers(onContinue);
 
   useEffect(() => {
     if (!open) return;
@@ -142,9 +224,14 @@ export const UnsavedChangesConfirm: React.FC<UnsavedChangesConfirmProps> = ({
     <div
       className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/80 px-4 py-6 backdrop-blur-sm"
       role="presentation"
-      onClick={event => {
-        event.stopPropagation();
-        if (event.target === event.currentTarget) onContinue();
+      {...backdropHandlers}
+      onKeyDown={event => {
+        // Foco preso nas duas opções enquanto a confirmação está aberta.
+        if (event.key !== 'Tab') return;
+        event.preventDefault();
+        const next = document.activeElement === continueButton.current
+          ? discardButton.current : continueButton.current;
+        next?.focus();
       }}
     >
       <section
@@ -169,6 +256,7 @@ export const UnsavedChangesConfirm: React.FC<UnsavedChangesConfirmProps> = ({
             Continuar editando
           </button>
           <button
+            ref={discardButton}
             type="button"
             onClick={onDiscard}
             className="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-300"

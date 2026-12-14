@@ -12,7 +12,7 @@ import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { BankLogo } from './BankLogo';
 import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import { buildPersistedPixCharge, PersistedWalletChargePreview } from './walletChargeDomain';
-import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 type Props = {
   accounts: PersonalWalletAccount[];
@@ -55,6 +55,7 @@ export const WalletPixCharge: React.FC<Props> = ({
     unsavedChanges: preview ? false : undefined,
   });
   const requestClose = useGuardedSheetClose(guard, onClose, !embedded);
+  const backdropHandlers = useBackdropCloseHandlers(requestClose, !embedded);
 
   const clearPreview = () => {
     setPreview(null); setSettled(false); setConfirmingSettlement(false); setCopied(''); setError('');
@@ -149,7 +150,7 @@ export const WalletPixCharge: React.FC<Props> = ({
 
   const content = <div role={embedded ? 'region' : 'dialog'} aria-modal={embedded ? undefined : 'true'} aria-labelledby="wallet-pix-title"
     className={embedded ? 'mx-auto w-full max-w-7xl' : 'fixed inset-0 z-[2500] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4'}
-    onClick={embedded ? undefined : event => { if (event.target === event.currentTarget) requestClose(); }}>
+    {...backdropHandlers}>
     <section ref={guard.containerRef} className={`${embedded ? 'rounded-3xl' : 'max-h-[96dvh] max-w-6xl rounded-t-3xl sm:max-h-[min(90dvh,960px)] sm:rounded-3xl'} w-full space-y-5 overflow-y-auto border border-slate-700 bg-slate-900 p-5 text-white shadow-2xl sm:p-6 lg:p-8`}>
       <header className="flex items-center justify-between gap-3">
         <div><h2 id="wallet-pix-title" className="flex items-center gap-2 text-lg font-bold"><QrCode size={19} className="text-emerald-300"/>Cobrança PIX</h2>

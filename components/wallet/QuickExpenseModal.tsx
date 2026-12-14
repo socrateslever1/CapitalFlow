@@ -39,7 +39,7 @@ import {
 } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
-import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
 export function resolveQuickExpenseDescription(
   rawDescription: string,
@@ -243,6 +243,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
     unsavedChanges: formSnapshot() !== initialFormRef.current,
   });
   const requestClose = useGuardedSheetClose(guard, onClose);
+  const backdropHandlers = useBackdropCloseHandlers(requestClose);
 
   const resetIdempotencyKey = () => {
     requestIdRef.current = generateUUID();
@@ -443,7 +444,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
       aria-modal="true"
       aria-labelledby="quick-expense-modal-title"
       className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 backdrop-blur-sm sm:items-center sm:p-4 animate-in fade-in"
-      onClick={event => { if (event.target === event.currentTarget) requestClose(); }}
+      {...backdropHandlers}
     >
       <form
         onSubmit={handleSubmit}

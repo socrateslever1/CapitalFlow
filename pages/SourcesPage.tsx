@@ -362,6 +362,8 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
       {ui.editingSource && (
         <Modal
           onClose={() => ui.setEditingSource(null)}
+          guardUnsavedChanges
+          guardResetKey={ui.editingSource.id}
           title="Editar fonte de capital"
           subtitle={ui.editingSource.name}
           icon={<Wallet size={18} />}

@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Loan, LoanStatus } from "../../../types";
 import { Modal } from "../../../components/ui/Modal";
-import { Calculator, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Calculator, CheckCircle2, AlertTriangle, HandCoins } from "lucide-react";
 import { simulateAgreement, CalculationMode, InterestApplicationMode, InterestBaseMode } from "../logic/calculations";
 import { buildAgreementBreakdown, parseAgreementInteger, parseAgreementMoney, parseAgreementRate } from "../logic/agreementInputs";
 import { formatMoney } from "../../../utils/formatters";
@@ -591,6 +591,7 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
         <Modal
             onClose={onClose}
             title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'}
+            icon={<HandCoins size={20} />}
             size="lg"
             busy={isSaving}
             onBack={step === 2 ? () => setStep(1) : onClose}

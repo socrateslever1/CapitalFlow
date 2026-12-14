@@ -23,15 +23,24 @@ test('ocupado bloqueia edição e cancelamento sem remover dados', () => {
   assert.match(html, /button type="button" disabled=""/);
 });
 
-test('variante wallet aplica janela suspensa com margem, safe-area e rolagem interna sem alterar modais padrão', () => {
+test('toda janela de subpágina é suspensa com margem, safe-area e rolagem interna', () => {
   const defaultHtml = renderToStaticMarkup(<Modal onClose={() => {}} title="Padrão"><div>Conteúdo</div></Modal>);
   const walletHtml = renderToStaticMarkup(<Modal variant="wallet" onClose={() => {}} title="Carteira" footer={<button type="submit">Confirmar</button>}><div>Conteúdo</div></Modal>);
-  assert.match(defaultHtml, /data-modal-variant="default"/);
-  assert.match(walletHtml, /data-modal-variant="wallet"/);
-  assert.match(walletHtml, /p-3/);
-  assert.match(walletHtml, /safe-area-inset-top/);
-  assert.match(walletHtml, /safe-area-inset-bottom/);
-  assert.match(walletHtml, /data-dialog-body/);
+  for (const html of [defaultHtml, walletHtml]) {
+    assert.match(html, /p-3/);
+    assert.match(html, /safe-area-inset-top/);
+    assert.match(html, /safe-area-inset-bottom/);
+    assert.match(html, /rounded-2xl/);
+    assert.match(html, /data-dialog-body/);
+    assert.doesNotMatch(html, /h-full border-0/);
+  }
   assert.match(walletHtml, /Confirmar/);
   assert.match(walletHtml, /Cancelar/);
+});
+
+test('cabeçalho padronizado: ícone redondo com animação de abertura', () => {
+  const html = renderToStaticMarkup(<Modal onClose={() => {}} title="Recebimento" icon={<span>ícone</span>}><div>Conteúdo</div></Modal>);
+  assert.match(html, /rounded-full/);
+  assert.match(html, /cf-icon-header-in/);
+  assert.match(html, /data-cf-icon-active="true"/);
 });

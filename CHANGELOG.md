@@ -1,5 +1,8 @@
 # Changelog
 
+## 14/12/2026 — Aviso ao fechar e observação limitada
+- Web autenticada avisa antes de fechar a aba/janela (`beforeunload`); Voltar na página inicial já pedia confirmação de saída no app e na web. Campo de observação da condição de recebimento limitado a 500 caracteres, igual ao backend, sem erro genérico. Sem mudança financeira/RPC/migration. Teste de arquitetura `exit-warning` ligado ao gate.
+
 ## 14/12/2026 — Cabeçalhos padronizados e janelas suspensas
 - Componente compartilhado `Modal`: toda janela de subpágina agora é suspensa (margem, cantos arredondados, safe-area, rolagem interna), não mais tela cheia no celular. Cabeçalho único com ícone redondo e animação de abertura (`cf-icon-header-in`), respeitando movimento reduzido. Ícones adicionados onde faltavam: Registrar recebimento, Mensagens do contrato, Notas e Renegociar dívida. Sem mudança financeira, RPC ou migration. Testes do Modal atualizados travando o padrão.
 

@@ -70,7 +70,7 @@ test('provider errors keep only an uppercase reason enum and Gemini 400 retries 
   assert.doesNotMatch(edge, /throw new Error\('PROVIDER_' \+ response\.status\);/);
 });
 
-test('Flux closes on native/PWA back and Chrome history back without a browser exit prompt', () => {
+test('Flux closes on native/PWA back and Chrome history back; fechar a aba avisa (pedido 14/12/2026)', () => {
   const flux = read('components/ai/MasterMascot.tsx');
   const guard = read('hooks/useExitGuard.ts');
   assert.match(flux, /registerDialogBack\(\(\) => setOpen\(false\)\)/);
@@ -80,6 +80,5 @@ test('Flux closes on native/PWA back and Chrome history back without a browser e
   assert.match(flux, /addEventListener\('popstate', onPopState\)/);
   assert.match(flux, /history\.back\(\)/);
   assert.match(guard, /if \(requestDialogBack\(\)\) return/);
-  assert.doesNotMatch(guard, /addEventListener\('beforeunload'/);
-  assert.doesNotMatch(guard, /event\.returnValue\s*=/);
+  assert.match(guard, /addEventListener\('beforeunload'/);
 });

@@ -169,10 +169,18 @@ export const useExitGuard = (
     };
   }, [isNativeAndroid, isPublicView, !!activeUser, options.pathname]);
 
-  // Never use Chrome's generic "Sair do site?" confirmation for routine
-  // navigation. Native Android exits through the app's own confirmation;
-  // overlays are dismissed by their registered back handlers. Browsers do
-  // not permit replacing the tab-close confirmation with custom UI.
+  // Aviso ao fechar a aba/janela (pedido do Sócrates, 14/12/2026): o
+  // navegador só permite a confirmação nativa dele nesse momento; a
+  // confirmação própria do app cobre o Voltar na página inicial.
+  useEffect(() => {
+    if (isNativeAndroid || isPublicView || !activeUser) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isNativeAndroid, isPublicView, !!activeUser]);
 
   // Preserve the existing protection against accidental browser refreshes.
   useEffect(() => {

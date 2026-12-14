@@ -51,7 +51,7 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: { type: 'object', properties: { limite: { type: 'integer', minimum: 1, maximum: 30 } }, additionalProperties: false } },
 
   { name: 'extrato', title: 'Extrato filtrado', readOnly: true,
-    description: 'Extrato da Carteira por período (despesas de conta e cartão, receitas, transferências e pagamentos), com totais de entradas e saídas. Filtre por conta_id, cartao_id, categoria, tipo ou busca no texto. Use antes de editar/excluir para achar o id certo e para conferir saldo antes/depois de uma operação.',
+    description: 'Extrato da Carteira por período (despesas de conta e cartão, receitas, transferências e pagamentos), com totais de entradas e saídas. Regra dos totais: o gasto conta na compra (conta ou cartão); pagamento de fatura é liquidação, não novo gasto — fica fora de total_saidas e aparece em total_pagamentos_fatura (sem dupla contagem). Se truncado=true, a lista é parcial e os totais cobrem o filtro inteiro. Filtre por conta_id, cartao_id, categoria, tipo ou busca no texto. Use antes de editar/excluir para achar o id certo e para conferir saldo antes/depois de uma operação.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { ...periodo,
       conta_id: uuid, cartao_id: uuid, categoria: { type: 'string', maxLength: 100 },
       tipo: { type: 'string', enum: ['despesa', 'receita', 'transferencia', 'pagamento', 'todos'] },
@@ -73,7 +73,7 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: { type: 'object', required: ['valor'], additionalProperties: false, properties: {
       valor, data, parcelas: { type: 'integer', minimum: 1, maximum: 120, description: 'Parcelas no cartão. Padrão 1.' } } } },
   { name: 'gerar_documento_carteira', title: 'Gerar documento da Carteira', readOnly: true,
-    description: 'Gera um documento pronto para entregar ao usuário: extrato por período, resumo mensal (entradas/saídas por categoria) ou contas a pagar em aberto. Retorna os dados estruturados, um texto formatado em pt-BR e CSV (separador ;, decimais com vírgula) para colar em planilha. Apresente o texto ao usuário; não resuma números sem mostrar o documento.',
+    description: 'Gera um documento pronto para entregar ao usuário: extrato por período, resumo mensal (entradas/saídas por categoria) ou contas a pagar em aberto. Retorna os dados estruturados, um texto formatado em pt-BR e CSV (separador ;, decimais com vírgula) para colar em planilha. Totais sem dupla contagem: gasto conta na compra e pagamento de fatura é liquidação (total_pagamentos_fatura à parte). Se truncado=true, avise o usuário do aviso de truncamento do documento. Apresente o texto ao usuário; não resuma números sem mostrar o documento.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       tipo: { type: 'string', enum: ['extrato', 'resumo_mensal', 'contas_a_pagar'], description: 'Padrão extrato.' },
       ...periodo, conta_id: uuid, cartao_id: uuid,
@@ -107,7 +107,7 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: { type: 'object', required: ['descricao', 'valor', 'conta_id'], additionalProperties: false, properties: {
       descricao: { type: 'string', maxLength: 240 }, valor, categoria: { type: 'string', maxLength: 100 }, data, conta_id: uuid } } },
   { name: 'criar_conta_a_pagar', title: 'Criar conta a pagar (dívida)', readOnly: false,
-    description: 'Cadastra uma nova conta a pagar/dívida na Carteira com credor, valor, vencimento e categoria.',
+    description: 'Cadastra uma nova conta a pagar/dívida na Carteira com credor, valor, vencimento e categoria. Retry com a mesma chave_idempotencia devolve o mesmo id, sem duplicar.',
     inputSchema: { type: 'object', required: ['credor', 'descricao', 'valor'], additionalProperties: false, properties: {
       credor: { type: 'string', maxLength: 160 }, descricao: { type: 'string', maxLength: 240 }, valor,
       vencimento: { type: 'string', description: 'Data AAAA-MM-DD.' },
@@ -149,7 +149,7 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Anula um lançamento da Carteira (despesa de cartão é cancelada; receita/despesa de conta ganha estorno compensatório, preservando o histórico). Exige confirmar=true depois de o usuário confirmar. Para lançamento criado por esta conexão nas últimas 24h, prefira desfazer_lancamento.',
     inputSchema: { type: 'object', required: ['id', 'confirmar'], additionalProperties: false, properties: { id: uuid, confirmar } } },
   { name: 'criar_conta', title: 'Criar conta', readOnly: false,
-    description: 'Cria uma conta na Carteira (corrente, poupança, dinheiro ou investimento), com saldo inicial opcional registrado como abertura. Não duplique: confira listar_contas antes.',
+    description: 'Cria uma conta na Carteira (corrente, poupança, dinheiro ou investimento), com saldo inicial opcional registrado como abertura. Não duplique: confira listar_contas antes; retry com a mesma chave_idempotencia devolve o mesmo id, sem duplicar.',
     inputSchema: { type: 'object', required: ['nome'], additionalProperties: false, properties: {
       nome: { type: 'string', maxLength: 120 }, banco: { type: 'string', maxLength: 120 },
       tipo: { type: 'string', enum: ['CHECKING', 'SAVINGS', 'CASH', 'INVESTMENT'], description: 'Padrão CHECKING.' },
@@ -161,8 +161,8 @@ export const TOOLS: ToolDefinition[] = [
       conta_id: uuid, nome: { type: 'string', maxLength: 120 }, banco: { type: 'string', maxLength: 120 },
       tipo: { type: 'string', enum: ['CHECKING', 'SAVINGS', 'CASH', 'INVESTMENT'] },
       observacoes: { type: 'string', maxLength: 500 } } } },
-  { name: 'ajustar_saldo_conta', title: 'Ajustar saldo da conta', readOnly: false, destructive: true,
-    description: 'Faz o saldo da conta bater com o saldo real informado, registrando a diferença como lançamento de ajuste auditável (nunca edita o saldo direto). Confira o saldo atual em listar_contas, mostre a diferença ao usuário e só envie com confirmar=true.',
+  { name: 'ajustar_saldo_conta', title: 'Ajustar saldo da conta', readOnly: false, destructive: true, needsApproval: true,
+    description: 'Faz o saldo da conta bater com o saldo real informado, registrando a diferença como lançamento de ajuste auditável (nunca edita o saldo direto). É movimentação de dinheiro: exige permissão de dinheiro da conexão (executa direto ou cria pedido de aprovação no app). Confira o saldo atual em listar_contas, mostre a diferença ao usuário e só envie com confirmar=true.',
     inputSchema: { type: 'object', required: ['conta_id', 'saldo_real', 'confirmar'], additionalProperties: false, properties: {
       conta_id: uuid, saldo_real: { type: 'number', minimum: 0, description: 'Saldo real atual em reais.' },
       motivo: { type: 'string', maxLength: 240 }, confirmar } } },
@@ -170,7 +170,7 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Arquiva uma conta (preserva o histórico; exige saldo zero e nenhum cartão ativo vinculado). Exige confirmar=true.',
     inputSchema: { type: 'object', required: ['conta_id', 'confirmar'], additionalProperties: false, properties: { conta_id: uuid, confirmar } } },
   { name: 'criar_cartao', title: 'Criar cartão', readOnly: false,
-    description: 'Cadastra um cartão de crédito com limite, dias de fechamento e vencimento e conta vinculada opcional, começando zerado. Fatura já existente ou parcelas em andamento se informam no app (situação inicial do cartão). Nunca peça nem registre número completo do cartão ou CVV: só os 4 últimos dígitos.',
+    description: 'Cadastra um cartão de crédito com limite, dias de fechamento e vencimento e conta vinculada opcional, começando zerado. Fatura já existente ou parcelas em andamento se informam no app (situação inicial do cartão). Nunca peça nem registre número completo do cartão ou CVV: só os 4 últimos dígitos. Retry com a mesma chave_idempotencia devolve o mesmo id, sem duplicar.',
     inputSchema: { type: 'object', required: ['nome', 'limite'], additionalProperties: false, properties: {
       nome: { type: 'string', maxLength: 120 }, emissor: { type: 'string', maxLength: 120 },
       bandeira: { type: 'string', maxLength: 80 },
@@ -180,14 +180,15 @@ export const TOOLS: ToolDefinition[] = [
       vence_dia: { type: 'integer', minimum: 1, maximum: 31 },
       conta_id: uuid } } },
   { name: 'editar_cartao', title: 'Editar cartão', readOnly: false, idempotent: true,
-    description: 'Atualiza nome, emissor, bandeira, limite, fechamento, vencimento, conta vinculada ou situação (ativo/bloqueado) de um cartão. Não altera fatura nem limite usado.',
+    description: 'Atualiza nome, emissor, bandeira, limite, fechamento, vencimento, conta vinculada ou situação (ACTIVE/BLOCKED) de um cartão. Não altera fatura nem limite usado. Cancelar pela edição (situacao=CANCELED) é destrutivo: exige confirmar=true depois de o usuário confirmar, igual a arquivar_cartao; sem confirmar, nada muda.',
     inputSchema: { type: 'object', required: ['cartao_id'], additionalProperties: false, properties: {
       cartao_id: uuid, nome: { type: 'string', maxLength: 120 }, emissor: { type: 'string', maxLength: 120 },
       bandeira: { type: 'string', maxLength: 80 },
       limite: { type: 'number', minimum: 0 },
       fecha_dia: { type: 'integer', minimum: 1, maximum: 31 },
       vence_dia: { type: 'integer', minimum: 1, maximum: 31 },
-      conta_id: uuid, situacao: { type: 'string', enum: ['ACTIVE', 'BLOCKED'] } } } },
+      conta_id: uuid, situacao: { type: 'string', enum: ['ACTIVE', 'BLOCKED', 'CANCELED'] },
+      confirmar } } },
   { name: 'arquivar_cartao', title: 'Arquivar cartão', readOnly: false, destructive: true, idempotent: true,
     description: 'Arquiva um cartão (preserva o histórico; exige fatura e parcelas zeradas). Exige confirmar=true.',
     inputSchema: { type: 'object', required: ['cartao_id', 'confirmar'], additionalProperties: false, properties: { cartao_id: uuid, confirmar } } },
@@ -195,7 +196,7 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Cancela uma conta a pagar em aberto (preserva o histórico e pagamentos já feitos). Exige confirmar=true.',
     inputSchema: { type: 'object', required: ['conta_a_pagar_id', 'confirmar'], additionalProperties: false, properties: { conta_a_pagar_id: uuid, confirmar } } },
   { name: 'criar_recorrencia', title: 'Criar despesa recorrente', readOnly: false,
-    description: 'Cria o modelo mensal de uma despesa recorrente (aluguel, assinatura, mensalidade) com credor, valor, dia de vencimento e origem (conta ou cartão). Depois use gerar_vencimentos_recorrencias para materializar os próximos vencimentos.',
+    description: 'Cria o modelo mensal de uma despesa recorrente (aluguel, assinatura, mensalidade) com credor, valor, dia de vencimento e origem (conta ou cartão). Depois use gerar_vencimentos_recorrencias para materializar os próximos vencimentos. Retry com a mesma chave_idempotencia devolve o mesmo id, sem duplicar.',
     inputSchema: { type: 'object', required: ['credor', 'descricao', 'valor', 'dia_vencimento'], additionalProperties: false, properties: {
       credor: { type: 'string', maxLength: 160 }, descricao: { type: 'string', maxLength: 240 }, valor,
       dia_vencimento: { type: 'integer', minimum: 1, maximum: 31 },
@@ -221,14 +222,14 @@ export const TOOLS: ToolDefinition[] = [
   { name: 'cancelar_agendamento', title: 'Cancelar agendamento', readOnly: false, destructive: true, idempotent: true,
     description: 'Cancela um pagamento agendado ainda pendente (ache o id em listar_pendentes). Exige confirmar=true.',
     inputSchema: { type: 'object', required: ['agendamento_id', 'confirmar'], additionalProperties: false, properties: { agendamento_id: uuid, confirmar } } },
-  { name: 'efetivar_agendamento', title: 'Efetivar agendamento agora', readOnly: false,
-    description: 'Efetiva hoje um pagamento agendado pendente, debitando a conta. Confira saldo antes e confirme com o usuário.',
+  { name: 'efetivar_agendamento', title: 'Efetivar agendamento agora', readOnly: false, needsApproval: true,
+    description: 'Efetiva hoje um pagamento agendado pendente, debitando a conta. É movimentação de dinheiro: exige permissão de dinheiro da conexão (executa direto ou cria pedido de aprovação no app). Confira saldo antes e confirme com o usuário.',
     inputSchema: { type: 'object', required: ['agendamento_id'], additionalProperties: false, properties: {
       agendamento_id: uuid, valor, data } } },
 
   // --- Operação pessoal: Escrita (Clientes e Contratos) ---
   { name: 'criar_cliente', title: 'Criar cliente', readOnly: false,
-    description: 'Cadastra um novo cliente na conta pessoal.',
+    description: 'Cadastra um novo cliente na conta pessoal. Retry com a mesma chave_idempotencia devolve o mesmo id, sem duplicar.',
     inputSchema: { type: 'object', required: ['nome'], additionalProperties: false, properties: {
       nome: { type: 'string', maxLength: 160 }, telefone: { type: 'string', maxLength: 40 },
       documento: { type: 'string', maxLength: 32 }, endereco: { type: 'string', maxLength: 240 },
@@ -296,8 +297,8 @@ export const SERVER_INSTRUCTIONS = [
   'ANTES DE AGIR: consulte o estado atual (resumo_carteira, listar_contas, listar_cartoes, listar_contas_a_pagar, proximos_vencimentos) e use os ids devolvidos; nunca invente id, saldo, limite ou vencimento. Se faltar valor, data, conta ou cartão, ou houver ambiguidade (dois cartões parecidos, valor sem centavos claros), pergunte antes de lançar.',
   'ESCOLHER A MELHOR MODALIDADE: quando o usuário for gastar/pagar e não disser como, rode simular_modalidades e apresente as opções com o porquê: à vista na conta sai do saldo hoje (não deixe a conta negativa nem sem reserva para os vencimentos próximos); no cartão, olhe limite disponível, dia de fechamento e vencimento — comprar logo depois do fechamento joga o pagamento para a fatura seguinte e dá mais prazo sem juros, comprar na véspera do fechamento vence quase junto; parcelado só sem juros e se couber nos próximos meses (veja proximos_vencimentos). Nunca sugira pagar fatura parcial ou rotativo sem avisar que incidem juros. A escolha final é do usuário: simule, recomende com números e só lance depois do ok dele.',
   'LANÇAR SEM DUPLICAR: confira no extrato/ultimos_lancamentos se já não existe lançamento igual (mesmo valor, descrição e data) antes de registrar; em retry ou dúvida se a chamada anterior gravou, reuse a mesma chave_idempotencia e confira o extrato em vez de lançar de novo. Depois de qualquer escrita, confirme o efeito real (saldo/fatura antes e depois via listar_contas/listar_cartoes ou extrato) e mostre valor, conta/cartão, data e id. Nunca diga que fez sem ver ok:true.',
-  'DINHEIRO: pagar_fatura, transferir, pagar_conta e registrar_recebimento só com pedido claro do usuário, conferindo saldo/fatura aberta antes (detalhar_fatura, listar_contas). Se a resposta for aguardando_aprovacao, avise que ele precisa aprovar no app (Perfil > Conexões com IA) e não tente de novo. Data retroativa só quando o usuário disser que já aconteceu.',
-  'DESTRUTIVO: excluir_lancamento, cancelar_*, arquivar_* e ajustar_saldo_conta exigem você mostrar exatamente o que será anulado/arquivado/ajustado, esperar a confirmação explícita do usuário e só então enviar confirmar=true. Erro em lançamento desta conexão nas últimas 24h: prefira desfazer_lancamento.',
+  'DINHEIRO: pagar_fatura, transferir, pagar_conta, registrar_recebimento, efetivar_agendamento e ajustar_saldo_conta são movimentação de dinheiro (permissão de dinheiro da conexão) e só com pedido claro do usuário, conferindo saldo/fatura aberta antes (detalhar_fatura, listar_contas). Se a resposta for aguardando_aprovacao, avise que ele precisa aprovar no app (Perfil > Conexões com IA) e não tente de novo. Data retroativa só quando o usuário disser que já aconteceu.',
+  'DESTRUTIVO: excluir_lancamento, cancelar_*, arquivar_*, ajustar_saldo_conta e editar_cartao com situacao=CANCELED exigem você mostrar exatamente o que será anulado/arquivado/ajustado, esperar a confirmação explícita do usuário e só então enviar confirmar=true. Erro em lançamento desta conexão nas últimas 24h: prefira desfazer_lancamento.',
   'DOCUMENTOS E COMPROVANTES: para extrato, resumo do mês ou lista do que deve, use gerar_documento_carteira e entregue o texto/CSV gerado, sem recalcular por conta própria. Se o usuário enviar fatura em PDF ou comprovante em imagem, extraia os itens com cuidado, confira o total somando os itens e use importar_lancamentos_fatura (cartão), criar_conta_a_pagar/pagar_conta ou registrar_recebimento conforme o caso, mostrando o que foi gravado.',
   'CATEGORIAS: reaproveite as de listar_categorias; não crie variação de nome para a mesma coisa.',
   'LIMITES: nunca peça nem registre número completo de cartão, CVV, senha ou chave Pix de terceiros; nunca tente acessar dados de outra pessoa; a conexão só enxerga a conta do dono. Se detectar erro do sistema ou inconsistência de saldo/fatura/parcela, registre com registrar_ocorrencia_admin e avise o usuário. Se uma ferramenta negar permissão, explique que a conexão não tem aquela permissão e que ele pode criar outra em Perfil > Conexões com IA.',

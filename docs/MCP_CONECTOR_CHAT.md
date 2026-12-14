@@ -31,10 +31,19 @@ não. Sem discovery/DCR/authorize/token, a conexão morria no cadastro.
   `.well-known` da raiz não existem; clientes que seguem o cabeçalho (o
   caminho da RFC 9728) encontram os metadados. Se algum cliente insistir na
   raiz, a saída é domínio próprio/proxy na frente da função.
-- DCR aberto com teto global, cliente público (sem segredo), redirect URI
-  https (http só loopback), igualdade exata conferida no authorize e no token.
-- Consentimento: página própria onde o dono cola o link pessoal `cfk_` e
-  confirma os escopos. O access token `cfo_` (1h) + refresh `cfr_` (90 dias,
+- DCR aberto sem teto permanente (teto fixo viraria DoS do cadastro):
+  limite de 20 registros/hora por origem (hash do IP, calculado na Edge
+  Function), cliente registrado sem uso (sem código nem token) expira em
+  7 dias e, sob pressão (≥ 1000), saem os não usados mais antigos com mais
+  de 1 hora. Cliente público (sem segredo), redirect URI https (http só
+  loopback), igualdade exata conferida no authorize e no token. O
+  `client_name` é declarado e não verificado: sanitizado no registro
+  (sem controle/bidi, até 60 caracteres) e a página de consentimento avisa
+  isso, mostrando o endereço de retorno para conferência.
+- Consentimento: página própria onde o dono cola o link pessoal `cfk_`
+  (ou a URL inteira do prompt — o link é extraído de dentro) e confirma os
+  escopos. `money_direct` nunca vem pré-marcado, nem quando o cliente
+  pede: dinheiro sem aprovação é o dono quem marca. O access token `cfo_` (1h) + refresh `cfr_` (90 dias,
   sem rotação, como pede o guia OAuth do Google) nascem com escopos
   **contidos** nos do link, auditados no mesmo `integration_tokens` e
   revogados junto com ele. Token existente não ganha poder novo; código de
@@ -45,8 +54,10 @@ não. Sem discovery/DCR/authorize/token, a conexão morria no cadastro.
 
 `read` (consultar), `write` (criar/lançar/editar), `money` (dinheiro com
 aprovação no app), `money_direct` (dinheiro direto), `report_admin`
-(ocorrências ao Admin). Padrão da tela Conexões com IA e do consentimento
-OAuth: `read + write + money_direct + report_admin`.
+(ocorrências ao Admin). Padrão da tela Conexões com IA:
+`read + write + money_direct + report_admin`; padrão do consentimento
+OAuth: `read + write + money + report_admin` (sem dinheiro direto
+pré-marcado).
 
 ## Ferramentas (48)
 
@@ -61,22 +72,36 @@ estruturados + texto pt-BR + CSV `;`), `listar_clientes`,
 
 Escrita da Carteira: `registrar_despesa`, `registrar_receita`,
 `criar_conta_a_pagar`, `editar_conta_a_pagar`, `cancelar_conta_a_pagar`,
-`agendar_pagamento`, `cancelar_agendamento`, `efetivar_agendamento`,
+`agendar_pagamento`, `cancelar_agendamento`,
 `importar_lancamentos_fatura`, `desfazer_lancamento` (24h, desta conexão),
 `editar_lancamento`, `excluir_lancamento`, `criar_conta`, `editar_conta`,
-`ajustar_saldo_conta` (diferença vira lançamento de ajuste auditável),
 `arquivar_conta`, `criar_cartao`, `editar_cartao`, `arquivar_cartao`,
 `criar_recorrencia`, `editar_recorrencia`, `ativar_pausar_recorrencia`,
 `gerar_vencimentos_recorrencias`.
 
 Operação pessoal (sem ampliação nesta frente): `criar_cliente`,
-`atualizar_cliente`, `criar_contrato`. Dinheiro: `pagar_fatura`,
-`transferir`, `pagar_conta`, `registrar_recebimento` (aprovação ou direto,
-conforme o escopo). `registrar_ocorrencia_admin` reporta erro ao Admin.
+`atualizar_cliente`, `criar_contrato`. Dinheiro (`money` com aprovação no
+app ou `money_direct`): `pagar_fatura`, `transferir`, `pagar_conta`,
+`registrar_recebimento`, `efetivar_agendamento` (debita a conta) e
+`ajustar_saldo_conta` (diferença vira lançamento de ajuste auditável) —
+token só `read+write` é recusado nessas seis. `registrar_ocorrencia_admin`
+reporta erro ao Admin.
+
+Totais do extrato/documento sem dupla contagem: o gasto conta na compra
+(conta ou cartão); pagamento de fatura é liquidação (sinal 0, fora de
+`total_saidas`, somado em `total_pagamentos_fatura`); pagamento de conta a
+pagar segue como saída. Documento truncado (lista parcial) traz
+`truncado/exibidos/quantidade` e aviso explícito no texto e no CSV;
+totais e categorias cobrem o filtro inteiro. CSV escapa formula injection
+(célula começando com `= + - @` ganha apóstrofo).
 
 Regras do servidor: destrutivo (`excluir_*`, `cancelar_*`, `arquivar_*`,
-`ajustar_saldo_conta`) exige `confirmar=true`; toda escrita aceita
-`chave_idempotencia` (retry com a mesma chave não duplica); teto de 60
+`ajustar_saldo_conta` e `editar_cartao` com `situacao=CANCELED`) exige
+`confirmar=true`; toda escrita aceita `chave_idempotencia` (retry com a
+mesma chave não duplica — nas criações de conta/cartão/cliente/conta a
+pagar/recorrência o resultado original fica em `integration_idempotency`,
+escopado ao token, e o replay o devolve com `replay_idempotente=true`;
+mesma chave com argumentos diferentes é erro); teto de 60
 chamadas/min e 300 escritas/24h por conexão; auditoria em `integration_audit`;
 annotations MCP fiéis (`readOnlyHint`/`destructiveHint`/`idempotentHint`) e
 `structuredContent` em toda resposta. As `instructions` do `initialize`

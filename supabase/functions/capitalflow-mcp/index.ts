@@ -3,9 +3,9 @@ import {
   extractToken, handleRpc, openApiDocument, TOOLS, isRecord, readJsonBounded, readTextBounded,
 } from "./protocol.ts";
 import {
-  authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES, isOAuthScope,
-  isValidCodeChallenge, isValidRedirectUri, parseScopeParam, protectedResourceMetadata,
-  wwwAuthenticate,
+  authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES, extractPersonalLink,
+  isOAuthScope, isValidCodeChallenge, isValidRedirectUri, parseScopeParam,
+  protectedResourceMetadata, sanitizeClientName, wwwAuthenticate,
 } from "./oauth.ts";
 
 const MAX_BODY_BYTES = 128 * 1024;
@@ -69,7 +69,17 @@ Deno.serve(async (req) => {
       return json({ error: "invalid_redirect_uri",
         error_description: "Informe de 1 a 10 redirect_uris https (http só em localhost), sem fragmento." }, 400);
     }
-    const outcome = await callDb("integration_oauth_register", { p_metadata: body.value });
+    // Origem do registro para o limite anti-spam do DCR: só o hash do IP
+    // (sobrescreve qualquer _origin_hash mandado pelo cliente).
+    const hops = (req.headers.get("x-forwarded-for") ?? "").split(",")
+      .map((hop) => hop.trim()).filter(Boolean);
+    const originIp = req.headers.get("cf-connecting-ip") || hops[hops.length - 1] || "";
+    const originHash = originIp
+      ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(originIp)))]
+          .map((b) => b.toString(16).padStart(2, "0")).join("")
+      : null;
+    const outcome = await callDb("integration_oauth_register",
+      { p_metadata: { ...body.value, _origin_hash: originHash } });
     if (!outcome.ok) return oauthError(outcome);
     return json(outcome.client, 201);
   }
@@ -89,7 +99,13 @@ Deno.serve(async (req) => {
     const requested = req.method === "POST"
       ? params.getAll("scope").filter(isOAuthScope)
       : parseScopeParam(params.get("scope"));
-    const scopes = requested.length ? requested : DEFAULT_OAUTH_SCOPES;
+    // money_direct nunca vem pré-marcado, nem se o cliente pedir: dinheiro
+    // sem aprovação é o dono quem marca. No POST com erro, a página volta
+    // com exatamente o que ele marcou.
+    const scopes = req.method === "POST"
+      ? requested
+      : (requested.length ? requested : DEFAULT_OAUTH_SCOPES)
+          .filter((scope) => scope !== "money_direct");
     // Sem campo oculto de escopo: quem manda são os checkboxes do consentimento.
     const hidden = { client_id: clientId, redirect_uri: redirectUri, state,
       code_challenge: codeChallenge, code_challenge_method: "S256",
@@ -107,8 +123,8 @@ Deno.serve(async (req) => {
     }
     const client = await callDb("integration_oauth_client_info", { p_client_id: clientId });
     if (!client.ok) return renderError("Cliente desconhecido. Registre o conector de novo no assistente.");
-    const clientName = typeof client.client_name === "string" && client.client_name
-      ? client.client_name : "Um assistente de IA";
+    const clientName = sanitizeClientName(
+      typeof client.client_name === "string" ? client.client_name : "");
     const registered = Array.isArray(client.redirect_uris) ? client.redirect_uris : [];
     if (!registered.includes(redirectUri)) {
       return renderError("O endereço de retorno não é o registrado para este cliente.", clientName);
@@ -123,7 +139,7 @@ Deno.serve(async (req) => {
     const chosen = params.getAll("scope").filter(isOAuthScope);
     const outcome = await callDb("integration_oauth_authorize", {
       p_client_id: clientId,
-      p_link_token: (params.get("link_pessoal") ?? "").trim(),
+      p_link_token: extractPersonalLink(params.get("link_pessoal") ?? ""),
       p_redirect_uri: redirectUri,
       p_scopes: chosen,
       p_code_challenge: codeChallenge,

@@ -14,14 +14,18 @@
 export const OAUTH_SCOPES = ['read', 'write', 'money', 'money_direct', 'report_admin'] as const;
 export type OAuthScope = (typeof OAUTH_SCOPES)[number];
 
-/** Escopos pré-marcados no consentimento (mesmo padrão da tela Conexões com IA). */
-export const DEFAULT_OAUTH_SCOPES: OAuthScope[] = ['read', 'write', 'money_direct', 'report_admin'];
+/**
+ * Escopos pré-marcados no consentimento. money_direct NUNCA vem pré-marcado
+ * (nem quando o cliente pede): dinheiro sem aprovação no app é o dono quem
+ * marca, deliberadamente, na página de consentimento.
+ */
+export const DEFAULT_OAUTH_SCOPES: OAuthScope[] = ['read', 'write', 'money', 'report_admin'];
 
 export const SCOPE_LABELS: Record<OAuthScope, string> = {
   read: 'Consultar sua conta pessoal (saldos, faturas, clientes e contratos)',
   write: 'Criar e lançar (despesas, receitas, contas, cartões, recorrências, clientes e contratos)',
-  money: 'Pagar, transferir e receber pedindo sua aprovação no app',
-  money_direct: 'Pagar, transferir e receber direto pelo chat, sem aprovação no app',
+  money: 'Movimentar dinheiro pedindo sua aprovação no app (pagar, transferir, receber, efetivar agendamento e ajustar saldo)',
+  money_direct: 'Movimentar dinheiro direto pelo chat, SEM aprovação no app — marque só se confiar neste assistente',
   report_admin: 'Reportar erros e inconsistências ao administrador',
 };
 
@@ -99,6 +103,33 @@ export function isValidRedirectUri(raw: string): boolean {
 export const isValidCodeChallenge = (value: string): boolean =>
   /^[A-Za-z0-9\-_]{43,128}$/.test(value);
 
+/** RFC 7636 §4.1: code_verifier de 43–128 chars do conjunto não reservado. */
+export const isValidCodeVerifier = (value: string): boolean =>
+  /^[A-Za-z0-9\-._~]{43,128}$/.test(value);
+
+/**
+ * Nome declarado pelo cliente no DCR: qualquer um pode registrar qualquer
+ * nome, então ele é só um rótulo — sem controle/bidi, espaços colapsados e
+ * teto curto (o banco sanitiza igual ao registrar; aqui é a exibição).
+ */
+export function sanitizeClientName(raw: string): string {
+  const clean = raw
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+    .trim();
+  return clean || 'Assistente de IA';
+}
+
+/**
+ * O dono pode colar o link pessoal sozinho ou a URL inteira do prompt (o
+ * cfk_ vem no caminho): extrai o link de dentro do texto colado.
+ */
+export function extractPersonalLink(raw: string): string {
+  return /cfk_[0-9a-f]{64}/.exec(raw)?.[0] ?? raw.trim();
+}
+
 export const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -158,14 +189,17 @@ export function authorizePageHtml(input: AuthorizePageInput): string {
 <body>
 <main>
   <h1>Autorizar conexão com o CapitalFlow</h1>
-  <p><strong>${escapeHtml(input.clientName)}</strong> quer acessar a sua conta pessoal
-     e, ao terminar, volta para <strong>${escapeHtml(input.redirectHost)}</strong>.</p>
+  <p>Um aplicativo que se apresenta como <strong>“${escapeHtml(sanitizeClientName(input.clientName))}”</strong>
+     quer acessar a sua conta pessoal e, ao terminar, volta para
+     <strong>${escapeHtml(input.redirectHost)}</strong>.</p>
+  <p class="hint">Esse nome é declarado pelo próprio aplicativo e não é verificado pelo
+     CapitalFlow: confira o endereço de retorno acima antes de autorizar.</p>
   ${error}
   <form method="post" autocomplete="off">
       ${hidden}
-    <label class="field" for="link">Cole o seu link pessoal (criado no app em Perfil &gt; Conexões com IA)</label>
+    <label class="field" for="link">Cole o seu link pessoal ou a URL inteira do prompt (criado no app em Perfil &gt; Conexões com IA)</label>
     <input id="link" name="link_pessoal" type="password" required spellcheck="false"
-      placeholder="cfk_..." autocomplete="off">
+      placeholder="cfk_... ou a URL completa do prompt" autocomplete="off">
     <p class="hint">O link só prova que a conta é sua e limita as permissões abaixo às que ele já tem.
        Ele não fica guardado. Revogar o link no app corta esta conexão na hora.</p>
     <p class="hint" style="margin-top:16px">Permissões desta conexão:</p>

@@ -4,8 +4,9 @@ import {
   extractToken, handleRpc, openApiDocument, SERVER_INSTRUCTIONS, TOOLS,
 } from '../../supabase/functions/capitalflow-mcp/protocol';
 import {
-  authorizationServerMetadata, authorizePageHtml, isValidRedirectUri,
-  parseScopeParam, protectedResourceMetadata, wwwAuthenticate,
+  authorizationServerMetadata, authorizePageHtml, DEFAULT_OAUTH_SCOPES,
+  extractPersonalLink, isValidCodeVerifier, isValidRedirectUri,
+  parseScopeParam, protectedResourceMetadata, sanitizeClientName, wwwAuthenticate,
 } from '../../supabase/functions/capitalflow-mcp/oauth';
 
 const BASE = 'https://exemplo.supabase.co/functions/v1/capitalflow-mcp';
@@ -106,7 +107,9 @@ test('descoberta OAuth: metadados RFC 9728/8414 e WWW-Authenticate', () => {
   assert.ok(as.grant_types_supported.includes('refresh_token'));
   const header = wwwAuthenticate(BASE);
   assert.ok(header.includes(`resource_metadata="${BASE}/.well-known/oauth-protected-resource"`));
-  assert.ok(header.includes('scope="read write money_direct report_admin"'));
+  // money_direct nunca é sugerido/pré-marcado: padrão é dinheiro com aprovação.
+  assert.ok(header.includes('scope="read write money report_admin"'));
+  assert.ok(!DEFAULT_OAUTH_SCOPES.includes('money_direct'));
 });
 
 test('redirect URI e escopos: https ou loopback, sem fragmento', () => {
@@ -135,5 +138,39 @@ test('página de consentimento escapa HTML e pré-marca escopos pedidos', () => 
   assert.ok(html.includes('value="read" checked'));
   assert.ok(!html.includes('value="money_direct" checked'));
   assert.ok(html.includes('name="link_pessoal"'));
+  // Nome do cliente é declarado e não verificado: a página diz isso.
+  assert.ok(html.includes('declarado pelo próprio aplicativo'));
+  assert.ok(html.includes('URL inteira do prompt'));
   assert.ok(TOOLS.length === 48);
+});
+
+test('P3: verifier PKCE, nome declarado sanitizado e link colado como URL', () => {
+  assert.equal(isValidCodeVerifier('a'.repeat(43)), true);
+  assert.equal(isValidCodeVerifier('a'.repeat(42)), false);
+  assert.equal(isValidCodeVerifier('a'.repeat(129)), false);
+  assert.equal(isValidCodeVerifier(`${'a'.repeat(42)}!`), false);
+  assert.equal(isValidCodeVerifier('Ab-._~'.repeat(8)), true);
+  assert.equal(sanitizeClientName('  Gemini\u0007\u202e   Oficial  '), 'Gemini Oficial');
+  assert.equal(sanitizeClientName('x'.repeat(200)).length, 60);
+  assert.equal(sanitizeClientName('\u0000\u200b'), 'Assistente de IA');
+  assert.equal(extractPersonalLink(`https://exemplo.supabase.co/functions/v1/capitalflow-mcp/${CFK}`), CFK);
+  assert.equal(extractPersonalLink(`  ${CFK}  `), CFK);
+});
+
+test('P2: editar_cartao expõe CANCELED com confirmar e dinheiro exige aprovação/direto', () => {
+  const byName = new Map(TOOLS.map((t) => [t.name, t]));
+  const editar = byName.get('editar_cartao')!;
+  assert.deepEqual(
+    (editar.inputSchema.properties as any).situacao.enum, ['ACTIVE', 'BLOCKED', 'CANCELED']);
+  assert.ok((editar.inputSchema.properties as any).confirmar);
+  assert.match(editar.description, /confirmar=true/);
+  for (const nome of ['efetivar_agendamento', 'ajustar_saldo_conta']) {
+    assert.equal(byName.get(nome)!.needsApproval, true, nome);
+    assert.match(byName.get(nome)!.description, /permissão de dinheiro/);
+  }
+  for (const nome of ['criar_conta', 'criar_cartao', 'criar_cliente',
+    'criar_conta_a_pagar', 'criar_recorrencia']) {
+    assert.match(byName.get(nome)!.description, /chave_idempotencia/, nome);
+  }
+  assert.match(byName.get('extrato')!.description, /total_pagamentos_fatura/);
 });

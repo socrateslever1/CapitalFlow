@@ -684,3 +684,280 @@ test('CRUD da Carteira, extrato, documento, fatura e simulação', async () => {
   assert.deepEqual(alheio.contas, []);
   await db.close();
 });
+
+const insertToken = async (db: PGlite, secret: string, scopes: string[]) => {
+  await db.query(
+    `insert into public.integration_tokens(owner_user_id, name, token_hash, token_prefix, scopes)
+     values ($1, $2, $3, $4, $5::text[])`,
+    [OWNER, secret.slice(4, 12), createHash('sha256').update(secret).digest('hex'),
+     secret.slice(0, 8), scopes]);
+  return secret;
+};
+const count = async (db: PGlite, sql: string) =>
+  Number((await db.query<{ n: string }>(sql)).rows[0].n);
+
+test('P2-1: chave_idempotencia nas 5 criações devolve o original sem duplicar', async () => {
+  const db = await createDb();
+  const conta = await call(db, CFK_FULL, 'criar_conta',
+    { nome: 'Idempotente', saldo_inicial: 500, chave_idempotencia: 'conta-1' });
+  const contaReplay = await call(db, CFK_FULL, 'criar_conta',
+    { nome: 'Idempotente', saldo_inicial: 500, chave_idempotencia: 'conta-1' });
+  assert.equal(contaReplay.id, conta.id);
+  assert.equal(contaReplay.replay_idempotente, true);
+  assert.equal(await count(db, 'select count(*) n from public.personal_wallet_accounts'), 1);
+
+  const cartao = await call(db, CFK_FULL, 'criar_cartao',
+    { nome: 'Cartão idem', limite: 1000, conta_id: conta.id, chave_idempotencia: 'cartao-1' });
+  const cartaoReplay = await call(db, CFK_FULL, 'criar_cartao',
+    { nome: 'Cartão idem', limite: 1000, conta_id: conta.id, chave_idempotencia: 'cartao-1' });
+  assert.equal(cartaoReplay.id, cartao.id);
+  assert.equal(await count(db, 'select count(*) n from public.personal_wallet_cards'), 1);
+
+  const cliente = await call(db, CFK_FULL, 'criar_cliente',
+    { nome: 'Cliente Idem', chave_idempotencia: 'cliente-1' });
+  const clienteReplay = await call(db, CFK_FULL, 'criar_cliente',
+    { nome: 'Cliente Idem', chave_idempotencia: 'cliente-1' });
+  assert.equal(clienteReplay.id, cliente.id);
+  assert.equal(await count(db, 'select count(*) n from public.clientes'), 1);
+
+  const pagar = await call(db, CFK_FULL, 'criar_conta_a_pagar',
+    { credor: 'Loja', descricao: 'Parcela', valor: 200, chave_idempotencia: 'pagar-1' });
+  const pagarReplay = await call(db, CFK_FULL, 'criar_conta_a_pagar',
+    { credor: 'Loja', descricao: 'Parcela', valor: 200, chave_idempotencia: 'pagar-1' });
+  assert.equal(pagarReplay.id, pagar.id);
+  assert.equal(await count(db, 'select count(*) n from public.personal_wallet_payables'), 1);
+
+  const recorrencia = await call(db, CFK_FULL, 'criar_recorrencia',
+    { credor: 'Imobiliária', descricao: 'Aluguel', valor: 900, dia_vencimento: 10,
+      conta_id: conta.id, chave_idempotencia: 'rec-1' });
+  const recorrenciaReplay = await call(db, CFK_FULL, 'criar_recorrencia',
+    { credor: 'Imobiliária', descricao: 'Aluguel', valor: 900, dia_vencimento: 10,
+      conta_id: conta.id, chave_idempotencia: 'rec-1' });
+  assert.equal(recorrenciaReplay.id, recorrencia.id);
+  assert.equal(await count(db,
+    'select count(*) n from public.personal_wallet_recurring_obligations'), 1);
+
+  // Mesma chave com argumentos diferentes é erro, não replay silencioso.
+  const divergente = await call(db, CFK_FULL, 'criar_conta',
+    { nome: 'Outra', saldo_inicial: 500, chave_idempotencia: 'conta-1' });
+  assert.equal(divergente.ok, false);
+  assert.match(divergente.erro, /argumentos diferentes/);
+  assert.equal(await count(db, 'select count(*) n from public.personal_wallet_accounts'), 1);
+
+  // Escopo é o token: outro link do mesmo dono com a mesma chave cria o seu.
+  const outro = await insertToken(db, `cfk_${'e'.repeat(64)}`, ['read', 'write']);
+  const contaOutro = await call(db, outro, 'criar_conta',
+    { nome: 'Idempotente', saldo_inicial: 500, chave_idempotencia: 'conta-1' });
+  assert.equal(contaOutro.ok, true, JSON.stringify(contaOutro));
+  assert.notEqual(contaOutro.id, conta.id);
+  await db.close();
+});
+
+test('P2-2: editar_cartao CANCELED sem confirmar é recusado e nada muda', async () => {
+  const db = await createDb();
+  const cartao = await call(db, CFK_FULL, 'criar_cartao', { nome: 'Cartão', limite: 1000 });
+  const recusado = await call(db, CFK_FULL, 'editar_cartao',
+    { cartao_id: cartao.id, nome: 'Nome novo', situacao: 'CANCELED' });
+  assert.equal(recusado.ok, false);
+  assert.match(recusado.erro, /confirmar=true/);
+  const { rows } = await db.query<{ nickname: string; status: string }>(
+    'select nickname, status from public.personal_wallet_cards where id = $1', [cartao.id]);
+  assert.deepEqual(rows[0], { nickname: 'Cartão', status: 'ACTIVE' });
+
+  const invalida = await call(db, CFK_FULL, 'editar_cartao',
+    { cartao_id: cartao.id, situacao: 'APAGADO', confirmar: true });
+  assert.equal(invalida.ok, false);
+  assert.match(invalida.erro, /Situacao invalida/);
+
+  const confirmado = await call(db, CFK_FULL, 'editar_cartao',
+    { cartao_id: cartao.id, situacao: 'CANCELED', confirmar: true });
+  assert.equal(confirmado.ok, true, JSON.stringify(confirmado));
+  assert.equal(await count(db,
+    `select count(*) n from public.personal_wallet_cards where status = 'CANCELED'`), 1);
+  await db.close();
+});
+
+test('P2-3: DCR com limite por origem, expiração de não usados e despejo sob pressão', async () => {
+  const db = await createDb();
+  const register = (extra: Record<string, unknown> = {}) => db.query<{ r: any }>(
+    'select public.integration_oauth_register($1::jsonb) as r',
+    [JSON.stringify({ client_name: 'App', redirect_uris: ['https://exemplo.com/cb'], ...extra })],
+  ).then(({ rows }) => rows[0].r);
+
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await register({ _origin_hash: 'origem-a' })).ok, true, `registro ${i}`);
+  }
+  const barrado = await register({ _origin_hash: 'origem-a' });
+  assert.equal(barrado.ok, false);
+  assert.equal(barrado.error, 'temporarily_unavailable');
+  assert.equal((await register({ _origin_hash: 'origem-b' })).ok, true);
+
+  // Cliente que nunca autorizou expira em 7 dias na próxima limpeza.
+  await db.query(`insert into public.integration_oauth_clients(client_id, client_name, redirect_uris, created_at)
+    values ('cfc_velho_sem_uso', 'Velho', array['https://exemplo.com/cb'], now() - interval '8 days')`);
+  assert.equal((await register()).ok, true);
+  assert.equal(await count(db,
+    `select count(*) n from public.integration_oauth_clients where client_id = 'cfc_velho_sem_uso'`), 0);
+
+  // Sob pressão (>= 1000), saem não usados antigos; quem usou e quem acabou
+  // de registrar ficam, e o cadastro novo passa (sem trava permanente).
+  const usado = await register();
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const auth = (await db.query<{ r: any }>(
+    'select public.integration_oauth_authorize($1,$2,$3,$4::text[],$5,$6) as r',
+    [usado.client.client_id, CFK_FULL, 'https://exemplo.com/cb', ['read'], challenge, null],
+  )).rows[0].r;
+  assert.equal(auth.ok, true, JSON.stringify(auth));
+  await db.query(`insert into public.integration_oauth_clients(client_id, client_name, redirect_uris, created_at)
+    values ('cfc_recente_sem_uso', 'Recente', array['https://exemplo.com/cb'], now())`);
+  await db.query(`insert into public.integration_oauth_clients(client_id, client_name, redirect_uris, created_at)
+    select 'cfc_spam_' || g, 'Spam', array['https://exemplo.com/cb'], now() - interval '2 hours'
+      from generate_series(1, 1000) g`);
+  const antes = await count(db, 'select count(*) n from public.integration_oauth_clients');
+  assert.ok(antes >= 1000);
+  const novo = await register();
+  assert.equal(novo.ok, true, JSON.stringify(novo));
+  assert.ok(await count(db, 'select count(*) n from public.integration_oauth_clients') < antes);
+  assert.equal(await count(db,
+    `select count(*) n from public.integration_oauth_clients where client_id = '${usado.client.client_id}'`), 1);
+  assert.equal(await count(db,
+    `select count(*) n from public.integration_oauth_clients where client_id = 'cfc_recente_sem_uso'`), 1);
+  await db.close();
+});
+
+test('P2-4: efetivar_agendamento e ajustar_saldo_conta exigem escopo de dinheiro', async () => {
+  const db = await createDb();
+  const rw = await insertToken(db, `cfk_${'f'.repeat(64)}`, ['read', 'write']);
+  const money = await insertToken(db, `cfk_${'1'.repeat(64)}`, ['read', 'write', 'money']);
+  const conta = await call(db, CFK_FULL, 'criar_conta', { nome: 'Principal', saldo_inicial: 1000 });
+  const agendamento = await call(db, CFK_FULL, 'agendar_pagamento',
+    { conta_id: conta.id, valor: 100, descricao: 'Internet',
+      data_prevista: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) });
+  assert.equal(agendamento.ok, true, JSON.stringify(agendamento));
+
+  const efetivarRw = await call(db, rw, 'efetivar_agendamento',
+    { agendamento_id: agendamento.id });
+  assert.equal(efetivarRw.ok, false);
+  assert.match(efetivarRw.erro, /permissao para movimentar dinheiro/);
+  const ajustarRw = await call(db, rw, 'ajustar_saldo_conta',
+    { conta_id: conta.id, saldo_real: 900, confirmar: true });
+  assert.equal(ajustarRw.ok, false);
+  assert.match(ajustarRw.erro, /permissao para movimentar dinheiro/);
+  assert.equal(await count(db,
+    `select count(*) n from public.personal_wallet_pending_operations where status = 'PENDING'`), 1);
+
+  // Com money (aprovação): vira pedido no app, com resumo claro.
+  const efetivarMoney = await call(db, money, 'efetivar_agendamento',
+    { agendamento_id: agendamento.id });
+  assert.equal(efetivarMoney.status, 'aguardando_aprovacao', JSON.stringify(efetivarMoney));
+  assert.match(efetivarMoney.resumo, /Efetivar agora o agendamento "Internet"/);
+  const ajustarMoney = await call(db, money, 'ajustar_saldo_conta',
+    { conta_id: conta.id, saldo_real: 900, confirmar: true });
+  assert.equal(ajustarMoney.status, 'aguardando_aprovacao', JSON.stringify(ajustarMoney));
+  assert.match(ajustarMoney.resumo, /Ajustar o saldo da conta Principal/);
+
+  // Com money_direct: executa na hora.
+  const efetivado = await call(db, CFK_FULL, 'efetivar_agendamento',
+    { agendamento_id: agendamento.id });
+  assert.equal(efetivado.ok, true, JSON.stringify(efetivado));
+  const ajuste = await call(db, CFK_FULL, 'ajustar_saldo_conta',
+    { conta_id: conta.id, saldo_real: 850, confirmar: true });
+  assert.equal(ajuste.ok, true, JSON.stringify(ajuste));
+  assert.equal(Number(ajuste.saldo_antes), 900);
+  assert.equal(Number(ajuste.saldo_depois), 850);
+  await db.close();
+});
+
+test('P2-5+P3: totais sem dupla contagem, CSV escapado e truncamento avisado', async () => {
+  const db = await createDb();
+  const conta = await call(db, CFK_FULL, 'criar_conta', { nome: 'Principal', saldo_inicial: 5000 });
+  const cartao = await call(db, CFK_FULL, 'criar_cartao',
+    { nome: 'Cartão', limite: 5000, conta_id: conta.id });
+  await call(db, CFK_FULL, 'registrar_despesa',
+    { descricao: 'Notebook', valor: 1200, cartao_id: cartao.id, categoria: 'Compras' });
+  await call(db, CFK_FULL, 'registrar_receita',
+    { descricao: 'Salário', valor: 3000, conta_id: conta.id, categoria: 'Receita' });
+  await call(db, CFK_FULL, 'registrar_despesa',
+    { descricao: '=2+5+cmd', valor: 10, conta_id: conta.id, categoria: '@SUM(A1)' });
+  // Pagamento da fatura (liquidação da compra já contada) e pagamento de
+  // conta a pagar (saída de verdade), como as RPCs canônicas gravam.
+  await db.query(`insert into public.personal_wallet_account_operations(
+      owner_user_id, request_id, operation_type, from_account_id, amount, description, category, operation_date)
+    values ($1, '33333333-3333-4333-8333-333333333333', 'PAYMENT', $2, 1200,
+            'Pagamento de fatura - Cartão - 12/2026', 'Cartao de credito', current_date),
+           ($1, '44444444-4444-4444-8444-444444444444', 'PAYMENT', $2, 200,
+            'Pagamento: Loja', 'Contas a pagar', current_date)`, [OWNER, conta.id]);
+  await db.query(`insert into public.personal_wallet_invoice_payments(
+      owner_user_id, card_id, due_month, account_id, amount, request_id)
+    values ($1, $2, date_trunc('month', current_date)::date, $3, 1200,
+            '33333333-3333-4333-8333-333333333333')`, [OWNER, cartao.id, conta.id]);
+
+  const extrato = await call(db, CFK_FULL, 'extrato', {});
+  assert.equal(Number(extrato.total_entradas), 3000);
+  assert.equal(Number(extrato.total_saidas), 1410); // 1200 compra + 10 + 200, sem a fatura de novo
+  assert.equal(Number(extrato.total_pagamentos_fatura), 1200);
+  const pagamentoFatura = extrato.lancamentos.find((l: any) => l.eh_pagamento_fatura);
+  assert.equal(pagamentoFatura.sinal, 0);
+  assert.ok(!extrato.por_categoria.some((c: any) => c.categoria === 'Cartao de credito'));
+  assert.equal(extrato.truncado, false);
+
+  const doc = await call(db, CFK_FULL, 'gerar_documento_carteira', { tipo: 'extrato' });
+  assert.match(doc.texto, /Saidas: R\$ 1[.,]410/);
+  assert.match(doc.texto, /Pagamentos de fatura no periodo/);
+  assert.match(doc.texto, /sem dupla contagem/);
+  assert.ok(doc.csv.includes("'=2+5+cmd"), doc.csv);
+  assert.ok(doc.csv.includes("'@SUM(A1)"), doc.csv);
+  assert.equal(Number(doc.total_saidas), 1410);
+  assert.equal(doc.truncado, false);
+
+  const resumo = await call(db, CFK_FULL, 'gerar_documento_carteira',
+    { tipo: 'resumo_mensal', formato: 'texto' });
+  assert.match(resumo.texto, /Compras: entradas R\$ 0[.,]00 \| saidas R\$ 1[.,]200/);
+  assert.ok(!resumo.texto.includes('Cartao de credito:'));
+
+  // Truncamento: lista parcial, totais completos, aviso explícito.
+  await db.query(`insert into public.personal_wallet_expenses(
+      owner_user_id, description, amount, category, expense_date)
+    select $1, 'Massa ' || g, 1, 'Massa', current_date from generate_series(1, 501) g`, [OWNER]);
+  const docTruncado = await call(db, CFK_FULL, 'gerar_documento_carteira', { tipo: 'extrato' });
+  assert.equal(docTruncado.truncado, true);
+  assert.equal(docTruncado.exibidos, 500);
+  assert.ok(docTruncado.quantidade > 500);
+  assert.match(docTruncado.texto, /AVISO: documento truncado/);
+  assert.match(docTruncado.csv, /# AVISO: documento truncado/);
+  const extratoCurto = await call(db, CFK_FULL, 'extrato', { limite: 10 });
+  assert.equal(extratoCurto.truncado, true);
+  assert.equal(extratoCurto.exibidos, 10);
+  await db.close();
+});
+
+test('P3: nome declarado sanitizado, URL inteira colada e verifier PKCE validado', async () => {
+  const db = await createDb();
+  const reg = (await db.query<{ r: any }>(
+    'select public.integration_oauth_register($1::jsonb) as r',
+    [JSON.stringify({ client_name: `Gemini\u0007\u202e ${'x'.repeat(100)}`,
+      redirect_uris: ['https://exemplo.com/cb'] })])).rows[0].r;
+  assert.equal(reg.ok, true);
+  assert.ok(reg.client.client_name.length <= 60, reg.client.client_name);
+  assert.ok(!/[\u0007\u202e]/.test(reg.client.client_name));
+
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const auth = (await db.query<{ r: any }>(
+    'select public.integration_oauth_authorize($1,$2,$3,$4::text[],$5,$6) as r',
+    [reg.client.client_id,
+     `https://exemplo.supabase.co/functions/v1/capitalflow-mcp/${CFK_FULL}`,
+     'https://exemplo.com/cb', ['read'], challenge, null])).rows[0].r;
+  assert.equal(auth.ok, true, JSON.stringify(auth));
+
+  const token = (codeVerifier: string) => db.query<{ r: any }>(
+    'select public.integration_oauth_token($1::jsonb) as r',
+    [JSON.stringify({ grant_type: 'authorization_code', client_id: reg.client.client_id,
+      code: auth.code, redirect_uri: 'https://exemplo.com/cb', code_verifier: codeVerifier })],
+  ).then(({ rows }) => rows[0].r);
+  assert.equal((await token('curto')).error, 'invalid_grant');
+  assert.equal((await token('!'.repeat(43))).error, 'invalid_grant');
+  assert.equal((await token(verifier)).ok, true);
+  await db.close();
+});

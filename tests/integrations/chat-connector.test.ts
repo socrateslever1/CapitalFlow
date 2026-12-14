@@ -58,7 +58,7 @@ test('MCP: tools/list traz as 48 ferramentas da conta pessoal e reporte ao Admin
     }
     assert.match(tool.description, /[áàãâéêíóôõúç]|[a-z]/);
   }
-  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta', 'registrar_recebimento']) {
+  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta', 'registrar_recebimento', 'efetivar_agendamento', 'ajustar_saldo_conta']) {
     assert.equal(TOOLS.find(t => t.name === name)!.needsApproval, true);
   }
   assert.ok(TOOLS.some(t => t.name === 'importar_lancamentos_fatura'));

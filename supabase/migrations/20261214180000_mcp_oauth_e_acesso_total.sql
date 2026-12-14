@@ -14,7 +14,19 @@
 --    extrato/resumo/contas a pagar em texto+CSV). Negócio (clientes/
 --    contratos) sem ampliação de escrita.
 -- 3) chave_idempotencia opcional nas escritas: retry com a mesma chave não
---    duplica. Destrutivo exige confirmar=true no servidor.
+--    duplica (nas criações sem RPC idempotente própria — conta, cartão,
+--    cliente, conta a pagar e recorrência — o resultado original fica em
+--    integration_idempotency, escopado ao token, e o replay o devolve).
+--    Destrutivo exige confirmar=true no servidor, inclusive cancelar cartão
+--    via editar_cartao{situacao:'CANCELED'}. Efetivar agendamento e ajustar
+--    saldo movem dinheiro: escopo money/money_direct, não write.
+-- 4) Totais do extrato/documento sem dupla contagem: o gasto conta na
+--    compra (conta ou cartão); pagamento de fatura é liquidação (sinal 0,
+--    somado à parte em total_pagamentos_fatura), não novo gasto. Pagamento
+--    de conta a pagar segue contando como saída (a dívida criada não é
+--    lançamento). DCR sem teto permanente: cliente registrado sem uso
+--    expira, sob pressão os não usados mais antigos saem e há limite por
+--    origem/hora — cadastro legítimo não trava para sempre.
 --
 -- Aditiva e idempotente. NÃO aplicar sem revisão independente + ok do dono;
 -- deploy da Edge Function capitalflow-mcp é passo separado, também com ok.
@@ -27,9 +39,34 @@ create table if not exists public.integration_oauth_clients (
   client_name text not null default 'Assistente de IA'
     check (char_length(btrim(client_name)) between 1 and 120),
   redirect_uris text[] not null check (cardinality(redirect_uris) between 1 and 10),
+  -- Hash da origem do registro (IP, calculado na Edge Function): só para o
+  -- limite anti-spam do DCR, nunca o IP em claro.
+  origin_hash text,
   created_at timestamptz not null default now(),
   last_used_at timestamptz
 );
+alter table public.integration_oauth_clients
+  add column if not exists origin_hash text;
+create index if not exists integration_oauth_clients_origin_idx
+  on public.integration_oauth_clients(origin_hash, created_at)
+  where origin_hash is not null;
+
+-- Replay das criações com chave_idempotencia: resultado original guardado
+-- por (token, ferramenta, chave). Sem isso, retry de criar_conta/cartao/
+-- cliente/conta_a_pagar/recorrencia duplicava o cadastro.
+create table if not exists public.integration_idempotency (
+  token_id uuid not null references public.integration_tokens(id) on delete cascade,
+  tool text not null,
+  chave_hash text not null,
+  args_hash text not null,
+  result jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (token_id, tool, chave_hash)
+);
+create index if not exists integration_idempotency_created_idx
+  on public.integration_idempotency(created_at);
+alter table public.integration_idempotency enable row level security;
+revoke all on public.integration_idempotency from public, anon, authenticated;
 
 create table if not exists public.integration_oauth_codes (
   code_hash text primary key,
@@ -91,6 +128,7 @@ declare
   v_name text;
   v_client_id text;
   v_uri text;
+  v_origin text;
 begin
   if jsonb_typeof(coalesce(p_metadata, '{}'::jsonb)) <> 'object' then
     return jsonb_build_object('ok', false, 'error', 'invalid_client_metadata',
@@ -109,17 +147,53 @@ begin
         'error_description', 'redirect_uri deve ser https (http so em localhost), sem fragmento.');
     end if;
   end loop;
-  -- Teto global anti-abuso do registro aberto + limpeza do que expirou.
+  -- Anti-abuso do registro aberto SEM teto permanente (teto fixo viraria
+  -- DoS do cadastro legítimo para sempre):
+  -- 1) limite por origem: 20 registros/hora do mesmo IP (hash vindo da Edge
+  --    Function, que sobrescreve qualquer valor mandado pelo cliente);
+  -- 2) expiração: cliente registrado que nunca autorizou (sem código nem
+  --    token) some depois de 7 dias; token revogado/expirado há 30+ dias
+  --    também sai, liberando o cliente dele para expirar;
+  -- 3) sob pressão (>= 1000), saem os não usados mais antigos com mais de
+  --    1 hora (quem acabou de registrar e está no meio do fluxo fica).
+  -- Só recusa se, mesmo assim, houver 1000 clientes em uso de verdade —
+  -- estado temporário, que a expiração resolve, não trava eterna.
+  v_origin := nullif(left(btrim(coalesce(p_metadata ->> '_origin_hash', '')), 128), '');
+  if v_origin is not null and (select count(*) from public.integration_oauth_clients
+        where origin_hash = v_origin and created_at > now() - interval '1 hour') >= 20 then
+    return jsonb_build_object('ok', false, 'error', 'temporarily_unavailable',
+      'error_description', 'Muitos registros desta origem na ultima hora. Tente de novo em instantes.');
+  end if;
   delete from public.integration_oauth_codes where expires_at <= now() - interval '1 day';
+  delete from public.integration_oauth_tokens
+   where coalesce(revoked_at, refresh_expires_at) <= now() - interval '30 days';
+  delete from public.integration_oauth_clients c
+   where c.created_at <= now() - interval '7 days'
+     and not exists (select 1 from public.integration_oauth_codes k where k.client_id = c.client_id)
+     and not exists (select 1 from public.integration_oauth_tokens t where t.client_id = c.client_id);
+  if (select count(*) from public.integration_oauth_clients) >= 1000 then
+    delete from public.integration_oauth_clients
+     where client_id in (
+       select c.client_id from public.integration_oauth_clients c
+        where c.created_at <= now() - interval '1 hour'
+          and not exists (select 1 from public.integration_oauth_codes k where k.client_id = c.client_id)
+          and not exists (select 1 from public.integration_oauth_tokens t where t.client_id = c.client_id)
+        order by c.created_at limit 100);
+  end if;
   if (select count(*) from public.integration_oauth_clients) >= 1000 then
     return jsonb_build_object('ok', false, 'error', 'temporarily_unavailable',
-      'error_description', 'Limite de clientes registrados atingido.');
+      'error_description', 'Limite temporario de clientes registrados atingido. Tente de novo em instantes.');
   end if;
-  v_name := coalesce(nullif(left(btrim(coalesce(p_metadata ->> 'client_name', '')), 120), ''),
-                     'Assistente de IA');
+  -- Nome declarado pelo cliente: sem caracteres de controle/bidi, espaços
+  -- colapsados e teto curto — a página de consentimento ainda avisa que é
+  -- nome declarado e não verificado.
+  v_name := coalesce(nullif(btrim(left(regexp_replace(regexp_replace(
+      coalesce(p_metadata ->> 'client_name', ''),
+      E'[[:cntrl:]\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]+', ' ', 'g'),
+      '\\s+', ' ', 'g'), 60)), ''), 'Assistente de IA');
   v_client_id := 'cfc_' || encode(gen_random_bytes(16), 'hex');
-  insert into public.integration_oauth_clients(client_id, client_name, redirect_uris)
-  values (v_client_id, v_name, v_uris);
+  insert into public.integration_oauth_clients(client_id, client_name, redirect_uris, origin_hash)
+  values (v_client_id, v_name, v_uris, v_origin);
   return jsonb_build_object('ok', true, 'client', jsonb_build_object(
     'client_id', v_client_id,
     'client_id_issued_at', floor(extract(epoch from now()))::bigint,
@@ -158,6 +232,7 @@ declare
   v_tok public.integration_tokens%rowtype;
   v_scopes text[];
   v_code text;
+  v_link text;
 begin
   select * into v_client from public.integration_oauth_clients where client_id = p_client_id;
   if not found then
@@ -177,12 +252,15 @@ begin
     return jsonb_build_object('ok', false, 'error', 'invalid_target',
       'error_description', 'Recurso solicitado nao e este conector.');
   end if;
-  if p_link_token is null or p_link_token !~ '^cfk_[0-9a-f]{64}$' then
+  -- Aceita colar a URL inteira do prompt (o cfk_ vem no caminho): extrai o
+  -- link de dentro do texto colado em vez de exigir o segredo sozinho.
+  v_link := (regexp_match(coalesce(p_link_token, ''), 'cfk_[0-9a-f]{64}'))[1];
+  if v_link is null then
     return jsonb_build_object('ok', false, 'error', 'access_denied',
-      'error_description', 'Cole o link pessoal completo (comeca com cfk_), criado no app em Perfil > Conexoes com IA.');
+      'error_description', 'Cole o link pessoal completo (comeca com cfk_) ou a URL inteira do prompt, criado no app em Perfil > Conexoes com IA.');
   end if;
   select * into v_tok from public.integration_tokens
-   where token_hash = encode(sha256(convert_to(p_link_token, 'UTF8')), 'hex');
+   where token_hash = encode(sha256(convert_to(v_link, 'UTF8')), 'hex');
   if not found or v_tok.revoked_at is not null or v_tok.expires_at <= now() then
     return jsonb_build_object('ok', false, 'error', 'access_denied',
       'error_description', 'Link pessoal invalido, revogado ou expirado. Crie um novo no app e tente de novo.');
@@ -242,8 +320,14 @@ begin
         'error_description', 'Codigo de autorizacao invalido, expirado ou ja usado.');
     end if;
     v_verifier := coalesce(p_params ->> 'code_verifier', '');
+    -- RFC 7636 §4.1: 43–128 caracteres do conjunto não reservado. Verifier
+    -- curto/fora do conjunto é recusado antes da comparação do desafio.
+    if v_verifier !~ '^[A-Za-z0-9\-._~]{43,128}$' then
+      return jsonb_build_object('ok', false, 'error', 'invalid_grant',
+        'error_description', 'code_verifier invalido (PKCE exige 43 a 128 caracteres).');
+    end if;
     v_challenge := rtrim(translate(encode(sha256(convert_to(v_verifier, 'UTF8')), 'base64'), '+/', '-_'), '=');
-    if v_verifier = '' or v_challenge <> v_code.code_challenge then
+    if v_challenge <> v_code.code_challenge then
       return jsonb_build_object('ok', false, 'error', 'invalid_grant',
         'error_description', 'code_verifier nao confere com o PKCE da autorizacao.');
     end if;
@@ -356,6 +440,14 @@ grant execute on function public.revoke_integration_token(uuid) to authenticated
 -- =====================================================================
 -- Lancamentos unificados (despesa conta/cartao, receita, transferencia,
 -- pagamento) com filtros; totais sobre TODO o filtro, nao so a pagina.
+-- REGRA DE TOTAL (sem dupla contagem): o gasto conta na compra — despesa de
+-- conta e compra no cartao entram em total_saidas. Pagamento de fatura e
+-- liquidacao da compra ja contada: sinal 0, fora de total_saidas, somado a
+-- parte em total_pagamentos_fatura. Pagamento de conta a pagar continua
+-- saida (criar a divida nao e lancamento). Identificacao do pagamento de
+-- fatura: PAYMENT ligado a personal_wallet_invoice_payments pelo
+-- request_id (contrato da RPC canonica) ou categoria 'Cartao de credito'
+-- (linhas antigas); pagamento de divida usa categoria 'Contas a pagar'.
 create or replace function private.integration_lancamentos(
   p_owner uuid, p_inicio date, p_fim date, p_conta uuid, p_cartao uuid,
   p_categoria text, p_tipo text, p_busca text, p_limite int)
@@ -366,7 +458,8 @@ as $$
     select e.id, 'despesa'::text as tipo, e.description as descricao, e.category as categoria,
            e.expense_date as data, e.amount as valor, -1 as sinal,
            e.account_id as conta_id, e.card_id as cartao_id,
-           case when e.card_id is not null then 'cartao' else 'conta' end as origem
+           case when e.card_id is not null then 'cartao' else 'conta' end as origem,
+           false as eh_pagamento_fatura
       from public.personal_wallet_expenses e
      where e.owner_user_id = p_owner and e.status <> 'CANCELED'
        and not coalesce(e.is_opening_summary, false)
@@ -378,8 +471,19 @@ as $$
                 when o.operation_type = 'PAYMENT' then 'pagamento' else 'despesa' end,
            o.description, o.category, o.operation_date, o.amount,
            case when o.operation_type in ('INCOME', 'RECEIPT') then 1
-                when o.operation_type = 'TRANSFER' then 0 else -1 end,
-           coalesce(o.from_account_id, o.to_account_id), null::uuid, 'conta'
+                when o.operation_type = 'TRANSFER' then 0
+                when o.operation_type = 'PAYMENT' and (
+                       o.category = 'Cartao de credito'
+                       or exists (select 1 from public.personal_wallet_invoice_payments ip
+                                   where ip.owner_user_id = o.owner_user_id
+                                     and ip.request_id = o.request_id)) then 0
+                else -1 end,
+           coalesce(o.from_account_id, o.to_account_id), null::uuid, 'conta',
+           o.operation_type = 'PAYMENT' and (
+             o.category = 'Cartao de credito'
+             or exists (select 1 from public.personal_wallet_invoice_payments ip
+                         where ip.owner_user_id = o.owner_user_id
+                           and ip.request_id = o.request_id))
       from public.personal_wallet_account_operations o
      where o.owner_user_id = p_owner and o.voided_at is null
        and o.operation_date between p_inicio and p_fim
@@ -390,18 +494,47 @@ as $$
        and (p_categoria is null or lower(categoria) = lower(p_categoria))
        and (p_tipo is null or p_tipo = 'todos' or tipo = p_tipo)
        and (p_busca is null or descricao ilike '%' || p_busca || '%')
+  ), pagina as (
+    select * from filtrado order by data desc, id
+     limit least(greatest(coalesce(p_limite, 50), 1), 500)
   )
   select jsonb_build_object(
     'quantidade', (select count(*) from filtrado),
+    'exibidos', (select count(*) from pagina),
+    'truncado', (select count(*) from filtrado) > (select count(*) from pagina),
     'total_entradas', coalesce((select sum(valor) from filtrado where sinal = 1), 0),
     'total_saidas', coalesce((select sum(valor) from filtrado where sinal = -1), 0),
+    'total_pagamentos_fatura', coalesce(
+      (select sum(valor) from filtrado where eh_pagamento_fatura), 0),
+    'por_categoria', coalesce((select jsonb_agg(row_to_json(c)) from (
+        select categoria,
+               coalesce(sum(valor) filter (where sinal = 1), 0) as entradas,
+               coalesce(sum(valor) filter (where sinal = -1), 0) as saidas
+          from filtrado group by categoria
+         having coalesce(sum(valor) filter (where sinal = 1), 0)
+              + coalesce(sum(valor) filter (where sinal = -1), 0) > 0
+         order by saidas desc, categoria limit 100) c), '[]'::jsonb),
     'lancamentos', coalesce((select jsonb_agg(row_to_json(t)) from (
-        select id, tipo, descricao, categoria, data, valor, sinal, conta_id, cartao_id, origem
-          from filtrado order by data desc, id
-         limit least(greatest(coalesce(p_limite, 50), 1), 500)) t), '[]'::jsonb));
+        select id, tipo, descricao, categoria, data, valor, sinal, conta_id,
+               cartao_id, origem, eh_pagamento_fatura
+          from pagina order by data desc, id) t), '[]'::jsonb));
 $$;
 revoke all on function private.integration_lancamentos(uuid, date, date, uuid, uuid, text, text, text, int)
   from public, anon, authenticated;
+
+-- Celula de texto do CSV: separador/quebra neutralizados e formula
+-- injection escapada (celula comecando com = + - @, mesmo apos espacos/tab,
+-- ganha apostrofo na frente e a planilha a trata como texto).
+create or replace function private.integration_csv_cell(p_value text)
+returns text
+language sql immutable
+as $$
+  select case when left(ltrim(v, E' \t'), 1) in ('=', '+', '-', '@')
+              then '''' || v else v end
+    from (select replace(replace(replace(coalesce(p_value, ''),
+            ';', ','), chr(10), ' '), chr(13), ' ') as v) s;
+$$;
+revoke all on function private.integration_csv_cell(text) from public, anon, authenticated;
 
 -- Periodo padrao: ultimos 30 dias ate hoje (Manaus); valida ordem e teto.
 create or replace function private.integration_periodo(p_args jsonb)
@@ -1006,6 +1139,16 @@ begin
       end if;
     end if;
     if p_args ? 'conta_id' then v_acc := private.integration_uuid_arg(p_args, 'conta_id', false); end if;
+    -- Cancelar pela edicao e a mesma acao destrutiva de arquivar_cartao:
+    -- sem confirmar=true nao muda nada (nem os outros campos da edicao).
+    v_creditor_type := nullif(upper(btrim(coalesce(p_args ->> 'situacao', ''))), '');
+    if v_creditor_type is not null
+       and v_creditor_type not in ('ACTIVE', 'BLOCKED', 'CANCELED') then
+      raise exception 'Situacao invalida (ACTIVE, BLOCKED ou CANCELED).';
+    end if;
+    if v_creditor_type = 'CANCELED' and v_op_type <> 'CANCELED' then
+      perform private.integration_require_confirm(p_args, 'cancelar cartao pela edicao');
+    end if;
     perform public.personal_wallet_update_card_metadata(
       v_card,
       coalesce(nullif(btrim(p_args ->> 'nome'), ''), v_desc),
@@ -1014,7 +1157,7 @@ begin
       v_acc, v_amount,
       coalesce(nullif(p_args ->> 'fecha_dia', '')::int, v_inst),
       coalesce(nullif(p_args ->> 'vence_dia', '')::int, v_limit),
-      coalesce(nullif(upper(btrim(p_args ->> 'situacao')), ''), v_op_type));
+      coalesce(v_creditor_type, v_op_type));
     return jsonb_build_object('ok', true, 'id', v_card, 'mensagem', 'Cartao atualizado.');
 
   elsif p_tool = 'arquivar_cartao' then
@@ -1117,6 +1260,86 @@ begin
   raise exception 'Ferramenta desconhecida.';
 end $$;
 
+-- Resumo de aprovacao (escopo money sem money_direct): mesmo contrato da
+-- migration 20261208200000, mais efetivar_agendamento e ajustar_saldo_conta,
+-- que subiram de write para money (movem dinheiro de verdade).
+create or replace function private.integration_summarize(p_owner uuid, p_tool text, p_args jsonb)
+returns text
+language plpgsql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $$
+declare
+  v_amount numeric;
+  v_balance numeric;
+  v_a text;
+  v_b text;
+  v_txt text;
+begin
+  if p_tool = 'efetivar_agendamento' then
+    select po.description, coalesce(nullif(p_args ->> 'valor', '')::numeric, po.amount), a.nickname
+      into v_a, v_amount, v_b
+      from public.personal_wallet_pending_operations po
+      left join public.personal_wallet_accounts a on a.id = po.account_id
+     where po.id = private.integration_uuid_arg(p_args, 'agendamento_id')
+       and po.owner_user_id = p_owner and po.status = 'PENDING';
+    if v_a is null then raise exception 'Agendamento pendente nao encontrado.'; end if;
+    return 'Efetivar agora o agendamento "' || v_a || '" de R$ '
+      || to_char(v_amount, 'FM999G999G990D00')
+      || coalesce(' na conta ' || v_b, '');
+  elsif p_tool = 'ajustar_saldo_conta' then
+    if coalesce((p_args ->> 'confirmar')::boolean, false) is not true then
+      raise exception 'Acao destrutiva (ajustar saldo): mostre o que sera afetado, espere o usuario confirmar e reenvie com confirmar=true.';
+    end if;
+    v_amount := nullif(p_args ->> 'saldo_real', '')::numeric;
+    if v_amount is null or v_amount < 0 or v_amount <> round(v_amount, 2) then
+      raise exception 'Informe saldo_real maior ou igual a zero, com ate duas casas.';
+    end if;
+    select nickname, balance into v_a, v_balance
+      from public.personal_wallet_accounts
+     where id = private.integration_uuid_arg(p_args, 'conta_id')
+       and owner_user_id = p_owner and archived_at is null;
+    if v_a is null then raise exception 'Conta nao encontrada.'; end if;
+    return 'Ajustar o saldo da conta ' || v_a || ' de R$ '
+      || to_char(v_balance, 'FM999G999G990D00') || ' para R$ '
+      || to_char(v_amount, 'FM999G999G990D00')
+      || ' (diferenca lancada como ajuste auditavel)';
+  end if;
+  v_amount := private.integration_amount_arg(p_args, 'valor');
+  v_txt := 'R$ ' || to_char(v_amount, 'FM999G999G990D00');
+  if p_tool = 'pagar_fatura' then
+    select nickname into v_a from public.personal_wallet_cards
+      where id = private.integration_uuid_arg(p_args, 'cartao_id') and owner_user_id = p_owner;
+    select nickname into v_b from public.personal_wallet_accounts
+      where id = private.integration_uuid_arg(p_args, 'conta_id') and owner_user_id = p_owner;
+    if v_a is null or v_b is null then raise exception 'Cartao ou conta nao encontrados.'; end if;
+    return 'Pagar ' || v_txt || ' da fatura do cartao ' || v_a || ' (' || coalesce(p_args ->> 'mes', '?') || ') com a conta ' || v_b;
+  elsif p_tool = 'transferir' then
+    select nickname into v_a from public.personal_wallet_accounts
+      where id = private.integration_uuid_arg(p_args, 'origem_id') and owner_user_id = p_owner;
+    select nickname into v_b from public.personal_wallet_accounts
+      where id = private.integration_uuid_arg(p_args, 'destino_id') and owner_user_id = p_owner;
+    if v_a is null or v_b is null then raise exception 'Conta de origem ou de destino nao encontrada.'; end if;
+    return 'Transferir ' || v_txt || ' de ' || v_a || ' para ' || v_b;
+  elsif p_tool = 'pagar_conta' then
+    select coalesce(description, creditor_name) into v_a from public.personal_wallet_payables
+      where id = private.integration_uuid_arg(p_args, 'conta_a_pagar_id') and owner_user_id = p_owner;
+    select nickname into v_b from public.personal_wallet_accounts
+      where id = private.integration_uuid_arg(p_args, 'conta_id') and owner_user_id = p_owner;
+    if v_a is null or v_b is null then raise exception 'Conta a pagar ou conta de pagamento nao encontrada.'; end if;
+    return 'Pagar ' || v_txt || ' da conta "' || v_a || '" usando a conta ' || v_b;
+  elsif p_tool = 'registrar_recebimento' then
+    select coalesce(debtor_name, 'Cliente') into v_a from public.contratos
+      where id = private.integration_uuid_arg(p_args, 'contrato_id') and owner_id = p_owner;
+    if v_a is null then raise exception 'Contrato nao encontrado.'; end if;
+    return 'Registrar recebimento de ' || v_txt || ' do contrato de ' || v_a;
+  end if;
+  raise exception 'Ferramenta desconhecida.';
+end $$;
+revoke all on function private.integration_summarize(uuid, text, jsonb)
+  from public, anon, authenticated;
+
 -- 4) Porta unica: aceita link cfk_ e access token OAuth cfo_, ferramentas novas
 create or replace function public.integration_call(p_token text, p_tool text, p_args jsonb default '{}'::jsonb)
 returns jsonb
@@ -1156,6 +1379,9 @@ declare
   v_available numeric;
   v_current numeric;
   v_days int;
+  v_idem_chave text;
+  v_idem_args_hash text;
+  v_idem_stored_hash text;
 begin
   if p_token is not null and p_token ~ '^cfk_[0-9a-f]{64}$' then
     select * into v_tok from public.integration_tokens
@@ -1225,7 +1451,6 @@ begin
     when 'excluir_lancamento' then 'write'
     when 'criar_conta' then 'write'
     when 'editar_conta' then 'write'
-    when 'ajustar_saldo_conta' then 'write'
     when 'arquivar_conta' then 'write'
     when 'criar_cartao' then 'write'
     when 'editar_cartao' then 'write'
@@ -1236,7 +1461,10 @@ begin
     when 'ativar_pausar_recorrencia' then 'write'
     when 'gerar_vencimentos_recorrencias' then 'write'
     when 'cancelar_agendamento' then 'write'
-    when 'efetivar_agendamento' then 'write'
+    -- Efetivar agendamento debita a conta e ajustar saldo lanca diferenca:
+    -- dinheiro de verdade, escopo money (aprovacao) ou money_direct.
+    when 'efetivar_agendamento' then 'money'
+    when 'ajustar_saldo_conta' then 'money'
     when 'pagar_fatura' then 'money'
     when 'transferir' then 'money'
     when 'pagar_conta' then 'money'
@@ -1249,7 +1477,10 @@ begin
   end if;
   if v_scope = 'money' then
     if not ('money' = any (v_scopes) or 'money_direct' = any (v_scopes)) then
-      return jsonb_build_object('ok', false, 'erro', 'Esta conexao nao tem permissao para movimentar dinheiro.');
+      return jsonb_build_object('ok', false, 'erro',
+        'Esta conexao nao tem permissao para movimentar dinheiro (a ferramenta '
+        || p_tool || ' exige a permissao de dinheiro, com aprovacao no app ou direta). '
+        || 'Crie outra conexao em Perfil > Conexoes com IA se precisar.');
     end if;
   elsif not (v_scope = any (v_scopes)) then
     return jsonb_build_object('ok', false, 'erro', 'Esta conexao nao tem permissao para esta acao.');
@@ -1261,7 +1492,16 @@ begin
     return jsonb_build_object('ok', false, 'erro', 'Muitas chamadas em um minuto. Tente de novo em instantes.');
   end if;
 
-  if v_scope = 'write' and (select count(*) from public.integration_audit
+  if p_tool in ('registrar_despesa', 'registrar_receita', 'desfazer_lancamento', 'criar_conta_a_pagar',
+                'editar_conta_a_pagar', 'agendar_pagamento', 'importar_lancamentos_fatura',
+                'criar_cliente', 'atualizar_cliente', 'criar_contrato',
+                'editar_lancamento', 'excluir_lancamento', 'criar_conta', 'editar_conta',
+                'ajustar_saldo_conta', 'arquivar_conta', 'criar_cartao', 'editar_cartao',
+                'arquivar_cartao', 'cancelar_conta_a_pagar', 'criar_recorrencia',
+                'editar_recorrencia', 'ativar_pausar_recorrencia',
+                'gerar_vencimentos_recorrencias', 'cancelar_agendamento',
+                'efetivar_agendamento')
+     and (select count(*) from public.integration_audit
         where token_id = v_tok.id and ok and created_at > now() - interval '24 hours'
           and tool in ('registrar_despesa', 'registrar_receita', 'desfazer_lancamento', 'criar_conta_a_pagar',
                        'editar_conta_a_pagar', 'agendar_pagamento', 'importar_lancamentos_fatura',
@@ -1389,7 +1629,9 @@ begin
     elsif p_tool = 'extrato' then
       v_json := private.integration_periodo(v_args);
       v_result := jsonb_build_object('ok', true,
-        'periodo', v_json) || private.integration_lancamentos(
+        'periodo', v_json,
+        'nota_totais', 'O gasto conta na compra (conta ou cartao). Pagamento de fatura e liquidacao, nao novo gasto: fica fora de total_saidas e aparece em total_pagamentos_fatura.')
+        || private.integration_lancamentos(
           v_tok.owner_user_id, (v_json ->> 'inicio')::date, (v_json ->> 'fim')::date,
           private.integration_uuid_arg(v_args, 'conta_id', false),
           private.integration_uuid_arg(v_args, 'cartao_id', false),
@@ -1551,21 +1793,31 @@ begin
                  || ' | ' || status, chr(10) order by due_date nulls last),
                string_agg(
                  coalesce(to_char(due_date, 'YYYY-MM-DD'), '') || ';'
-                 || replace(replace(coalesce(description, creditor_name), ';', ','), chr(10), ' ') || ';'
-                 || replace(replace(creditor_name, ';', ','), chr(10), ' ') || ';'
+                 || private.integration_csv_cell(coalesce(description, creditor_name)) || ';'
+                 || private.integration_csv_cell(creditor_name) || ';'
                  || replace(to_char(outstanding_balance, 'FM999999990.00'), '.', ',') || ';' || status,
-                 chr(10) order by due_date nulls last)
-          into v_text, v_csv
+                 chr(10) order by due_date nulls last),
+               count(*)
+          into v_text, v_csv, v_days
           from (select * from public.personal_wallet_payables
                  where owner_user_id = v_tok.owner_user_id
                    and status in ('PENDING', 'PARTIAL', 'OVERDUE')
                  order by due_date nulls last limit 200) p;
         v_result := jsonb_build_object('ok', true, 'tipo', v_cat,
-          'quantidade', v_limit, 'total_aberto', v_total,
+          'quantidade', v_limit, 'exibidos', v_days,
+          'truncado', v_limit > v_days, 'total_aberto', v_total,
           'texto', 'Contas a pagar em aberto — CapitalFlow' || chr(10)
             || coalesce(v_text, 'Nenhuma conta em aberto.') || chr(10)
-            || 'Total aberto: R$ ' || to_char(v_total, 'FM999G999G990D00'),
-          'csv', 'vencimento;descricao;credor;saldo_devedor;status' || chr(10) || coalesce(v_csv, ''));
+            || 'Total aberto: R$ ' || to_char(v_total, 'FM999G999G990D00')
+            || case when v_limit > v_days then chr(10)
+                 || 'AVISO: documento truncado — mostrando ' || v_days || ' de '
+                 || v_limit || ' contas em aberto (o total aberto cobre todas).'
+               else '' end,
+          'csv', 'vencimento;descricao;credor;saldo_devedor;status' || chr(10) || coalesce(v_csv, '')
+            || case when v_limit > v_days then chr(10)
+                 || '# AVISO: documento truncado, mostrando ' || v_days || ' de '
+                 || v_limit || ' contas em aberto.'
+               else '' end);
       else
         v_json := v_json || private.integration_lancamentos(
           v_tok.owner_user_id, (v_json ->> 'inicio')::date, (v_json ->> 'fim')::date,
@@ -1582,8 +1834,8 @@ begin
                  order by (item ->> 'data') desc),
                string_agg(
                  (item ->> 'data') || ';'
-                 || replace(replace(item ->> 'descricao', ';', ','), chr(10), ' ') || ';'
-                 || replace(replace(item ->> 'categoria', ';', ','), chr(10), ' ') || ';'
+                 || private.integration_csv_cell(item ->> 'descricao') || ';'
+                 || private.integration_csv_cell(item ->> 'categoria') || ';'
                  || (item ->> 'tipo') || ';'
                  || replace(to_char((item ->> 'sinal')::int * (item ->> 'valor')::numeric,
                       'FM999999990.00'), '.', ','),
@@ -1591,22 +1843,21 @@ begin
           into v_text, v_csv
           from jsonb_array_elements(v_json -> 'lancamentos') item;
         if v_cat = 'resumo_mensal' then
+          -- Categorias sobre TODO o filtro (por_categoria), nao so a pagina
+          -- de lancamentos exibida: resumo nao subconta periodo grande.
           select string_agg(categoria || ': entradas R$ '
                    || to_char(entradas, 'FM999G999G990D00') || ' | saidas R$ '
                    || to_char(saidas, 'FM999G999G990D00'), chr(10) order by saidas desc),
                  'categoria;entradas;saidas' || chr(10) || coalesce(string_agg(
-                   replace(categoria, ';', ',') || ';'
+                   private.integration_csv_cell(categoria) || ';'
                    || replace(to_char(entradas, 'FM999999990.00'), '.', ',') || ';'
                    || replace(to_char(saidas, 'FM999999990.00'), '.', ','),
                    chr(10) order by saidas desc), '')
             into v_desc, v_csv
             from (select item ->> 'categoria' as categoria,
-                         sum(case when (item ->> 'sinal')::int = 1
-                                  then (item ->> 'valor')::numeric else 0 end) as entradas,
-                         sum(case when (item ->> 'sinal')::int = -1
-                                  then (item ->> 'valor')::numeric else 0 end) as saidas
-                    from jsonb_array_elements(v_json -> 'lancamentos') item
-                   group by item ->> 'categoria') g;
+                         (item ->> 'entradas')::numeric as entradas,
+                         (item ->> 'saidas')::numeric as saidas
+                    from jsonb_array_elements(v_json -> 'por_categoria') item) g;
           v_text := 'Resumo por categoria de '
             || to_char((v_json ->> 'inicio')::date, 'DD/MM/YYYY') || ' a '
             || to_char((v_json ->> 'fim')::date, 'DD/MM/YYYY') || ' — CapitalFlow' || chr(10)
@@ -1615,21 +1866,45 @@ begin
             || ' | Saidas: R$ ' || to_char((v_json ->> 'total_saidas')::numeric, 'FM999G999G990D00')
             || ' | Resultado: R$ ' || to_char(
                  (v_json ->> 'total_entradas')::numeric - (v_json ->> 'total_saidas')::numeric,
-                 'FM999G999G990D00');
+                 'FM999G999G990D00')
+            || case when (v_json ->> 'total_pagamentos_fatura')::numeric > 0 then chr(10)
+                 || 'Pagamentos de fatura no periodo: R$ '
+                 || to_char((v_json ->> 'total_pagamentos_fatura')::numeric, 'FM999G999G990D00')
+                 || ' (liquidacao das compras ja contadas nas saidas, sem dupla contagem).'
+               else '' end;
         else
           v_text := 'Extrato de '
             || to_char((v_json ->> 'inicio')::date, 'DD/MM/YYYY') || ' a '
             || to_char((v_json ->> 'fim')::date, 'DD/MM/YYYY') || ' — CapitalFlow' || chr(10)
             || coalesce(v_text, 'Sem lancamentos no periodo.') || chr(10)
             || 'Entradas: R$ ' || to_char((v_json ->> 'total_entradas')::numeric, 'FM999G999G990D00')
-            || ' | Saidas: R$ ' || to_char((v_json ->> 'total_saidas')::numeric, 'FM999G999G990D00');
+            || ' | Saidas: R$ ' || to_char((v_json ->> 'total_saidas')::numeric, 'FM999G999G990D00')
+            || case when (v_json ->> 'total_pagamentos_fatura')::numeric > 0 then chr(10)
+                 || 'Pagamentos de fatura no periodo: R$ '
+                 || to_char((v_json ->> 'total_pagamentos_fatura')::numeric, 'FM999G999G990D00')
+                 || ' (liquidacao das compras ja contadas nas saidas, sem dupla contagem).'
+               else '' end;
           v_csv := 'data;descricao;categoria;tipo;valor' || chr(10) || coalesce(v_csv, '');
+        end if;
+        if coalesce((v_json ->> 'truncado')::boolean, false) then
+          v_text := v_text || chr(10)
+            || 'AVISO: documento truncado — a lista mostra ' || (v_json ->> 'exibidos')
+            || ' de ' || (v_json ->> 'quantidade')
+            || ' lancamentos do periodo (totais e categorias cobrem o periodo inteiro). '
+            || 'Reduza o periodo para ver todos.';
+          v_csv := v_csv || chr(10)
+            || '# AVISO: documento truncado, lista com ' || (v_json ->> 'exibidos')
+            || ' de ' || (v_json ->> 'quantidade') || ' lancamentos do periodo.';
         end if;
         v_result := jsonb_build_object('ok', true, 'tipo', v_cat,
           'periodo', jsonb_build_object('inicio', v_json -> 'inicio', 'fim', v_json -> 'fim'),
           'quantidade', v_json -> 'quantidade',
+          'exibidos', v_json -> 'exibidos',
+          'truncado', v_json -> 'truncado',
           'total_entradas', v_json -> 'total_entradas',
           'total_saidas', v_json -> 'total_saidas',
+          'total_pagamentos_fatura', v_json -> 'total_pagamentos_fatura',
+          'nota_totais', 'O gasto conta na compra (conta ou cartao). Pagamento de fatura e liquidacao, nao novo gasto: fica fora de total_saidas e aparece em total_pagamentos_fatura.',
           'lancamentos', v_json -> 'lancamentos',
           'texto', v_text, 'csv', v_csv);
       end if;
@@ -1681,7 +1956,40 @@ begin
       v_result := jsonb_build_object('ok', true, 'id', v_report_id, 'mensagem', 'Ocorrencia registrada para analise do administrador.');
 
     elsif v_scope = 'write' then
-      v_result := private.integration_execute(v_tok.owner_user_id, p_tool, v_args, v_request);
+      v_idem_chave := nullif(btrim(coalesce(v_args ->> 'chave_idempotencia', '')), '');
+      if v_idem_chave is not null and p_tool in (
+           'criar_conta', 'criar_cartao', 'criar_cliente',
+           'criar_conta_a_pagar', 'criar_recorrencia') then
+        -- Estas criacoes nao tem RPC idempotente propria: o replay com a
+        -- mesma chave devolve o resultado original sem duplicar o cadastro.
+        -- Trava consultiva por (token, ferramenta, chave) serializa retries
+        -- simultaneos; escopo e o token (link pai, tambem via OAuth).
+        perform pg_advisory_xact_lock(hashtextextended(
+          v_tok.id::text || ':' || p_tool || ':' || v_idem_chave, 0));
+        v_idem_args_hash := encode(sha256(convert_to(
+          (v_args - 'chave_idempotencia')::text, 'UTF8')), 'hex');
+        select result, args_hash into v_result, v_idem_stored_hash
+          from public.integration_idempotency
+         where token_id = v_tok.id and tool = p_tool
+           and chave_hash = encode(sha256(convert_to(v_idem_chave, 'UTF8')), 'hex');
+        if found then
+          if v_idem_stored_hash <> v_idem_args_hash then
+            raise exception 'chave_idempotencia ja usada com argumentos diferentes nesta ferramenta. Use uma chave nova para uma operacao nova.';
+          end if;
+          v_result := v_result || jsonb_build_object('replay_idempotente', true);
+        else
+          v_result := private.integration_execute(v_tok.owner_user_id, p_tool, v_args, v_request);
+          delete from public.integration_idempotency
+           where created_at < now() - interval '90 days';
+          insert into public.integration_idempotency(token_id, tool, chave_hash, args_hash, result)
+          values (v_tok.id, p_tool,
+                  encode(sha256(convert_to(v_idem_chave, 'UTF8')), 'hex'),
+                  v_idem_args_hash, v_result)
+          on conflict (token_id, tool, chave_hash) do nothing;
+        end if;
+      else
+        v_result := private.integration_execute(v_tok.owner_user_id, p_tool, v_args, v_request);
+      end if;
 
     elsif v_scope = 'money' and ('money_direct' = any (v_scopes)) then
       -- Modo direto autorizado pelo dono: executa imediatamente pela RPC canônica e registra auditoria.

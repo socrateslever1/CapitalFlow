@@ -1,5 +1,7 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
 
+- **14/12/2026 — Cabeçalhos padronizados e janelas suspensas (PR #176, candidato):** pedido do Sócrates com prints — cabeçalho único com ícone redondo animado ao abrir e subpáginas em janela suspensa. Componente compartilhado `Modal`: variante padrão deixou de ser tela cheia no celular e usa o mesmo invólucro suspenso da wallet (margem, safe-area, cantos arredondados, rolagem interna); ícone do cabeçalho em círculo com `cf-icon-header-in` sempre, respeitando movimento reduzido. Ícones adicionados em Registrar recebimento, Mensagens do contrato, Notas e Renegociar dívida. Padrão travado em `tests/architecture/modal-header-standard.test.mjs`, ligado ao `test:architecture`. Evidência local: tsc limpo, build ok, `test:quality` completo exit 0. Sem mudança financeira/RPC/migration. Pendente: CI da PR, merge decidido pelo Sócrates e validação visual no aparelho. Rollback por revert.
+
 - **13/12/2026 — Fundo histórico (candidato):** referência 31bc46e anterior ao #167; restaurar HTML, carregamento, splash nativa e manifests, preservar ícone azul, marca transparente, animação, painel e navegação. Regressão estrutural adicionada; conferência estática das substituições realizada; suíte integral, revisão independente, deploy e aparelho pendentes. Rollback por revert; sem banco ou dados.
 
 ## 13/12/2026 — Inventário recuperado de solicitações históricas (PR #174)
@@ -298,19 +300,14 @@
 
 - `WalletModule` posiciona o `WalletBalanceDock` dentro do espaço livre à direita das abas em telas largas (`lg`). Em telas menores, mantém o dock abaixo da navegação para preservar o mobile.
 - A alteração é visual e não muda consultas, valores, regras financeiras ou permissões. Evidências: TypeScript e testes arquiteturais da Carteira aprovados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Resumo superior da Carteira mais compacto
-
 - `WalletMonthSelector` ganhou calendário e redução de altura apenas em telas largas (`lg`); o alvo de toque permanece `h-10` no mobile.
 - O resumo de saldo em `WalletAccountsPage` ficou mais compacto e usa ícones/acentos distintos para saldo atual e previsão. Nenhum cálculo ou regra financeira foi alterado.
 - Evidências: TypeScript aprovado; teste do seletor mensal e arquitetura da Carteira aprovados (18/18). Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Contas e extrato adaptáveis no desktop
-
 - `WalletAccountsPage` agora mantém o estado vazio empilhado. Quando há lançamentos, o desktop usa duas colunas: contas à esquerda e extrato à direita, dentro da mesma largura da Carteira; o extrato tem rolagem limitada para não ultrapassar o painel.
 - O topo organiza seletor de mês e resumo de saldo lado a lado a partir de `lg`. A grade de contas usa duas colunas no modo dividido; mobile permanece empilhado.
 - Nenhum cálculo, RPC ou operação financeira foi alterado. Evidências: TypeScript e testes de arquitetura da Carteira aprovados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Texto auxiliar removido do resumo de Contas
 
 - Removido o parágrafo explicativo abaixo de “Saldo atual” e “Previsto” em `features/wallet/pages/WalletAccountsPage.tsx`. Os cálculos, projeções e dados exibidos permanecem inalterados.

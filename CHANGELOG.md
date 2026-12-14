@@ -1,5 +1,8 @@
 # Changelog
 
+## 14/12/2026 — Cabeçalhos padronizados e janelas suspensas
+- Componente compartilhado `Modal`: toda janela de subpágina agora é suspensa (margem, cantos arredondados, safe-area, rolagem interna), não mais tela cheia no celular. Cabeçalho único com ícone redondo e animação de abertura (`cf-icon-header-in`), respeitando movimento reduzido. Ícones adicionados onde faltavam: Registrar recebimento, Mensagens do contrato, Notas e Renegociar dívida. Sem mudança financeira, RPC ou migration. Testes do Modal atualizados travando o padrão.
+
 ## 13/12/2026 — Retorno web e recebimento de acordo (candidato)
 - Proteção de retorno no painel web autenticado após interação, janela flutuante de acordo, ação fixa e campo monetário em centavos. Preservados destino e RPC de pagamento. Inspeção estrutural PASS; CI, revisão independente e navegador/aparelho pendentes. Quitação total com desconto de principal exige operação contábil própria e permanece pendente; nenhuma alteração de dados. Reversão por revert.
 

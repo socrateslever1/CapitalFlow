@@ -146,7 +146,7 @@ export const NoteWrapper = () => {
     if (!ui.noteModalLoan) return null;
 
     return (
-       <Modal onClose={closeModal} title={`Notas: ${ui.noteModalLoan.debtorName}`}>
+       <Modal onClose={closeModal} title={`Notas: ${ui.noteModalLoan.debtorName}`} icon={<FileEdit size={20} />}>
            <div className="space-y-4">
                <div className="bg-slate-900 rounded-lg border border-slate-800 overflow-hidden shadow-inner">
                    <Editor

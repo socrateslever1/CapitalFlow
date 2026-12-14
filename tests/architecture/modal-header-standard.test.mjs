@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// Padrão pedido pelo Sócrates (14/12/2026): cabeçalho único com ícone
+// redondo animado ao abrir e janela de subpágina sempre suspensa.
+const modal = readFileSync(new URL('../../components/ui/Modal.tsx', import.meta.url), 'utf8');
+
+test('janela de subpágina é sempre suspensa, sem variante tela cheia', () => {
+  assert.match(modal, /items-center justify-center p-3/);
+  assert.match(modal, /safe-area-inset-top/);
+  assert.match(modal, /rounded-2xl border/);
+  assert.doesNotMatch(modal, /h-full border-0/);
+  assert.doesNotMatch(modal, /sheetWidths/);
+});
+
+test('cabeçalho padronizado: ícone redondo com animação de abertura', () => {
+  assert.match(modal, /rounded-full/);
+  assert.match(modal, /cf-icon-header-in/);
+  assert.match(modal, /data-cf-icon-active="true"/);
+});
+
+test('janelas dos prints têm ícone no cabeçalho', () => {
+  const files = [
+    '../../components/cards/components/InstallmentGrid.tsx',
+    '../../components/modals/MessageHubModal.tsx',
+    '../../components/modals/ModalWrappers.tsx',
+    '../../features/agreements/components/RenegotiationModal.tsx',
+  ];
+  for (const file of files) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(source, /icon=\{</, file);
+  }
+});

@@ -1,5 +1,8 @@
 # Changelog
 
+## 14/12/2026 — Conexões com IA abrem pela sessão, sem depender da Carteira (candidato)
+- Causa: Perfil → Conexões com IA só abria com o módulo Carteira ativo **e** `auth.uid()` igual a `activeUser.id`; este último é `perfis.id`, identificador diferente da sessão, então o dono caía em "Acesso às integrações indisponível para esta conta." sem saída. Correção: gate somente de sessão autenticada (`profileChatConnectionsGate`), com estados de carregando, erro e sessão inativa com "Tentar novamente"; troca de conta recarrega e remonta a lista pela sessão. Listar/revogar já eram protegidos por RLS/RPC do dono. Sem mudança de escopos padrão, RPC, RLS, migration ou dado. Pendência de backend registrada: `create_integration_token` e `integration_decide` ainda exigem Carteira ativa via `can_access_personal_wallet()`. Rollback: revert deste commit.
+
 ## 14/12/2026 — Aviso ao fechar e observação limitada
 - Web autenticada avisa antes de fechar a aba/janela (`beforeunload`); Voltar na página inicial já pedia confirmação de saída no app e na web. Campo de observação da condição de recebimento limitado a 500 caracteres, igual ao backend, sem erro genérico. Sem mudança financeira/RPC/migration. Teste de arquitetura `exit-warning` ligado ao gate.
 

@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.21', codeOnly: true, date: '14/12/2026', title: 'Conexões com IA corrigidas', summary: 'A tela abre pela sua sessão, sem depender da Carteira.', items: [{ kind: 'CORRECAO', text: 'Conexões com IA no Perfil não ficam mais indisponíveis para o dono da conta; erro e sessão inativa têm botão para tentar novamente.' }] },
   { version: '3.7.21', codeOnly: true, date: '14/12/2026', title: 'Aviso ao fechar', summary: 'Confirmação ao fechar e observação limitada.', items: [{ kind: 'MELHORIA', text: 'A web avisa antes de fechar e a observação do recebimento aceita até 500 caracteres.' }] },
   { version: '3.7.21', codeOnly: true, date: '14/12/2026', title: 'Cabeçalhos padronizados', summary: 'Janelas suspensas com ícone redondo animado.', items: [{ kind: 'MELHORIA', text: 'Todas as janelas abrem flutuando, com o mesmo cabeçalho e ícone redondo que anima ao abrir.' }] },
   { version: '3.7.21', codeOnly: true, date: '13/12/2026', title: 'Retorno web e recebimento de acordo', summary: 'Janela flutuante e confirmação de saída no painel web.', items: [{ kind: 'CORRECAO', text: 'Recebimento de acordo com valor em centavos e ação fixa.' }] },

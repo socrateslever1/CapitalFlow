@@ -77,7 +77,7 @@
     "test:cloud-server": "tsx tests/architecture/cloud-collections-server.test.ts",
     "test:wallet-pwa-legal": "node --test tests/architecture/wallet-pwa-legal.test.mjs",
     "test:legal-lifecycle": "node --test tests/architecture/legal-document-lifecycle.test.mjs",
-    "test:profile-integrations": "tsx --test tests/architecture/profile-integrations.test.ts"
+    "test:profile-integrations": "tsx --test tests/architecture/profile-integrations.test.ts tests/architecture/profile-chat-connections-gate.test.ts tests/architecture/profile-menu-and-back-navigation.test.ts"
   },
   "dependencies": {
     "@capacitor/local-notifications": "8.3.1",

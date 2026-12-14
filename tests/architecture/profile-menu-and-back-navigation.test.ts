@@ -58,8 +58,11 @@ test('conexões IA abrem no Perfil, com retorno local e compatibilidade de ender
   assert.match(profile, /if \(connectionsOpen\) return <ProfileChatConnections/);
   assert.match(profile, /params.delete\('conexao'\)/);
   assert.match(app, /routerNavigate\('\/\?secao=integracoes&conexao=ia', \{ replace: true \}\)/);
-  assert.match(access, /access.status === 'active' && access.userId === userId/);
-  assert.match(access, /<Connections onNavigate=\{onBack\} onBack=\{onBack\}/);
+  // Gate só de sessão autenticada: sem módulo Carteira e sem comparar
+  // auth.uid() com perfis.id (identificadores diferentes).
+  assert.doesNotMatch(access, /useWalletAccess|user_modulos/);
+  assert.match(access, /gate\.status === 'authenticated'/);
+  assert.match(access, /<Connections key=\{gate\.userId\} onNavigate=\{onBack\} onBack=\{onBack\}/);
   assert.match(shell, /!isSimulator && !isProfileConnections/);
 });
 

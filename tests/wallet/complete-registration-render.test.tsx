@@ -22,9 +22,19 @@ test('full card number is available and hidden by default, and no CVC field is e
   assert.ok(html.includes('type="password"'));assert.ok(!html.includes('readOnly'));
   assert.doesNotMatch(html, /name=["'][^"']*(?:cvc|cvv)[^"']*["']/i);
 });
-test('shared modal renders one cancel control alongside its save action',()=>{
-  const html=renderToStaticMarkup(<Modal title="Novo cartão" onClose={()=>{}} footer={<button type="submit" form="card-test">Salvar cartão</button>}><form id="card-test"/></Modal>);
-  assert.equal((html.match(/Cancelar/g)||[]).length,1);assert.ok(html.includes('form="card-test"'));
+test('shared modal preserves the save action and one header close without implicit footer cancellation',()=>{
+  const props={title:'Novo cartão',onClose:()=>{},footer:<button type="submit" form="card-test">Salvar cartão</button>};
+  const html=renderToStaticMarkup(<Modal {...props}><form id="card-test"/></Modal>);
+  assert.equal((html.match(/aria-label="Fechar"/g)||[]).length,1);
+  assert.equal((html.match(/Salvar cartão/g)||[]).length,1);
+  assert.doesNotMatch(html,/Cancelar/);
+  assert.ok(html.includes('form="card-test"'));
+  assert.match(html,/data-modal-variant="wallet"/);
+  assert.match(html,/page-header-icon cf-icon-header-in/);
+  const explicit=renderToStaticMarkup(<Modal {...props} footerMode="default"><form id="card-test"/></Modal>);
+  assert.equal((explicit.match(/Cancelar/g)||[]).length,1);
+  assert.equal((explicit.match(/Salvar cartão/g)||[]).length,1);
+  assert.ok(explicit.includes('form="card-test"'));
 });
 test('optional bank identity and products retain leading zeros and decimal cents',()=>{
   const draft={...bankDetailsDraft(),agency:'0012',account_number:'000123',has_credit_card:true,credit_card_limit:'1.500,75',has_overdraft:true,overdraft_limit:'500,50',has_loans:true,loan_balance:'10.000,25'};

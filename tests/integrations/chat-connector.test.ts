@@ -12,7 +12,7 @@ test('MCP: initialize negocia a versão e anuncia só ferramentas', async () => 
   assert.deepEqual(Object.keys(reply.result.capabilities), ['tools']);
   assert.match(reply.result.instructions, /registrar_ocorrencia_admin/);
   const fallback = await handleRpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } }, echo) as any;
-  assert.equal(fallback.result.protocolVersion, '2025-06-18');
+  assert.equal(fallback.result.protocolVersion, '2025-11-25');
 });
 
 test('MCP: notificações não geram resposta e métodos desconhecidos viram erro', async () => {
@@ -24,13 +24,17 @@ test('MCP: notificações não geram resposta e métodos desconhecidos viram err
   assert.equal(bad.error.code, -32600);
 });
 
-test('MCP: tools/list traz as 26 ferramentas da conta pessoal e reporte ao Admin com esquema e marcação de somente leitura', async () => {
+test('MCP: tools/list traz as 48 ferramentas da conta pessoal e reporte ao Admin com esquema e marcação de somente leitura', async () => {
   const reply = await handleRpc({ jsonrpc: '2.0', id: 6, method: 'tools/list' }, echo) as any;
   const tools = reply.result.tools as any[];
-  assert.equal(tools.length, 26);
+  assert.equal(tools.length, 48);
   assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name).sort(), [
     'detalhar_contrato',
+    'detalhar_fatura',
+    'extrato',
+    'gerar_documento_carteira',
     'listar_cartoes',
+    'listar_categorias',
     'listar_clientes',
     'listar_contas',
     'listar_contas_a_pagar',
@@ -38,15 +42,23 @@ test('MCP: tools/list traz as 26 ferramentas da conta pessoal e reporte ao Admin
     'listar_fontes_capital',
     'listar_pendentes',
     'listar_recorrencias',
+    'proximos_vencimentos',
     'resumo_carteira',
+    'simular_modalidades',
     'ultimos_lancamentos',
   ]);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
-    assert.equal(tool.annotations.destructiveHint, false);
+    // Destrutiva só onde anula/arquiva/cancela/ajusta, sempre com confirmar obrigatório.
+    const destrutivas = ['excluir_lancamento', 'ajustar_saldo_conta', 'arquivar_conta',
+      'arquivar_cartao', 'cancelar_conta_a_pagar', 'cancelar_agendamento'];
+    assert.equal(tool.annotations.destructiveHint, destrutivas.includes(tool.name), tool.name);
+    if (destrutivas.includes(tool.name)) {
+      assert.ok(tool.inputSchema.required.includes('confirmar'), tool.name);
+    }
     assert.match(tool.description, /[áàãâéêíóôõúç]|[a-z]/);
   }
-  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta', 'registrar_recebimento']) {
+  for (const name of ['pagar_fatura', 'transferir', 'pagar_conta', 'registrar_recebimento', 'efetivar_agendamento', 'ajustar_saldo_conta']) {
     assert.equal(TOOLS.find(t => t.name === name)!.needsApproval, true);
   }
   assert.ok(TOOLS.some(t => t.name === 'importar_lancamentos_fatura'));
@@ -226,7 +238,9 @@ test('instruções prontas para a IA: levam o endereço, a chave e as regras de 
   assert.doesNotMatch(page, /Controle total da sua conta pessoal|aria-label="Como funciona a conexão"/);
   assert.match(page, /SCOPE_SHORT\[scope\]/);
   assert.match(page, /sem aprovação no app/);
-  assert.match(page, /conversas comuns do ChatGPT e do Gemini não conseguem chamar o endereço sozinhas/i);
+  assert.match(page, /conversas comuns do ChatGPT não conseguem chamar o endereço sozinhas/i);
+  assert.match(page, /Gemini \(Apps personalizados\)/);
+  assert.match(page, /oauthConnectorUrl\(\)/);
   assert.doesNotMatch(page, /Copiar só o endereço ou só a chave|Copiar endereço|Copiar chave|Copiar código/);
   const createdDialog = page.slice(page.indexOf('{created && <Modal'), page.indexOf('    </Modal>}', page.indexOf('{created && <Modal')));
   assert.equal((createdDialog.match(/onClick=\{\(\) => void copy/g) || []).length, 1);
@@ -255,9 +269,9 @@ test('Conector do Gemini: passo a passo, URL e instruções sem chave; estados a
   // URL do servidor é a do contrato OAuth da PR #182, sem segredo no caminho.
   const service = fs.readFileSync('services/chatIntegration.service.ts', 'utf8');
   assert.match(service, /export const oauthConnectorUrl = \(\): string => \{[\s\S]*?return `\$\{base\}\/functions\/v1\/\$\{FUNCTION_NAME\}`;\n\};/);
-  // Ativação desligada até a correção do cadastro OAuth (DCR/https) validada no Gemini real.
+  // Ativação ligada na consolidação de 14/12/2026 (OAuth DCR/https validado em produção, MCP v10).
   const flags = fs.readFileSync('src/constants/featureFlags.ts', 'utf8');
-  assert.match(flags, /export const GEMINI_CONNECTOR_ENABLED = false;/);
+  assert.match(flags, /export const GEMINI_CONNECTOR_ENABLED = true;/);
   const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
   assert.match(page, /<GeminiConnectionSection enabled=\{GEMINI_CONNECTOR_ENABLED\} address=\{oauthConnectorUrl\(\)\}/);
   assert.match(page, /buildGeminiInstructions\(/);

@@ -5,6 +5,7 @@ import type { PersonalWalletAccount } from '../../services/personalWallet.servic
 import { formatMoney } from '../../utils/formatters';
 import { BankLogo } from './BankLogo';
 import { getBankVisual, walletAccountTypeLabel } from './walletPresentation';
+import { sortAccountsByBalanceDesc } from '../../features/wallet/domain/walletOrdering';
 
 type Props = {
   accounts: PersonalWalletAccount[];
@@ -23,10 +24,8 @@ export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = 
   const privacyHidden = useFinancialPrivacy();
   const [showHint, setShowHint] = useState(false);
   const total = useMemo(() => accounts.reduce((sum, account) => sum + Number(account.balance || 0), 0), [accounts]);
-  // Maior saldo primeiro; empate fica em ordem alfabética para não pular de lugar.
-  const sortedAccounts = useMemo(() => [...accounts].sort((a, b) =>
-    Math.round(Number(b.balance || 0) * 100) - Math.round(Number(a.balance || 0) * 100)
-    || a.nickname.localeCompare(b.nickname, 'pt-BR')), [accounts]);
+  // Maior saldo primeiro (arquivada nunca lidera); empate em ordem alfabética.
+  const sortedAccounts = useMemo(() => sortAccountsByBalanceDesc(accounts), [accounts]);
 
   return (
     <section aria-label="Contas e saldos" className="space-y-4">

@@ -299,7 +299,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
       }
       const source = sources.find(item => item.id === initialData.sourceId);
       if (!source) {
-        setFormNotice({ type: 'error', message: 'A fonte de capital selecionada não está disponível.' });
+        setFormNotice({ type: 'error', message: 'A fonte original do contrato não está disponível, então não dá para reduzir o capital e devolver o valor a ela. Reative a fonte ou salve sem mexer no capital.' });
         return;
       }
       const projected = Math.round((Number(source.balance) - delta) * 100) / 100;
@@ -327,7 +327,13 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
       return;
     }
 
-    const { isValid, error } = validateLoanForm(formData, sources, !!initialData);
+    const originalSourceIds = initialData
+      ? [...new Set([
+          ...(initialData.fundingAllocations || []).map((allocation) => allocation.sourceId),
+          initialData.sourceId,
+        ].filter(Boolean))]
+      : undefined;
+    const { isValid, error } = validateLoanForm(formData, sources, !!initialData, originalSourceIds);
 
     if (!isValid) {
         setFormNotice({ type: 'error', message: error || 'Confira os dados do contrato.' });

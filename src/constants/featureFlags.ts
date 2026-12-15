@@ -11,9 +11,9 @@ export const FLUX_ASSISTANT_ENABLED = false;
 export const CHAT_INTEGRATION_ENABLED = true;
 
 /**
- * Conector específico do Gemini (endereço sem chave + consentimento OAuth, PR #182).
- * Migration e função já em produção; só ligar depois da correção do cadastro
- * OAuth (DCR/https) validada no Gemini real. Enquanto desligado,
- * a tela Conexões com IA mostra o Conector do Gemini como "ativação em andamento" (servidor novo já deployado; cadastro OAuth em correção).
+ * Conector específico do Gemini (endereço sem chave + consentimento OAuth).
+ * Ligado na consolidação de 14/12/2026: migration aplicada e função
+ * `capitalflow-mcp` v10 em produção com o cadastro OAuth (DCR/https)
+ * corrigido e validado; a tela Conexões com IA oferece o passo a passo.
  */
-export const GEMINI_CONNECTOR_ENABLED = false;
+export const GEMINI_CONNECTOR_ENABLED = true;

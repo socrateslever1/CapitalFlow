@@ -7,7 +7,8 @@ import { validateFundingAllocations } from '../../../domain/finance/fundingAlloc
 export const validateLoanForm = (
   formData: LoanFormState,
   sources: CapitalSource[],
-  isEditing: boolean
+  isEditing: boolean,
+  originalSourceIds?: string[]
 ): { isValid: boolean; error?: string } => {
 
   if (!formData.debtorName.trim()) {
@@ -133,7 +134,21 @@ export const validateLoanForm = (
     if ('error' in allocationCheck) return { isValid: false, error: allocationCheck.error };
     for (const allocation of allocationCheck.allocations) {
       const source = sources.find((item) => item.id === allocation.sourceId);
-      if (!source) return { isValid: false, error: 'Uma das fontes selecionadas não está disponível.' };
+      if (source) continue;
+      // Na edição, a alocação carregada é o registro histórico de onde o
+      // capital saiu. Se essa fonte foi arquivada/removida depois, ela não
+      // pode travar salvar o resto (ex.: trocar o devedor) sem mexer em
+      // dinheiro — o histórico é preservado como está. Só bloqueia fonte
+      // indisponível escolhida agora, fora das fontes originais do contrato.
+      const isOriginalSource = isEditing
+        && (originalSourceIds === undefined || originalSourceIds.includes(allocation.sourceId));
+      if (isOriginalSource) continue;
+      return {
+        isValid: false,
+        error: isEditing
+          ? 'A fonte escolhida para esta alteração não está disponível. Escolha uma fonte ativa ou salve sem trocar as fontes do contrato.'
+          : 'Uma das fontes selecionadas não está disponível.',
+      };
     }
   }
 

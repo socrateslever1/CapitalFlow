@@ -10,6 +10,7 @@ import { formatMoney } from '../../../utils/formatters';
 import { getCardSummaryDestination } from '../cardSummaryNavigation';
 import { getCardAvailablePresentation, formatCardAvailableOrigin,
   type CardBankAvailableReference, type CardAvailableMovements } from '../domain/cardAvailablePresentation';
+import { sortAccountsByBalanceDesc, sortCardsByAvailableDesc } from '../domain/walletOrdering';
 
 type WalletOverviewSummaryProps = {
   accounts: PersonalWalletAccount[];
@@ -33,10 +34,12 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
 }) => {
   const privacyHidden = useFinancialPrivacy();
   const multipleAccounts = accounts.length > 1;
-  // As 4 contas exibidas são as de maior saldo (antes o corte vinha antes da ordenação).
-  const topAccounts = React.useMemo(() => [...accounts].sort((a, b) =>
-    Math.round(Number(b.balance || 0) * 100) - Math.round(Number(a.balance || 0) * 100)
-    || a.nickname.localeCompare(b.nickname, 'pt-BR')).slice(0, 4), [accounts]);
+  // As 4 contas exibidas são as de maior saldo (ordenar antes de cortar).
+  const topAccounts = React.useMemo(() => sortAccountsByBalanceDesc(accounts).slice(0, 4), [accounts]);
+  // Idem cartões: os 4 de maior crédito disponível exibido, nessa ordem.
+  const topCards = React.useMemo(
+    () => sortCardsByAvailableDesc(cards, bankAvailableReferences, cardMovements).slice(0, 4),
+    [cards, bankAvailableReferences, cardMovements]);
   const multipleCards = cards.length > 1;
   const displayedLimits = cards.map(card =>
     getCardAvailablePresentation(card, bankAvailableReferences, cardMovements));
@@ -126,7 +129,7 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
         {cards.length > 0 ? (
           <ul aria-label="Seus cartões"
             className="mt-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
-            {cards.slice(0,4).map(card => {
+            {topCards.map(card => {
               const account = accounts.find(item => item.id === card.account_id);
               const institution = account?.bank_name || card.issuer || card.nickname;
               const visual = getWalletCardVisual(card, account?.institution_key || account?.bank_name);

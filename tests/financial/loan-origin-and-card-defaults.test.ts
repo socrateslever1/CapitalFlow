@@ -185,3 +185,25 @@ test('apenas o modo histórico confirmado dispensa a trava local de limite',()=>
   assert.match(section,/cardPurchaseBankReference/);
   assert.match(section,/cardPurchaseChargeDate/);
 });
+
+test('editar devedor com fonte original indisponível salva; trocar para fonte indisponível bloqueia', () => {
+  const editing = buildBaseForm({
+    debtorName: 'Outra Pessoa Fictícia',
+    debtorPhone: '92988887777',
+    debtorDocument: '12345678909',
+    sourceId: 'fonte-arquivada',
+    fundingAllocations: [{ sourceId: 'fonte-arquivada', amount: '700' }],
+  });
+  // Fonte original sumiu da lista ativa: trocar só o devedor não pode travar.
+  assert.equal(validateLoanForm(editing, [], true, ['fonte-arquivada']).isValid, true);
+  // Escolher agora uma fonte que não está disponível continua bloqueando, com saída clara.
+  const swapped = { ...editing, sourceId: 'fonte-inexistente', fundingAllocations: [{ sourceId: 'fonte-inexistente', amount: '700' }] };
+  const blocked = validateLoanForm(swapped, [], true, ['fonte-arquivada']);
+  assert.equal(blocked.isValid, false);
+  assert.match(blocked.error || '', /Escolha uma fonte ativa ou salve sem trocar as fontes/);
+  // Criação com fonte indisponível segue bloqueada como antes.
+  assert.equal(validateLoanForm(editing, [], false).isValid, false);
+  // Troca normal de devedor com a fonte ativa segue igual.
+  const active = { id: 'fonte-arquivada', type: 'CARD', balance: 0 } as any;
+  assert.equal(validateLoanForm(editing, [active], true, ['fonte-arquivada']).isValid, true);
+});

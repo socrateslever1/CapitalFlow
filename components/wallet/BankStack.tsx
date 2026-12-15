@@ -7,7 +7,8 @@ import type { PersonalWalletAccount, PersonalWalletCard } from '../../services/p
 import { formatMoney } from '../../utils/formatters';
 import { getCardAvailablePresentation, formatCardAvailableOrigin, type CardAvailableMovements, type CardBankAvailableReference } from '../../features/wallet/domain/cardAvailablePresentation';
 import { classifyCardSwipe, CARD_GESTURE_SLOP } from '../../features/wallet/domain/cardSwipe';
-import { getCardCarouselOrder, getNextCarouselCardId } from '../../features/wallet/cardSummaryNavigation';
+import { getNextCarouselCardId } from '../../features/wallet/cardSummaryNavigation';
+import { sortCardsByAvailableDesc } from '../../features/wallet/domain/walletOrdering';
 import { BankLogo } from './BankLogo';
 import { getWalletCardVisual } from './walletPresentation';
 
@@ -208,8 +209,15 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
     if (!initialCardId && !anchorCardId && mostUsedCard) setAnchorCardId(mostUsedCard.id);
   }, [initialCardId, anchorCardId, mostUsedCard]);
   const preferredCardId = initialCardId || anchorCardId || mostUsedCard?.id || null;
-  const displayCards = useMemo(() => getCardCarouselOrder(availableCards, preferredCardId), [availableCards, preferredCardId]);
+  // Lista completa do maior para o menor crédito disponível exibido (mesmo
+  // número do cartão: referência do banco ou limite estimado). A ordem não
+  // gira com a seleção; o cartão aberto por padrão continua sendo o pedido/
+  // preferido/mais usado, onde quer que ele esteja na lista.
+  const displayCards = useMemo(
+    () => sortCardsByAvailableDesc(availableCards, bankAvailableReferences, cardMovements),
+    [availableCards, bankAvailableReferences, cardMovements]);
   const selected = displayCards.find(card => card.id === selectedId)
+    || displayCards.find(card => card.id === preferredCardId)
     || displayCards[0]
     || null;
   const index = selected ? displayCards.findIndex(card => card.id === selected.id) : 0;

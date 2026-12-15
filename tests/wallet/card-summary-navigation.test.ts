@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import {
   getCardSummaryDestination,
   getCardsForDisplay,
-  getCardCarouselOrder,
   getNextCarouselCardId,
 } from '../../features/wallet/cardSummaryNavigation';
+import { sortCardsByAvailableDesc } from '../../features/wallet/domain/walletOrdering';
 
 test('summary card destination identifies the clicked card', () => {
   assert.equal(
@@ -72,17 +72,23 @@ test('failed bank lookup remains distinct from no bank record', () => {
 });
 
 test('carousel visits every card in both directions despite snapshot reordering', () => {
-  const cards = ['d','c','a','b'].map(id => ({id}));
+  // Ordem da lista: maior crédito disponível primeiro (c, a, b, d).
+  const cards = [
+    { id: 'd', nickname: 'D', status: 'ACTIVE', credit_limit: 100, used_limit: 90 },
+    { id: 'c', nickname: 'C', status: 'ACTIVE', credit_limit: 1000, used_limit: 0 },
+    { id: 'a', nickname: 'A', status: 'ACTIVE', credit_limit: 500, used_limit: 0 },
+    { id: 'b', nickname: 'B', status: 'ACTIVE', credit_limit: 100, used_limit: 0 },
+  ];
   const expected = ['c','a','b','d','c'];
   let selected: string | null = 'c';
   for (const next of expected.slice(1)) {
     cards.reverse();
-    selected = getNextCarouselCardId(getCardCarouselOrder(cards, 'c'), selected, 1);
+    selected = getNextCarouselCardId(sortCardsByAvailableDesc(cards), selected, 1);
     assert.equal(selected, next);
   }
   for (const next of ['d','b','a','c']) {
     cards.reverse();
-    selected = getNextCarouselCardId(getCardCarouselOrder(cards, 'c'), selected, -1);
+    selected = getNextCarouselCardId(sortCardsByAvailableDesc(cards), selected, -1);
     assert.equal(selected, next);
   }
 });

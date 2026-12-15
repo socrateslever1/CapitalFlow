@@ -4,9 +4,11 @@ import { LoanStatus } from '../../../types';
 import { resolveDebtSummary, resolveInstallmentDebt, resolvePaymentOptions } from './portalDebtRules';
 
 const dateKeyFromToday = (days: number) => {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + days);
+  // O motor conta dias pelo hoje de America/Manaus; o runner de CI roda em UTC
+  // e à noite já está no dia seguinte, o que encurtava o atraso em 1 dia.
+  const todayManaus = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
+  const date = new Date(`${todayManaus}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
 

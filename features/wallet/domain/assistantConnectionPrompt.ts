@@ -30,6 +30,7 @@ export function buildAssistantPrompt({ connectorUrl, permissions }: AssistantPro
     '5. Se errar um lançamento, use desfazer_lancamento e me conte o que desfez.',
     '6. Não repita a chave em nenhuma resposta.',
     '7. Se encontrar erro ou inconsistência no sistema, use registrar_ocorrencia_admin.',
+    '8. Sem eu dizer como pagar, simule com simular_modalidades (conta à vista x cartão: fechamento, vencimento, limite e reserva) e só lance depois da minha escolha. Para extrato/resumo, entregue o documento de gerar_documento_carteira. Excluir, cancelar, arquivar ou ajustar saldo só depois da minha confirmação explícita.',
     '',
     `PERMISSÕES DESTA CHAVE: ${permissions.length ? permissions.join('; ') : 'somente consulta'}.`,
     '',

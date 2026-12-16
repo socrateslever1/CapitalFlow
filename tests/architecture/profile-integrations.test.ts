@@ -9,6 +9,8 @@ test('integration settings preserve profile navigation and do not mount unfinish
  assert.doesNotMatch(page,/<WhatsAppConfig/);
  for(const label of ['Dados do Perfil','Segurança & Conta','Dados & Exportação','Financeiro & Metas','Preferências & Menus','Atualizações','WhatsApp','CRM']) assert.ok(page.includes(label),label);
  assert.match(page,/<InfinitePayConfig key=\{profileEditForm.id\}/);
+ assert.match(page,/max-h-\[calc\(100dvh-11rem\)\].*overflow-y-auto/);
+ assert.match(page,/sticky bottom-0[\s\S]*Salvar Alterações/);
 });
 test('disconnect persists an explicit empty tag and checkout does not revive global fallback',()=>{
  const service=read('services/paymentConfig.service.ts');

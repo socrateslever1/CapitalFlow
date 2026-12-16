@@ -34,6 +34,11 @@ export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loa
     }
   };
   const installedCount = MODULE_REGISTRY.filter(module => installed.has(module.key)).length;
+  const installedSummary = loading
+    ? 'Atualizando…'
+    : error && installed.size === 0
+      ? 'Estado não verificado'
+      : installedCount+' de '+MODULE_REGISTRY.length+' instalados';
 
   return (
     <section className="mx-auto w-full min-w-0 max-w-3xl px-1 py-2 sm:px-3 sm:py-4" aria-labelledby="module-store-title">
@@ -52,7 +57,7 @@ export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loa
 
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 id="module-store-available" className="text-sm font-semibold text-slate-200">Seus módulos</h2>
-        <span role="status" className="text-xs tabular-nums text-slate-400">{loading ? 'Atualizando…' : installedCount+' de '+MODULE_REGISTRY.length+' instalados'}</span>
+        <span role="status" className="text-xs tabular-nums text-slate-400">{installedSummary}</span>
       </div>
       <section aria-labelledby="module-store-available" aria-busy={loading} className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/40 divide-y divide-slate-800">
         {MODULE_REGISTRY.map(module => {

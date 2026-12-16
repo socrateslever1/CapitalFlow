@@ -268,7 +268,7 @@ test('Conector do Gemini: passo a passo, URL e instruções sem chave; estados a
   assert.doesNotMatch(text, /PERMISSÕES DESTA CONEXÃO:/);
   // URL do servidor é a do contrato OAuth da PR #182, sem segredo no caminho.
   const service = fs.readFileSync('services/chatIntegration.service.ts', 'utf8');
-  assert.match(service, /export const oauthConnectorUrl = \(\): string => \{[\s\S]*?return `\$\{base\}\/functions\/v1\/\$\{FUNCTION_NAME\}`;\n\};/);
+  assert.match(service, /export const oauthConnectorUrl = \(\): string => \{[\s\S]*?return `\$\{base\}\/functions\/v1\/\$\{FUNCTION_NAME\}`;\r?\n\};/);
   // Ativação ligada na consolidação de 14/12/2026 (OAuth DCR/https validado em produção, MCP v10).
   const flags = fs.readFileSync('src/constants/featureFlags.ts', 'utf8');
   assert.match(flags, /export const GEMINI_CONNECTOR_ENABLED = true;/);

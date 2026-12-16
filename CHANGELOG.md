@@ -1,5 +1,28 @@
 # Changelog
 
+## 16/12/2026 — Resiliência de autenticação e cache local isolado dos módulos
+- Correção: `features/auth/authResilience.ts` centraliza a detecção de erros transitórios de servidor/conexão (incluindo mensagens traduzidas de `/auth/v1/token`, `/rest/v1/` e sincronização em pt-BR/en/es), impedindo que o `AppGate` bloqueie o app; `useAuth` agora limpa `loadError` na recuperação/reautenticação.
+- Correção: `features/modules/moduleInstallationsCache.ts` e `useModuleInstallations` preservam em cache local isolado por `userId` os módulos já verificados quando o app abre ou revalida sem conexão (sem expulsar para a Loja de Módulos em `INITIAL_SESSION` sem rede), limpam o cache em logout/troca de conta e sanitizam erros técnicos antes de exibir toasts.
+- Testes comportamentais em `tests/features/auth-and-module-resilience.test.ts` (ligados ao `test:module-store`). Sem alteração financeira, RPC, migration ou deploy; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Login e app não bloqueiam em falha transitória
+- Correção: falhas de conexão do Supabase não exibem mais a tela crítica que impede o formulário de login nem bloqueiam o app autenticado; o fluxo mostra aviso de conexão pausada e permite tentar novamente. Sem alteração financeira, RPC, migration ou deploy. Teste arquitetural em `tests/architecture/auth-error-mapping.test.mjs`; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Sessão preservada durante falha de rede no boot
+- Correção: falhas transitórias ao consultar o perfil não removem mais `cm_session` nem derrubam o perfil local; o app entra em modo de autenticação pausada e permite tentar novamente. Erros definitivos de token continuam seguindo o fluxo de expiração. Sem alteração financeira, RPC, migration ou deploy. Teste arquitetural em `tests/architecture/auth-error-mapping.test.mjs`; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Loja de módulos preserva o estado em falha de autenticação
+- Correção: `TOKEN_REFRESH_FAILED` não limpa mais os módulos já verificados nem exibe “0 de 4 instalados”. A Loja mantém as preferências confirmadas, informa que a verificação foi pausada e permite tentar novamente; erros de rede não exibem mais a URL técnica do endpoint de autenticação. Sem alteração financeira, RPC, migration ou deploy. Teste arquitetural em `tests/architecture/module-registry.test.mjs`; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Negociação do contrato em uma janela
+- Melhoria: o contrato agora apresenta um único botão “Renegociar”. A janela suspensa concentra as modalidades existentes — renegociação parcelada, prazo extra e recebimento somente do capital — com descrições claras e reaproveitamento dos fluxos, validações e confirmações atuais. Sem alteração financeira, RPC, migration ou deploy. Teste arquitetural em `tests/architecture/modal-header-standard.test.mjs`; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Sessão preservada em falha temporária de autenticação
+- Correção: timeout ou indisponibilidade momentânea do endpoint de autenticação não encerra mais a sessão local durante uma tentativa de login/troca de conta. O logout automático fica restrito a refresh token comprovadamente inválido/expirado; a sincronização pode ser retomada quando o servidor voltar. Sem mudança financeira, RPC, migration ou deploy. Teste estrutural em `tests/architecture/auth-error-mapping.test.mjs`; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Janela de Perfil compacta
+- Correção visual: o painel de edição do Perfil agora respeita a altura disponível da viewport, usa rolagem interna e mantém o rodapé com “Salvar Alterações” visível enquanto os campos são percorridos. Dados, validações e persistência existentes foram preservados; sem mudança financeira, RPC, migration ou deploy. Teste estrutural em `tests/architecture/profile-integrations.test.ts`; validação visual em aparelho pendente. Rollback: revert.
+
 ## 14/12/2026 — Trocar o devedor com fonte original indisponível (candidato)
 - Causa: em Ajustar Contrato, `validateLoanForm` exigia que toda fonte das alocações carregadas ainda existisse na lista ativa, mesmo sem mexer em dinheiro; contrato cuja fonte original foi arquivada/removida travava qualquer salvamento (ex.: trocar o devedor) com "Uma das fontes selecionadas não está disponível."
 - Correção: na edição, fonte original indisponível é registro histórico preservado e não bloqueia salvar o resto; só bloqueia fonte indisponível escolhida agora, fora das originais, com mensagem dizendo a saída (escolher fonte ativa ou salvar sem trocar as fontes). Redução de capital com fonte original indisponível segue bloqueada (o valor voltaria a ela), com mensagem clara. Criação inalterada. Sem mudança financeira/RPC/migration; principal original e parcelas liquidadas intactos.

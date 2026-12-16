@@ -14,6 +14,7 @@ import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../utils/loanFilterResolver';
 import { hasActiveExtraTerm } from '../../domain/finance/extraTerm';
 import { ExtraTermModal } from './components/ExtraTermModal';
+import { ContractNegotiationModal } from '../../features/agreements/components/ContractNegotiationModal';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
 import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
@@ -32,6 +33,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
 
   const [isExpandedInternal, setIsExpandedInternal] = React.useState(false);
   const [showExtraTerm, setShowExtraTerm] = React.useState(false);
+  const [showNegotiation, setShowNegotiation] = React.useState(false);
   const isAccordionControlled = props.setSelectedLoanId !== undefined;
   const isExpanded = isExpandedProp !== undefined
     ? isExpandedProp
@@ -244,7 +246,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
               onArchive={() => { keepCardOpen(); onArchive(loan); }}
               onRestore={() => { keepCardOpen(); onRestore(loan); }}
               onDelete={() => { keepCardOpen(); onDelete(loan); }}
-              onRenegotiate={() => { keepCardOpen(); onRenegotiate(loan); }}
+              onRenegotiate={() => { keepCardOpen(); setShowNegotiation(true); }}
               onActivate={() => { keepCardOpen(); onActivate(loan); }}
               onNewAporte={() => { keepCardOpen(); onNewAporte(loan); }}
               onToggleCapitalOnly={() => { keepCardOpen(); onToggleCapitalOnly?.(loan); }}
@@ -262,6 +264,24 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           loan={loan}
           onClose={() => setShowExtraTerm(false)}
           onSaved={async () => { await onRefresh?.(); }}
+        />
+      )}
+      {showNegotiation && (
+        <ContractNegotiationModal
+          loan={loan}
+          onClose={() => setShowNegotiation(false)}
+          onRenegotiate={isLate ? () => onRenegotiate(loan) : undefined}
+          onExtraTerm={!archived && !isFullyFinalized ? () => setShowExtraTerm(true) : undefined}
+          onToggleCapitalOnly={!archived && !isFullyFinalized && onToggleCapitalOnly ? () => {
+            const confirmed = window.confirm(
+              isCapitalOnlyRecovery
+                ? 'Restaurar a cobrança normal?\n\nOs juros e encargos preservados antes da ativação voltarão ao contrato. O histórico de pagamentos não será apagado.'
+                : 'Receber só o capital?\n\nA partir deste momento, os recebimentos abaterão somente o capital, sem cobrar juros, multa ou mora. Clique novamente depois para restaurar a cobrança anterior.'
+            );
+            if (confirmed) onToggleCapitalOnly(loan);
+          } : undefined}
+          isCapitalOnlyRecovery={isCapitalOnlyRecovery}
+          extraTermActive={hasActiveExtraTerm(loan)}
         />
       )}
     </div>

@@ -96,6 +96,7 @@ export const App: React.FC = () => {
     bootFinished,
     isLoading: authLoading,
     loadError: authLoadError,
+    clearLoadError: clearAuthLoadError,
     reauthenticate,
   } = useAuth();
 
@@ -543,6 +544,7 @@ return (
           reauthenticate={reauthenticate}
           onReauthSuccess={() => {
             setLoadError(null);
+            clearAuthLoadError();
             if (activeProfileId) fetchFullData(activeProfileId);
           }}
           handleLogout={handleLogout}

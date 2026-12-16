@@ -15,8 +15,8 @@ import React from 'react';
 import { SystemBackButton } from '../components/ui/SystemBackButton';
 import { resolveAuthenticatedStorageUrl } from '../utils/storageUrl';
 import {
-    TrendingUp, AlertTriangle, MessageSquare, ShieldCheck,
-    FileText, Download, RefreshCcw, Loader2, User, FileEdit, History, ArrowLeft, QrCode, Coins, Percent, CalendarClock
+    TrendingUp, AlertTriangle, MessageSquare, ShieldCheck, Handshake,
+    FileText, Download, RefreshCcw, Loader2, User, FileEdit, History, ArrowLeft, QrCode, Coins, Percent
 } from 'lucide-react';
 import { Loan, LedgerEntry, UserProfile, CapitalSource } from '../types';
 import { formatMoney } from '../utils/formatters';
@@ -29,6 +29,7 @@ import { safeUUID } from '../utils/uuid';
 import { InstallmentPixModal } from '../components/modals/InstallmentPixModal';
 import { ExtraTermModal } from '../components/cards/components/ExtraTermModal';
 import { extraTermBadgeLabel } from '../domain/finance/extraTerm';
+import { ContractNegotiationModal } from '../features/agreements/components/ContractNegotiationModal';
 
 // Subcomponentes e Hooks Refatorados
 import { useContractDetailsState } from './ContractDetails/useContractDetailsState';
@@ -138,6 +139,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
 
     const [isPixModalOpen, setIsPixModalOpen] = React.useState(false);
     const [isExtraTermOpen, setIsExtraTermOpen] = React.useState(false);
+    const [isNegotiationOpen, setIsNegotiationOpen] = React.useState(false);
 
     if (!loan) {
         return (
@@ -251,7 +253,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                             <ContractQuickAction icon={QrCode} label="Pix" tone="pix" disabled={!data} onClick={() => setIsPixModalOpen(true)} />
                             <ContractQuickAction icon={FileEdit} label="Editar" tone="edit" onClick={() => onEdit(loan)} />
                             <ContractQuickAction icon={Download} label="Extrato" tone="statement" onClick={() => onExportExtrato(loan)} />
-                            <ContractQuickAction icon={CalendarClock} label={extraTermBadgeLabel(loan) ? 'Prazo extra' : 'Dar prazo extra'} tone="pix" onClick={() => setIsExtraTermOpen(true)} />
+                            {!loan.isArchived && status !== 'PAID' && <ContractQuickAction icon={Handshake} label="Renegociar" tone="edit" onClick={() => setIsNegotiationOpen(true)} />}
                         </div>
                     </section>
 
@@ -310,6 +312,16 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     loan={loan}
                     onClose={() => setIsExtraTermOpen(false)}
                     onSaved={async () => { await onRefresh?.(); }}
+                />
+            )}
+
+            {isNegotiationOpen && (
+                <ContractNegotiationModal
+                    loan={loan}
+                    onClose={() => setIsNegotiationOpen(false)}
+                    onRenegotiate={!loan.activeAgreement ? () => onRenegotiate(loan) : undefined}
+                    onExtraTerm={() => setIsExtraTermOpen(true)}
+                    extraTermActive={Boolean(extraTermBadgeLabel(loan))}
                 />
             )}
 

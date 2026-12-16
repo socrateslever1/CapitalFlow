@@ -1,6 +1,7 @@
 // components/AppGate.tsx
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { AuthScreen } from '../features/auth/AuthScreen';
+import { isTransientConnectionMessage } from '../features/auth/authResilience';
 import { Lock, Loader2 } from 'lucide-react';
 import { AlertTriangle } from 'lucide-react';
 import { LoadingScreen } from './ui/LoadingScreen';
@@ -43,6 +44,8 @@ interface AppGateProps {
   handleLogout: () => void;
 }
 
+const isTransientConnectionError = (error: string | null): boolean => isTransientConnectionMessage(error);
+
 export const AppGate: React.FC<AppGateProps> = ({
   portalToken,
   portalCode,
@@ -81,6 +84,8 @@ export const AppGate: React.FC<AppGateProps> = ({
     }
   }, [loadError, showToast]);
 
+  const transientConnectionError = isTransientConnectionError(loadError);
+
   const handleReauthSubmit = async () => {
     if (!reauthPass) return;
     setIsReauthing(true);
@@ -117,7 +122,7 @@ export const AppGate: React.FC<AppGateProps> = ({
   }
 
   // 0. Erro crítico de carregamento
-  if (loadError && loadError !== 'SESSAO_EXPIRADA') {
+  if (loadError && loadError !== 'SESSAO_EXPIRADA' && !transientConnectionError) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-center">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-lg p-10 shadow-2xl relative overflow-hidden">
@@ -190,6 +195,17 @@ export const AppGate: React.FC<AppGateProps> = ({
   return (
     <>
       {children}
+
+      {transientConnectionError && (
+        <div className="fixed bottom-4 left-1/2 z-[200] w-[min(92vw,34rem)] -translate-x-1/2 rounded-xl border border-amber-500/40 bg-slate-900/95 px-4 py-3 text-xs text-amber-100 shadow-2xl backdrop-blur">
+          <div className="flex items-center justify-between gap-3">
+            <span>Conexão com o servidor pausada. Seus dados locais foram preservados.</span>
+            <button type="button" onClick={() => window.location.reload()} className="shrink-0 font-bold text-amber-300 hover:text-amber-200">
+              Tentar novamente
+            </button>
+          </div>
+        </div>
+      )}
 
       {loadError === 'SESSAO_EXPIRADA' && (
         <div className="fixed top-4 right-4 z-[200] w-80 bg-slate-900 border border-amber-500/50 rounded-lg p-5 shadow-2xl shadow-black/50 animate-in slide-in-from-top-4 duration-300">

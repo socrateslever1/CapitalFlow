@@ -1,9 +1,8 @@
 import React from 'react';
-import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2, ShieldAlert, CalendarClock } from 'lucide-react';
+import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2 } from 'lucide-react';
 import { Loan } from '../../../types';
 import { isCapitalOnlyRecoveryLoan } from '../../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
-import { hasActiveExtraTerm } from '../../../domain/finance/extraTerm';
 
 interface FooterProps {
     loan: Loan;
@@ -34,25 +33,11 @@ export const Footer: React.FC<FooterProps> = ({
       || (loan.installments || []).some((i) => Number(i.paidAmount || 0) > 0);
 
 
-    const handleCapitalOnlyToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
-        event.stopPropagation();
-
-        const confirmed = window.confirm(
-            isCapitalOnlyRecovery
-                ? 'Restaurar a cobrança normal?\n\nOs juros e encargos preservados antes da ativação voltarão ao contrato. O histórico de pagamentos não será apagado.'
-                : 'Receber só o capital?\n\nA partir deste momento, os recebimentos abaterão somente o capital, sem cobrar juros, multa ou mora. Clique novamente depois para restaurar a cobrança anterior.'
-        );
-        if (!confirmed) return;
-
-        onToggleCapitalOnly?.(loan);
-    };
-
     const showActivate = isFullyFinalized && !isArchived;
     const showNewAporte = !isArchived && !isFullyFinalized && !hasActiveAgreement && !isCapitalOnlyRecovery && Boolean(onNewAporte);
     const showEdit = !isArchived && !isFullyFinalized && !hasActiveAgreement;
     const showRenegotiate = !isArchived && !isFullyFinalized && !hasActiveAgreement && isLate;
     const showCapitalOnly = !isArchived && !isFullyFinalized && !hasActiveAgreement && Boolean(onToggleCapitalOnly);
-    const extraTermActive = hasActiveExtraTerm(loan);
     const showExtraTerm = !isArchived && !isFullyFinalized && Boolean(onExtraTerm);
     const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly || showExtraTerm;
 
@@ -97,7 +82,7 @@ export const Footer: React.FC<FooterProps> = ({
                             </button>
                         )}
 
-                        {showRenegotiate && (
+                        {(showRenegotiate || showCapitalOnly || showExtraTerm) && (
                             <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); onRenegotiate(loan); }}
@@ -108,37 +93,6 @@ export const Footer: React.FC<FooterProps> = ({
                             </button>
                         )}
 
-                        {showExtraTerm && onExtraTerm && (
-                            <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onExtraTerm(); }}
-                                title={extraTermActive ? 'Alterar ou cancelar o prazo extra' : 'Dar um prazo extra sem alertas nem cobrança até a data combinada'}
-                                className={
-                                    extraTermActive
-                                        ? 'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-200 transition-colors hover:bg-sky-500/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300'
-                                        : actionBtn
-                                }
-                            >
-                                <CalendarClock size={14} className="shrink-0 text-sky-400" />
-                                <span>{extraTermActive ? 'Prazo extra' : 'Dar prazo extra'}</span>
-                            </button>
-                        )}
-
-                        {showCapitalOnly && (
-                            <button
-                                type="button"
-                                onClick={handleCapitalOnlyToggle}
-                                title={isCapitalOnlyRecovery ? 'Restaurar juros e encargos preservados' : 'Receber somente o capital'}
-                                className={
-                                    isCapitalOnlyRecovery
-                                        ? 'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-rose-500/60 bg-rose-600/90 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-rose-500 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300'
-                                        : actionBtn
-                                }
-                            >
-                                <ShieldAlert size={14} className={`shrink-0 ${isCapitalOnlyRecovery ? 'text-white' : 'text-rose-400'}`} />
-                                <span>{isCapitalOnlyRecovery ? 'Restaurar juros' : 'Só capital'}</span>
-                            </button>
-                        )}
                     </div>
                 )}
 

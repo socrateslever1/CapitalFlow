@@ -26,9 +26,19 @@ test('janelas dos prints têm ícone no cabeçalho', () => {
     '../../components/modals/MessageHubModal.tsx',
     '../../components/modals/ModalWrappers.tsx',
     '../../features/agreements/components/RenegotiationModal.tsx',
+    '../../features/agreements/components/ContractNegotiationModal.tsx',
   ];
   for (const file of files) {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.match(source, /icon=\{</, file);
   }
+});
+
+test('contrato concentra as modalidades de negociação em uma janela', () => {
+  const source = readFileSync(new URL('../../features/agreements/components/ContractNegotiationModal.tsx', import.meta.url), 'utf8');
+  assert.match(source, /title="Negociação do contrato"/);
+  assert.match(source, /Renegociar dívida/);
+  assert.match(source, /Dar prazo extra/);
+  assert.match(source, /Receber só o capital/);
+  assert.match(source, /<Modal/);
 });

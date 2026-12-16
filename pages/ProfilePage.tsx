@@ -425,7 +425,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       {/* CONTEÚDO */}
       <div className="lg:col-span-9 space-y-6 lg:pr-14">
-        <div className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl">
+        <div className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl max-h-[calc(100dvh-11rem)] min-h-0 overflow-y-auto overscroll-contain">
           {/* GENERAL */}
           {activeSection === 'GENERAL' && (
             <div className="space-y-6">
@@ -1065,7 +1065,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
           {/* SALVAR */}
           {(activeSection === 'GENERAL' || activeSection === 'FINANCE') && (
-            <div className="pt-5 mt-5 border-t border-slate-800 flex justify-end">
+            <div className="sticky bottom-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-5 pb-1 mt-5 border-t border-slate-800 bg-slate-900/95 backdrop-blur flex justify-end">
               <button
                 onClick={handleSaveProfile}
                 className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold text-xs tracking-wide shadow-lg shadow-blue-900/20 transition-colors flex items-center justify-center gap-2 cursor-pointer"

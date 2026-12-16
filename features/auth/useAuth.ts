@@ -13,6 +13,10 @@ import { isUUID, safeUUID } from '../../utils/uuid';
 import { clearWalletVaultSession } from '../wallet/domain/walletVaultSession';
 import { nativeRemindersService } from '../../services/nativeReminders.service';
 import { translate, translateServerMessage } from '../../i18n';
+import {
+  isDefinitiveAuthSessionError as isDefinitiveAuthError,
+  isTransientAuthInfrastructureError as isTransientAuthError,
+} from './authResilience';
 
 type SavedProfile = {
   id: string;
@@ -112,6 +116,10 @@ const readLocalProfileId = () => {
   }
 };
 
+const isDefinitiveAuthSessionError = (error: unknown): boolean => isDefinitiveAuthError(error);
+
+const isTransientAuthInfrastructureError = (error: unknown): boolean => isTransientAuthError(error);
+
 export const useAuth = () => {
   if (isDev) console.log('[useAuth] Hook execution started');
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
@@ -142,7 +150,11 @@ export const useAuth = () => {
 
     if (sessionError) {
       if (isDev) console.warn('[AUTH_SYNC] erro sessão:', sessionError.message);
-      await supabase.auth.signOut().catch(() => {});
+      // Timeout/indisponibilidade temporária não invalida a sessão local.
+      // Sair aqui fazia a conta desaparecer mesmo quando o servidor voltava.
+      if (isDefinitiveAuthSessionError(sessionError)) {
+        await supabase.auth.signOut().catch(() => {});
+      }
     }
 
     if (s?.session?.user?.email?.toLowerCase() === cleanEmail) {
@@ -191,6 +203,7 @@ export const useAuth = () => {
     // Tenta buscar perfil vinculado ao user_id (Polling para aguardar Trigger)
     while (attempts < 5 && !profile && mountedRef.current) {
       const { data, error } = await supabase.from('perfis').select('*').eq('user_id', user.id).maybeSingle();
+      if (error) throw error;
       profile = data;
       if (!profile) {
         if (isDev) console.log(`[AUTH_BOOT] Perfil não encontrado por user_id (tentativa ${attempts + 1}/5)...`);
@@ -319,6 +332,7 @@ export const useAuth = () => {
 
           if (cachedProfileId && cachedProfileId === sessionProfile?.id) {
             if (isDev) console.log('[AUTH_BOOT] Restaurando sessão local validada:', cachedProfileId);
+            setLoadError(null);
             setActiveProfileId(cachedProfileId);
             trackAccess(cachedProfileId);
           } else {
@@ -326,7 +340,17 @@ export const useAuth = () => {
             localStorage.removeItem('cm_session');
             await resolveAndSetProfile(session!.user);
           }
-        } catch {
+        } catch (error) {
+          if (isTransientAuthInfrastructureError(error)) {
+            const cachedProfileId = readLocalProfileId();
+            if (cachedProfileId) {
+              if (isDev) console.warn('[AUTH_BOOT] Rede indisponível. Preservando sessão local:', cachedProfileId);
+              setActiveProfileId(cachedProfileId);
+              window.dispatchEvent(new Event('cm_auth_paused'));
+            }
+            setLoadError(mapLoginError(error));
+            return;
+          }
           localStorage.removeItem('cm_session');
           await resolveAndSetProfile(session!.user);
         }
@@ -421,6 +445,7 @@ export const useAuth = () => {
         // SIGNED_IN também ocorre ao refocar a aba: só refazer o boot se
         // ainda não houver um perfil salvo. O login explícito trata trocas de conta.
         if (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED') {
+          setLoadError(null);
           if (ev === 'SIGNED_IN' && session?.user && !readLocalProfileId()) {
             if (isDev) console.log('[AUTH] Sessão nova; resolvendo perfil...');
             void boot();
@@ -435,6 +460,7 @@ export const useAuth = () => {
   }, [boot, isDev]);
 
   const handleLoginSuccess = (profile: any, showToast: any) => {
+    setLoadError(null);
     const profileId = profile.id;
     const profileName = resolveSmartName(profile);
     const profileEmail =
@@ -626,6 +652,7 @@ export const useAuth = () => {
     window.dispatchEvent(new Event('capitalflow:explicit-logout'));
     void import('../wallet/services/walletOfflineStore').then(store => store.clearWalletOfflineSnapshots()).catch(() => undefined);
     if (isDev) console.log('[AUTH] Executando logout...');
+    setLoadError(null);
     setActiveProfileId(null);
     setBootFinished(true);
 
@@ -660,8 +687,11 @@ export const useAuth = () => {
 
     await supabase.auth.signOut().catch(() => {});
     await ensureAuthSession(profile.email, password);
+    setLoadError(null);
     window.dispatchEvent(new Event('cm_auth_restored'));
   };
+
+  const clearLoadError = useCallback(() => setLoadError(null), []);
 
   return {
     activeProfileId,
@@ -683,6 +713,7 @@ export const useAuth = () => {
     bootFinished,
     isLoading,
     loadError,
+    clearLoadError,
     boot
   };
 };

@@ -311,7 +311,7 @@ test('trava anti-bypass: Fechar/Cancelar próprio em formulário guardado passa 
   for (const root of roots) {
     for (const entry of readdirSync(new URL(`../../${root}`, import.meta.url), { recursive: true })) {
       const name = String(entry);
-      if (name.endsWith('.tsx')) files.push(`${root}/${name}`);
+      if (name.endsWith('.tsx')) files.push(`${root}/${name.replaceAll('\\', '/')}`);
     }
   }
   for (const file of files) {

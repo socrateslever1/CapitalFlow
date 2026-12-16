@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  isDefinitiveAuthSessionError,
+  isTransientAuthInfrastructureError,
+  isTransientConnectionMessage,
+} from '../../features/auth/authResilience';
+import {
+  clearCachedModuleInstallations,
+  formatModuleInstallationError,
+  readCachedModuleInstallations,
+  readStoredAuthUserId,
+  writeCachedModuleInstallations,
+} from '../../features/modules/moduleInstallationsCache';
+import { ptBR } from '../../i18n/locales/pt-BR';
+import { en } from '../../i18n/locales/en';
+import { es } from '../../i18n/locales/es';
+
+const createMemoryStorage = () => {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => { map.set(key, value); },
+    removeItem: (key: string) => { map.delete(key); },
+  };
+};
+
+test('classifica erro real de refresh token por rede como falha transitória, nunca logout definitivo', () => {
+  const networkRefreshError = new Error(
+    'Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)',
+  );
+  assert.equal(isDefinitiveAuthSessionError(networkRefreshError), false);
+  assert.equal(isTransientAuthInfrastructureError(networkRefreshError), true);
+
+  assert.equal(isDefinitiveAuthSessionError(new Error('Invalid Refresh Token: Refresh Token Not Found')), true);
+  assert.equal(isTransientAuthInfrastructureError(new Error('Invalid Refresh Token: Refresh Token Not Found')), false);
+});
+
+test('AppGate reconhece todas as mensagens traduzidas de falha de servidor/conexão como transitórias', () => {
+  const transientMessages = [
+    ptBR['auth.err.authServer'],
+    ptBR['auth.err.dataServer'],
+    ptBR['auth.err.connection'],
+    en['auth.err.authServer'],
+    en['auth.err.dataServer'],
+    en['auth.err.connection'],
+    es['auth.err.authServer'],
+    es['auth.err.dataServer'],
+    es['auth.err.connection'],
+    'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.',
+    'Tempo limite de sincronização excedido. Verifique sua conexão ou tente reconectar.',
+    'Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)',
+  ];
+
+  for (const msg of transientMessages) {
+    assert.equal(isTransientConnectionMessage(msg), true, `Esperava reconhecer como transitório: ${msg}`);
+  }
+
+  for (const blockingMsg of [
+    null,
+    undefined,
+    '',
+    'SESSAO_EXPIRADA',
+    'Perfil não encontrado.',
+    'Invalid Refresh Token',
+    'Erro interno inesperado.',
+  ]) {
+    assert.equal(isTransientConnectionMessage(blockingMsg), false, `Não deveria tratar como transitório: ${blockingMsg}`);
+  }
+});
+
+test('erro de módulos sanitiza URL técnica e preserva cache apenas para a mesma identidade', () => {
+  const formatted = formatModuleInstallationError(
+    new Error('Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)'),
+  );
+  assert.doesNotMatch(formatted, /https?:\/\//i);
+  assert.doesNotMatch(formatted, /\/auth\/v1\/token/i);
+  assert.match(formatted, /módulos verificados foram preservados/i);
+
+  const storage = createMemoryStorage();
+  storage.setItem('cm_supabase_auth', JSON.stringify({ user: { id: 'user-a' } }));
+  assert.equal(readStoredAuthUserId(storage), 'user-a');
+
+  writeCachedModuleInstallations(
+    'user-a',
+    { installed: new Set(['wallet', 'legal']), walletAvailability: 'available' },
+    storage,
+  );
+
+  const ownCache = readCachedModuleInstallations('user-a', storage);
+  assert.ok(ownCache);
+  assert.deepEqual(ownCache.installed, new Set(['wallet', 'legal']));
+  assert.equal(ownCache.walletAvailability, 'available');
+
+  // Isolamento estrito entre identidades: outro usuário nunca herda o cache.
+  assert.equal(readCachedModuleInstallations('user-b', storage), null);
+
+  clearCachedModuleInstallations(storage);
+  assert.equal(readCachedModuleInstallations('user-a', storage), null);
+});

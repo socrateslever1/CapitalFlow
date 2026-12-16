@@ -40,6 +40,7 @@ import { usePlatformAccess } from './hooks/usePlatformAccess';
 import { useMasterTools } from './hooks/useMasterTools';
 import { useNetworkSync } from './hooks/useNetworkSync';
 import { useNativeReminders } from './hooks/useNativeReminders';
+import { getAppTabFromPath, getAppTabRoute } from './hooks/appTabRoutes';
 
 const DashboardContainer = lazy(() => import('./containers/DashboardContainer').then(({ DashboardContainer }) => ({ default: DashboardContainer })));
 const ClientsContainer = lazy(() => import('./containers/ClientsContainer').then(({ ClientsContainer }) => ({ default: ClientsContainer })));
@@ -154,6 +155,14 @@ export const App: React.FC = () => {
       if (!moduleInstallations.loading) setActiveTab('MODULE_STORE');
       return;
     }
+    const appTabRoute = getAppTabRoute(resolvedTab as AppTab);
+    if (appTabRoute) {
+      if (window.location.pathname !== appTabRoute || window.location.search) {
+        routerNavigate(appTabRoute);
+      }
+      setActiveTab(resolvedTab);
+      return;
+    }
     if (resolvedTab === 'MY_WALLET') {
       if (window.location.pathname !== '/carteira/visao-geral' || window.location.search) {
         routerNavigate('/carteira/visao-geral');
@@ -186,6 +195,7 @@ export const App: React.FC = () => {
   const legalMatch = location.pathname.match(/^\/legal\/editor\/([a-f0-9-]+)$/i);
   const legalIdFromUrl = legalMatch ? legalMatch[1] : null;
   const isWalletPath = location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
+  const appTabFromUrl = getAppTabFromPath(location.pathname);
 
   // ✅ token público de assinatura vem ou do hook (portal) ou do querystring
   const legalSignToken = legalSignTokenParam || legalSignTokenFromHook;
@@ -216,12 +226,23 @@ export const App: React.FC = () => {
     }
     const restrictedWalletPath = isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available');
     const restrictedLegalPath = !!legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal');
+    const restrictedAppTabPath = !!appTabFromUrl && !moduleInstallations.loading && (
+      (appTabFromUrl === 'LEGAL' && !moduleInstallations.installed.has('legal')) ||
+      (appTabFromUrl === 'SUPPORT' && !moduleInstallations.installed.has('chat'))
+    );
     if (location.pathname === processedPathRef.current && !restrictedWalletPath && !restrictedLegalPath) return;
 
     if (isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available')) {
       processedPathRef.current = location.pathname;
       routerNavigate('/', { replace: true });
       handleSetActiveTab('MODULE_STORE');
+    } else if (restrictedAppTabPath) {
+      processedPathRef.current = location.pathname;
+      routerNavigate('/', { replace: true });
+      handleSetActiveTab('MODULE_STORE');
+    } else if (appTabFromUrl) {
+      processedPathRef.current = location.pathname;
+      if (activeTab !== appTabFromUrl) setActiveTab(appTabFromUrl);
     } else if (isWalletPath && activeTab !== 'MY_WALLET' && moduleInstallations.installed.has('wallet') && moduleInstallations.walletAvailability === 'available') {
       processedPathRef.current = location.pathname;
       setActiveTab('MY_WALLET');
@@ -246,13 +267,13 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isProfileConnectionPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
+}, [appTabFromUrl, contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isProfileConnectionPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const navigate = (path: string) => {
   routerNavigate(path);
 };
 
-usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath);
+usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath || Boolean(appTabFromUrl));
 
 useEffect(() => {
   if (moduleInstallations.loading) return;

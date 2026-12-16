@@ -1,5 +1,8 @@
 # Changelog
 
+## 16/12/2026 — Rotas principais refletidas na URL
+- Melhoria: Painel, Extrato, Jurídico e Chat agora usam `/painel`, `/extrato`, `/juridico` e `/chat`; links diretos restauram a tela correta e a raiz legada continua válida. Sem alteração financeira, RPC, migration ou banco.
+
 ## 16/12/2026 — Atividade das conexões com IA identificada
 - Correção: a atividade recente agora lê `token_id` para mostrar a conexão correspondente, e “Último uso” usa o maior horário entre `last_used_at` e a auditoria daquela conexão. Registros históricos sem vínculo são identificados como anteriores, sem expor token ou credencial. Sem migration, alteração financeira, commit ou deploy.
 

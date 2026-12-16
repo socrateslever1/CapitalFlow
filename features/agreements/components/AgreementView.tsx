@@ -194,7 +194,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                 <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-3 mb-4" onClick={(e) => e.stopPropagation()}>
                     <div className="grid grid-cols-2 gap-2">
                         <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
-                            <span className="text-[8px] font-black uppercase tracking-widest text-slate-500">Já pago</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest text-slate-500">Já abatido</span>
                             <p className="mt-1 text-[12px] font-black text-emerald-400">{formatMoney(paidTotal, isStealthMode)}</p>
                         </div>
                         <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-2.5">
@@ -271,7 +271,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
 
             <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-500/15 bg-emerald-500/5 px-3 py-2">
                 <div>
-                    <p className="text-[8px] font-black uppercase tracking-wider text-slate-500">Recebido no acordo</p>
+                    <p className="text-[8px] font-black uppercase tracking-wider text-slate-500">Abatido do acordo</p>
                     <p className="text-[12px] font-black text-emerald-400">{formatMoney(paidTotal, isStealthMode)}</p>
                 </div>
                 <div className="text-right">
@@ -300,10 +300,14 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                             <span className="text-[10px] font-black text-slate-500 w-4">{displayNumber}</span>
                             <div>
                                 <p className={`text-[12px] font-bold ${isPaid ? 'text-emerald-400' : 'text-slate-200'}`}>
-                                    {formatMoney(remainingAmountTotal, isStealthMode)}
+                                    {formatMoney(isPaid ? paidAmount : remainingPrincipal, isStealthMode)}
                                 </p>
-                                {paidAmount > 0 && !isPaid && <p className="text-[8px] text-amber-400 font-black uppercase">Parcial: {formatMoney(paidAmount, isStealthMode)}</p>}
-                                {lateFee > 0 && <p className="text-[8px] text-rose-400 font-black uppercase">Atraso (+1%/dia): +{formatMoney(lateFee, isStealthMode)}</p>}
+                                {!isPaid && <p className="text-[8px] text-slate-400 font-semibold">Parcela original: {formatMoney(Number(inst.amount || 0), isStealthMode)}</p>}
+                                {paidAmount > 0 && !isPaid && <p className="text-[8px] text-amber-400 font-black uppercase">Abatido: {formatMoney(paidAmount, isStealthMode)}</p>}
+                                {lateFee > 0 && <>
+                                    <p className="text-[8px] text-rose-400 font-black uppercase">Mora (1% ao dia): +{formatMoney(lateFee, isStealthMode)}</p>
+                                    <p className="text-[10px] font-bold text-slate-300">Total a receber: {formatMoney(remainingAmountTotal, isStealthMode)}</p>
+                                </>}
                                 <p className="text-[9px] text-slate-500 font-medium">
                                     {formatBRDate(inst.dueDate)}
                                 </p>

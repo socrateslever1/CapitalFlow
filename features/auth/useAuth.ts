@@ -137,6 +137,8 @@ export const useAuth = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const bootInProgress = useRef(false);
+  const authRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const authRecoveryAttemptRef = useRef(0);
 
   const trackAccess = async (profileId: string) => {
     const safeId = safeUUID(profileId);
@@ -306,11 +308,15 @@ export const useAuth = () => {
       if (sessionError) {
         if (isDev) console.warn('[AUTH_BOOT] Erro ao obter sessão:', sessionError.message);
         const localProfileId = readLocalProfileId();
+        const networkAvailable = typeof navigator === 'undefined' || navigator.onLine;
+        if (isDefinitiveAuthSessionError(sessionError) && networkAvailable) {
+          await handleLogout();
+          return;
+        }
         if (localProfileId) {
           setActiveProfileId(localProfileId);
+          setLoadError(mapLoginError(sessionError));
           window.dispatchEvent(new Event('cm_auth_paused'));
-        } else if (sessionError.message.includes('Refresh Token Not Found')) {
-          await handleLogout();
         }
       }
 
@@ -357,7 +363,15 @@ export const useAuth = () => {
             setLoadError(mapLoginError(error));
             return;
           }
-          localStorage.removeItem('cm_session');
+          const cachedProfileId = readLocalProfileId();
+          if (cachedProfileId) {
+            // Perfil local continua válido para leitura mesmo quando a consulta
+            // de validação falha por uma resposta incompleta do Auth/API.
+            setActiveProfileId(cachedProfileId);
+            setLoadError(mapLoginError(error));
+            window.dispatchEvent(new Event('cm_auth_paused'));
+            return;
+          }
           await resolveAndSetProfile(session!.user);
         }
       } else if (hasSupabaseUser && mountedRef.current) {
@@ -396,6 +410,42 @@ export const useAuth = () => {
     }
   }, [isDev, resolveAndSetProfile]);
 
+  const scheduleAuthRecovery = useCallback((immediate = false) => {
+    if (immediate && authRecoveryTimerRef.current) {
+      clearTimeout(authRecoveryTimerRef.current);
+      authRecoveryTimerRef.current = null;
+    }
+    if (authRecoveryTimerRef.current || !mountedRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const delays = [0, 1000, 3000, 10000, 30000];
+    const delay = immediate ? 0 : delays[Math.min(authRecoveryAttemptRef.current, delays.length - 1)];
+    if (!immediate) authRecoveryAttemptRef.current += 1;
+    authRecoveryTimerRef.current = setTimeout(() => {
+      authRecoveryTimerRef.current = null;
+      void boot().catch(() => {
+        scheduleAuthRecovery(false);
+      });
+    }, delay);
+  }, [boot]);
+
+  useEffect(() => {
+    const retry = () => scheduleAuthRecovery(true);
+    const retryWithBackoff = () => scheduleAuthRecovery(false);
+    const resetRecovery = () => { authRecoveryAttemptRef.current = 0; };
+    window.addEventListener('online', retry);
+    window.addEventListener('focus', retryWithBackoff);
+    document.addEventListener('visibilitychange', retryWithBackoff);
+    window.addEventListener('cm_auth_paused', retryWithBackoff);
+    window.addEventListener('cm_auth_restored', resetRecovery);
+    return () => {
+      window.removeEventListener('online', retry);
+      window.removeEventListener('focus', retryWithBackoff);
+      document.removeEventListener('visibilitychange', retryWithBackoff);
+      window.removeEventListener('cm_auth_paused', retryWithBackoff);
+      window.removeEventListener('cm_auth_restored', resetRecovery);
+    };
+  }, [scheduleAuthRecovery]);
+
   // Safety Timeout for Boot
   useEffect(() => {
     if (!bootFinished) {
@@ -427,6 +477,7 @@ export const useAuth = () => {
           if (localProfileId) {
             setActiveProfileId(localProfileId);
             window.dispatchEvent(new Event('cm_auth_paused'));
+            scheduleAuthRecovery(false);
             return;
           }
           setActiveProfileId(null);
@@ -463,7 +514,7 @@ export const useAuth = () => {
     return () => {
       subscription.unsubscribe();
     };
-  }, [boot, isDev]);
+  }, [boot, isDev, scheduleAuthRecovery]);
 
   const handleLoginSuccess = (profile: any, showToast: any) => {
     setLoadError(null);

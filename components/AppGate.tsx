@@ -1,5 +1,5 @@
 // components/AppGate.tsx
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AuthScreen } from '../features/auth/AuthScreen';
 import { isTransientConnectionMessage } from '../features/auth/authResilience';
 import { translateServerMessage } from '../i18n';
@@ -79,15 +79,41 @@ export const AppGate: React.FC<AppGateProps> = ({
   // ✅ Hooks SEMPRE antes de qualquer return
   const [reauthPass, setReauthPass] = useState('');
   const [isReauthing, setIsReauthing] = useState(false);
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
 
   const transientConnectionError = isTransientConnectionError(loadError);
 
   useEffect(() => {
+    const refreshNetworkState = () => setIsOffline(typeof navigator !== 'undefined' && !navigator.onLine);
+    const refreshLastSync = () => {
+      if (!activeProfileId || typeof localStorage === 'undefined') return;
+      setLastSyncAt(localStorage.getItem(`cm_sync_last_success:${activeProfileId}`));
+    };
+    refreshNetworkState();
+    refreshLastSync();
+    window.addEventListener('online', refreshNetworkState);
+    window.addEventListener('offline', refreshNetworkState);
+    window.addEventListener('capitalflow:sync-completed', refreshLastSync);
+    return () => {
+      window.removeEventListener('online', refreshNetworkState);
+      window.removeEventListener('offline', refreshNetworkState);
+      window.removeEventListener('capitalflow:sync-completed', refreshLastSync);
+    };
+  }, [activeProfileId]);
+
+  const localDataNotice = useMemo(() => {
+    if (!activeProfileId || (!isOffline && !transientConnectionError)) return null;
+    const time = lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'horário não disponível';
+    return `Conexão com o servidor pausada. Sem conexão — sincronização pausada, dados de ${time}.`;
+  }, [activeProfileId, isOffline, lastSyncAt, transientConnectionError]);
+
+  useEffect(() => {
     if (!loadError || loadError === 'SESSAO_EXPIRADA') return;
     // Com o app já aberto, o aviso discreto de conexão pausada evita duplicar toast vermelho.
-    if (transientConnectionError && activeUser) return;
+    if (transientConnectionError && (activeUser || activeProfileId)) return;
     showToast(translateServerMessage(loadError), transientConnectionError ? 'warning' : 'error');
-  }, [loadError, showToast, transientConnectionError, activeUser]);
+  }, [loadError, showToast, transientConnectionError, activeUser, activeProfileId]);
 
   const handleReauthSubmit = async () => {
     if (!reauthPass) return;
@@ -168,7 +194,7 @@ export const AppGate: React.FC<AppGateProps> = ({
   // Rota privada: login
   // =========================
   // 1. Sem usuário do Auth
-  if (!activeUser) {
+  if (!activeUser && !activeProfileId) {
     return (
       <AuthScreen
         loginUser={loginUser}
@@ -200,10 +226,10 @@ export const AppGate: React.FC<AppGateProps> = ({
       <ReleaseAnnouncement profileId={activeProfileId} />
       {children}
 
-      {transientConnectionError && (
+      {localDataNotice && (
         <div className="fixed bottom-4 left-1/2 z-[200] w-[min(92vw,34rem)] -translate-x-1/2 rounded-xl border border-amber-500/40 bg-slate-900/95 px-4 py-3 text-xs text-amber-100 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between gap-3">
-            <span>Conexão com o servidor pausada. Verifique sua internet; seus dados locais foram preservados.</span>
+            <span>{localDataNotice}</span>
             <button type="button" onClick={() => window.location.reload()} className="shrink-0 font-bold text-amber-300 hover:text-amber-200">
               Tentar novamente
             </button>

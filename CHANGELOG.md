@@ -1,5 +1,8 @@
 # Changelog
 
+## 16/12/2026 — Sessão preservada em instabilidade de rede
+- Correção: falhas transitórias, timeout, 5xx e JWT expirado não encerram mais a sessão nem apagam o perfil local; o app permanece em modo de leitura com aviso de sincronização pausada e tenta recuperar o acesso ao voltar a conexão. Refresh token comprovadamente revogado com rede disponível e logout explícito continuam encerrando a sessão. O PWA deixa claro no localhost que o service worker é desativado no desenvolvimento. Testes de autenticação, PWA e TypeScript executados; sem alteração financeira, RPC, migration, commit ou deploy.
+
 ## 16/12/2026 — Personalização dos menus persistida
 - Correção: a ordem do menu superior agora é enviada para `ui_nav_order` e o menu lateral preserva `ui_hub_order`; a ordem continua após recarregar. Sem alteração financeira, RPC, migration ou banco.
 

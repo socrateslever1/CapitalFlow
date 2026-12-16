@@ -122,7 +122,10 @@ export async function getSynchronizedSession(options: SynchronizedSessionOptions
         return refreshed;
       }
 
-      return current;
+      // Preserve the last session while exposing the refresh error. The auth
+      // layer decides whether this is a transient network failure (offline
+      // mode) or a server-confirmed revoked refresh token (explicit expiry).
+      return { data: current.data, error: refreshed.error || current.error };
     } finally {
       setTimeout(() => { sessionPromise = null; }, 1000);
     }

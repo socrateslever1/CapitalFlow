@@ -2,12 +2,13 @@ export const isDefinitiveAuthSessionError = (error: unknown): boolean => {
   const message = String((error as any)?.message || error || '').toLowerCase();
   return message.includes('refresh token not found')
     || message.includes('invalid refresh token')
-    || message.includes('jwt expired')
-    || message.includes('invalid jwt');
+    || message.includes('refresh token revoked')
+    || message.includes('refresh token has been revoked');
 };
 
 export const isTransientAuthInfrastructureError = (error: unknown): boolean => {
   const message = String((error as any)?.message || error || '').toLowerCase();
+  const status = Number((error as any)?.status ?? (error as any)?.code);
   return !isDefinitiveAuthSessionError(error) && (
     message.includes('failed to fetch')
     || message.includes('network')
@@ -18,6 +19,11 @@ export const isTransientAuthInfrastructureError = (error: unknown): boolean => {
     || message.includes('service unavailable')
     || message.includes('/auth/v1/token')
     || message.includes('/rest/v1/')
+    || message.includes('jwt expired')
+    || message.includes('invalid jwt')
+    || message.includes('status code 5')
+    || message.includes('status: 5')
+    || (Number.isFinite(status) && status >= 500 && status < 600)
   );
 };
 
@@ -49,5 +55,9 @@ export const isTransientConnectionMessage = (error: string | null | undefined): 
     || message.includes('timeout')
     || message.includes('timed out')
     || message.includes('/auth/v1/token')
-    || message.includes('/rest/v1/');
+    || message.includes('/rest/v1/')
+    || message.includes('jwt expired')
+    || message.includes('invalid jwt')
+    || message.includes('status code 5')
+    || message.includes('status: 5');
 };

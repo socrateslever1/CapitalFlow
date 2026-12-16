@@ -61,6 +61,7 @@ test('Background polling offers a button without forced reloads', () => {
   assert.match(sw, /event\.data\?\.type === 'SKIP_WAITING'/);
   assert.match(sw, /PUSH_NAVIGATE/);
   assert.match(headers, /\/version\.json\s+Cache-Control: no-store/);
+  assert.match(main, /PWA.*Desativado no localhost durante o desenvolvimento/);
 });
 
 test('release notices are claimed once for each version and independently for each platform', () => {

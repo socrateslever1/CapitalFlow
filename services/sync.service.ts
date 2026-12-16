@@ -161,7 +161,12 @@ export const syncService = {
       const remoteLoanIds=new Set(allLoans.map(l=>l.id).filter(Boolean)); const pendingQueue=await db.write_queue.where('status').anyOf(['PENDING','FAILED']).toArray(); const protectedIds=new Set(pendingQueue.filter(i=>i.table==='contratos'&&i.operation!=='DELETE').map(i=>i.targetId||i.data?.id).filter(Boolean));
       const staleLoans=await db.contratos.where('owner_id').equals(ownerId).filter((loan:any)=>!remoteLoanIds.has(loan.id)&&!protectedIds.has(loan.id)).toArray();
       if(staleLoans.length){const ids=staleLoans.map((l:any)=>l.id).filter(Boolean); await Promise.all([...ids.map((id:string)=>db.parcelas.where('loan_id').equals(id).delete()),...ids.map((id:string)=>db.transacoes.where('loan_id').equals(id).delete())]); await db.contratos.bulkDelete(ids);}
-      await db.sync_metadata.put({key:'last_full_sync',last_sync:new Date().toISOString(),profile_id:profileId});
+      const completedAt = new Date().toISOString();
+      await db.sync_metadata.put({key:'last_full_sync',last_sync:completedAt,profile_id:profileId});
+      try {
+        localStorage.setItem(`cm_sync_last_success:${profileId}`, completedAt);
+        window.dispatchEvent(new Event('capitalflow:sync-completed'));
+      } catch { /* local status is optional */ }
       console.log('[SYNC] Sincronização concluída com sucesso.'); return true;
     } catch(error){console.error('[SYNC] Erro durante a sincronização:',error); throw error;}
   },

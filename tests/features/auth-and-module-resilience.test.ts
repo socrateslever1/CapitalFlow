@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   isDefinitiveAuthSessionError,
   isTransientAuthInfrastructureError,
@@ -35,6 +36,24 @@ test('classifica erro real de refresh token por rede como falha transitória, nu
 
   assert.equal(isDefinitiveAuthSessionError(new Error('Invalid Refresh Token: Refresh Token Not Found')), true);
   assert.equal(isTransientAuthInfrastructureError(new Error('Invalid Refresh Token: Refresh Token Not Found')), false);
+  assert.equal(isDefinitiveAuthSessionError(new Error('JWT expired')), false);
+  assert.equal(isTransientAuthInfrastructureError(new Error('JWT expired')), true);
+  assert.equal(isDefinitiveAuthSessionError(new Error('Invalid JWT')), false);
+  assert.equal(isTransientAuthInfrastructureError(new Error('Invalid JWT')), true);
+});
+
+test('sessão local e recuperação automática ficam protegidas contra falha de rede', () => {
+  const auth = readFileSync('features/auth/useAuth.ts', 'utf8');
+  const gate = readFileSync('components/AppGate.tsx', 'utf8');
+  const supabase = readFileSync('lib/supabase.ts', 'utf8');
+  assert.match(auth, /setActiveProfileId\(localProfileId\)/);
+  assert.match(auth, /window\.addEventListener\('online', retry\)/);
+  assert.match(auth, /window\.addEventListener\('focus', retryWithBackoff\)/);
+  assert.match(auth, /delays = \[0, 1000, 3000, 10000, 30000\]/);
+  assert.match(auth, /isDefinitiveAuthSessionError\(sessionError\)[\s\S]*?networkAvailable/);
+  assert.match(gate, /if \(!activeUser && !activeProfileId\)/);
+  assert.match(gate, /Sem conexão — sincronização pausada, dados de/);
+  assert.match(supabase, /return \{ data: current\.data, error: refreshed\.error \|\| current\.error \}/);
 });
 
 test('AppGate reconhece todas as mensagens traduzidas de falha de servidor/conexão como transitórias', () => {

@@ -159,6 +159,7 @@ if (isDevCacheResetting) {
 if (typeof window !== 'undefined') installKeyboardAwareFocus();
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.DEV) {
+  console.info('[PWA] Desativado no localhost durante o desenvolvimento; o service worker é validado apenas no build de produção.');
   window.addEventListener('load', async () => {
     const registrations = await navigator.serviceWorker.getRegistrations();
     await Promise.all(registrations.map((registration) => registration.unregister()));

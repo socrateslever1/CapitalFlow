@@ -40,5 +40,20 @@ test('contrato concentra as modalidades de negociação em uma janela', () => {
   assert.match(source, /Renegociar dívida/);
   assert.match(source, /Dar prazo extra/);
   assert.match(source, /Receber só o capital/);
+  assert.match(source, /Condição de recebimento/);
   assert.match(source, /<Modal/);
+});
+
+test('condição não fica como botão solto e ações estreitas não vazam texto', () => {
+  const action = readFileSync(new URL('../../components/cards/components/installmentCard/InstallmentCardAction.tsx', import.meta.url), 'utf8');
+  assert.match(action, /overflow-hidden whitespace-nowrap/);
+  assert.match(action, /sm:grid-cols-4/);
+  assert.doesNotMatch(action, />Condição<\/span>/);
+});
+
+test('aviso de atualização é isolado por usuário e identificador', () => {
+  const source = readFileSync(new URL('../../components/ReleaseAnnouncement.tsx', import.meta.url), 'utf8');
+  assert.match(source, /cf_release_seen:\$\{profileId\}:\$\{ANNOUNCEMENT_ID\}/);
+  assert.match(source, /localStorage\.setItem/);
+  assert.match(source, /localStorage\.getItem/);
 });

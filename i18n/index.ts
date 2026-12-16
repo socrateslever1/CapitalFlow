@@ -75,7 +75,7 @@ export const navLabel = (tab: string, options: { short?: boolean; lang?: Transla
 };
 
 const SERVER_MESSAGE_RULES: ReadonlyArray<[RegExp, MessageKey]> = [
-  [/failed to fetch|networkerror|network request failed|load failed|err_internet|err_network|net::/i, 'errors.network'],
+  [/failed to fetch|fetch failed|networkerror|network request failed|load failed|err_internet|err_network|err_connection|err_name_not_resolved|econnrefused|enotfound|socket hang up|net::/i, 'errors.network'],
   [/invalid login credentials/i, 'errors.invalidLogin'],
   [/email not confirmed/i, 'errors.emailNotConfirmed'],
   [/jwt expired|invalid jwt|refresh token|session (?:expired|not found)|auth session missing/i, 'errors.sessionExpired'],

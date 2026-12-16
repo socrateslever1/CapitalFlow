@@ -2,10 +2,12 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { AuthScreen } from '../features/auth/AuthScreen';
 import { isTransientConnectionMessage } from '../features/auth/authResilience';
+import { translateServerMessage } from '../i18n';
 import { Lock, Loader2 } from 'lucide-react';
 import { AlertTriangle } from 'lucide-react';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { PublicPixChargePage } from '../pages/Public/PublicPixChargePage';
+import { ReleaseAnnouncement } from './ReleaseAnnouncement';
 
 const ClientPortalView = lazy(() => import('../containers/ClientPortal/ClientPortalView').then(({ ClientPortalView }) => ({ default: ClientPortalView })));
 const PublicSignaturePage = lazy(() => import('../pages/Public/PublicSignaturePage').then(({ PublicSignaturePage }) => ({ default: PublicSignaturePage })));
@@ -78,13 +80,14 @@ export const AppGate: React.FC<AppGateProps> = ({
   const [reauthPass, setReauthPass] = useState('');
   const [isReauthing, setIsReauthing] = useState(false);
 
-  useEffect(() => {
-    if (loadError && loadError !== 'SESSAO_EXPIRADA') {
-      showToast(loadError, 'error');
-    }
-  }, [loadError, showToast]);
-
   const transientConnectionError = isTransientConnectionError(loadError);
+
+  useEffect(() => {
+    if (!loadError || loadError === 'SESSAO_EXPIRADA') return;
+    // Com o app já aberto, o aviso discreto de conexão pausada evita duplicar toast vermelho.
+    if (transientConnectionError && activeUser) return;
+    showToast(translateServerMessage(loadError), transientConnectionError ? 'warning' : 'error');
+  }, [loadError, showToast, transientConnectionError, activeUser]);
 
   const handleReauthSubmit = async () => {
     if (!reauthPass) return;
@@ -139,7 +142,7 @@ export const AppGate: React.FC<AppGateProps> = ({
           <p className="text-slate-400 text-sm font-medium mb-8 leading-relaxed">
             {loadError === 'Tempo limite de sincronização excedido. Verifique sua conexão ou tente reconectar.'
               ? 'Não conseguimos carregar seus dados a tempo. Isso pode ser instabilidade na rede ou um problema temporário no servidor.'
-              : loadError}
+              : translateServerMessage(loadError)}
           </p>
 
           <div className="space-y-3">
@@ -194,12 +197,13 @@ export const AppGate: React.FC<AppGateProps> = ({
   // =========================
   return (
     <>
+      <ReleaseAnnouncement profileId={activeProfileId} />
       {children}
 
       {transientConnectionError && (
         <div className="fixed bottom-4 left-1/2 z-[200] w-[min(92vw,34rem)] -translate-x-1/2 rounded-xl border border-amber-500/40 bg-slate-900/95 px-4 py-3 text-xs text-amber-100 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between gap-3">
-            <span>Conexão com o servidor pausada. Seus dados locais foram preservados.</span>
+            <span>Conexão com o servidor pausada. Verifique sua internet; seus dados locais foram preservados.</span>
             <button type="button" onClick={() => window.location.reload()} className="shrink-0 font-bold text-amber-300 hover:text-amber-200">
               Tentar novamente
             </button>

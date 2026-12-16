@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Blocks, Layers, Settings, X, Plus, Trash2, LoaderCircle, LockKeyhole } from 'lucide-react';
+import { Blocks, Layers, Settings, X, Plus, Trash2, LoaderCircle, LockKeyhole, RefreshCw } from 'lucide-react';
 import { AppIcon } from '../components/icons/AppIcons';
 import { AppTab, UserProfile } from '../types';
 import { type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from '../features/modules/moduleRegistry';
@@ -13,12 +13,14 @@ interface NavHubProps {
   loadingModules: boolean;
   pendingKeys: Set<ModuleKey>;
   walletAvailability: WalletAvailability;
+  moduleError?: string | null;
+  onRefreshModules?: () => void;
   onInstall: (key: ModuleKey) => Promise<void>;
   onUninstall: (key: ModuleKey) => Promise<void>;
   onOpenStore: () => void;
 }
 
-export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, loadingModules, pendingKeys, walletAvailability, onInstall, onUninstall, onOpenStore }) => {
+export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, loadingModules, pendingKeys, walletAvailability, moduleError, onRefreshModules, onInstall, onUninstall, onOpenStore }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
@@ -112,10 +114,22 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, 
             <h2 id="nav-hub-modules-title" className="px-3 pb-2 pt-1 text-xs font-semibold text-slate-400">
               Módulos
             </h2>
+            {moduleError && installed.size === 0 && (
+              <div role="alert" className="mx-2 mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                <p>Sem conexão para verificar seus módulos.</p>
+                {onRefreshModules && (
+                  <button type="button" disabled={loadingModules} onClick={onRefreshModules} className="mt-1.5 inline-flex items-center gap-1 font-semibold text-amber-300 hover:text-amber-200 disabled:opacity-50">
+                    <RefreshCw size={12} aria-hidden="true" />
+                    Tentar novamente
+                  </button>
+                )}
+              </div>
+            )}
             {modules.map(({ tab, label, icon }) => {
               const key = ({ LEGAL: 'legal', SIMULATOR: 'simulator', MY_WALLET: 'wallet', SUPPORT: 'chat' } as const)[tab as 'LEGAL' | 'SIMULATOR' | 'MY_WALLET' | 'SUPPORT'];
               const isInstalled = installed.has(key);
               const pending = pendingKeys.has(key);
+              const unverifiedOffline = Boolean(moduleError) && !isInstalled && installed.size === 0;
               const walletBlocked = key === 'wallet' && !isInstalled && walletAvailability === 'denied';
               const walletNeedsVerification = key === 'wallet' && !isInstalled && walletAvailability === 'unknown';
               const canNavigate = isInstalled && (key !== 'wallet' || walletAvailability === 'available');
@@ -125,9 +139,9 @@ export const NavHub: React.FC<NavHubProps> = ({ onClose, onNavigate, installed, 
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
                   {key === 'wallet' && walletAvailability === 'denied' && <span className="text-[10px] text-rose-300">Sem acesso</span>}
                 </button>
-                <button type="button" disabled={pending || loadingModules || walletBlocked} aria-label={walletBlocked ? `Acesso não liberado: ${label}` : walletNeedsVerification ? `Verificar acesso: ${label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} onClick={() => walletNeedsVerification ? onOpenStore() : void (isInstalled ? onUninstall(key) : onInstall(key))} className={`flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium disabled:opacity-50 ${isInstalled ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-blue-300 hover:bg-blue-500/10 hover:text-blue-200'}`}>
-                  {pending ? <LoaderCircle size={13} className="animate-spin" /> : walletBlocked || walletNeedsVerification ? <LockKeyhole size={13} /> : isInstalled ? <Trash2 size={13} /> : <Plus size={14} />}
-                  <span>{loadingModules ? 'Carregando' : pending ? 'Salvando' : walletBlocked ? 'Sem acesso' : walletNeedsVerification ? 'Verificar' : isInstalled ? 'Desinstalar' : 'Instalar'}</span>
+                <button type="button" disabled={pending || loadingModules || walletBlocked} aria-label={walletBlocked ? `Acesso não liberado: ${label}` : unverifiedOffline ? `Sem conexão: ${label}` : walletNeedsVerification ? `Verificar acesso: ${label}` : `${isInstalled ? 'Desinstalar' : 'Instalar'} ${label}`} onClick={() => unverifiedOffline ? (onRefreshModules ? onRefreshModules() : onOpenStore()) : walletNeedsVerification ? onOpenStore() : void (isInstalled ? onUninstall(key) : onInstall(key))} className={`flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium disabled:opacity-50 ${unverifiedOffline ? 'text-amber-300 hover:bg-amber-500/10' : isInstalled ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-blue-300 hover:bg-blue-500/10 hover:text-blue-200'}`}>
+                  {pending ? <LoaderCircle size={13} className="animate-spin" /> : unverifiedOffline ? <RefreshCw size={13} /> : walletBlocked || walletNeedsVerification ? <LockKeyhole size={13} /> : isInstalled ? <Trash2 size={13} /> : <Plus size={14} />}
+                  <span>{loadingModules ? 'Carregando' : pending ? 'Salvando' : unverifiedOffline ? 'Sem conexão' : walletBlocked ? 'Sem acesso' : walletNeedsVerification ? 'Verificar' : isInstalled ? 'Desinstalar' : 'Instalar'}</span>
                 </button>
               </div>;
             })}

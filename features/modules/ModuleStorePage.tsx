@@ -63,22 +63,23 @@ export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loa
         {MODULE_REGISTRY.map(module => {
           const isInstalled = installed.has(module.key);
           const pending = pendingKeys.has(module.key);
+          const unverifiedOffline = Boolean(error) && !isInstalled && installed.size === 0;
           const walletBlocked = module.key === 'wallet' && !isInstalled && walletAvailability !== 'available';
           const denied = walletBlocked && walletAvailability === 'denied';
           const unknown = walletBlocked && !denied;
           const action = isInstalled ? 'Desinstalar' : 'Instalar';
-          const label = denied ? 'Indisponível' : unknown ? 'Verificar acesso' : action;
+          const label = unverifiedOffline ? 'Tentar novamente' : denied ? 'Indisponível' : unknown ? 'Verificar acesso' : action;
           return <article key={module.key} className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-1 px-3 py-3 sm:gap-x-4 sm:px-4 sm:py-4">
             <span aria-hidden="true" className="row-span-2 grid size-10 shrink-0 place-items-center rounded-lg bg-slate-800"><AppIcon name={module.icon} size={23}/></span>
             <div className="min-w-0 self-center">
               <h3 className="break-words text-sm font-semibold leading-snug text-slate-100">{module.label}</h3>
-              <p className={'mt-0.5 text-xs '+(isInstalled ? 'text-emerald-300' : 'text-slate-400')}>{loading ? 'Consultando…' : isInstalled ? 'Instalado' : denied ? 'Restrito' : 'Disponível'}</p>
+              <p className={'mt-0.5 text-xs '+(isInstalled ? 'text-emerald-300' : unverifiedOffline ? 'text-amber-300' : 'text-slate-400')}>{loading ? 'Consultando…' : isInstalled ? 'Instalado' : unverifiedOffline ? 'Sem conexão' : denied ? 'Restrito' : 'Disponível'}</p>
             </div>
             <button type="button" disabled={loading || pending || denied}
-              onClick={() => walletBlocked ? onRefresh() : void toggle(module.key, isInstalled)}
-              aria-label={walletBlocked ? `${denied ? 'Acesso não liberado' : 'Verificar acesso'}: ${module.label}` : `${action} ${module.label}`}
-              className={actionBase+' self-center '+(walletBlocked ? 'text-slate-300' : isInstalled ? 'bg-slate-800 text-slate-200 active:bg-slate-700' : 'bg-blue-600 text-white active:bg-blue-700')}>
-              {pending ? <LoaderCircle size={15} className="motion-safe:animate-spin" aria-hidden="true"/> : unknown ? <RefreshCw size={14} aria-hidden="true"/> : denied ? <LockKeyhole size={14} aria-hidden="true"/> : null}
+              onClick={() => (unverifiedOffline || walletBlocked) ? onRefresh() : void toggle(module.key, isInstalled)}
+              aria-label={unverifiedOffline ? `Tentar novamente: ${module.label}` : walletBlocked ? `${denied ? 'Acesso não liberado' : 'Verificar acesso'}: ${module.label}` : `${action} ${module.label}`}
+              className={actionBase+' self-center '+((unverifiedOffline || walletBlocked) ? 'text-slate-300' : isInstalled ? 'bg-slate-800 text-slate-200 active:bg-slate-700' : 'bg-blue-600 text-white active:bg-blue-700')}>
+              {pending ? <LoaderCircle size={15} className="motion-safe:animate-spin" aria-hidden="true"/> : (unverifiedOffline || unknown) ? <RefreshCw size={14} aria-hidden="true"/> : denied ? <LockKeyhole size={14} aria-hidden="true"/> : null}
               {pending ? 'Salvando…' : label}
             </button>
             <p className="col-start-2 col-span-2 min-w-0 text-xs leading-relaxed text-slate-400">{module.description}

@@ -33,7 +33,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
     onOpenPix,
     onNavigate
 }) => {
-    const actionContentClass = 'inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[9px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
+    const actionContentClass = 'inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-lg border px-2 py-1.5 text-[9px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
     const isRenegotiated = originalInst.status === 'RENEGOCIADO';
     const isArchived = isLoanArchived(loan);
 
@@ -65,18 +65,6 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                             title="Gerar QR Code Pix desta parcela"
                         >
                             <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="pix" size={16} /></span><span className="min-w-0 leading-none">Pix</span>
-                        </button>
-                    )}
-                    {onPaymentOffer && (
-                        <button type="button"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                onPaymentOffer(loan, originalInst);
-                            }}
-                            className={actionContentClass + ' border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500 hover:text-slate-950'}
-                            title="Criar ou alterar condição especial de pagamento"
-                        >
-                            <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="offer" size={16} /></span><span className="min-w-0 leading-none">Condição</span>
                         </button>
                     )}
                     <button type="button"

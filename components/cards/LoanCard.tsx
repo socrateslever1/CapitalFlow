@@ -15,6 +15,7 @@ import { isLoanArchived } from '../../utils/loanFilterResolver';
 import { hasActiveExtraTerm } from '../../domain/finance/extraTerm';
 import { ExtraTermModal } from './components/ExtraTermModal';
 import { ContractNegotiationModal } from '../../features/agreements/components/ContractNegotiationModal';
+import { PaymentOfferModal } from './components/PaymentOfferModal';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
 import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
@@ -34,6 +35,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
   const [isExpandedInternal, setIsExpandedInternal] = React.useState(false);
   const [showExtraTerm, setShowExtraTerm] = React.useState(false);
   const [showNegotiation, setShowNegotiation] = React.useState(false);
+  const [showPaymentOffer, setShowPaymentOffer] = React.useState(false);
   const isAccordionControlled = props.setSelectedLoanId !== undefined;
   const isExpanded = isExpandedProp !== undefined
     ? isExpandedProp
@@ -45,6 +47,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
   const computed = useLoanCardComputed(loan, sources, isStealthMode);
   const isCapitalOnlyRecovery = isCapitalOnlyRecoveryLoan(loan);
   const archived = isLoanArchived(loan);
+  const offerInstallment = (loan.installments || []).find((installment) => !['PAID', 'PAGO', 'QUITADO', 'QUITADA', 'FINALIZADO'].includes(String(installment.status || '').toUpperCase())) || loan.installments?.[0];
 
   const {
     isLate, hasActiveAgreement, isFullyFinalized, iconStyle,
@@ -272,6 +275,7 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           onClose={() => setShowNegotiation(false)}
           onRenegotiate={isLate ? () => onRenegotiate(loan) : undefined}
           onExtraTerm={!archived && !isFullyFinalized ? () => setShowExtraTerm(true) : undefined}
+          onPaymentOffer={!archived && !isFullyFinalized && offerInstallment ? () => setShowPaymentOffer(true) : undefined}
           onToggleCapitalOnly={!archived && !isFullyFinalized && onToggleCapitalOnly ? () => {
             const confirmed = window.confirm(
               isCapitalOnlyRecovery
@@ -282,6 +286,14 @@ export const LoanCard: React.FC<LoanCardProps> = (props) => {
           } : undefined}
           isCapitalOnlyRecovery={isCapitalOnlyRecovery}
           extraTermActive={hasActiveExtraTerm(loan)}
+        />
+      )}
+      {showPaymentOffer && offerInstallment && (
+        <PaymentOfferModal
+          loan={loan}
+          installment={offerInstallment}
+          onClose={() => setShowPaymentOffer(false)}
+          onSaved={async () => { await onRefresh?.(); }}
         />
       )}
     </div>

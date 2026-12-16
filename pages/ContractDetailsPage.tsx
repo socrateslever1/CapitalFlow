@@ -30,6 +30,7 @@ import { InstallmentPixModal } from '../components/modals/InstallmentPixModal';
 import { ExtraTermModal } from '../components/cards/components/ExtraTermModal';
 import { extraTermBadgeLabel } from '../domain/finance/extraTerm';
 import { ContractNegotiationModal } from '../features/agreements/components/ContractNegotiationModal';
+import { PaymentOfferModal } from '../components/cards/components/PaymentOfferModal';
 
 // Subcomponentes e Hooks Refatorados
 import { useContractDetailsState } from './ContractDetails/useContractDetailsState';
@@ -140,6 +141,7 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
     const [isPixModalOpen, setIsPixModalOpen] = React.useState(false);
     const [isExtraTermOpen, setIsExtraTermOpen] = React.useState(false);
     const [isNegotiationOpen, setIsNegotiationOpen] = React.useState(false);
+    const [isPaymentOfferOpen, setIsPaymentOfferOpen] = React.useState(false);
 
     if (!loan) {
         return (
@@ -321,7 +323,17 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
                     onClose={() => setIsNegotiationOpen(false)}
                     onRenegotiate={!loan.activeAgreement ? () => onRenegotiate(loan) : undefined}
                     onExtraTerm={() => setIsExtraTermOpen(true)}
+                    onPaymentOffer={data?.inst || loan.installments?.[0] ? () => setIsPaymentOfferOpen(true) : undefined}
                     extraTermActive={Boolean(extraTermBadgeLabel(loan))}
+                />
+            )}
+
+            {isPaymentOfferOpen && (data?.inst || loan.installments?.[0]) && (
+                <PaymentOfferModal
+                    loan={loan}
+                    installment={data?.inst || loan.installments[0]}
+                    onClose={() => setIsPaymentOfferOpen(false)}
+                    onSaved={async () => { await onRefresh?.(); }}
                 />
             )}
 

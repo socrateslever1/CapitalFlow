@@ -72,7 +72,7 @@ const InstallmentCardComponent: React.FC<InstallmentCardProps> = ({
                     isPaid={isPaid}
                     isStealthMode={isStealthMode}
                 />
-                <InstallmentCardAction isDisabled={isActionDisabled} isFullyFinalized={isFullyFinalized} loan={loan} originalInst={originalInst} debt={debt} inlinePaymentEnabled={inlinePaymentEnabled} onPayInstallment={onPayInstallment} onReverseInstallment={onReverseInstallment} onPaymentOffer={onPaymentOffer} onOpenPix={onOpenPix} onNavigate={onNavigate} />
+                <InstallmentCardAction isDisabled={isActionDisabled} isFullyFinalized={isFullyFinalized} loan={loan} originalInst={originalInst} debt={debt} inlinePaymentEnabled={inlinePaymentEnabled} onPayInstallment={onPayInstallment} onReverseInstallment={onReverseInstallment} onPaymentOffer={undefined} onOpenPix={onOpenPix} onNavigate={onNavigate} />
             </div>
         );
     }
@@ -153,7 +153,7 @@ const InstallmentCardComponent: React.FC<InstallmentCardProps> = ({
                     inlinePaymentEnabled={inlinePaymentEnabled}
                     onPayInstallment={onPayInstallment}
                     onReverseInstallment={onReverseInstallment}
-                    onPaymentOffer={onPaymentOffer}
+                    onPaymentOffer={undefined}
                     onOpenPix={onOpenPix}
                     onNavigate={onNavigate}
                 />

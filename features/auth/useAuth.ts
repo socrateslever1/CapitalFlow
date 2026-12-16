@@ -60,6 +60,21 @@ const mapLoginError = (err: any) => {
   let raw = String(err?.message || err || '');
   const l = raw.toLowerCase();
 
+  // Queda de rede/Wi-Fi deve ser informada como falha de conexão, mesmo quando ocorre em /auth/v1/token ou /rest/v1/.
+  if (
+    l.includes('network') ||
+    l.includes('failed to fetch') ||
+    l.includes('fetch failed') ||
+    l.includes('load failed') ||
+    l.includes('connection error') ||
+    l.includes('err_connection') ||
+    l.includes('err_internet') ||
+    l.includes('timeout') ||
+    l.includes('timed out')
+  ) {
+    return translate('auth.err.connection');
+  }
+
   // Tratamento específico para falhas críticas de serviço (Supabase)
   if (raw.includes('/auth/v1/token')) {
     return translate('auth.err.authServer');
@@ -67,15 +82,6 @@ const mapLoginError = (err: any) => {
   
   if (raw.includes('/rest/v1/perfis') || raw.includes('/rest/v1/rpc/check_')) {
     return translate('auth.err.dataServer');
-  }
-
-  if (
-    l.includes('network') ||
-    l.includes('failed to fetch') ||
-    l.includes('load failed') ||
-    l.includes('connection error')
-  ) {
-    return translate('auth.err.connection');
   }
 
   if (raw.startsWith('AUTH_SIGNIN_FAILED:')) {

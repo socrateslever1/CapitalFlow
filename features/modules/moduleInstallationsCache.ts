@@ -1,4 +1,5 @@
 import { MODULE_KEYS, type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from './moduleRegistry';
+import { translateServerMessage } from '../../i18n';
 
 const CACHE_STORAGE_KEY = 'cm_module_installations_cache_v1';
 const VALID_PREFERENCE_KEYS = new Set<string>([...MODULE_KEYS, 'reports', 'intelligence']);
@@ -27,15 +28,24 @@ export const formatModuleInstallationError = (cause: unknown): string => {
     normalized.includes('/auth/v1/token')
     || normalized.includes('/rest/v1/')
     || normalized.includes('failed to fetch')
+    || normalized.includes('fetch failed')
     || normalized.includes('network')
     || normalized.includes('load failed')
     || normalized.includes('timeout')
     || normalized.includes('timed out')
     || normalized.includes('connection')
   ) {
-    return 'Não foi possível validar o acesso agora. Seus módulos verificados foram preservados; tente novamente em instantes.';
+    return 'Sem conexão com o servidor. Verifique sua internet; seus módulos verificados foram preservados.';
   }
-  return cause instanceof Error ? cause.message : 'Não foi possível carregar os módulos.';
+  if (
+    normalized.includes('refresh token not found')
+    || normalized.includes('invalid refresh token')
+    || normalized.includes('jwt expired')
+    || normalized.includes('invalid jwt')
+  ) {
+    return 'Sua sessão expirou. Entre novamente para gerenciar seus módulos.';
+  }
+  return raw.trim() ? translateServerMessage(raw) : 'Não foi possível carregar os módulos.';
 };
 
 export const readStoredAuthUserId = (storage: StorageLike | null = getDefaultStorage()): string | null => {

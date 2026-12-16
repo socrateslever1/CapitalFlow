@@ -15,6 +15,7 @@ import {
 import { ptBR } from '../../i18n/locales/pt-BR';
 import { en } from '../../i18n/locales/en';
 import { es } from '../../i18n/locales/es';
+import { translateServerMessage } from '../../i18n';
 
 const createMemoryStorage = () => {
   const map = new Map<string, string>();
@@ -97,4 +98,30 @@ test('erro de módulos sanitiza URL técnica e preserva cache apenas para a mesm
 
   clearCachedModuleInstallations(storage);
   assert.equal(readCachedModuleInstallations('user-a', storage), null);
+});
+
+test('notificações de erro de rede, sessão e módulos saem sempre corretas e em português', () => {
+  const networkCases = [
+    'Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)',
+    'TypeError: fetch failed',
+    'net::ERR_CONNECTION_TIMED_OUT',
+    'ECONNREFUSED 127.0.0.1:5432',
+  ];
+  for (const raw of networkCases) {
+    const translated = translateServerMessage(raw, 'pt-BR');
+    assert.equal(translated, ptBR['errors.network'], `Esperava erro de rede em pt-BR para: ${raw}`);
+    assert.doesNotMatch(translated, /https?:\/\//i);
+  }
+
+  const modNetwork = formatModuleInstallationError(
+    new Error('Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)'),
+  );
+  assert.match(modNetwork, /Sem conexão com o servidor/i);
+  assert.doesNotMatch(modNetwork, /https?:\/\//i);
+
+  const modExpired = formatModuleInstallationError(new Error('Invalid Refresh Token: Refresh Token Not Found'));
+  assert.match(modExpired, /Sua sessão expirou/i);
+
+  const modEnglish = formatModuleInstallationError(new Error('Unexpected server failure while reading state'));
+  assert.equal(modEnglish, ptBR['errors.generic']);
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, CalendarClock, HandCoins, ShieldAlert } from 'lucide-react';
+import { ArrowRight, BadgePercent, CalendarClock, HandCoins, ShieldAlert } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import type { Loan } from '../../../types';
 
@@ -8,6 +8,7 @@ interface ContractNegotiationModalProps {
   onClose: () => void;
   onRenegotiate?: () => void;
   onExtraTerm?: () => void;
+  onPaymentOffer?: () => void;
   onToggleCapitalOnly?: () => void;
   isCapitalOnlyRecovery?: boolean;
   extraTermActive?: boolean;
@@ -20,6 +21,7 @@ export const ContractNegotiationModal: React.FC<ContractNegotiationModalProps> =
   onClose,
   onRenegotiate,
   onExtraTerm,
+  onPaymentOffer,
   onToggleCapitalOnly,
   isCapitalOnlyRecovery = false,
   extraTermActive = false,
@@ -54,6 +56,13 @@ export const ContractNegotiationModal: React.FC<ContractNegotiationModalProps> =
           <button type="button" className={optionClass} onClick={() => choose(onExtraTerm)}>
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300"><CalendarClock size={19} aria-hidden="true" /></span>
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-100">{extraTermActive ? 'Alterar prazo extra' : 'Dar prazo extra'}</span><span className="mt-0.5 block text-xs leading-relaxed text-slate-400">Adiar a régua de cobrança até uma data combinada, com congelamento opcional.</span></span>
+            <ArrowRight size={16} className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-300" aria-hidden="true" />
+          </button>
+        )}
+        {onPaymentOffer && (
+          <button type="button" className={optionClass} onClick={() => choose(onPaymentOffer)}>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300"><BadgePercent size={19} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-100">Condição de recebimento</span><span className="mt-0.5 block text-xs leading-relaxed text-slate-400">Definir valor, desconto, encargos e validade para a próxima parcela em aberto.</span></span>
             <ArrowRight size={16} className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-300" aria-hidden="true" />
           </button>
         )}

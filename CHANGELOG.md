@@ -1,8 +1,11 @@
 # Changelog
 
-## 16/12/2026 — Resiliência de autenticação e cache local isolado dos módulos
-- Correção: `features/auth/authResilience.ts` centraliza a detecção de erros transitórios de servidor/conexão (incluindo mensagens traduzidas de `/auth/v1/token`, `/rest/v1/` e sincronização em pt-BR/en/es), impedindo que o `AppGate` bloqueie o app; `useAuth` agora limpa `loadError` na recuperação/reautenticação.
-- Correção: `features/modules/moduleInstallationsCache.ts` e `useModuleInstallations` preservam em cache local isolado por `userId` os módulos já verificados quando o app abre ou revalida sem conexão (sem expulsar para a Loja de Módulos em `INITIAL_SESSION` sem rede), limpam o cache em logout/troca de conta e sanitizam erros técnicos antes de exibir toasts.
+## 16/12/2026 — Negociação concentra condições e avisa as mudanças
+- Melhoria: “Condição” deixou de ser botão solto em cada parcela e passou a ficar dentro de “Negociação”, junto com renegociação, prazo extra e recebimento só do capital. A tela de novidades aparece uma única vez por usuário para explicar os novos caminhos e o grid de ações se adapta a cards estreitos sem vazar texto. Sem alteração financeira, RPC, migration ou deploy. Testes arquiteturais de negociação/módulos e TypeScript aprovados; validação visual/aparelho pendente. Rollback: revert.
+
+## 16/12/2026 — Resiliência de autenticação, notificações em português e cache local dos módulos
+- Correção: `features/auth/authResilience.ts` centraliza a detecção de erros transitórios de servidor/conexão (incluindo mensagens traduzidas de `/auth/v1/token`, `/rest/v1/` e sincronização em pt-BR/en/es), impedindo que o `AppGate` bloqueie o app ou duplique toast vermelho quando já autenticado; `mapLoginError` prioriza falha de conexão/Wi-Fi sobre erro de servidor de autenticação, `translateServerMessage` cobre mais falhas de rede em português e `useAuth` limpa `loadError` na recuperação/reautenticação.
+- Correção: `features/modules/moduleInstallationsCache.ts`, `useModuleInstallations`, `ModuleStorePage` e `NavHub` preservam em cache local isolado por `userId` os módulos já verificados sem expulsar em `INITIAL_SESSION` sem rede, exibem estado claro “Sem conexão” + “Tentar novamente” (em vez de “Disponível” / “+ Instalar”) quando não foi possível verificar, limpam o cache em logout/troca de conta e garantem mensagens sempre em português sem URLs técnicas.
 - Testes comportamentais em `tests/features/auth-and-module-resilience.test.ts` (ligados ao `test:module-store`). Sem alteração financeira, RPC, migration ou deploy; validação visual/aparelho pendente. Rollback: revert.
 
 ## 16/12/2026 — Login e app não bloqueiam em falha transitória

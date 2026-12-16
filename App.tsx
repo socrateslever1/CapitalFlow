@@ -991,6 +991,8 @@ return (
               loadingModules={moduleInstallations.loading}
               pendingKeys={moduleInstallations.pendingKeys}
               walletAvailability={moduleInstallations.walletAvailability}
+              moduleError={moduleInstallations.error}
+              onRefreshModules={() => void moduleInstallations.refresh()}
               installModule={moduleInstallations.install}
               uninstallModule={moduleInstallations.uninstall}
               onOpenStore={() => handleSetActiveTab('MODULE_STORE')}

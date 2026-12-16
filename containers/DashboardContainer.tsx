@@ -72,7 +72,7 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
   }, [loans, selectedStaffId, activeUser]);
 
   // Filtros de busca e status aplicados diretamente aos empréstimos do escopo
-  const filteredLoans = useMemo(() => filterLoans(scopeLoans, searchTerm, statusFilter), [scopeLoans, searchTerm, statusFilter]);
+  const filteredLoans = useMemo(() => filterLoans(scopeLoans, searchTerm, statusFilter, undefined, sources), [scopeLoans, searchTerm, statusFilter, sources]);
   const stats = useMemo(() => buildDashboardStats(scopeLoans, sources, activeUser), [scopeLoans, sources, activeUser]);
 
   const handleAgreementPayment = async (loan: Loan, agreement: Agreement, inst: AgreementInstallment, amount?: number, forgiveLateFee?: boolean, destination?: AgreementReceiptDestination) => {

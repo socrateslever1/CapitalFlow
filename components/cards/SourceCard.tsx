@@ -21,9 +21,10 @@ interface SourceCardProps {
     onDelete: (id: string) => void;
     isStealthMode?: boolean;
     referenceDisplay?: SourceReferenceDisplay | null;
+    isTest?: boolean;
 }
 
-export const SourceCard: React.FC<SourceCardProps> = ({ source, loans, onEdit, onAddFunds, onTransferToAccount, onDelete, isStealthMode, referenceDisplay }) => {
+export const SourceCard: React.FC<SourceCardProps> = ({ source, loans, onEdit, onAddFunds, onTransferToAccount, onDelete, isStealthMode, referenceDisplay, isTest = false }) => {
     const [logoUrl, setLogoUrl] = useState<string | null>(null);
     const [imgError, setImgError] = useState(false);
     const [showDetails, setShowDetails] = useState(false);
@@ -95,7 +96,14 @@ export const SourceCard: React.FC<SourceCardProps> = ({ source, loans, onEdit, o
                         </button>
 
                         <div className="min-w-0 flex-1 pt-0.5">
-                            <h3 className="pr-1" title={source.name}><MarqueeText text={source.name} className="text-[15px] font-bold text-white leading-tight" /></h3>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <h3 className="min-w-0 pr-1" title={source.name}><MarqueeText text={source.name} className="text-[15px] font-bold text-white leading-tight" /></h3>
+                                {isTest && (
+                                    <span className="shrink-0 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
+                                        Fonte de teste
+                                    </span>
+                                )}
+                            </div>
                             <div className="flex items-center gap-1.5 mt-1 min-w-0">
                                 <p className="text-xs font-medium text-slate-400 truncate">
                                     {source.type === 'PROPRIO' ? 'Próprio' : source.type === 'TERCEIROS' ? 'Terceiros' : source.type === 'MISTO' ? 'Misto' : source.type === 'CARD' ? 'Cartão' : source.type === 'BANK' ? 'Banco' : source.type === 'CASH' ? 'Espécie' : source.type === 'WALLET' ? 'Carteira' : 'Outro'}

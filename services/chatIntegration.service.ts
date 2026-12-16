@@ -9,7 +9,7 @@ export type IntegrationPending = {
   id: string; tool: string; summary: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'FAILED';
   result_message: string | null; created_at: string; expires_at: string; decided_at: string | null;
 };
-export type IntegrationAuditEntry = { id: number; tool: string; ok: boolean; message: string | null; created_at: string };
+export type IntegrationAuditEntry = { id: number; token_id: string | null; tool: string; ok: boolean; message: string | null; created_at: string };
 export type IntegrationAdminReportStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'DISMISSED';
 export type IntegrationAdminReport = {
   id: string;
@@ -76,7 +76,7 @@ export const chatIntegrationService = {
   },
   async listAudit(limit = 15): Promise<IntegrationAuditEntry[]> {
     const { data, error } = await supabase.from('integration_audit')
-      .select('id,tool,ok,message,created_at').order('created_at', { ascending: false }).limit(limit);
+      .select('id,token_id,tool,ok,message,created_at').order('created_at', { ascending: false }).limit(limit);
     if (error) throw new Error(error.message);
     return (data || []) as IntegrationAuditEntry[];
   },

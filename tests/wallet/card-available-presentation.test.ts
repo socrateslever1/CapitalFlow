@@ -24,7 +24,7 @@ test('sem referência válida, apresentar explicitamente valor estimado',()=>{
   }]);
   assert.equal(estimate.origin,'ESTIMATED');
   assert.equal(estimate.amount,277.90);
-  assert.equal(formatCardAvailableOrigin(estimate.bankReference),'Limite estimado');
+  assert.equal(formatCardAvailableOrigin(estimate.bankReference),'Disponível (estimado)');
 });
 
 test('zero do banco é um número real, não ausência',()=>{

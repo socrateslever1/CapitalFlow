@@ -3,6 +3,9 @@ import test from 'node:test';
 import { buildDashboardStats } from '../../domain/dashboard/stats';
 import { processInternalAICommand } from '../../services/internalAI.service';
 import { businessMonthInManaus } from '../../utils/businessDate';
+import { filterLoans } from '../../domain/filters/loanFilters';
+import { isOverdueLoan } from '../../domain/filters/loanStatus';
+import { resolveLoanVisualClassification } from '../../utils/loanFilterResolver';
 
 // Dados fictícios.
 const today = `${businessMonthInManaus()}-05`;
@@ -26,6 +29,28 @@ test('estatísticas expõem atrasados, exposição e concentração usadas pelo 
   assert.equal(typeof stats.lateCount, 'number');
   assert.equal(stats.topDebtorsShare, 1, 'com 2 devedores, os 3 maiores somam todo o capital');
   assert.ok(Array.isArray(stats.topLateLoans));
+});
+
+test('atrasado inclui crítico no filtro e no contador, excluindo unificado e fonte de teste', () => {
+  const critical = {
+    ...loan('critical', 'LOAN_INITIAL'),
+    sourceId: 'operational-source',
+    startDate: '2026-01-01',
+    installments: [{ id: 'critical-i', dueDate: '2026-01-01', amount: 120, principalRemaining: 100, interestRemaining: 20, status: 'PENDING' }],
+  } as any;
+  const testSource = { ...critical, id: 'test', sourceId: 'test-source' };
+  const unified = { ...critical, id: 'unified', notes: '[UNIFICADO EM outro]' };
+  const sources = [
+    { id: 'operational-source', name: 'Capital' },
+    { id: 'test-source', name: 'Teste' },
+  ] as any;
+
+  assert.equal(resolveLoanVisualClassification(critical), 'CRITICO');
+  assert.equal(filterLoans([critical], '', 'ATRASADOS', undefined, sources).length, 1);
+  assert.equal(isOverdueLoan(critical), true);
+  assert.equal(filterLoans([testSource], '', 'ATRASADOS', undefined, sources).length, 0);
+  assert.equal(filterLoans([unified], '', 'ATRASADOS', undefined, sources).length, 0);
+  assert.equal(buildDashboardStats([critical, testSource, unified], sources, null).lateCount, 1);
 });
 
 test('Auditor usa os números recebidos e acusa concentração crítica com exposição acima de 50%', () => {

@@ -11,7 +11,7 @@ test('cards page exposes the three credit magnitudes and the manual override act
   assert.match(page, /formatCardAvailableOrigin\(availablePresentation\?\.bankReference/);
   const presentation = readFileSync('features/wallet/domain/cardAvailablePresentation.ts', 'utf8');
   assert.match(presentation, /'Disponível · banco '/);
-  assert.match(presentation, /'Limite estimado'/);
+  assert.match(presentation, /'Disponível \(estimado\)'/);
   assert.match(page, /bankLimitReference=/);
   assert.match(page, /saveObservedBankAvailable/);
   assert.match(page, /usedLimit: \(limitCents - amountCents\) \/ 100/);

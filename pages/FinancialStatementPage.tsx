@@ -20,6 +20,8 @@ import { safeUUID } from '../utils/uuid';
 import { getPaymentGroupKey, groupPaymentReceipts } from '../utils/paymentGroups';
 import { PageHeader } from '../components/ui/PageHeader';
 import { buildFundingCostReport } from '../domain/finance/fundingCostReport';
+import { summarizeFinancialMovements } from '../domain/finance/financialStatementTotals';
+import type { FinancialMovement } from '../domain/finance/monthlyBalance';
 import { createFinancialSearchMatcher } from '../features/wallet/utils/financialSearch';
 
 interface FinancialStatementPageProps {
@@ -55,6 +57,7 @@ const OUT_TYPES = new Set([
   'WITHDRAWAL',
   'EXPENSE',
 ]);
+const REVERSAL_TYPES = new Set(['ESTORNO', 'REVERSAL', 'AGREEMENT_PAYMENT_REVERSED']);
 const TEST_CATEGORIES = new Set(['TEST', 'TESTE', 'SANDBOX', 'HOMOLOGACAO']);
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/;
@@ -98,6 +101,7 @@ const normalizeRange = (startValue: string, endValue: string) => {
 
 const getMovementDirection = (entry: LedgerEntry): 'IN' | 'OUT' => {
   const type = String(entry.type || '').toUpperCase();
+  if (REVERSAL_TYPES.has(type)) return 'IN';
   if (OUT_TYPES.has(type)) return 'OUT';
   return Number(entry.amount || 0) < 0 ? 'OUT' : 'IN';
 };
@@ -320,22 +324,23 @@ export const FinancialStatementPage: React.FC<FinancialStatementPageProps> = ({
   }, [movements]);
 
   const totals = useMemo(() => {
-    return periodMovements.reduce(
-      (result, movement) => {
-        const amount = Math.abs(Number(movement.amount || 0));
-        if (movement.direction === 'OUT') result.out += amount;
-        else {
-          result.in += amount;
-          result.principal += Math.max(0, Number(movement.principalDelta || 0));
-          result.profit +=
-            Math.max(0, Number(movement.interestDelta || 0)) +
-            Math.max(0, Number(movement.lateFeeDelta || 0));
-        }
-        return result;
-      },
-      { in: 0, out: 0, principal: 0, profit: 0 }
-    );
-  }, [periodMovements]);
+    const financialMovements: FinancialMovement[] = periodMovements.map((movement) => ({
+      id: String(movement.id),
+      profile_id: profileId,
+      loan_id: movement.loanId,
+      source_id: movement.sourceId || null,
+      date: movement.date,
+      type: movement.type,
+      category: movement.category || null,
+      amount: Number(movement.amount || 0),
+      principal_delta: Number(movement.principalDelta || 0),
+      interest_delta: Number(movement.interestDelta || 0),
+      late_fee_delta: Number(movement.lateFeeDelta || 0),
+      notes: movement.notes,
+      idempotency_key: movement.idempotencyKey,
+    }));
+    return summarizeFinancialMovements(financialMovements, testSourceIds, profileId);
+  }, [periodMovements, profileId, testSourceIds]);
 
   const receivables = useMemo(
     () =>
@@ -540,11 +545,14 @@ export const FinancialStatementPage: React.FC<FinancialStatementPageProps> = ({
           <p className="mt-1 text-[9px] leading-3 text-slate-500">Capital + lucro no período.</p>
         </div>
         <div className="rounded-md border border-slate-700 bg-slate-900/60 p-3">
-          <div className="text-[9px] font-black uppercase text-slate-500">Saídas/Estornos</div>
+          <div className="text-[9px] font-black uppercase text-slate-500">Saídas</div>
           <div className="mt-1 text-sm font-black text-rose-300 md:text-lg">{formatMoney(totals.out, isStealthMode)}</div>
-          <p className="mt-1 text-[9px] leading-3 text-slate-500">Retiradas e ajustes negativos.</p>
+          <p className="mt-1 text-[9px] leading-3 text-slate-500">Desembolsos, retiradas e despesas.</p>
         </div>
       </section>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        Estornos no período: <span className="text-rose-300">{formatMoney(totals.reversals, isStealthMode)}</span> · já abatidos das entradas, do capital e do lucro.
+      </p>
 
       <section className="grid grid-cols-2 overflow-hidden border-y border-slate-800/70 bg-[#020817]/40 lg:grid-cols-4 lg:gap-2 lg:overflow-visible lg:border-0 lg:bg-transparent">
         {[

@@ -9,6 +9,7 @@ import { LoanCard } from '../components/cards/LoanCard';
 import { ClientGroupCard } from '../components/cards/ClientGroupCard';
 import { StatCard } from '../components/StatCard';
 import { ProfitCard } from '../components/cards/ProfitCard';
+import { resolveProfitBalance } from '../utils/profitBalance';
 import { DashboardAlerts } from '../features/dashboard/DashboardAlerts';
 import { DashboardControls } from '../components/dashboard/DashboardControls';
 import { AIBalanceInsight } from '../features/dashboard/AIBalanceInsight';
@@ -353,7 +354,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   )}
 
                   {/* CARD LUCRO DISPONÍVEL */}
-                  <ProfitCard variant="compact" balance={stats.interestBalance} onWithdraw={() => ui.openModal('WITHDRAW')} isStealthMode={isStealthMode} />
+                  {(() => {
+                    const profitPosition = resolveProfitBalance(sources, activeUser);
+                    return (
+                      <ProfitCard
+                        variant="compact"
+                        balance={stats.interestBalance}
+                        hasProfitSource={profitPosition.mode === 'SOURCE'}
+                        sourceName={profitPosition.primarySource?.name ?? null}
+                        onWithdraw={() => ui.openModal('WITHDRAW')}
+                        isStealthMode={isStealthMode}
+                      />
+                    );
+                  })()}
               </div>
 
               {activeUser?.id === profileId && profileId && (
@@ -375,8 +388,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </div>
                           Saúde da Carteira
                       </h3>
-                      <span className="text-[9px] font-black text-slate-600 uppercase">Tempo Real</span>
+                      <span className="text-[9px] font-black text-slate-600 uppercase">{stats.activeCount} contratos · tempo real</span>
                   </div>
+
+                  <p className="mb-4 w-full text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Contagem por contrato · Atrasados inclui críticos
+                  </p>
 
                   <NativeDonutChart data={stats.pieData} />
 
@@ -394,7 +411,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </div>
               </div>
 
-              <AIBalanceInsight loans={loans} sources={sources} activeUser={activeUser} stats={stats} profileId={profileId} />
+              <AIBalanceInsight loans={loans} sources={sources} activeUser={activeUser} stats={stats} profileId={profileId} isStealthMode={isStealthMode} />
               </div>
           </aside>
       </div>

@@ -31,8 +31,8 @@ export const DashboardControls: React.FC<DashboardControlsProps> = ({
     staffMembers = [], selectedStaffId, onStaffChange, isMaster, filteredLoans = [], allLoans = [], sources = []
 }) => {
     const extraTermCount = React.useMemo(
-        () => filterLoans(allLoans, '', 'PRAZO_EXTRA').length,
-        [allLoans],
+        () => filterLoans(allLoans, '', 'PRAZO_EXTRA', undefined, sources).length,
+        [allLoans, sources],
     );
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [isSortOpen, setIsSortOpen] = useState(false);

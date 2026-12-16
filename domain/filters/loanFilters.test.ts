@@ -52,6 +52,7 @@ test('shows an overdue active agreement in both renegotiated and overdue tabs', 
 
   assert.equal(filterLoans([loan], '', 'RENEGOCIADO').length, 1);
   assert.equal(filterLoans([loan], '', 'ATRASO_CRITICO').length, 1);
+  assert.equal(filterLoans([loan], '', 'ATRASADOS').length, 1);
   assert.equal(filterLoans([loan], '', 'TODOS').length, 1);
 });
 

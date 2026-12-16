@@ -18,6 +18,7 @@ import { personalWalletService, type PersonalWalletAccount } from '../services/p
 import { CapitalSourceTransferModal } from '../features/wallet/components/CapitalSourceTransferModal';
 import { canMoveCapitalSource, getMovableCapitalTotal } from '../features/wallet/domain/capitalSourceTransfer';
 import { formatMoney } from '../utils/formatters';
+import { isTestSource } from '../utils/testSource';
 import { buildSourceReferenceDisplay, type SourceReferenceDisplay } from '../domain/sources/sourceReferenceDisplay';
 import type { WalletReference } from '../domain/sources/sourceWalletReference';
 
@@ -59,8 +60,10 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
   const displayedSources = sources.map(source => ({
     ...source, balance: balanceOverrides[source.id] ?? source.balance,
   }));
+  const operationalSources = displayedSources.filter(source => !isTestSource(source));
+  const testSources = displayedSources.filter(isTestSource);
   const transferableCapital = transferAccounts
-    ? getMovableCapitalTotal(displayedSources, transferAccounts) : null;
+    ? getMovableCapitalTotal(operationalSources, transferAccounts) : null;
   const associatedTotals = Object.values(sourceReferences).reduce((totals, reference) => {
     reference.entries.forEach((entry) => {
       if (entry.amount === null) {
@@ -331,22 +334,59 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
         </p>
       )}
 
-      <div className="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-        {displayedSources.map(source => (
-          <SourceCard
-            key={source.id}
-            source={source}
-            loans={loans}
-            onAddFunds={handleAddFunds}
-            onEdit={handleEditSource}
-            onDelete={(id) => openConfirmation({ type: 'DELETE_SOURCE', target: id })}
-            isStealthMode={isStealthMode}
-            referenceDisplay={sourceReferences[source.id] ?? null}
-            onTransferToAccount={canTransferCapital && transferAccounts
-              && canMoveCapitalSource(source, transferAccounts) ? setTransferSource : undefined}
-          />
-        ))}
-      </div>
+      {operationalSources.length > 0 ? (
+        <div className="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+          {operationalSources.map(source => (
+            <SourceCard
+              key={source.id}
+              source={source}
+              loans={loans}
+              onAddFunds={handleAddFunds}
+              onEdit={handleEditSource}
+              onDelete={(id) => openConfirmation({ type: 'DELETE_SOURCE', target: id })}
+              isStealthMode={isStealthMode}
+              referenceDisplay={sourceReferences[source.id] ?? null}
+              onTransferToAccount={canTransferCapital && transferAccounts
+                && canMoveCapitalSource(source, transferAccounts) ? setTransferSource : undefined}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 text-sm text-slate-300">
+          <p className="font-semibold text-white">Nenhuma fonte de capital operacional ativa.</p>
+          <p className="mt-1 text-xs text-slate-400">
+            Fontes de capital representam recursos separados para contratos. Os saldos bancários pessoais continuam separados em Minha Carteira.
+          </p>
+        </div>
+      )}
+
+      {testSources.length > 0 && (
+        <section aria-labelledby="test-sources-heading" className="mt-6 space-y-3 rounded-xl border border-amber-500/25 bg-amber-950/10 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="test-sources-heading" className="text-xs font-black uppercase tracking-wider text-amber-200">
+              Fontes de teste (fora dos cálculos financeiros)
+            </h2>
+            <span className="text-[11px] text-amber-300/80">
+              Ignoradas no Painel, Extrato e Caixa Livre
+            </span>
+          </div>
+          <div className="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+            {testSources.map(source => (
+              <SourceCard
+                key={source.id}
+                source={source}
+                loans={loans}
+                onAddFunds={handleAddFunds}
+                onEdit={handleEditSource}
+                onDelete={(id) => openConfirmation({ type: 'DELETE_SOURCE', target: id })}
+                isStealthMode={isStealthMode}
+                referenceDisplay={sourceReferences[source.id] ?? null}
+                isTest
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {transferSource && activeUser && (
         <CapitalSourceTransferModal

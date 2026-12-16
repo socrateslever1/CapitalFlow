@@ -8,6 +8,7 @@ import { ChatSidebar } from './components/ChatSidebar';
 import { UnifiedChat } from '../../components/chat/UnifiedChat';
 import { createSupportAdapter } from '../../components/chat/adapters/supportAdapter';
 import { useModal } from '../../contexts/ModalContext';
+import { translateServerMessage } from '../../i18n';
 
 function diffLabel(ts: string | number | Date) {
   if (!ts) return '';
@@ -26,6 +27,8 @@ function diffLabel(ts: string | number | Date) {
 export default function OperatorSupportChat({ activeUser, onClose }: { activeUser: any; onClose: () => void; }) {
   const [activeChats, setActiveChats] = useState<any[]>([]);
   const [contracts, setContracts] = useState<any[]>([]);
+  const [isLoadingLists, setIsLoadingLists] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [selectedChat, setSelectedChat] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -61,23 +64,33 @@ export default function OperatorSupportChat({ activeUser, onClose }: { activeUse
   // Identificação do dono para buscar dados corretos
   const ownerId = activeUser.supervisor_id || activeUser.id;
 
-  const loadAllData = async () => {
+  const loadAllData = async (isInitialLoad = false) => {
     if (!activeUser) return;
+    if (isInitialLoad) {
+      setIsLoadingLists(true);
+      setLoadError(null);
+    }
 
-    // 1. Chats Ativos
-    const actives = await supportChatService.getActiveChats(activeUser.id);
-    setActiveChats(actives);
+    try {
+      // 1. Chats Ativos
+      const actives = await supportChatService.getActiveChats(activeUser.id);
+      setActiveChats(actives);
 
-    // 2. Contratos (Clientes)
-    const clients = await supportChatService.getAvailableContracts(ownerId);
-    setContracts(clients);
-
+      // 2. Contratos (Clientes)
+      const clients = await supportChatService.getAvailableContracts(ownerId);
+      setContracts(clients);
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(translateServerMessage(error));
+    } finally {
+      if (isInitialLoad) setIsLoadingLists(false);
+    }
   };
 
   useEffect(() => {
-    void loadAllData();
+    void loadAllData(true);
     const interval = setInterval(() => {
-      if (!document.hidden) void loadAllData();
+      if (!document.hidden) void loadAllData(false);
     }, 60_000);
     return () => clearInterval(interval);
   }, [activeUser.id]);
@@ -183,6 +196,9 @@ export default function OperatorSupportChat({ activeUser, onClose }: { activeUse
             diffLabel={diffLabel}
             onBulkDelete={handleBulkDelete}
             chatTheme={chatTheme}
+            isLoading={isLoadingLists}
+            loadError={loadError}
+            onRetry={() => void loadAllData(true)}
         />
 
         {/* ÁREA DE CHAT */}

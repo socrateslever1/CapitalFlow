@@ -160,6 +160,11 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
                         <strong className="block break-words text-base font-semibold tabular-nums">
                           <PrivateMoney value={formatMoney(available)}/>
                         </strong>
+                        {Number(card.credit_limit) > 0 && (
+                          <span className="block truncate text-[10px] text-white/70 tabular-nums">
+                            Limite total <PrivateMoney value={formatMoney(Number(card.credit_limit))}/>
+                          </span>
+                        )}
                       </span>
                       <span className="shrink-0 text-[10px] font-semibold text-white/80">
                         {card.brand || 'Crédito'}

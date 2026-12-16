@@ -1,5 +1,4 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
-
 - **16/12/2026 — Condição dentro de Negociação e aviso único:** o botão de condição foi retirado das ações de cada parcela; `ContractNegotiationModal` agora abre essa modalidade junto das demais. `ReleaseAnnouncement` usa chave por perfil e identificador de atualização para mostrar as mudanças uma vez por usuário; ações de parcela usam duas colunas em cards estreitos e não deixam texto escapar. Testes arquiteturais de negociação/módulos e TypeScript aprovados; validação visual/aparelho pendente. Sem financeiro/RPC/migration/Supabase/deploy. Rollback: revert.
 - **16/12/2026 — Resiliência de auth, notificações em pt-BR e módulos sem rede:** `authResilience.ts` centraliza erros transitórios para `useAuth` (prioriza conexão/Wi-Fi em `mapLoginError`, não chama `signOut()` nem apaga `cm_session` em falha transitória e limpa `loadError` na recuperação) e `AppGate` (evita tela crítica e toast vermelho duplicado com usuário autenticado, traduzindo mensagens via `translateServerMessage`). `i18n/index.ts` amplia tradução pt-BR de falhas de rede. Em `moduleInstallationsCache.ts`, `useModuleInstallations.ts`, `ModuleStorePage.tsx` e `NavHub.tsx`, módulos verificados ficam em cache local isolado por `userId`, sem rede exibem “Sem conexão” + “Tentar novamente” (sem “Disponível”/“+ Instalar” enganoso) e sem URL técnica. Testes: `auth-and-module-resilience.test.ts`, `auth-error-mapping.test.mjs`, `module-registry.test.mjs`. Sem financeiro/RPC/migration/Supabase/deploy; revisão independente e aparelho pendentes. Rollback: revert.
 - **16/12/2026 — Negociação do contrato em janela única:** `ContractNegotiationModal` concentra o acesso a renegociação, prazo extra e só capital; o rodapé do cartão e as ações rápidas da página de detalhes exibem apenas “Renegociar”. A seleção reaproveita os componentes e callbacks financeiros existentes, sem RPC/migration/Supabase. Teste arquitetural em `tests/architecture/modal-header-standard.test.mjs`; validação visual/aparelho pendente. Rollback: revert.
@@ -384,7 +383,6 @@
 - **Rollback:** `git revert` do cliente; funções anteriores no histórico das migrations.
 
 ## Estado atual e migrations pendentes no Supabase remoto
-
 - **Migrations candidatas no repositório (NÃO aplicadas no Supabase remoto até autorização/revisão):**
   1. `supabase/migrations/20261123103500_wallet_bank_facts_realtime_publication.sql` (publicação Realtime de fatos bancários dos cartões)
   2. `supabase/migrations/20261129043000_wallet_capital_advance_v1_card_options.sql` (fonte do SQL aplicado remotamente em `20261129183842`; opções estendidas de Novo Aporte e origens diretas)
@@ -396,3 +394,6 @@
 - **Regra entre agentes:** consultar `CLAUDE.md` → `AGENTS.md`. Para trabalho paralelo, usar `git worktree` em pasta/branch separada; nunca misturar arquivos não commitados de outra sessão na `main`.
 ---
 > Blocos de 29/11/2026 sobre o hook pre-commit, conversão de seletores, Novo Aporte, separação de modalidades, redução de tráfego, correção de asserção de seletor e saldos reais na abertura de contrato foram arquivados em `docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md` para manter este arquivo abaixo de 400 linhas.
+## 16/12/2026 — Itens 1–6: privacidade, financeiro, UX e conexões IA
+- Auditor IA sigiloso: `isStealthMode` bloqueia chamadas/renderização e respostas tardias; atraso usa predicado único, inclui críticos e exclui testes/unificados. Extrato usa `buildMonthlyBalances`, com estorno negativo reconciliado centavo a centavo e linha de estornos. Conexões IA associam atividade por `integration_audit.token_id` e derivam último uso sem exibir credenciais.
+- Evidências: testes direcionados 35/35, `test:wallet-visual-next` 84/84, `npx tsc --noEmit`, build e `git diff --check` aprovados. Sem migration, RPC, banco, deploy ou escrita financeira; handshake `initialize/tools/list` segue sem auditoria própria no backend.

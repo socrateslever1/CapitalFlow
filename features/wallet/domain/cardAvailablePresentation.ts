@@ -127,7 +127,7 @@ export function formatCardAvailableOrigin(
   reference: CardBankAvailableReference | null,
   usageSinceReference = 0,
 ): string {
-  if (!reference) return 'Limite estimado';
+  if (!reference) return 'Disponível (estimado)';
   const label = 'Disponível · banco ' + new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Manaus', day: '2-digit', month: '2-digit',
   }).format(new Date(reference.updated_at));

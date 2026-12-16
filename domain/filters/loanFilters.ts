@@ -1,6 +1,9 @@
 import { Loan, SortOption, LoanStatusFilter } from '../../types';
 import { onlyDigits } from '../../utils/formatters';
 import { resolveLoanVisualClassification, getLoanNextDueDate, hasActiveLoanAgreement } from '../../utils/loanFilterResolver';
+import { isOverdueLoan, isUnifiedChildLoan, isOperationalLoan } from './loanStatus';
+import type { CapitalSource } from '../../types';
+import { isTestSource } from '../../utils/testSource';
 
 // HELPER DE ORDENAÇÃO
 const sortLoans = (loans: Loan[], sortOption: SortOption): Loan[] => {
@@ -26,23 +29,14 @@ const sortLoans = (loans: Loan[], sortOption: SortOption): Loan[] => {
     });
 };
 
-const isUnifiedChildLoan = (loan: Loan): boolean => {
-  const notes = String(loan.notes || '');
-  return (
-    notes.includes('[UNIFICADO EM') ||
-    notes.includes('[LEGADO_PARCELAMENTO:') ||
-    notes.includes('[LEGADO_UNIFICACAO_NORMAL:') ||
-    notes.includes('Contrato migrado para a unificação') ||
-    notes.includes('Contrato unificado no parcelamento')
-  );
-};
-
 export const filterLoans = (
   loans: Loan[],
   searchTerm: string,
   statusFilter: LoanStatusFilter,
-  sortOption: SortOption = 'DUE_DATE_ASC'
+  sortOption: SortOption = 'DUE_DATE_ASC',
+  sources: CapitalSource[] = [],
 ): Loan[] => {
+  const testSourceIds = new Set(sources.filter(isTestSource).map(source => String(source.id)));
   let result = loans;
   
   if (searchTerm) {
@@ -69,8 +63,7 @@ export const filterLoans = (
 
     // Se o contrato foi unificado em outro, ocultamos da listagem principal 
     // para evitar duplicidade visual, já que ele deve aparecer dentro do card da unificação.
-    const isUnifiedChild = isUnifiedChildLoan(loan);
-    if (isUnifiedChild) {
+    if (!isOperationalLoan(loan, testSourceIds)) {
       return false;
     }
 
@@ -82,7 +75,7 @@ export const filterLoans = (
         return classification === 'EM_DIA';
       
       case 'ATRASADOS':
-        return classification === 'ATRASADO';
+        return isOverdueLoan(loan, testSourceIds, classification);
       
       case 'ATRASO_CRITICO':
         return classification === 'CRITICO';
@@ -104,6 +97,7 @@ export const filterLoans = (
       default:
         return false;
     }
+
   });
   
   // Aplica ordenação ao final

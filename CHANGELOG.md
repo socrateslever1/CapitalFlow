@@ -1,5 +1,15 @@
 # Changelog
 
+## 16/12/2026 — Atividade das conexões com IA identificada
+- Correção: a atividade recente agora lê `token_id` para mostrar a conexão correspondente, e “Último uso” usa o maior horário entre `last_used_at` e a auditoria daquela conexão. Registros históricos sem vínculo são identificados como anteriores, sem expor token ou credencial. Sem migration, alteração financeira, commit ou deploy.
+
+## 16/12/2026 — Extrato reconciliado com estornos
+- Correção: o Extrato passou a usar a mesma projeção de `buildMonthlyBalances` do Painel. Recebimentos, estornos e componentes de capital/lucro mantêm sinal em centavos; estornos não entram mais como saída bruta. O período agora informa os estornos abatidos. Sem alteração financeira, RPC, migration, Supabase, commit ou deploy.
+
+## 16/12/2026 — Auditor IA protegido e filtro de atrasos consistente
+- Correção: o Veredito do Auditor IA recebe o modo sigiloso nos dois pontos de montagem, não inicia análise nesse modo, oculta todo o bloco e descarta respostas assíncronas antigas.
+- Correção: `ATRASADOS` passou a incluir `CRITICO` usando predicado compartilhado com a Saúde da Carteira, mantendo a exclusão de fontes de teste e contratos unificados. A tela explicita que a contagem é por contrato e que atrasados inclui críticos. Testes direcionados passaram; `tsc` permanece bloqueado por dois erros preexistentes no lote paralelo da Carteira. Sem alteração financeira, RPC, migration, Supabase, commit ou deploy.
+
 ## 16/12/2026 — Negociação concentra condições e avisa as mudanças
 - Melhoria: “Condição” deixou de ser botão solto em cada parcela e passou a ficar dentro de “Negociação”, junto com renegociação, prazo extra e recebimento só do capital. A tela de novidades aparece uma única vez por usuário para explicar os novos caminhos e o grid de ações se adapta a cards estreitos sem vazar texto. Sem alteração financeira, RPC, migration ou deploy. Testes arquiteturais de negociação/módulos e TypeScript aprovados; validação visual/aparelho pendente. Rollback: revert.
 

@@ -11,6 +11,7 @@ import {
   chatIntegrationService, connectorUrl, oauthConnectorUrl, openApiUrl, toolLabel, SCOPE_LABEL,
   type IntegrationAuditEntry, type IntegrationPending, type IntegrationScope, type IntegrationToken,
 } from '../../../services/chatIntegration.service';
+import { resolveIntegrationAuditConnectionName, resolveIntegrationLastUsedAt } from '../domain/integrationActivity';
 
 const shortDate = (value: string | null) => value
   ? new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
@@ -113,6 +114,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const waiting = pending.filter(item => item.status === 'PENDING' && new Date(item.expires_at).getTime() > Date.now());
   const activeTokens = tokens.filter(token => !token.revoked_at && new Date(token.expires_at).getTime() > Date.now());
   const visibleTokens = tokens.filter(token => !token.revoked_at);
+  const auditForToken = (tokenId: string) => audit.filter(entry => entry.token_id === tokenId);
 
   const handleGoBack = () => {
     if (onBack) { onBack(); return; }
@@ -162,7 +164,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
                   <strong className="break-words text-sm font-semibold text-white">{token.name}</strong>
                   <span className={`inline-flex items-center gap-1 text-xs font-medium ${inactive ? 'text-slate-400' : 'text-emerald-400'}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{expired ? 'Expirada' : 'Ativa'}</span>
                 </div>
-                <p className="mt-1 text-xs leading-snug text-slate-400">Último uso: {shortDate(token.last_used_at)}</p>
+                <p className="mt-1 text-xs leading-snug text-slate-400">Último uso: {shortDate(resolveIntegrationLastUsedAt(token, auditForToken(token.id)))}</p>
                 <p className="text-xs text-slate-400">{expired ? 'Expirou em' : 'Válida até'} {new Date(token.expires_at).toLocaleDateString('pt-BR')}</p>
               </div>
               {!inactive && <button type="button" disabled={busy} aria-label={`Revogar ${token.name}`} title="Revogar conexão" onClick={() => setConfirmRevoke(token.id)}
@@ -204,7 +206,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
       {audit.length > 0 && <details className="group">
         <summary className={disclosureClass}><span className="flex items-center gap-2"><History size={17} className="text-slate-400" aria-hidden="true" />Atividade recente</span><ChevronDown size={16} className="text-slate-400 group-open:rotate-180" aria-hidden="true" /></summary>
         <ul className="divide-y divide-slate-800 pb-3">{audit.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-          <span className={entry.ok ? 'text-slate-200' : 'text-rose-300'}>{toolLabel(entry.tool)}{entry.ok ? '' : ' (recusada)'}</span>
+          <span className={entry.ok ? 'text-slate-200' : 'text-rose-300'}>{resolveIntegrationAuditConnectionName(entry, tokens)} · {toolLabel(entry.tool)}{entry.ok ? '' : ' (recusada)'}</span>
           <span className="text-slate-400">{shortDate(entry.created_at)}</span></li>)}</ul>
       </details>}
     </section>

@@ -3,7 +3,7 @@ import { PersonGlyph } from '../components/ui/PersonGlyph';
 import React from 'react';
 import { Search, Edit, Trash2, CheckSquare, Square, XCircle, MapPin, Phone, Users, ShieldAlert, ShieldCheck, Link2, Copy, Check, X, FileSearch, FileSignature, Send, ExternalLink, Loader2, Clock, AlertCircle, MessageCircle } from 'lucide-react';
 import { Client, Loan, UserProfile } from '../types';
-import { formatMoney, formatShortName, maskPhone, maskDocument, parseCurrency } from '../utils/formatters';
+import { formatMoney, formatShortName, maskPhone, maskDocument, maskPhonePartial, maskDocumentPartial, parseCurrency } from '../utils/formatters';
 import { parseDateOnlyUTC, todayDateOnlyUTC } from '../utils/dateHelpers';
 import { clientHasCapitalOnlyRecovery } from '../utils/capitalOnlyRecovery';
 import { loanEngine } from '../domain/loanEngine';
@@ -521,7 +521,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
 
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 min-w-0">
-                                <p className="text-[10px] text-slate-500 truncate font-mono">{maskDocument((client as any).document, isStealthMode) || 'S/ CPF'}</p>
+                                <p className="text-[10px] text-slate-500 truncate font-mono">{maskDocumentPartial((client as any).document, isStealthMode) || 'S/ CPF'}</p>
                                 {clientHasCapitalOnlyRecovery(loans, client) && (
                                     <span className="inline-flex items-center gap-0.5 text-[8px] text-rose-400 font-black uppercase shrink-0">
                                         <ShieldAlert size={9}/> Capital
@@ -633,7 +633,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
                             className="flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition-colors min-w-0"
                         >
                             <Phone size={11} className="text-emerald-500 shrink-0"/>
-                            <span className="truncate font-mono text-[9px]">{maskPhone(client.phone, isStealthMode) || 'S/ telefone'}</span>
+                            <span className="truncate font-mono text-[9px]">{maskPhonePartial(client.phone, isStealthMode) || 'S/ telefone'}</span>
                         </a>
 
                         {(client as any).address && (

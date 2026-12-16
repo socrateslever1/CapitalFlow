@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, Sparkles, RefreshCw } from 'lucide-react';
 import { BrainCircuit, ShieldAlert, Target, Gauge } from '../../components/icons/brandIcons';
 import { Loan, CapitalSource, UserProfile } from '../../types';
@@ -7,6 +7,7 @@ import { buildMonthlyBalances } from '../../domain/finance/monthlyBalance';
 import { loadFinancialMovements } from '../../services/finance/monthlyBalance.service';
 import { businessMonthInManaus } from '../../utils/businessDate';
 import { filterOperationalSources, isTestSource } from '../../utils/testSource';
+import { canApplyAuditResult, canStartAudit } from './auditPrivacy';
 
 type DashboardStatsForAudit = {
     totalLent: number; activeCount: number; lateCount: number; interestBalance: number;
@@ -18,11 +19,14 @@ type DashboardStatsForAudit = {
  * Veredito do Auditor: usa exatamente os números do Balanço Financeiro e da Saúde da Carteira
  * (buildDashboardStats) e os Recebimentos do mês (buildMonthlyBalances), sem cálculo próprio.
  */
-export const AIBalanceInsight: React.FC<{ loans: Loan[], sources: CapitalSource[], activeUser: UserProfile | null; stats: DashboardStatsForAudit; profileId?: string | null }> = ({ loans, sources, activeUser, stats, profileId }) => {
+export const AIBalanceInsight: React.FC<{ loans: Loan[], sources: CapitalSource[], activeUser: UserProfile | null; stats: DashboardStatsForAudit; profileId?: string | null; isStealthMode: boolean }> = ({ loans, sources, activeUser, stats, profileId, isStealthMode }) => {
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [result, setResult] = useState<AIResponse | null>(null);
+    const auditRequestRef = useRef(0);
 
     const runAudit = async () => {
+        if (!canStartAudit(isStealthMode)) return;
+        const requestId = ++auditRequestRef.current;
         setIsAnalyzing(true);
         try {
             const operationalSources = filterOperationalSources(sources);
@@ -53,15 +57,26 @@ export const AIBalanceInsight: React.FC<{ loans: Loan[], sources: CapitalSource[
                 sourceLiquidity: operationalSources.reduce((acc, s) => acc + s.balance, 0),
             };
             const res = await processNaturalLanguageCommand("Realize um Veredito de Auditoria Técnica sobre esta carteira.", context);
+            if (!canApplyAuditResult(requestId, auditRequestRef.current, isStealthMode)) return;
             setResult(res);
         } catch (e) {
+            if (!canApplyAuditResult(requestId, auditRequestRef.current, isStealthMode)) return;
             setResult({ intent: 'ERROR', feedback: "Erro na análise técnica." });
         } finally {
-            setIsAnalyzing(false);
+            if (requestId === auditRequestRef.current) setIsAnalyzing(false);
         }
     };
 
-    useEffect(() => { if (loans.length > 0) runAudit(); }, []);
+    useEffect(() => {
+        auditRequestRef.current += 1;
+        setResult(null);
+        setIsAnalyzing(false);
+        return () => { auditRequestRef.current += 1; };
+    }, [isStealthMode]);
+
+    useEffect(() => { if (loans.length > 0 && canStartAudit(isStealthMode)) void runAudit(); }, [loans.length, isStealthMode]);
+
+    if (isStealthMode) return null;
 
     return (
         <div className="w-full bg-slate-900 border border-slate-800 rounded-lg overflow-hidden flex flex-col shadow-2xl mt-8 group hover:border-blue-500/30 transition-all duration-500">

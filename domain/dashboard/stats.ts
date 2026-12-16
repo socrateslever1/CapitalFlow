@@ -7,19 +7,9 @@ import { resolveProfitBalance } from '../../utils/profitBalance';
 import { isTestSource } from '../../utils/testSource';
 import { businessMonthInManaus, shiftBusinessMonth } from '../../utils/businessDate';
 import { getExtraTerm } from '../finance/extraTerm';
+import { isOverdueLoan, isUnifiedChildLoan } from '../filters/loanStatus';
 
 const LEND_TYPES = new Set(['LOAN_INITIAL', 'LOAN_CREATED', 'NEW_LOAN', 'LEND_MORE', 'NOVO_APORTE', 'APORTE']);
-
-const isUnifiedChildLoan = (loan: Loan): boolean => {
-  const notes = String(loan.notes || '');
-  return (
-    notes.includes('[UNIFICADO EM') ||
-    notes.includes('[LEGADO_PARCELAMENTO:') ||
-    notes.includes('[LEGADO_UNIFICACAO_NORMAL:') ||
-    notes.includes('Contrato migrado para a unificação') ||
-    notes.includes('Contrato unificado no parcelamento')
-  );
-};
 
 export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activeUser: any = null) => {
   // Reconstroi todos os contratos do ledger para garantir precisão total nos contadores
@@ -113,7 +103,7 @@ export const buildDashboardStats = (loansRaw: Loan[], sources: any[] = [], activ
   // Contagens para o gráfico de pizza - desconsiderando contratos unificados legados
   const paidCount = classifiedLoans.filter(c => c.classification === 'QUITADO' && !isUnifiedChildLoan(c.loan)).length;
   const renegotiatedCount = classifiedLoans.filter(c => c.classification === 'RENEGOCIADO' && !isUnifiedChildLoan(c.loan)).length;
-  const lateCount = classifiedLoans.filter(c => (c.classification === 'ATRASADO' || c.classification === 'CRITICO') && !isUnifiedChildLoan(c.loan)).length;
+  const lateCount = classifiedLoans.filter(c => isOverdueLoan(c.loan, testSourceIds, c.classification)).length;
   const onTimeCount = classifiedLoans.filter(c => c.classification === 'EM_DIA' && !isUnifiedChildLoan(c.loan)).length;
 
   const rawPieData = [

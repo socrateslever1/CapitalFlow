@@ -89,6 +89,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const supportsManualDate = selectedModality === 'MONTHLY' || selectedModality === 'DAILY_FIXED_TERM';
   const dailyReference = dailyProjectionDate || (() => { try { return addCivilDays(startDateStr,30); } catch { return ''; } })();
   const [calculationMode, setCalculationMode] = useState<'NORMAL' | 'REVERSE'>('NORMAL');
+  const [hasInteractedWithAmount, setHasInteractedWithAmount] = useState(false);
   const [targetInstallment, , targetInstallmentDraft, changeTargetInstallmentDraft] = useNumericDraft('');
   const [fundingCalculationMode, setFundingCalculationMode] = useState<'TOTAL' | 'RATE' | 'INSTALLMENT'>('TOTAL');
   const [fundingInstallmentsCount, , fundingInstallmentsCountDraft, changeFundingInstallmentsCountDraft] = useNumericDraft('10', true);
@@ -245,6 +246,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                         type="text" inputMode="decimal"
                         placeholder="Informe o valor" value={calculationMode === 'REVERSE' ? targetInstallmentDraft : principalDraft}
                         onChange={(event) => {
+                          setHasInteractedWithAmount(true);
                           calculationMode === 'REVERSE' ? changeTargetInstallmentDraft(event.target.value) : changePrincipalDraft(event.target.value);
                         }}
                         className={`${inputClass} pl-11 text-base`}
@@ -284,7 +286,10 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   <input
                     type="text" inputMode="decimal"
                     placeholder="Informe o valor" value={calculationMode === 'REVERSE' ? targetInstallmentDraft : principalDraft}
-                    onChange={(event) => calculationMode === 'REVERSE' ? changeTargetInstallmentDraft(event.target.value) : changePrincipalDraft(event.target.value)}
+                    onChange={(event) => {
+                      setHasInteractedWithAmount(true);
+                      calculationMode === 'REVERSE' ? changeTargetInstallmentDraft(event.target.value) : changePrincipalDraft(event.target.value);
+                    }}
                     className={inputClass}
                   />
                 </div>
@@ -380,7 +385,17 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
 
         <section className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5">
           <h2 className="text-base font-semibold text-slate-100">Resultado da simulação</h2>
-          {!calculation.valid ? <p role="alert" className="mt-3 text-sm text-amber-300">{calculation.error || 'Revise os valores e as datas.'}</p> : <>
+          {!calculation.valid ? (
+            !hasInteractedWithAmount && (calculationMode === 'REVERSE' ? targetInstallmentDraft : principalDraft).trim() === '' ? (
+              <p role="status" className="mt-3 text-sm text-slate-400">
+                {calculationMode === 'REVERSE'
+                  ? 'Informe o pagamento desejado para simular o capital liberável.'
+                  : 'Informe o valor do capital para ver o resultado da simulação.'}
+              </p>
+            ) : (
+              <p role="alert" className="mt-3 text-sm text-amber-300">{calculation.error || 'Revise os valores e as datas.'}</p>
+            )
+          ) : <>
             <div className="mt-4" aria-live="polite">
               <p className="text-sm text-slate-400">{selectedModality === 'DAILY_FREE' ? 'Total projetado' : 'Total a receber'}</p>
               <p className="mt-1 break-words text-3xl font-bold tracking-tight text-white tabular-nums">{formatMoney(calculation.total,isStealthMode)}</p>

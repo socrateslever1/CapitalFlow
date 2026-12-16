@@ -17,6 +17,34 @@ export const maskDocument = (value: string | undefined | null, isStealth: boolea
   return clean.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2').slice(0, 18);
 };
 
+export const maskDocumentPartial = (value: string | undefined | null, isStealth: boolean = false) => {
+  if (isStealth) return "•••.•••.•••-••";
+  const clean = asString(value).replace(/\D/g, '');
+  if (!clean) return '';
+  if (clean.length === 11) {
+    return `•••.${clean.slice(3, 6)}.${clean.slice(6, 9)}-••`;
+  }
+  if (clean.length === 14) {
+    return `••.${clean.slice(2, 5)}.${clean.slice(5, 8)}/••••-••`;
+  }
+  if (clean.length <= 4) return '•'.repeat(clean.length);
+  return `${'•'.repeat(clean.length - 4)}${clean.slice(-4)}`;
+};
+
+export const maskPhonePartial = (value: string | undefined | null, isStealth: boolean = false) => {
+  if (isStealth) return "(••) •••••-••••";
+  const clean = asString(value).replace(/\D/g, '');
+  if (!clean) return '';
+  if (clean.length >= 10) {
+    const ddd = clean.slice(0, 2);
+    const tail = clean.slice(-4);
+    const hiddenLen = Math.max(4, clean.length - 6);
+    return `(${ddd}) ${'•'.repeat(hiddenLen)}-${tail}`;
+  }
+  if (clean.length <= 4) return '•'.repeat(clean.length);
+  return `${'•'.repeat(clean.length - 4)}${clean.slice(-4)}`;
+};
+
 export const onlyDigits = (v: string | undefined | null) => asString(v).replace(/\D/g, '');
 
 /**

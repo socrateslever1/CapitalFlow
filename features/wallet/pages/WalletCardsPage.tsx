@@ -866,6 +866,11 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 <PrivateMoney value={bankLimitStatus === 'READY' && availablePresentation
                   ? formatMoney(availablePresentation.amount) : '—'} />
               </strong>
+              {Number(selected.credit_limit) > 0 && (
+                <span className="mt-0.5 block truncate text-[10px] text-slate-400 tabular-nums">
+                  Limite total: <PrivateMoney value={formatMoney(Number(selected.credit_limit))} />
+                </span>
+              )}
             </div>
           </div>
           {invoiceTotalDifferenceCents !== null && invoiceTotalDifferenceCents !== 0 && (

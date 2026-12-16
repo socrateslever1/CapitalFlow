@@ -177,7 +177,7 @@ test('cartão não apresenta cálculo como limite real e separa referência banc
   assert.match(bank, /const hasBankLimit = Boolean/);
   assert.match(bank, /formatCardAvailableOrigin/);
   const presentation = readFileSync('features/wallet/domain/cardAvailablePresentation.ts','utf8');
-  assert.match(presentation, /Limite estimado/);
+  assert.match(presentation, /Disponível \(estimado\)/);
   assert.match(presentation, /Disponível · banco /);
   assert.match(cards, /const registeredInvoiceTotalCents = Math\.round\(Number\(selectedCycle\?\.amount \|\| 0\) \* 100\)/);
   assert.match(cards, /saveObservedBankAvailable/);

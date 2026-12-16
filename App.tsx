@@ -273,7 +273,7 @@ const navigate = (path: string) => {
   routerNavigate(path);
 };
 
-usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath || Boolean(appTabFromUrl));
+usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath);
 
 useEffect(() => {
   if (moduleInstallations.loading) return;

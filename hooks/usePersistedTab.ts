@@ -1,7 +1,6 @@
 // hooks/usePersistedTab.ts
 import { useEffect, useRef } from 'react';
 import { AppTab } from '../types';
-import { isAppTabRoute } from './appTabRoutes';
 
 const VALID_TABS = new Set<AppTab>([
   'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE', 'SETTINGS',
@@ -19,7 +18,7 @@ export const usePersistedTab = (
   // 🔹 Carrega aba persistida ao iniciar
   useEffect(() => {
     if (skipInitialRestore) return;
-    if (typeof window !== 'undefined' && window.location.pathname !== '/' && !isAppTabRoute(window.location.pathname)) {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
       return;
     }
     const lastTab = localStorage.getItem('cm_last_tab');

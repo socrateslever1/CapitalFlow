@@ -1,5 +1,8 @@
 # Changelog
 
+## 16/12/2026 — Personalização dos menus persistida
+- Correção: a ordem do menu superior agora é enviada para `ui_nav_order` e o menu lateral preserva `ui_hub_order`; a ordem continua após recarregar. Sem alteração financeira, RPC, migration ou banco.
+
 ## 16/12/2026 — Rotas principais refletidas na URL
 - Melhoria: Painel, Extrato, Jurídico e Chat agora usam `/painel`, `/extrato`, `/juridico` e `/chat`; links diretos restauram a tela correta e a raiz legada continua válida. Sem alteração financeira, RPC, migration ou banco.
 

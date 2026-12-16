@@ -53,6 +53,30 @@ test('preferências ficam isoladas por perfil e podem ser recuperadas após reab
    (globalThis as any).localStorage = original;
  }
 });
+
+test('ordem desktop alterada permanece após recarregar o perfil', () => {
+ const records = new Map<string,string>();
+ const original = (globalThis as any).localStorage;
+ (globalThis as any).localStorage = {
+   getItem: (key: string) => records.get(key) ?? null,
+   setItem: (key: string, value: string) => {records.set(key,value);},
+ };
+ try {
+   const nav = ['CLIENTS','DASHBOARD'] as const;
+   const hub = ['LEGAL','SOURCES'] as const;
+   writeStoredNavigation('profile-A', { nav: [...nav], hub: [...hub], pendingDesktop: false });
+   const reloaded = resolveNavigationPreferences('profile-A', {
+     ui_nav_order: [...nav],
+     ui_hub_order: [...hub],
+     ui_mobile_nav_order: [...DEFAULT_MOBILE_NAV],
+   }, ['DASHBOARD'], ['DOSSIER']);
+   assert.deepEqual(reloaded.nav, [...nav]);
+   assert.deepEqual(reloaded.hub, [...hub]);
+ } finally {
+   (globalThis as any).localStorage = original;
+ }
+});
+
 test('armazenamento indisponível ou malformado não derruba o sistema', () => {
  const original=(globalThis as any).localStorage;
  (globalThis as any).localStorage = {

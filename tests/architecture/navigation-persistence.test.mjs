@@ -35,7 +35,7 @@ test('a preferência móvel é separada da configuração desktop, com RLS exist
  const app=read('App.tsx'),shell=read('layout/AppShell.tsx');
  assert.match(app,/mobileNavOrder=\{mobileNavOrder\}/);
  assert.match(app,/desktopNavOrder=\{visibleDesktopNavOrder\}/);
- assert.match(app,/saveDesktopNavOrder=/);
+  assert.match(app,/saveDesktopNavOrder=\{\(nextOrder: AppTab\[\]\) => saveNavConfig\(nextOrder, hubOrder\)\}/);
  assert.match(app,/navOrder=\{visibleHubOrder\}/);
  assert.match(shell,/navOrder=\{desktopNavOrder\}/);
  assert.match(shell,/saveNavOrder=\{saveDesktopNavOrder\}/);

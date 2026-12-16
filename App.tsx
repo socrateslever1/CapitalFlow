@@ -587,7 +587,7 @@ return (
             onOpenSupport={handleOpenSupport}
             navOrder={visibleHubOrder}
             desktopNavOrder={visibleDesktopNavOrder}
-            saveDesktopNavOrder={(nextOrder: AppTab[]) => saveNavConfig(navOrder, nextOrder)}
+            saveDesktopNavOrder={(nextOrder: AppTab[]) => saveNavConfig(nextOrder, hubOrder)}
             mobileNavOrder={mobileNavOrder}
             availableMobileTabs={visibleMobileNavOrder}
             saveMobileNavOrder={saveMobileNavOrder}

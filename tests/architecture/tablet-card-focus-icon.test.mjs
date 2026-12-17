@@ -66,7 +66,7 @@ test('desktop restores the original contract columns and keeps the wallet indica
     assert.equal(count, expected, `viewport ${width}px`);
   }
   assert.equal((dashboard.match(/xl:grid-cols-2 2xl:grid-cols-3/g) || []).length, 2);
-  assert(dashboard.includes('flex flex-col lg:flex-row gap-6 sm:gap-8'));
+  assert.match(dashboard, /flex flex-col gap-6 sm:gap-8 lg:min-h-0 lg:flex-1 lg:grid/);
   assert(dashboard.includes('w-full lg:w-80 shrink-0'));
   assert(dashboard.includes('sm:grid-cols-2 lg:grid-cols-1 gap-3'));
 });

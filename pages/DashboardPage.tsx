@@ -177,7 +177,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 lg:min-h-0 lg:flex-1">
       <div className="md:hidden cf-seg cf-dashboard-mobile-switch">
           <button onClick={() => setMobileDashboardTab('CONTRACTS')} type="button" data-active={mobileDashboardTab === 'CONTRACTS'} className="cf-seg-tab">
             <AppIcon name="contracts" size={20} muted={mobileDashboardTab !== 'CONTRACTS'} /> Contratos
@@ -187,7 +187,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </button>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-6 sm:gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:gap-y-8">
+      <div className="flex flex-col gap-6 sm:gap-8 lg:min-h-0 lg:flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:items-stretch lg:gap-x-8 lg:gap-y-8">
           <div className={`flex-1 min-w-0 space-y-6 sm:space-y-8 lg:contents lg:space-y-0 ${mobileDashboardTab === 'BALANCE' ? 'hidden md:block' : ''}`}>
               <div data-dashboard-filters className="min-w-0 space-y-6 sm:space-y-8 lg:col-start-1 lg:row-start-1">
               <DashboardControls
@@ -205,7 +205,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               />
               </div>
 
-              <div data-dashboard-contracts className="min-w-0 lg:col-start-1 lg:row-start-2">
+              <div data-dashboard-contracts className="min-w-0 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-12">
               {/* Lista de Contratos: Renderização Agrupada */}
               {groupedLoans.length > 0 ? (
                   <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2 2xl:grid-cols-3 cf-cards-flash">
@@ -268,7 +268,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </button>
               </div>
 
-              <div data-dashboard-indicators className="min-w-0 space-y-5 sm:space-y-6 lg:col-start-2 lg:row-start-2">
+              <div data-dashboard-indicators className="min-w-0 space-y-5 sm:space-y-6 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-12">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
 
                   {/* CARD CAPITAL NA RUA */}

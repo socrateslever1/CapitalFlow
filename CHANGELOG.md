@@ -1,5 +1,8 @@
 # Changelog
 
+## 16/12/2026 — Painel desktop com duas rolagens independentes
+- Correção: no desktop, o Painel mantém HeaderBar, filtros e cabeçalho do Balanço Financeiro fixos; contratos e indicadores passam a rolar em áreas independentes com espaço inferior interno. Celular e tablet preservam o fluxo anterior. Sem alteração financeira, RPC ou migration.
+
 ## 16/12/2026 — Sessão preservada em instabilidade de rede
 - Correção: falhas transitórias, timeout, 5xx e JWT expirado não encerram mais a sessão nem apagam o perfil local; o app permanece em modo de leitura com aviso de sincronização pausada e tenta recuperar o acesso ao voltar a conexão. Refresh token comprovadamente revogado com rede disponível e logout explícito continuam encerrando a sessão. O PWA deixa claro no localhost que o service worker é desativado no desenvolvimento. Testes de autenticação, PWA e TypeScript executados; sem alteração financeira, RPC, migration, commit ou deploy.
 

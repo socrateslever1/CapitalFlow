@@ -2,12 +2,34 @@
 const API = 'https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta';
 const APK = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
 const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' };
+const UPSTREAM_TIMEOUT_MS = 8_000;
+
 export const onRequestGet = async (): Promise<Response> => {
   try {
     const requestUrl = new URL(API);
     requestUrl.searchParams.set('_cf_check', String(Date.now()));
-    const upstream = await fetch(requestUrl.toString(), { cache: 'no-store', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'CapitalFlow-release-check' }, signal: AbortSignal.timeout(8000), redirect: 'error' });
-    if (!upstream.ok) throw new Error('upstream');
+    // Cloudflare Pages Workers rejeitam RequestInit.cache ('no-store') em runtime;
+    // usar cache-buster na query e header Cache-Control: no-cache.
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), UPSTREAM_TIMEOUT_MS);
+    let upstream: Response;
+    try {
+      upstream = await fetch(requestUrl.toString(), {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'CapitalFlow-release-check',
+          'Cache-Control': 'no-cache',
+        },
+        signal: timeout.signal,
+        redirect: 'error',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!upstream.ok) {
+      await upstream.body?.cancel();
+      throw new Error('upstream');
+    }
     const release = await upstream.json() as { body?: string; draft?: boolean; assets?: Array<{ name: string; browser_download_url: string; state?: string; size?: number }> };
     const version = /versionCode:\s*(\d+)/.exec(release.body || '');
     const commit = /Origem: commit ([0-9a-f]{40})/.exec(release.body || '');

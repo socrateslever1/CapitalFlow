@@ -1,5 +1,8 @@
 # Changelog
 
+## 17/12/2026 — Correção do endpoint público `/api/android/version` no Cloudflare Pages
+- Correção: removido `cache: 'no-store'` do `RequestInit` de `fetch()` em `functions/api/android/version.ts` (não suportado no runtime Cloudflare Pages Workers, causando HTTP `503` em produção detectado pelo novo smoke pós-publicação), mantendo o cache-buster `_cf_check`, header `Cache-Control: no-cache` upstream, `Cache-Control: no-store` na resposta, `AbortController` limpo no `finally` e cancelamento do corpo em `!upstream.ok`. Travado em `tests/architecture/app-updates.test.ts`. Sem alteração financeira, RPC ou migration.
+
 ## 16/12/2026 — Endurecimento completo do sistema de APK Android (instalador, proxy, lockfile e CI)
 - Correção: `native/android/CapitalFlowApkInstallerPlugin.java` agora rejeita tentativas concorrentes em `downloadAndInstall` com o código padronizado `BUSY` (mapeado na allowlist de `utils/androidUpdateMessages.ts`), evitando o fallback genérico de erro de conexão.
 - Correção: `functions/api/android/apk.ts` restringe o timeout de 45s apenas ao handshake/headers upstream (`AbortController` limpo no `finally`), cancela o corpo em `!upstream.ok` e padroniza `Cache-Control: no-store` nos 502, preservando o limite de 150 MB sem interromper downloads em streaming em redes móveis lentas.

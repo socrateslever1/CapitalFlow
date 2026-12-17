@@ -159,7 +159,10 @@ test('Android discovery checks both official sources and prepares a verified upd
   assert.match(native, /prepared\.stage === 'READY'/);
   assert.match(native, /!update\) return null/);
   assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);
-  assert.match(endpoint, /cache: 'no-store'/);
+  assert.doesNotMatch(endpoint, /cache:\s*'no-store'/, 'Cloudflare Pages Workers reject RequestInit.cache: no-store at runtime');
+  assert.match(endpoint, /'Cache-Control':\s*'no-cache'/);
+  assert.match(endpoint, /'Cache-Control':\s*'no-store'/);
+  assert.match(endpoint, /_cf_check/);
 });
 
 test('APK binary proxy limits timeout to initial headers and streams only valid GitHub HTTPS payloads', async () => {

@@ -49,14 +49,27 @@ import java.util.regex.Pattern;
  */
 @CapacitorPlugin(name = "CapitalFlowApkInstaller")
 public final class CapitalFlowApkInstallerPlugin extends Plugin {
+    private static final String RELEASE_BASE =
+        "https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/";
     private static final String RELEASE =
         "https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk";
+    private static final String PUBLIC_VERSION_ENDPOINT =
+        "https://capflow.pages.dev/api/android/version";
     private static final long MAX_BYTES = 150L * 1024L * 1024L;
     private static final int MAX_DOWNLOAD_ATTEMPTS = 3;
     private static final AtomicBoolean downloading = new AtomicBoolean(false);
     private static final String CACHE_PREFS = "capitalflow-verified-update";
     private static final int UPDATE_NOTICE = 17240;
     private static final String UPDATE_CHANNEL = "capitalflow_app_updates";
+
+    private static final class AssetNotFoundException extends IOException {
+        AssetNotFoundException() { super("Release asset not found"); }
+    }
+
+    private static String versionedReleaseUrl(int versionCode) {
+        if (versionCode <= 0) return RELEASE;
+        return RELEASE_BASE + "CapitalFlow-Android-" + versionCode + ".apk";
+    }
 
     @PluginMethod
     public void consumeInstallStatus(PluginCall call) {
@@ -124,8 +137,27 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                 android.util.Log.w("CapitalFlowApk", "Cached update no longer valid", invalid);
             }
         }
-        String checksum = downloadChecksum();
-        File temp = downloadWithRetries(directory, checksum);
+        String targetUrl = RELEASE;
+        String checksum;
+        if (expectedVersion > 0) {
+            String immutableUrl = versionedReleaseUrl(expectedVersion);
+            try {
+                checksum = downloadChecksum(immutableUrl);
+                targetUrl = immutableUrl;
+            } catch (AssetNotFoundException legacyRelease) {
+                checksum = downloadChecksum(RELEASE);
+            }
+        } else {
+            checksum = downloadChecksum(RELEASE);
+        }
+        File temp;
+        try {
+            temp = downloadWithRetries(directory, targetUrl, checksum);
+        } catch (AssetNotFoundException legacyRelease) {
+            if (RELEASE.equals(targetUrl)) throw legacyRelease;
+            checksum = downloadChecksum(RELEASE);
+            temp = downloadWithRetries(directory, RELEASE, checksum);
+        }
         try {
             long code = verifyPackageAndCertificate(context, temp);
             if (expectedVersion > 0 && code != expectedVersion) {
@@ -229,7 +261,7 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                 if (Thread.currentThread().isInterrupted()) return false;
             }
             try {
-                latest = Math.max(latest, releaseCode(releaseJson("https://capflow.pages.dev/api/android/version"), false));
+                latest = Math.max(latest, releaseCode(releaseJson(PUBLIC_VERSION_ENDPOINT), false));
             } catch (Exception unavailable) {
                 if (Thread.currentThread().isInterrupted()) return false;
             }
@@ -270,7 +302,7 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         if (!downloading.compareAndSet(false, true)) {
-            call.reject("Já existe uma atualização sendo baixada.");
+            call.reject("BUSY");
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -379,13 +411,13 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
      * file and a new digest. Never resume an unverified partial installation.
      * Integrity and signing failures are fatal and never retried as network errors.
      */
-    private static File downloadWithRetries(File directory, String checksum) throws Exception {
+    private static File downloadWithRetries(File directory, String apkUrl, String checksum) throws Exception {
         for (int attempt = 1; attempt <= MAX_DOWNLOAD_ATTEMPTS; attempt++) {
             File temp = File.createTempFile("download-", ".apk", directory);
             try {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 long count = 0;
-                HttpURLConnection connection = connect(RELEASE);
+                HttpURLConnection connection = connect(apkUrl);
                 try (InputStream input = connection.getInputStream();
                      FileOutputStream output = new FileOutputStream(temp)) {
                     long expectedLength = connection.getContentLengthLong();
@@ -409,6 +441,11 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                 String actual = toHex(digest.digest());
                 if (!actual.equals(checksum)) throw new SecurityException("Checksum mismatch");
                 return temp;
+            } catch (AssetNotFoundException missing) {
+                if (temp.exists() && !temp.delete()) {
+                    android.util.Log.w("CapitalFlowApk", "Temporary download cleanup failed");
+                }
+                throw missing;
             } catch (IOException transientFailure) {
                 if (temp.exists() && !temp.delete()) {
                     android.util.Log.w("CapitalFlowApk", "Temporary download cleanup failed");
@@ -431,8 +468,8 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         throw new IOException("Download could not be completed");
     }
 
-    private static String downloadChecksum() throws Exception {
-        HttpURLConnection conn = connect(RELEASE + ".sha256");
+    private static String downloadChecksum(String apkUrl) throws Exception {
+        HttpURLConnection conn = connect(apkUrl + ".sha256");
         try (InputStream stream = conn.getInputStream()) {
             byte[] bytes = new byte[1024];
             int length = 0, n;
@@ -472,6 +509,9 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
             }
             if (status != 200) {
                 connection.disconnect();
+                if (status == 404) {
+                    throw new AssetNotFoundException();
+                }
                 if (status == 408 || status == 429 || status >= 500) {
                     throw new IOException("Temporary server failure");
                 }

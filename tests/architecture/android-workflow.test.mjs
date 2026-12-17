@@ -182,3 +182,23 @@ test('Android plugin allowlist preserves navigation and registers local notifica
   assert.ok(yaml.includes('Capacitor App plugin not registered on Android'));
   assert.ok(yaml.includes('Publish update-compatible APK with immutable signing identity'));
 });
+
+test('signed APK runs emulator smoke test before publishing and aligns versionName and public origin', () => {
+  const sign = yaml.indexOf('      - name: Sign and verify Android release APK');
+  const smoke = yaml.indexOf('      - name: Smoke test signed APK on Android API 35 before publication');
+  const publish = yaml.indexOf('      - name: Publish update-compatible APK with immutable signing identity');
+  assert(sign > 0 && smoke > sign && publish > smoke, 'signed APK smoke test must run after signing and before public release');
+  assert(yaml.includes('scripts/android/device-smoke.sh'), 'pre-publication smoke test must execute device-smoke.sh');
+  assert(yaml.includes('VITE_PUBLIC_APP_ORIGIN: ${{ vars.VITE_PUBLIC_APP_ORIGIN }}'), 'public app origin must be forwarded to web and native builds');
+  assert(yaml.includes("src/constants/changelog.ts"), 'Android versionName should align with the product version');
+  assert(!yaml.includes('versionName "1.0.{'), 'Android versionName must not stay hardcoded to 1.0.*');
+  const readme = readFileSync('android/README.md', 'utf8');
+  assert(!readme.includes('Capacitor 7'), 'android/README.md must reflect Capacitor 8');
+  assert(!yaml.includes('--no-save --package-lock=false'), 'Capacitor Android toolchain must be locked in package-lock.json');
+  assert(yaml.includes('CapitalFlow-Android-${new_code}.apk'), 'signed release must publish immutable versioned assets');
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.equal(pkg.devDependencies['@capacitor/android'], '8.6.0');
+  assert.equal(pkg.devDependencies['@capacitor/cli'], '8.6.0');
+  assert.equal(pkg.optionalDependencies['@capacitor/core'], '8.6.0');
+  assert.equal(pkg.optionalDependencies['@capacitor/app'], '8.1.2');
+});

@@ -8,10 +8,10 @@ permissions:
   contents: read
   actions: read
 jobs:
-  signed-device-smoke:
+  signed-distribution-smoke:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,16 +25,57 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify exact signed artifact
         run: cd signed && sha256sum --check CapitalFlow-Android.apk.sha256
-      - name: Enable KVM
+      - name: Verify public Cloudflare Pages distribution matches signed release
+        env:
+          EXPECTED_SHA_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          PUBLIC_APP_ORIGIN: ${{ vars.VITE_PUBLIC_APP_ORIGIN }}
+        shell: bash
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Launch signed APK on Android API 35
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
-          script: bash scripts/android/device-smoke.sh signed/CapitalFlow-Android.apk
+          set -euo pipefail
+          origin="${PUBLIC_APP_ORIGIN:-https://capflow.pages.dev}"
+          origin="${origin%/}"
+          expected_apk_sha="$(awk '{print $1}' signed/CapitalFlow-Android.apk.sha256)"
+
+          matched=false
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsSL --max-time 20 "${origin}/api/android/version?_cf_smoke=${attempt}" -o /tmp/cf-version.json; then
+              if python3 - /tmp/cf-version.json "$EXPECTED_SHA_COMMIT" <<'PY'
+          import json, re, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          expected_commit = sys.argv[2]
+          body = data.get('body', '')
+          assert data.get('commit') == expected_commit, f"commit mismatch: {data.get('commit')} != {expected_commit}"
+          assert re.search(r'versionCode:\s*\d+', body), f"missing versionCode in {body!r}"
+          PY
+              then
+                matched=true
+                break
+              fi
+            fi
+            echo "::warning::Aguardando propagacao de ${origin}/api/android/version (tentativa ${attempt}/6)."
+            sleep 10
+          done
+          if [[ "$matched" != true ]]; then
+            echo "::error::Endpoint publico /api/android/version nao refletiu o commit ${EXPECTED_SHA_COMMIT}."
+            cat /tmp/cf-version.json 2>/dev/null || true
+            exit 1
+          fi
+
+          apk_matched=false
+          public_apk_sha=""
+          for attempt in 1 2 3; do
+            if curl -fsSL --max-time 120 "${origin}/api/android/apk?_cf_smoke=${attempt}" -o /tmp/cf-public.apk; then
+              public_apk_sha="$(sha256sum /tmp/cf-public.apk | awk '{print $1}')"
+              if [[ "$public_apk_sha" = "$expected_apk_sha" ]]; then
+                apk_matched=true
+                break
+              fi
+            fi
+            echo "::warning::Aguardando convergencia de ${origin}/api/android/apk (tentativa ${attempt}/3)."
+            sleep 10
+          done
+          if [[ "$apk_matched" != true ]]; then
+            echo "::error::APK servido em ${origin}/api/android/apk (${public_apk_sha}) difere do artefato assinado (${expected_apk_sha})."
+            exit 1
+          fi
+          echo "Distribuicao publica validada ponta a ponta: commit=${EXPECTED_SHA_COMMIT}, sha256=${public_apk_sha}"

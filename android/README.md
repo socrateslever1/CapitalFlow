@@ -18,7 +18,7 @@ em pushes para `main` que afetem o app e manualmente. O processo:
 
 1. Faz instalacao das dependencias, executa testes e gera `dist/`.
 2. Recria `android/` **somente no runner descartavel** (esta pasta do repositorio
-   contem apenas esta documentacao) e sincroniza o projeto Capacitor 7.
+   contem apenas esta documentacao) e sincroniza o projeto Capacitor 8.
 3. Compila `assembleDebug`, valida a assinatura e gera o SHA-256.
 4. Publica o artefato `CapitalFlow-Android-debug`, com `app-debug.apk`.
 

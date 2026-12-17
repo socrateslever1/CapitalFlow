@@ -4,15 +4,26 @@
  */
 const OFFICIAL_APK = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
 const MAX_APK_BYTES = 150 * 1024 * 1024;
+const HEADER_TIMEOUT_MS = 45_000;
 
 export const onRequestGet = async (): Promise<Response> => {
   try {
-    const upstream = await fetch(OFFICIAL_APK, {
-      redirect: 'follow',
-      headers: { Accept: 'application/vnd.android.package-archive, application/octet-stream' },
-      signal: AbortSignal.timeout(45_000),
-    });
+    // Limitar o timeout apenas ao handshake/headers upstream para não derrubar
+    // o download em streaming de usuários em redes móveis lentas.
+    const headerTimeout = new AbortController();
+    const timer = setTimeout(() => headerTimeout.abort(), HEADER_TIMEOUT_MS);
+    let upstream: Response;
+    try {
+      upstream = await fetch(OFFICIAL_APK, {
+        redirect: 'follow',
+        headers: { Accept: 'application/vnd.android.package-archive, application/octet-stream' },
+        signal: headerTimeout.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
     if (!upstream.ok || !upstream.body) {
+      await upstream.body?.cancel();
       return new Response('Instalador temporariamente indisponível.', {
         status: 502, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
       });
@@ -21,14 +32,18 @@ export const onRequestGet = async (): Promise<Response> => {
     if (final.protocol !== 'https:' ||
         !(final.hostname === 'github.com' || final.hostname.endsWith('.githubusercontent.com'))) {
       await upstream.body.cancel();
-      return new Response('Origem do instalador não reconhecida.', { status: 502 });
+      return new Response('Origem do instalador não reconhecida.', {
+        status: 502, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      });
     }
     const kind = (upstream.headers.get('content-type') || '').toLowerCase();
     const contentLength = Number(upstream.headers.get('content-length') || 0);
     if (kind.includes('text/html') || !Number.isFinite(contentLength) ||
         contentLength < 0 || contentLength > MAX_APK_BYTES) {
       await upstream.body.cancel();
-      return new Response('Resposta de download inválida.', { status: 502 });
+      return new Response('Resposta de download inválida.', {
+        status: 502, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      });
     }
     const headers = new Headers({
       'Content-Type': 'application/vnd.android.package-archive',

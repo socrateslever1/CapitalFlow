@@ -4,6 +4,7 @@
  * must never be rendered in the interface.
  */
 const descriptions: Readonly<Record<string, string>> = Object.freeze({
+  BUSY: 'Uma atualização já está sendo preparada. Aguarde alguns instantes e tente novamente.',
   CONNECTION: 'Não foi possível baixar a atualização. Verifique sua conexão com a internet e tente novamente.',
   VALIDATION: 'Não foi possível verificar a segurança da atualização. Tente novamente mais tarde.',
   INSTALLATION: 'Não foi possível concluir a atualização. Tente novamente.',

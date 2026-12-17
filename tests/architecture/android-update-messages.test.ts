@@ -24,7 +24,7 @@ test('untrusted raw Android errors are never rendered to the user', () => {
 });
 
 test('recognized installation codes map to friendly actionable sentences', () => {
-  const codes = ['VALIDATION','INSTALLATION','PERMISSION','INSTALLATION_CANCELLED',
+  const codes = ['BUSY','VALIDATION','INSTALLATION','PERMISSION','INSTALLATION_CANCELLED',
     'INSTALLATION_BLOCKED','INSTALLATION_CONFLICT','INSTALLATION_INCOMPATIBLE',
     'INSTALLATION_INVALID','INSTALLATION_STORAGE','INSTALLATION_UNKNOWN'];
   for (const code of codes) {
@@ -32,6 +32,10 @@ test('recognized installation codes map to friendly actionable sentences', () =>
     assert.ok(message.length > 24);
     assert.doesNotMatch(message, /(?:STATUS_|Exception|java\.|com\.|\.apk|HTTP)/);
   }
+  assert.equal(
+    friendlyAndroidUpdateError(new Error('BUSY')),
+    'Uma atualização já está sendo preparada. Aguarde alguns instantes e tente novamente.',
+  );
   assert.equal(
     friendlyAndroidUpdateError(new Error('INSTALLATION_STORAGE')),
     'Não há espaço suficiente no celular para atualizar o aplicativo.',

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -132,4 +133,58 @@ test('automatic updates are staged before notice and installed only on explicit 
   assert.match(shellScript, /android.permission.BIND_JOB_SERVICE/);
   const prepare = native.slice(native.indexOf('public void prepareUpdate'), native.indexOf('public void downloadAndInstall'));
   assert.doesNotMatch(prepare, /stageAndCommit/);
+  const install = native.slice(native.indexOf('public void downloadAndInstall'), native.indexOf('private void stageAndCommit'));
+  assert.match(install, /call\.reject\("BUSY"\)/);
+  assert.doesNotMatch(install, /Já existe uma atualização sendo baixada/);
+  assert.match(native, /PUBLIC_VERSION_ENDPOINT/);
+  assert.match(shellScript, /resolve_public_app_origin/);
+  assert.match(shellScript, /VITE_PUBLIC_APP_ORIGIN/);
+  const smokeScript = readFileSync('scripts/android/device-smoke.sh', 'utf8');
+  assert.doesNotMatch(smokeScript, /dumpsys activity activities\s*\|/, 'avoid SIGPIPE under set -o pipefail');
+  assert.match(smokeScript, /dumpsys activity activities > \/tmp\/cf-activities\.log/);
+  assert.match(smokeScript, /chromium:E/);
+  assert.match(smokeScript, /\/tmp\/cf-webview\.log/);
+  assert.match(native, /versionedReleaseUrl\(/);
+  assert.match(native, /AssetNotFoundException/);
+  assert.match(native, /CapitalFlow-Android-" \+ versionCode \+ "\.apk/);
+  const smokeWorkflow = readFileSync('.github/workflows/android-device-smoke.yml', 'utf8');
+  assert.match(smokeWorkflow, /\/api\/android\/version/);
+  assert.match(smokeWorkflow, /\/api\/android\/apk/);
+});
+
+test('apply-native-shell rejects Java-injection, loopback and malformed VITE_PUBLIC_APP_ORIGIN payloads', () => {
+  const pyCode = [
+    'import importlib.util',
+    'spec = importlib.util.spec_from_file_location("apply_native_shell", "scripts/android/apply-native-shell.py")',
+    'mod = importlib.util.module_from_spec(spec)',
+    'spec.loader.exec_module(mod)',
+    'default = "https://capflow.pages.dev"',
+    'assert mod.resolve_public_app_origin("") == default',
+    'assert mod.resolve_public_app_origin("https://APP.CAPITALFLOW.COM/") == "https://app.capitalflow.com"',
+    'assert mod.resolve_public_app_origin("https://capflow.pages.dev:443") == default',
+    'assert mod.resolve_public_app_origin("https://app.capitalflow.com:8443") == "https://app.capitalflow.com:8443"',
+    'for bad in [',
+    '    \'https://a.com";System.exit(1);"\',',
+    '    "https://a.com\\\\n\\\\u0022",',
+    '    "https://a.com;params=1",',
+    '    "https://a.com:notaport",',
+    '    "https://a.com:99999",',
+    '    "https://sub.localhost",',
+    '    "https://127.0.0.2",',
+    '    "https://10.0.0.1",',
+    '    "http://app.capitalflow.com",',
+    '    "https://user:pass@app.capitalflow.com",',
+    '    "https://app.capitalflow.com/path",',
+    '    "https://app.capitalflow.com?a=1",',
+    '    "https://app.capitalflow.com#frag",',
+    ']:',
+    '    assert mod.resolve_public_app_origin(bad) == default, f"accepted unsafe origin: {bad!r}"',
+  ].join('\n');
+  const pythonBin = ['python3', 'python'].find(bin => {
+    const probe = spawnSync(bin, ['--version'], { encoding: 'utf8' });
+    return !probe.error && probe.status === 0;
+  });
+  assert.ok(pythonBin, 'Python interpreter is required to validate apply-native-shell.py');
+  const result = spawnSync(pythonBin, ['-B', '-c', pyCode], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
 });

@@ -120,8 +120,9 @@ jobs:
           else
             npm install --no-audit --no-fund
           fi
-      - name: Install Capacitor Android toolchain
-        run: npm install --no-save --package-lock=false --no-audit --no-fund @capacitor/core@8.6.0 @capacitor/cli@8.6.0 @capacitor/android@8.6.0 @capacitor/app@8.1.2
+      - name: Verify locked Capacitor Android toolchain
+        run: |
+          node -e "for (const [pkg, expected] of [['@capacitor/core','8.6.0'],['@capacitor/cli','8.6.0'],['@capacitor/android','8.6.0'],['@capacitor/app','8.1.2'],['@capacitor/local-notifications','8.3.1']]) { const actual = require(pkg + '/package.json').version; if (actual !== expected) { console.error(pkg, actual, '!==', expected); process.exit(1); } }"
       - name: Validate architecture and financial invariants
         if: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
         run: npm run test:quality
@@ -135,6 +136,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_PUBLIC_APP_ORIGIN: ${{ vars.VITE_PUBLIC_APP_ORIGIN }}
         run: npm run build
       - name: Verify native Android back-button plugin installed
         run: |
@@ -157,6 +159,8 @@ jobs:
           test -s android/app/src/main/assets/public/index.html
           test -s android/app/src/main/assets/public/manifest.json
       - name: Install native Android navigation and system-bar policy
+        env:
+          VITE_PUBLIC_APP_ORIGIN: ${{ vars.VITE_PUBLIC_APP_ORIGIN }}
         run: |
           python3 scripts/android/apply-native-shell.py
           grep -q 'android:enableOnBackInvokedCallback="false"' android/app/src/main/AndroidManifest.xml
@@ -312,20 +316,30 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
+          import json
           import os
           import pathlib
           import re
           path = pathlib.Path('android/app/build.gradle')
           source = path.read_text(encoding='utf-8')
-          version_code = 100000 + int(os.environ['GITHUB_RUN_NUMBER'])
+          run_number = int(os.environ['GITHUB_RUN_NUMBER'])
+          version_code = 100000 + run_number
+          changelog_path = pathlib.Path('src/constants/changelog.ts')
+          changelog_match = re.search(r"""version:\s*['"](\d+\.\d+\.\d+)['"]""", changelog_path.read_text(encoding='utf-8')) if changelog_path.is_file() else None
+          if changelog_match:
+              base_version = changelog_match.group(1)
+          else:
+              pkg = json.loads(pathlib.Path('package.json').read_text(encoding='utf-8'))
+              base_version = pkg.get('version', '1.0')
+          version_name = f'{base_version}.{run_number}'
           updated, count = re.subn(r'(?m)^(\s*)versionCode\s+\d+\s*$', lambda m: f'{m.group(1)}versionCode {version_code}', source)
           if count != 1:
               raise SystemExit('Expected exactly one Android versionCode in generated Gradle')
-          updated, count = re.subn(r'(?m)^(\s*)versionName\s+"[^"]*"\s*$', lambda m: f'{m.group(1)}versionName "1.0.{os.environ["GITHUB_RUN_NUMBER"]}"', updated)
+          updated, count = re.subn(r'(?m)^(\s*)versionName\s+"[^"]*"\s*$', lambda m: f'{m.group(1)}versionName "{version_name}"', updated)
           if count != 1:
               raise SystemExit('Expected exactly one Android versionName in generated Gradle')
           path.write_text(updated, encoding='utf-8')
-          print(f'Android release versionCode = {version_code}')
+          print(f'Android release versionCode = {version_code}, versionName = {version_name}')
           PY
 
       - name: Compile Android release package
@@ -400,6 +414,23 @@ jobs:
             ${{ runner.temp }}/capitalflow-signed/CapitalFlow-Android.apk.sha256
           if-no-files-found: error
 
+      - name: Enable KVM for signed APK smoke test
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test signed APK on Android API 35 before publication
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/android/device-smoke.sh "${{ runner.temp }}/capitalflow-signed/CapitalFlow-Android.apk"
+
       - name: Publish update-compatible APK with immutable signing identity
         if: ${{ steps.signing.outputs.enabled == 'true' }}
         env:
@@ -473,6 +504,15 @@ jobs:
           e backup local; certificados Android nao sao intercambiaveis.
           A assinatura nao significa aprovacao pela Play Store ou Samsung.
           EOF
+          # Prepare immutable versioned assets so in-app updaters never hit a
+          # race window between overwriting CapitalFlow-Android.apk and .sha256.
+          versioned="$RUNNER_TEMP/capitalflow-signed/CapitalFlow-Android-${new_code}.apk"
+          versioned_checksum="$RUNNER_TEMP/capitalflow-signed/CapitalFlow-Android-${new_code}.apk.sha256"
+          cp "$signed" "$versioned"
+          (
+            cd "$RUNNER_TEMP/capitalflow-signed"
+            sha256sum "CapitalFlow-Android-${new_code}.apk" > "CapitalFlow-Android-${new_code}.apk.sha256"
+          )
           # android-preview is the original public link; both tags now contain
           # the exact same signed binary and SHA-256 checksum.
           for tag in android-signed-beta android-preview; do
@@ -482,13 +522,17 @@ jobs:
                 --target "$GITHUB_SHA" --title "CapitalFlow Android — beta assinada" \
                 --prerelease --notes-file "$RUNNER_TEMP/android-signed-notes.md"
             fi
+            upload_files=("$signed" "$checksum")
+            if [[ "$tag" = "android-signed-beta" ]]; then
+              upload_files=("$versioned" "$versioned_checksum" "$signed" "$checksum")
+            fi
             # GitHub API may return transient HTTP 500 after updating only one
             # asset, leaving APK/checksum inconsistent. Retry the complete
             # upload, then verify remote bytes *before* updating release notes.
             uploaded=false
             for attempt in 1 2 3 4 5; do
               if gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
-                "$signed" "$checksum"; then
+                "${upload_files[@]}"; then
                 uploaded=true
                 break
               fi
@@ -510,6 +554,16 @@ jobs:
               echo "::error::Arquivo publicado difere da release assinada localmente."
               exit 1
             fi
+            if [[ "$tag" = "android-signed-beta" ]]; then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+                --pattern "CapitalFlow-Android-${new_code}.apk*" --dir "$verify_dir" --clobber
+              cmp "$versioned_checksum" "$verify_dir/CapitalFlow-Android-${new_code}.apk.sha256"
+              actual_versioned_sha="$(sha256sum "$verify_dir/CapitalFlow-Android-${new_code}.apk" | cut -d ' ' -f 1)"
+              if [[ "$actual_versioned_sha" != "$expected_sha" ]]; then
+                echo "::error::Asset versionado publicado difere da release assinada localmente."
+                exit 1
+              fi
+            fi
             edited=false
             for attempt in 1 2 3 4 5; do
               if gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
@@ -524,6 +578,33 @@ jobs:
             if [[ "$edited" != true ]]; then
               echo "::error::Falha ao atualizar metadados da release."
               exit 1
+            fi
+            # Keep the 3 most recent immutable versioned pairs; never delete canonical assets.
+            if [[ "$tag" = "android-signed-beta" ]]; then
+              prune_meta="$RUNNER_TEMP/prune-$tag.json"
+              if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$prune_meta"; then
+                mapfile -t stale_assets < <(python3 - "$prune_meta" "$new_code" <<'PY'
+          import json, re, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          current_code = int(sys.argv[2])
+          by_code = {}
+          for asset in data.get('assets', []):
+              m = re.fullmatch(r'CapitalFlow-Android-(\d+)\.apk(?:\.sha256)?', asset.get('name', ''))
+              if m:
+                  code = int(m.group(1))
+                  by_code.setdefault(code, []).append(asset['name'])
+          keep = set(sorted(by_code.keys(), reverse=True)[:3]) | {current_code}
+          for code in sorted(by_code.keys()):
+              if code not in keep:
+                  for name in by_code[code]:
+                      print(name)
+          PY
+                )
+                for stale in "${stale_assets[@]}"; do
+                  gh release delete-asset "$tag" "$stale" --repo "$GITHUB_REPOSITORY" --yes || \
+                    echo "::warning::Nao foi possivel remover asset versionado antigo: $stale"
+                done
+              fi
             fi
           done
           echo "APK atualizado com certificado SHA-256 $new_cert e versionCode $new_code"

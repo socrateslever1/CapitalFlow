@@ -161,3 +161,85 @@ test('Android discovery checks both official sources and prepares a verified upd
   assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);
   assert.match(endpoint, /cache: 'no-store'/);
 });
+
+test('APK binary proxy limits timeout to initial headers and streams only valid GitHub HTTPS payloads', async () => {
+  const proxySource = read('functions/api/android/apk.ts');
+  assert.doesNotMatch(proxySource, /AbortSignal\.timeout\(/, 'streaming APK download must not abort mid-body');
+  assert.match(proxySource, /clearTimeout\(timer\)/);
+  const { onRequestGet } = await import('../../functions/api/android/apk');
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => {
+      const response = new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream', 'content-length': '4' },
+      });
+      Object.defineProperty(response, 'url', {
+        value: 'https://objects.githubusercontent.com/capitalflow/CapitalFlow-Android.apk',
+      });
+      return response;
+    };
+    const ok = await onRequestGet();
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('content-type'), 'application/vnd.android.package-archive');
+    assert.equal((await ok.arrayBuffer()).byteLength, 4);
+
+    globalThis.fetch = async () => {
+      const response = new Response('<html>blocked</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': '20' },
+      });
+      Object.defineProperty(response, 'url', {
+        value: 'https://objects.githubusercontent.com/capitalflow/CapitalFlow-Android.apk',
+      });
+      return response;
+    };
+    assert.equal((await onRequestGet()).status, 502);
+
+    globalThis.fetch = async () => {
+      const response = new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream', 'content-length': '3' },
+      });
+      Object.defineProperty(response, 'url', { value: 'https://evil.example/CapitalFlow-Android.apk' });
+      return response;
+    };
+    const badHost = await onRequestGet();
+    assert.equal(badHost.status, 502);
+    assert.equal(badHost.headers.get('cache-control'), 'no-store');
+    assert.match(badHost.headers.get('content-type') || '', /text\/plain/);
+
+    let cancelledOnUpstreamError = false;
+    globalThis.fetch = async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        cancel() { cancelledOnUpstreamError = true; },
+      });
+      return new Response(stream, { status: 500 });
+    };
+    assert.equal((await onRequestGet()).status, 502);
+    assert.equal(cancelledOnUpstreamError, true);
+
+    globalThis.fetch = async () => {
+      const response = new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream', 'content-length': String(151 * 1024 * 1024) },
+      });
+      Object.defineProperty(response, 'url', {
+        value: 'https://objects.githubusercontent.com/capitalflow/CapitalFlow-Android.apk',
+      });
+      return response;
+    };
+    const tooLarge = await onRequestGet();
+    assert.equal(tooLarge.status, 502);
+    assert.equal(tooLarge.headers.get('cache-control'), 'no-store');
+
+    globalThis.fetch = async () => {
+      const abortError = new Error('The operation was aborted');
+      abortError.name = 'AbortError';
+      throw abortError;
+    };
+    assert.equal((await onRequestGet()).status, 503);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

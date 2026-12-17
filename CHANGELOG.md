@@ -1,5 +1,9 @@
 # Changelog
 
+## 16/12/2026 — Perfil sem faixa sobreposta, fim do Painel corrigido e regra Web ↔ Mobile
+- Correção: removida a faixa fixa sobreposta (`sticky bottom-0`) e a caixa de altura travada (`max-h-[calc(100dvh-11rem)]`) em `pages/ProfilePage.tsx`, deixando “Salvar Alterações” no fluxo natural do formulário no web e no mobile; em `layout/AppShell.tsx`, trocado `pb-[19rem] md:pb-60` por `pb-28 md:pb-16`, eliminando o espaço preto vazio no fim do Painel.
+- Governança: adicionada em `AGENTS.md`, `CLAUDE.md` e `tests/architecture/agent-standards-and-origins.test.mjs` a regra obrigatória de paridade Web ↔ Mobile (toda mudança no web deve ser ajustada para não quebrar o mobile e vice-versa). Sem alteração financeira, RPC ou migration.
+
 ## 16/12/2026 — Painel desktop com duas rolagens independentes
 - Correção: no desktop, o Painel mantém HeaderBar, filtros e cabeçalho do Balanço Financeiro fixos; contratos e indicadores passam a rolar em áreas independentes com espaço inferior interno. Celular e tablet preservam o fluxo anterior. Sem alteração financeira, RPC ou migration.
 

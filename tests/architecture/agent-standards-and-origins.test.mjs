@@ -9,6 +9,8 @@ test('CLAUDE.md e AGENTS.md compartilham uma única fonte de verdade e regras de
   assert.match(claude, /git worktree/);
   assert.match(agents, /git worktree/);
   assert.match(agents, /Compatibilidade banco ↔ frontend/);
+  assert.match(agents, /Paridade Web ↔ Mobile/);
+  assert.match(claude, /Paridade Web ↔ Mobile/);
 });
 
 test('docs/CARTEIRA_CONTINUIDADE.md permanece enxuto e lista migrations pendentes no topo', () => {

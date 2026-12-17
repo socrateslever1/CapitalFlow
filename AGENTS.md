@@ -17,6 +17,7 @@
 4. **Isolamento entre agentes:** nunca editar em paralelo na mesma pasta (`main`) quando houver arquivos sujos de outra sessão; para trabalho paralelo, usar `git worktree` em branch própria e fazer merge somente após os gates.
 5. **Compatibilidade banco ↔ frontend:** nunca publicar frontend exigindo parâmetro/RPC novo sem aplicar a migration ou manter o fluxo padrão funcional na assinatura remota atual (ver topo de `docs/CARTEIRA_CONTINUIDADE.md`).
 6. **Padrão no código, não só em texto:** toda correção de padrão visual ou de fluxo (ex.: separação de Contas/Cartões/Fontes, feedback em modais) deve ficar travada em componente compartilhado e teste de arquitetura (`tests/architecture/`).
+7. **Paridade Web ↔ Mobile obrigatória:** toda alteração de interface, layout, altura ou rolagem feita na versão web/desktop deve ser verificada e ajustada para não quebrar no mobile/APK (evitando scroll aninhado acidental, altura travada, corte de tela ou espaço vazio excessivo) e vice-versa; isolar ajustes específicos por breakpoint (`lg:` / `< lg`) e travar em teste de arquitetura.
 
 ## Proteção financeira
 - Não modifique RPCs, Supabase migrations, ledger, regras de fatura, liquidação, pagamento, estorno ou RLS sem pedido explícito.

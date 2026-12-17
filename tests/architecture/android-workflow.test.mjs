@@ -196,6 +196,7 @@ test('signed APK runs emulator smoke test before publishing and aligns versionNa
   assert(!readme.includes('Capacitor 7'), 'android/README.md must reflect Capacitor 8');
   assert(!yaml.includes('--no-save --package-lock=false'), 'Capacitor Android toolchain must be locked in package-lock.json');
   assert(yaml.includes('CapitalFlow-Android-${new_code}.apk'), 'signed release must publish immutable versioned assets');
+  assert(yaml.includes('CapitalFlow-Android-release.json'), 'signed release must publish static release manifest for Cloudflare');
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   assert.equal(pkg.devDependencies['@capacitor/android'], '8.6.0');
   assert.equal(pkg.devDependencies['@capacitor/cli'], '8.6.0');

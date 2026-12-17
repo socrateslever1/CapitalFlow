@@ -124,12 +124,23 @@ test('public Android version endpoint validates signed-release metadata and fail
   const { onRequestGet } = await import('../../functions/api/android/version');
   const original = globalThis.fetch;
   const url = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
+  const manifestUrl = 'https://release-assets.githubusercontent.com/capitalflow/CapitalFlow-Android-release.json';
+  const apiUrl = 'https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta';
+  const withUrl = (response: Response, finalUrl: string) => {
+    Object.defineProperty(response, 'url', { value: finalUrl });
+    return response;
+  };
   const valid = { body: 'Origem: commit ' + 'a'.repeat(40) + '\nversionCode: 100800', draft: false, assets: [
     { name: 'CapitalFlow-Android.apk', browser_download_url: url, state: 'uploaded', size: 123 },
     { name: 'CapitalFlow-Android.apk.sha256', state: 'uploaded' }
   ] };
   try {
-    globalThis.fetch = async () => new Response(JSON.stringify(valid));
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('CapitalFlow-Android-release.json')) {
+        return withUrl(new Response('', { status: 404 }), manifestUrl);
+      }
+      return withUrl(new Response(JSON.stringify(valid)), apiUrl);
+    };
     const result = await onRequestGet();
     assert.equal(result.status, 200);
     assert.equal(result.headers.get('cache-control'), 'no-store');
@@ -139,11 +150,85 @@ test('public Android version endpoint validates signed-release metadata and fail
       { ...valid, assets: [{ ...valid.assets[0], browser_download_url: 'https://invalid.example/apk' }, valid.assets[1]] },
       { ...valid, body: 'versionCode: 0' }
     ]) {
-      globalThis.fetch = async () => new Response(JSON.stringify(fixture));
+      globalThis.fetch = async (input) => {
+        if (String(input).includes('CapitalFlow-Android-release.json')) {
+          return withUrl(new Response('', { status: 404 }), manifestUrl);
+        }
+        return withUrl(new Response(JSON.stringify(fixture)), apiUrl);
+      };
       assert.equal((await onRequestGet()).status, 503);
     }
-    globalThis.fetch = async () => new Response('', { status: 503 });
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('CapitalFlow-Android-release.json')) {
+        return withUrl(new Response('', { status: 404 }), manifestUrl);
+      }
+      return withUrl(new Response('', { status: 503 }), apiUrl);
+    };
     assert.equal((await onRequestGet()).status, 503);
+
+    // Static release manifest (avoids unauthenticated api.github.com 60 req/h rate limit on Cloudflare).
+    const validManifest = {
+      versionCode: 101075,
+      commit: 'b'.repeat(40),
+      sha256: 'c'.repeat(64),
+      packageName: 'com.socrateslever.capitalflow',
+      apkUrl: url,
+    };
+    globalThis.fetch = async (input) => {
+      assert.match(String(input), /CapitalFlow-Android-release\.json/);
+      return withUrl(new Response(JSON.stringify(validManifest), { status: 200 }), manifestUrl);
+    };
+    const manifestResult = await onRequestGet();
+    assert.equal(manifestResult.status, 200);
+    assert.deepEqual(await manifestResult.json(), {
+      body: 'versionCode: 101075',
+      commit: 'b'.repeat(40),
+      assets: [{ name: 'CapitalFlow-Android.apk', browser_download_url: url }],
+    });
+
+    // Reject malformed manifest values (boolean/string versionCode, wrong packageName) and fail closed.
+    for (const badManifest of [
+      { ...validManifest, versionCode: true },
+      { ...validManifest, versionCode: '101075' },
+      { ...validManifest, packageName: 'com.evil.other' },
+      { ...validManifest, sha256: 'not-a-sha' },
+    ]) {
+      globalThis.fetch = async (input) => {
+        if (String(input).includes('CapitalFlow-Android-release.json')) {
+          return withUrl(new Response(JSON.stringify(badManifest), { status: 200 }), manifestUrl);
+        }
+        return withUrl(new Response('', { status: 403 }), apiUrl);
+      };
+      assert.equal((await onRequestGet()).status, 503);
+    }
+
+    // Reject untrusted redirect host (both 200 and 404) without falling back to API.
+    for (const status of [200, 404]) {
+      let untrustedCalls = 0;
+      globalThis.fetch = async () => {
+        untrustedCalls += 1;
+        return withUrl(new Response(JSON.stringify(validManifest), { status }), 'https://evil.example/CapitalFlow-Android-release.json');
+      };
+      assert.equal((await onRequestGet()).status, 503);
+      assert.equal(untrustedCalls, 1);
+    }
+
+    // Reject empty response URL (fail closed).
+    globalThis.fetch = async () => new Response(JSON.stringify(validManifest), { status: 200 });
+    assert.equal((await onRequestGet()).status, 503);
+
+    // Fallback to GitHub REST API (https://api.github.com) when static manifest is 404.
+    let calls = 0;
+    globalThis.fetch = async (input) => {
+      calls += 1;
+      if (String(input).includes('CapitalFlow-Android-release.json')) {
+        return withUrl(new Response('', { status: 404 }), manifestUrl);
+      }
+      return withUrl(new Response(JSON.stringify(valid), { status: 200 }), apiUrl);
+    };
+    const fallbackResult = await onRequestGet();
+    assert.equal(fallbackResult.status, 200);
+    assert.equal(calls, 2);
   } finally { globalThis.fetch = original; }
 });
 
@@ -159,7 +244,8 @@ test('Android discovery checks both official sources and prepares a verified upd
   assert.match(native, /prepared\.stage === 'READY'/);
   assert.match(native, /!update\) return null/);
   assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);
-  assert.doesNotMatch(endpoint, /cache:\s*'no-store'/, 'Cloudflare Pages Workers reject RequestInit.cache: no-store at runtime');
+  assert.doesNotMatch(endpoint, /\bcache\s*:/, 'Cloudflare Pages Workers reject RequestInit.cache at runtime');
+  assert.match(endpoint, /CapitalFlow-Android-release\.json/);
   assert.match(endpoint, /'Cache-Control':\s*'no-cache'/);
   assert.match(endpoint, /'Cache-Control':\s*'no-store'/);
   assert.match(endpoint, /_cf_check/);

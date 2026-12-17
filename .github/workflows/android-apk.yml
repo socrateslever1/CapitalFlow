@@ -504,15 +504,34 @@ jobs:
           e backup local; certificados Android nao sao intercambiaveis.
           A assinatura nao significa aprovacao pela Play Store ou Samsung.
           EOF
-          # Prepare immutable versioned assets so in-app updaters never hit a
-          # race window between overwriting CapitalFlow-Android.apk and .sha256.
+          # Prepare immutable versioned assets and static release metadata so
+          # in-app updaters avoid race windows and Cloudflare Pages avoids
+          # unauthenticated api.github.com rate limits (60 req/h per shared IP).
+          expected_sha="$(sha256sum "$signed" | cut -d ' ' -f 1)"
           versioned="$RUNNER_TEMP/capitalflow-signed/CapitalFlow-Android-${new_code}.apk"
           versioned_checksum="$RUNNER_TEMP/capitalflow-signed/CapitalFlow-Android-${new_code}.apk.sha256"
+          release_manifest="$RUNNER_TEMP/capitalflow-signed/CapitalFlow-Android-release.json"
           cp "$signed" "$versioned"
           (
             cd "$RUNNER_TEMP/capitalflow-signed"
             sha256sum "CapitalFlow-Android-${new_code}.apk" > "CapitalFlow-Android-${new_code}.apk.sha256"
           )
+          python3 - "$release_manifest" "$new_code" "$GITHUB_SHA" "$expected_sha" "$new_package" <<'PY'
+          import json, sys
+          out, code, commit, sha, pkg = sys.argv[1:6]
+          base = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/'
+          payload = {
+              'versionCode': int(code),
+              'commit': commit,
+              'sha256': sha,
+              'packageName': pkg,
+              'apkUrl': base + 'CapitalFlow-Android.apk',
+              'versionedApkUrl': f'{base}CapitalFlow-Android-{int(code)}.apk',
+          }
+          with open(out, 'w', encoding='utf-8') as fh:
+              json.dump(payload, fh, indent=2)
+              fh.write('\n')
+          PY
           # android-preview is the original public link; both tags now contain
           # the exact same signed binary and SHA-256 checksum.
           for tag in android-signed-beta android-preview; do
@@ -524,7 +543,7 @@ jobs:
             fi
             upload_files=("$signed" "$checksum")
             if [[ "$tag" = "android-signed-beta" ]]; then
-              upload_files=("$versioned" "$versioned_checksum" "$signed" "$checksum")
+              upload_files=("$versioned" "$versioned_checksum" "$signed" "$checksum" "$release_manifest")
             fi
             # GitHub API may return transient HTTP 500 after updating only one
             # asset, leaving APK/checksum inconsistent. Retry the complete
@@ -548,7 +567,6 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
               --pattern 'CapitalFlow-Android.apk*' --dir "$verify_dir" --clobber
             cmp "$checksum" "$verify_dir/CapitalFlow-Android.apk.sha256"
-            expected_sha="$(sha256sum "$signed" | cut -d ' ' -f 1)"
             actual_sha="$(sha256sum "$verify_dir/CapitalFlow-Android.apk" | cut -d ' ' -f 1)"
             if [[ "$actual_sha" != "$expected_sha" ]]; then
               echo "::error::Arquivo publicado difere da release assinada localmente."
@@ -563,6 +581,9 @@ jobs:
                 echo "::error::Asset versionado publicado difere da release assinada localmente."
                 exit 1
               fi
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+                --pattern 'CapitalFlow-Android-release.json' --dir "$verify_dir" --clobber
+              cmp "$release_manifest" "$verify_dir/CapitalFlow-Android-release.json"
             fi
             edited=false
             for attempt in 1 2 3 4 5; do

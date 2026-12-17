@@ -1,7 +1,7 @@
 # Changelog
 
-## 17/12/2026 — Correção do endpoint público `/api/android/version` no Cloudflare Pages
-- Correção: removido `cache: 'no-store'` do `RequestInit` de `fetch()` em `functions/api/android/version.ts` (não suportado no runtime Cloudflare Pages Workers, causando HTTP `503` em produção detectado pelo novo smoke pós-publicação), mantendo o cache-buster `_cf_check`, header `Cache-Control: no-cache` upstream, `Cache-Control: no-store` na resposta, `AbortController` limpo no `finally` e cancelamento do corpo em `!upstream.ok`. Travado em `tests/architecture/app-updates.test.ts`. Sem alteração financeira, RPC ou migration.
+## 17/12/2026 — Correção do endpoint público `/api/android/version` no Cloudflare Pages (sem rate limit do GitHub)
+- Correção: `functions/api/android/version.ts` agora lê primeiro o manifesto estático `CapitalFlow-Android-release.json` publicado na release `android-signed-beta` (CDN de downloads do GitHub, imune ao limite de 60 req/h da REST API anônima `api.github.com` nos IPs compartilhados do Cloudflare Pages que causava HTTP `503`), validando host HTTPS (`github.com`/`*.githubusercontent.com`), `packageName`, `sha256`, `commit`, `versionCode` e `apkUrl`, com fallback para a REST API e sem `RequestInit.cache` (incompatível com `workerd`). `.github/workflows/android-apk.yml` gera, sobe e verifica `CapitalFlow-Android-release.json` antes das notas da release. Travado em `tests/architecture/app-updates.test.ts` e `tests/architecture/android-workflow.test.mjs`. Sem alteração financeira, RPC ou migration.
 
 ## 16/12/2026 — Endurecimento completo do sistema de APK Android (instalador, proxy, lockfile e CI)
 - Correção: `native/android/CapitalFlowApkInstallerPlugin.java` agora rejeita tentativas concorrentes em `downloadAndInstall` com o código padronizado `BUSY` (mapeado na allowlist de `utils/androidUpdateMessages.ts`), evitando o fallback genérico de erro de conexão.

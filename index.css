@@ -22,6 +22,19 @@
     color-scheme: dark;
   }
 
+  /* Em monitores Full HD+ (>= 1680px), aproxima a escala visual de 125% sem alterar mobile/notebooks. */
+  @media (min-width: 1680px) {
+    html {
+      font-size: 120%;
+    }
+  }
+
+  @media (min-width: 1840px) {
+    html {
+      font-size: 125%;
+    }
+  }
+
   input[type="date"],
   input[type="month"],
   input[type="datetime-local"],

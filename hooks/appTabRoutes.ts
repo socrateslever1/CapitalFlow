@@ -16,6 +16,10 @@ const APP_TABS_BY_PATH = new Map(
 
 export const getAppTabRoute = (tab: AppTab): string | null => APP_TAB_ROUTES[tab] ?? null;
 
+/** The authenticated home route, including the legacy root kept for history compatibility. */
+export const isDashboardRoute = (pathname: string): boolean =>
+  pathname === APP_TAB_ROUTES.DASHBOARD || pathname === '/';
+
 export const getAppTabFromPath = (pathname: string): AppTab | null => APP_TABS_BY_PATH.get(pathname) ?? null;
 
 export const isAppTabRoute = (pathname: string): boolean => APP_TABS_BY_PATH.has(pathname);

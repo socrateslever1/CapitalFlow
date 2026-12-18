@@ -47,7 +47,8 @@ test('contrato concentra as modalidades de negociação em uma janela', () => {
 test('condição não fica como botão solto e ações estreitas não vazam texto', () => {
   const action = readFileSync(new URL('../../components/cards/components/installmentCard/InstallmentCardAction.tsx', import.meta.url), 'utf8');
   assert.match(action, /overflow-hidden whitespace-nowrap/);
-  assert.match(action, /sm:grid-cols-4/);
+  assert.match(action, /grid w-full min-w-0 grid-cols-3/);
+  assert.match(action, /min-w-0 truncate leading-none/);
   assert.doesNotMatch(action, />Condição<\/span>/);
 });
 

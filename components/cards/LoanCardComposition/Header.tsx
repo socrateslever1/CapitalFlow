@@ -340,12 +340,6 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="shrink-0 flex items-center justify-end gap-1 max-w-[9.5rem] sm:max-w-none">
           {!archived && isOverdueByDays && !isFullyFinalized && (
              <div className="animate-in fade-in zoom-in duration-300 flex items-center justify-end gap-1.5 flex-wrap">
-                {(loan.billing_count || 0) > 0 && (
-                    <div className="px-1.5 py-0.5 bg-slate-800 text-slate-400 rounded-md border border-slate-700 font-black text-[7px] uppercase">
-                    Int: {loan.billing_count}
-                  </div>
-                )}
-
                 {isLocked ? (
                   <div className="flex flex-col items-end">
                     <div className="flex items-center gap-1 px-2 py-1 bg-emerald-500/10 text-emerald-500 rounded-md border border-emerald-500/20">

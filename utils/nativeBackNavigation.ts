@@ -1,3 +1,5 @@
+import { getAppTabRoute, isDashboardRoute } from '../hooks/appTabRoutes';
+
 export type BackTarget = 'exit-dialog' | 'modal' | 'hub' | 'route' | 'tab';
 
 /** Native back navigation order; the browser history alone doesn't track local tabs. */
@@ -10,7 +12,7 @@ export function resolveBackTarget(input: {
 }): BackTarget {
   if (input.hasModal) return 'modal';
   if (input.hubOpen) return 'hub';
-  if (input.pathname !== '/') return 'route';
+  if (!isDashboardRoute(input.pathname)) return 'route';
   if (input.activeTab !== 'DASHBOARD' || input.canGoBackTab) return 'tab';
   return 'exit-dialog';
 }
@@ -20,5 +22,5 @@ export function getRouteBackFallback(pathname: string): string {
   if (pathname.startsWith('/carteira/') && pathname !== '/carteira/visao-geral') {
     return '/carteira/visao-geral';
   }
-  return '/';
+  return getAppTabRoute('DASHBOARD') || '/';
 }

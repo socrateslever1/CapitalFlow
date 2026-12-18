@@ -5,6 +5,7 @@ import type { NavigateFunction } from 'react-router-dom';
 import { requestDialogBack } from '../utils/dialogNavigation';
 import { requestCardBack } from '../utils/cardBackNavigation';
 import { getRouteBackFallback, resolveBackTarget } from '../utils/nativeBackNavigation';
+import { isDashboardRoute } from './appTabRoutes';
 
 interface BackNavigationOptions {
   pathname: string;
@@ -151,14 +152,14 @@ export const useExitGuard = (
   // Protect the authenticated home in browser tabs as well as installed PWAs.
   // Real nested Router entries retain normal browser history semantics.
   useEffect(() => {
-    if (isNativeAndroid || isPublicView || !activeUser || options.pathname !== '/') return;
+    if (isNativeAndroid || isPublicView || !activeUser || !isDashboardRoute(options.pathname)) return;
     const ensureAnchor = () => {
-      if (window.location.pathname !== '/' || window.history.state?.cfBackAnchor) return;
+      if (!isDashboardRoute(window.location.pathname) || window.history.state?.cfBackAnchor) return;
       window.history.replaceState({ ...(window.history.state || {}), cfBackBase: true }, '', window.location.href);
       window.history.pushState({ ...(window.history.state || {}), cfBackBase: false, cfBackAnchor: true }, '', window.location.href);
     };
     const onPopState = (event: PopStateEvent) => {
-      if (window.location.pathname !== '/' || !event.state?.cfBackBase || event.state?.cfBackAnchor) return;
+      if (!isDashboardRoute(window.location.pathname) || !event.state?.cfBackBase || event.state?.cfBackAnchor) return;
       // Re-arm before local back handlers: a second Back must not leave the site.
       ensureAnchor();
       backRef.current();

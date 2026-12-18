@@ -122,7 +122,7 @@ test('collapsing a card restores the original viewport position', () => {
 });
 test('installment buttons stay on a separate responsive grid away from status and value', () => {
   assert(installment.includes('flex flex-col gap-3 px-3 py-2.5'));
-  assert(actions.includes('grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4'));
+  assert(actions.includes('grid w-full min-w-0 grid-cols-3 gap-2'));
 });
 test('APK launcher draws the provided white/emerald CF from the same vector as web', () => {
   assert(icon.includes('fill="url(#cfLeafBase)"'));

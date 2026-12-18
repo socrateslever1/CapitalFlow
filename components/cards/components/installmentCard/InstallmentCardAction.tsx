@@ -33,7 +33,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
     onOpenPix,
     onNavigate
 }) => {
-    const actionContentClass = 'inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-lg border px-2 py-1.5 text-[9px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
+    const actionContentClass = 'inline-flex w-full min-h-9 min-w-0 max-w-full items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[8px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
     const isRenegotiated = originalInst.status === 'RENEGOCIADO';
     const isArchived = isLoanArchived(loan);
 
@@ -54,7 +54,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
 
         if (inlinePaymentEnabled && onPayInstallment) {
             return (
-                <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid w-full min-w-0 grid-cols-3 gap-2">
                     {onOpenPix && (
                         <button type="button"
                             onClick={(event) => {
@@ -64,7 +64,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                             className={actionContentClass + ' border-cyan-500/30 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500 hover:text-slate-950'}
                             title="Gerar QR Code Pix desta parcela"
                         >
-                            <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="pix" size={16} /></span><span className="min-w-0 leading-none">Pix</span>
+                            <span aria-hidden="true" className="inline-flex size-3.5 shrink-0 items-center justify-center"><AppIcon name="pix" size={14} /></span><span className="min-w-0 truncate leading-none">Pix</span>
                         </button>
                     )}
                     <button type="button"
@@ -72,21 +72,21 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                         className={actionContentClass + ' bg-emerald-600/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-600 hover:text-white'}
                         title="Registrar recebimento da parcela"
                     >
-                        <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="receive" size={16} /></span><span className="min-w-0 leading-none">Receber</span>
+                        <span aria-hidden="true" className="inline-flex size-3.5 shrink-0 items-center justify-center"><AppIcon name="receive" size={14} /></span><span className="min-w-0 truncate leading-none">Receber</span>
                     </button>
                     <button type="button"
                         onClick={handleOpen}
                         className={actionContentClass + ' bg-blue-600/20 text-blue-400 border-blue-500/30 hover:bg-blue-600 hover:text-white'}
                         title={['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? "Detalhes da parcela" : "Abrir contrato"}
                     >
-                        <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="details" size={16} /></span><span className="min-w-0 leading-none">{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
+                        <span aria-hidden="true" className="inline-flex size-3.5 shrink-0 items-center justify-center"><AppIcon name="details" size={14} /></span><span className="min-w-0 truncate leading-none">{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
                     </button>
                 </div>
             );
         }
 
         return (
-            <div className="flex items-center gap-1.5">
+            <div className="flex w-full min-w-0 items-center gap-1.5">
                 {onOpenPix && (
                     <button type="button"
                         onClick={(event) => {
@@ -96,7 +96,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                         className={actionContentClass + ' border-cyan-500/30 bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500 hover:text-slate-950'}
                         title="Gerar QR Code Pix desta parcela"
                     >
-                        <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="pix" size={16} /></span><span className="min-w-0 leading-none">Pix</span>
+                        <span aria-hidden="true" className="inline-flex size-3.5 shrink-0 items-center justify-center"><AppIcon name="pix" size={14} /></span><span className="min-w-0 truncate leading-none">Pix</span>
                     </button>
                 )}
                 <button type="button"
@@ -104,7 +104,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
                     className={actionContentClass + ' bg-blue-600/20 text-blue-400 border-blue-500/30 hover:bg-blue-600 hover:text-white'}
                     title={['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? "Detalhes da parcela" : "Abrir contrato"}
                 >
-                    <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center"><AppIcon name="details" size={16} /></span><span className="min-w-0 leading-none">{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
+                    <span aria-hidden="true" className="inline-flex size-3.5 shrink-0 items-center justify-center"><AppIcon name="details" size={14} /></span><span className="min-w-0 truncate leading-none">{['MONTHLY', 'BIWEEKLY', 'WEEKLY'].includes(loan.billingCycle) ? 'Detalhes' : 'Abrir'}</span>
                 </button>
             </div>
         );

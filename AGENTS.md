@@ -18,6 +18,7 @@
 5. **Compatibilidade banco ↔ frontend:** nunca publicar frontend exigindo parâmetro/RPC novo sem aplicar a migration ou manter o fluxo padrão funcional na assinatura remota atual (ver topo de `docs/CARTEIRA_CONTINUIDADE.md`).
 6. **Padrão no código, não só em texto:** toda correção de padrão visual ou de fluxo (ex.: separação de Contas/Cartões/Fontes, feedback em modais) deve ficar travada em componente compartilhado e teste de arquitetura (`tests/architecture/`).
 7. **Paridade Web ↔ Mobile obrigatória:** toda alteração de interface, layout, altura ou rolagem feita na versão web/desktop deve ser verificada e ajustada para não quebrar no mobile/APK (evitando scroll aninhado acidental, altura travada, corte de tela ou espaço vazio excessivo) e vice-versa; isolar ajustes específicos por breakpoint (`lg:` / `< lg`) e travar em teste de arquitetura.
+8. **Ações compactas sem texto vazado:** botões de ação em cards estreitos devem usar o componente compartilhado, ocupar a largura da célula com `w-full min-w-0`, organizar somente a quantidade real de ações e proteger os rótulos com `truncate`/adaptação responsiva. É proibido usar uma grade fixa maior que a quantidade de ações ou deixar texto escapar do botão; o teste de arquitetura correspondente deve permanecer atualizado.
 
 ## Proteção financeira
 - Não modifique RPCs, Supabase migrations, ledger, regras de fatura, liquidação, pagamento, estorno ou RLS sem pedido explícito.

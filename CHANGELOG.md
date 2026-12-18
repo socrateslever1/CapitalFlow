@@ -1,5 +1,9 @@
 # Changelog
 
+## 17/12/2026 — Ações dos cards sem texto vazado
+- Correção: os botões PIX, Receber e Detalhes agora usam três colunas reais, largura integral e rótulos truncados de forma segura em cards estreitos, sem alterar ações ou regras financeiras.
+- Governança: a regra de ações compactas foi registrada em `AGENTS.md` e coberta pelo teste arquitetural de padrão dos cards.
+
 ## 17/12/2026 — Correção do endpoint público `/api/android/version` no Cloudflare Pages (sem rate limit do GitHub)
 - Correção: `functions/api/android/version.ts` agora lê primeiro o manifesto estático `CapitalFlow-Android-release.json` publicado na release `android-signed-beta` (CDN de downloads do GitHub, imune ao limite de 60 req/h da REST API anônima `api.github.com` nos IPs compartilhados do Cloudflare Pages que causava HTTP `503`), validando host HTTPS (`github.com`/`*.githubusercontent.com`), `packageName`, `sha256`, `commit`, `versionCode` e `apkUrl`, com fallback para a REST API e sem `RequestInit.cache` (incompatível com `workerd`). `.github/workflows/android-apk.yml` gera, sobe e verifica `CapitalFlow-Android-release.json` antes das notas da release. Travado em `tests/architecture/app-updates.test.ts` e `tests/architecture/android-workflow.test.mjs`. Sem alteração financeira, RPC ou migration.
 

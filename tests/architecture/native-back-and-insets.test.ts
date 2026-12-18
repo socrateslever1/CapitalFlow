@@ -9,14 +9,16 @@ const read = (path: string) => readFileSync(path, 'utf8');
 test('hardware back prioritizes modal, nav hub, nested route, tab and final exit', () => {
   const base = { hasModal: false, hubOpen: false, pathname: '/', activeTab: 'DASHBOARD' };
   assert.equal(resolveBackTarget(base), 'exit-dialog');
+  assert.equal(resolveBackTarget({ ...base, pathname: '/painel' }), 'exit-dialog');
+  assert.equal(resolveBackTarget({ ...base, pathname: '/painel', canGoBackTab: true }), 'tab');
   assert.equal(resolveBackTarget({ ...base, canGoBackTab: true }), 'tab', 'home must go back through earlier tabs');
   assert.equal(resolveBackTarget({ ...base, activeTab: 'CLIENTS' }), 'tab');
   assert.equal(resolveBackTarget({ ...base, pathname: '/carteira/cartoes' }), 'route');
   assert.equal(resolveBackTarget({ ...base, hubOpen: true, activeTab: 'CLIENTS' }), 'hub');
   assert.equal(resolveBackTarget({ ...base, hasModal: true, hubOpen: true, pathname: '/carteira/cartoes' }), 'modal');
   assert.equal(getRouteBackFallback('/carteira/cartoes'), '/carteira/visao-geral');
-  assert.equal(getRouteBackFallback('/contrato/abc'), '/');
-  assert.equal(getRouteBackFallback('/carteira/visao-geral'), '/');
+  assert.equal(getRouteBackFallback('/contrato/abc'), '/painel');
+  assert.equal(getRouteBackFallback('/carteira/visao-geral'), '/painel');
 });
 
 test('only Capacitor Android receives hardware back; button exits only after explicit confirmation', () => {
@@ -198,6 +200,10 @@ test('most recent card wins equal priority; disposing twice is harmless', () => 
 
 test('authenticated browser home re-arms the back anchor after local Back', () => {
   const guard = read('hooks/useExitGuard.ts');
+  const routes = read('hooks/appTabRoutes.ts');
+  assert.match(routes, /isDashboardRoute/);
+  assert.match(guard, /isDashboardRoute\(options\.pathname\)/);
+  assert.match(guard, /isDashboardRoute\(window\.location\.pathname\)/);
   assert.match(guard, /cfBackBase: true/);
   assert.match(guard, /addEventListener\('pointerdown', ensureAnchor/);
   assert.match(guard, /event\.state\?\.cfBackBase/);

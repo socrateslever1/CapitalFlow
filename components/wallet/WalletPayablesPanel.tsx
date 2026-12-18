@@ -44,6 +44,11 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
  const [showUpcoming,setShowUpcoming]=useState(false);
  const radarSplit=useMemo(()=>splitPayablesByRadar(activePayables,radarToday()),[activePayables]);
  const visiblePayables=listMode==='open'?(showUpcoming?[...radarSplit.radar,...radarSplit.upcoming]:radarSplit.radar):historicalPayables;
+ const hasUpcoming=listMode==='open'&&radarSplit.upcoming.length>0;
+ const emptyMessage=visiblePayables.length===0
+  ?listMode==='history'?'Nenhum compromisso liquidado ou cancelado no histórico.'
+   :hasUpcoming?`Nada vence nos próximos ${PAYABLE_RADAR_DAYS} dias.`:'Nenhuma conta a pagar em aberto.'
+  :null;
  const highlightedRef=useRef<HTMLElement|null>(null);
  const targetPayable=payables.find(p=>p.id===highlightedPayableId);
  const targetStatus=targetPayable?derivePayableStatus(targetPayable):null;
@@ -195,7 +200,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   }catch(reason){setError(reason instanceof Error?reason.message:'Falha ao registrar pagamento.');}
   finally{setBusy(false);}
  };
- return <div className="space-y-4">
+ return <div className="space-y-2">
   {showCreateButton && <div className="flex justify-end"><button type="button" onClick={onCreate} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-rose-300"><Plus size={14}/>Nova</button></div>}
   <div className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-center text-xs text-slate-300 sm:text-sm">
     <span>Passivo aberto <strong className="font-bold tabular-nums text-white"><PrivateMoney value={formatMoney(summary.total)} /></strong></span>
@@ -205,7 +210,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   <div role="group" aria-label="Situação das contas a pagar" className="flex gap-2">
     <button type="button" onClick={()=>setListMode('open')} aria-pressed={listMode==='open'}
       className={'min-h-10 rounded-lg border px-3 text-xs font-semibold '+(listMode==='open'?'border-blue-500 bg-blue-950/40 text-blue-200':'border-slate-700 text-slate-300')}>
-      Em aberto ({radarSplit.radar.length})
+      Em aberto ({activePayables.length})
     </button>
     <button type="button" onClick={()=>setListMode('history')} aria-pressed={listMode==='history'}
       className={'min-h-10 rounded-lg border px-3 text-xs font-semibold '+(listMode==='history'?'border-emerald-500 bg-emerald-950/30 text-emerald-200':'border-slate-700 text-slate-300')}>
@@ -213,9 +218,12 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     </button>
   </div>
   {highlightedPayableId&&!targetPayable&&<p role="status" className="text-xs text-slate-400">Compromisso não encontrado nesta carteira.</p>}
-  {!visiblePayables.length?<p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-300">
-    {listMode==='open'?(radarSplit.upcoming.length?`Nada vence nos próximos ${PAYABLE_RADAR_DAYS} dias.`:'Nenhuma conta a pagar em aberto.'):'Nenhum compromisso liquidado ou cancelado no histórico.'}
-  </p>:<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
+  {(emptyMessage||hasUpcoming)&&<div data-testid="payables-radar-summary" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+    {emptyMessage&&<p role="status" className="min-w-0 flex-1 basis-32 py-1 text-xs leading-snug text-slate-300">{emptyMessage}</p>}
+    {hasUpcoming&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)}
+      className="ml-auto inline-flex min-h-11 max-w-full items-center rounded-lg border border-slate-700 px-3 py-1.5 text-left text-xs font-semibold text-blue-300 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-blue-400">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
+  </div>}
+  {visiblePayables.length>0&&<div className="grid gap-2 sm:grid-cols-2">{visiblePayables.map(p=>{
    const recurringObligation=recurringObligationsByPayable?.get(p.id);
    const status=derivePayableStatus(p);
    const showOpenActions=listMode==='open'&&!['PAID','CANCELED'].includes(status);
@@ -254,7 +262,6 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     help={showOpenActions&&revisionHelp&&revisionHelpId?{id:revisionHelpId,text:revisionHelp}:undefined}
    />;
   })}</div>}
-  {listMode==='open'&&radarSplit.upcoming.length>0&&<button type="button" aria-expanded={showUpcoming} onClick={()=>setShowUpcoming(value=>!value)} className="min-h-11 w-full rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300">{showUpcoming?'Ocultar próximos vencimentos':`Próximos vencimentos (${radarSplit.upcoming.length})`}</button>}
   {revision && <Modal variant="wallet" compact title={revision.action==='EDIT'?'Editar dívida':'Excluir dívida?'} busy={revisionBusy} guardUnsavedChanges={revision.action==='EDIT'} guardResetKey={revision.payable?.id || revision.action} onClose={closeRevision}
     footer={<button form="revise-payable-form" type="submit" disabled={revisionBusy||saving} className={revision.action==='EDIT'?modalPrimaryActionClass:'min-h-11 w-full rounded-lg bg-rose-700 text-sm font-bold text-white disabled:opacity-50'}>{revisionBusy?'Salvando...':revision.action==='EDIT'?'Salvar alterações':'Confirmar exclusão'}</button>}>
     <form id="revise-payable-form" onSubmit={submitRevision} className="grid gap-3 sm:grid-cols-2">

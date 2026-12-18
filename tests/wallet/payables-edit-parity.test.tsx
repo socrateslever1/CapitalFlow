@@ -110,3 +110,33 @@ test('um pagável com os mesmos dados do modelo fica sem selo quando seu ID não
   assert.ok(html.includes(recurringPayable.description));
   assert.doesNotMatch(html, /Recorrente · dia/);
 });
+
+test('radar vazio com vencimentos futuros reúne mensagem e botão compacto e conta todo o passivo aberto', () => {
+  const future = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <WalletPayablesPanel payables={[
+        { ...recurringPayable, id: 'future-1', due_date: future },
+        { ...recurringPayable, id: 'future-2', due_date: future },
+      ]} accounts={[]} cards={[]} saving={false} onPay={async () => {}} />
+    </MemoryRouter>,
+  );
+  assert.match(html, /Em aberto \(2\)/);
+  const radar = html.match(/<div data-testid="payables-radar-summary"[^>]*>[\s\S]*?<\/div>/)?.[0] ?? '';
+  assert.match(radar, /flex-wrap/);
+  assert.match(radar, /role="status"[^>]*>Nada vence nos próximos 10 dias\.<\/p>/);
+  assert.match(radar, /<button[^>]*aria-expanded="false"[^>]*min-h-11[^>]*>Próximos vencimentos \(2\)<\/button>/);
+  assert.doesNotMatch(radar, /border-dashed|p-6/);
+  assert.doesNotMatch(html, /aria-label="Pagar dívida"/);
+});
+
+test('carteira sem compromissos exibe apenas aviso compacto e não inventa vencimentos', () => {
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <WalletPayablesPanel payables={[]} accounts={[]} cards={[]} saving={false} onPay={async () => {}} />
+    </MemoryRouter>,
+  );
+  assert.match(html, /Em aberto \(0\)/);
+  assert.match(html, /role="status"[^>]*>Nenhuma conta a pagar em aberto\./);
+  assert.doesNotMatch(html, /Próximos vencimentos \(/);
+});

@@ -1,5 +1,8 @@
 # Changelog
 
+## 18/12/2026 — Carteira: radar de dívidas compacto
+- Correção: aviso de ausência de vencimentos no radar e ação de próximos vencimentos agrupados sem caixas vazias; total de dívidas em aberto inclui as futuras. Preserva a janela de 10 dias, histórico e operações financeiras.
+
 ## 17/12/2026 — Ações dos cards sem texto vazado
 - Correção: os botões PIX, Receber e Detalhes agora usam três colunas reais, largura integral e rótulos truncados de forma segura em cards estreitos, sem alterar ações ou regras financeiras.
 - Governança: a regra de ações compactas foi registrada em `AGENTS.md` e coberta pelo teste arquitetural de padrão dos cards.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 19/12/2026 — Carteira: carrossel completo de cartões
+- Correção: removido o corte de quatro cartões na Visão geral; todos os cartões da carteira elegíveis ao resumo aparecem na rolagem horizontal, preservando a ordem por crédito disponível, o layout responsivo, a navegação e os cálculos financeiros.
+
 ## 18/12/2026 — Carteira: radar de dívidas compacto
 - Correção: aviso de ausência de vencimentos no radar e ação de próximos vencimentos agrupados sem caixas vazias; total de dívidas em aberto inclui as futuras. Preserva a janela de 10 dias, histórico e operações financeiras.
 

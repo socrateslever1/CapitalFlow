@@ -14,9 +14,11 @@ test('account type is localized throughout overview and bank stack',()=>{
 });
 test('overview renders compact card rows beside credit summary and keeps detail navigation',()=>{
  assert.match(summary,/aria-label="Seus cartões"/);
- // Carrossel: os 4 cartões de maior crédito disponível, nessa ordem (não os 4 primeiros da lista).
- assert.match(summary,/sortCardsByAvailableDesc\(cards, bankAvailableReferences, cardMovements\)\.slice\(0, 4\)/);
- assert.match(summary,/topCards\.map\(card =>/);
+ // Carrossel: todos os cartões, do maior ao menor crédito disponível.
+ assert.match(summary,/sortCardsByAvailableDesc\(cards, bankAvailableReferences, cardMovements\),/);
+ assert.match(summary,/orderedCards\.map\(card =>/);
+ assert.match(summary,/snap-x snap-mandatory[^"]*overflow-x-auto/);
+ assert.match(summary,/shrink-0[^"]*snap-start/);
  assert.match(helper,/card.primary_color\?\.trim\(\) \|\| visual.accent/);
  assert.match(summary,/card.last_four/);
  assert.match(summary,/onNavigate\('cartoes'\)/);

@@ -76,7 +76,7 @@ const fullCard = (id: string, nickname: string, credit_limit: number, used_limit
   ({ id, nickname, issuer: 'Banco', brand: 'Mastercard', last_four: '1234', credit_limit, used_limit,
      closing_day: 1, due_day: 10, current_bill: used_limit, status: 'ACTIVE' });
 
-test('resumo da Visão geral: mostra as 4 contas e os 4 cartões de maior valor, nessa ordem', () => {
+test('resumo da Visão geral: mostra as 4 contas e todos os cartões, ordenados pelo disponível', () => {
   const accounts = [
     fullAccount('a1', 'Conta Um', 10), fullAccount('a2', 'Conta Dois', 5000),
     fullAccount('a3', 'Conta Três', 300), fullAccount('a4', 'Conta Quatro', 40),
@@ -86,6 +86,8 @@ test('resumo da Visão geral: mostra as 4 contas e os 4 cartões de maior valor,
     fullCard('c1', 'Cartão Um', 1000, 990), fullCard('c2', 'Cartão Dois', 3000, 100),
     fullCard('c3', 'Cartão Três', 800, 0), fullCard('c4', 'Cartão Quatro', 500, 450),
     fullCard('c5', 'Cartão Cinco', 2000, 500),
+    fullCard('c6', 'Cartão Seis', 100, 100), fullCard('c7', 'Cartão Sete', 1400, 100),
+    fullCard('c8', 'Cartão Oito', 300, 0), fullCard('c9', 'Cartão Nove', 1000, 200),
   ];
   const html = renderToStaticMarkup(<WalletOverviewSummary accounts={accounts} cards={cards}
     accountBalance={6150} currentInvoiceTotal={0}
@@ -95,11 +97,14 @@ test('resumo da Visão geral: mostra as 4 contas e os 4 cartões de maior valor,
   assert.ok(accountOrder.every(index => index >= 0));
   assert.deepEqual([...accountOrder].sort((x, y) => x - y), accountOrder);
   assert.ok(!html.includes('Conta Um'), 'conta de menor saldo fora do resumo');
-  const cardOrder = ['Cartão Dois', 'Cartão Cinco', 'Cartão Três', 'Cartão Quatro']
-    .map(name => html.indexOf(name));
-  assert.ok(cardOrder.every(index => index >= 0));
-  assert.deepEqual([...cardOrder].sort((x, y) => x - y), cardOrder);
-  assert.ok(!html.includes('Cartão Um'), 'cartão de menor disponível fora do carrossel');
+  const carousel = html.match(/<ul aria-label="Seus cartões"[^>]*>([\s\S]*?)<\/ul>/)?.[1];
+  assert.ok(carousel, 'carrossel renderizado');
+  const cardNames = Array.from(carousel.matchAll(/aria-label="Abrir cartão ([^"]+), final [^"]+"/g), match => match[1]);
+  assert.deepEqual(cardNames, [
+    'Cartão Dois', 'Cartão Cinco', 'Cartão Sete', 'Cartão Nove', 'Cartão Três',
+    'Cartão Oito', 'Cartão Quatro', 'Cartão Um', 'Cartão Seis',
+  ], 'todos os cartões, inclusive o de crédito zero, ficam acessíveis na ordem correta');
+  assert.equal(cardNames.length, cards.length);
 });
 
 test('listas completas usam a mesma ordenação compartilhada', () => {

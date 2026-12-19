@@ -36,9 +36,9 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
   const multipleAccounts = accounts.length > 1;
   // As 4 contas exibidas são as de maior saldo (ordenar antes de cortar).
   const topAccounts = React.useMemo(() => sortAccountsByBalanceDesc(accounts).slice(0, 4), [accounts]);
-  // Idem cartões: os 4 de maior crédito disponível exibido, nessa ordem.
-  const topCards = React.useMemo(
-    () => sortCardsByAvailableDesc(cards, bankAvailableReferences, cardMovements).slice(0, 4),
+  // Todos os cartões ficam acessíveis no carrossel, ordenados pelo crédito disponível exibido.
+  const orderedCards = React.useMemo(
+    () => sortCardsByAvailableDesc(cards, bankAvailableReferences, cardMovements),
     [cards, bankAvailableReferences, cardMovements]);
   const multipleCards = cards.length > 1;
   const displayedLimits = cards.map(card =>
@@ -129,7 +129,7 @@ export const WalletOverviewSummary: React.FC<WalletOverviewSummaryProps> = ({
         {cards.length > 0 ? (
           <ul aria-label="Seus cartões"
             className="mt-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
-            {topCards.map(card => {
+            {orderedCards.map(card => {
               const account = accounts.find(item => item.id === card.account_id);
               const institution = account?.bank_name || card.issuer || card.nickname;
               const visual = getWalletCardVisual(card, account?.institution_key || account?.bank_name);

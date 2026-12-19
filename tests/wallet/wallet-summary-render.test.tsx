@@ -67,3 +67,15 @@ test('limite do banco na visão geral coincide com a referência exibida em Cart
   assert.ok(page.includes('Disponível · banco e estimado'));
   assert.ok(page.includes('1.320,51'));
 });
+
+test('Visão geral usa o mesmo disponível estimado após pagamento posterior à referência', () => {
+  const card = {...cards[0], used_limit: 360.25};
+  const html = renderToStaticMarkup(<WalletOverviewSummary accounts={accounts} cards={[card]}
+    bankAvailableReferences={[{card_id:card.id,available_limit:100,updated_at:'2026-10-04T12:00:00Z'}]}
+    cardMovements={{ invoicePayments:[{card_id:card.id,amount:300,created_at:'2026-10-05T12:00:00Z'}] }}
+    accountBalance={123.45} currentInvoiceTotal={100}
+    credit={getCreditSummary([card])} onNavigate={()=>{}}/>);
+  assert.ok(html.includes('Disponível (estimado)'));
+  assert.ok(html.includes('639,75'));
+  assert.ok(!html.includes('Disponível · banco'));
+});

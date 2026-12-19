@@ -21,6 +21,7 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '19/12/2026', title: 'Limite utilizado dos cartões corrigido', summary: 'Valor usado e disponível do banco são informações distintas.', items: [{ kind: 'CORRECAO', text: 'O valor usado reflete os lançamentos em aberto. Depois de um pagamento, o disponível fica identificado como estimativa até uma nova confirmação bancária.' }] },
   { version: '3.7.22', codeOnly: true, date: '19/12/2026', title: 'Carrossel completo de cartões', summary: 'Todos os cartões da Visão geral estão disponíveis na rolagem horizontal.', items: [{ kind: 'CORRECAO', text: 'Removido o limite de quatro cartões; a ordenação por crédito disponível continua funcionando.' }] },
   { version: '3.7.22', codeOnly: true, date: '18/12/2026', title: 'Radar de dívidas compacto', summary: 'Menos espaço vazio na Carteira e contagem correta de compromissos em aberto.', items: [{ kind: 'CORRECAO', text: 'O aviso e o botão de próximos vencimentos ocupam uma faixa compacta e o histórico continua disponível.' }] },
   { version: '3.7.22', codeOnly: true, date: '17/12/2026', title: 'Botões dos cards ajustados', summary: 'Ações compactas não cortam nem deixam texto escapar.', items: [{ kind: 'CORRECAO', text: 'PIX, Receber e Detalhes agora ocupam células proporcionais e protegem seus rótulos em cards estreitos.' }] },

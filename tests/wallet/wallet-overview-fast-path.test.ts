@@ -36,6 +36,7 @@ test('overview fetches twelve lightweight sources including exact invoice dates,
   assert(query.includes('getCardCreditPosition'), 'credit must use the canonical calculation');
   assert(query.includes("select('card_id,due_month,due_date,closing_date,available_limit,updated_at')"));
   assert(query.includes('bankAvailableReferences:'));
+  assert.match(overview, /cardMovements: \{ expenses: snapshot.expenses, invoicePayments: snapshot.invoicePayments \}/);
   assert(repository.includes('overviewCache'));
   assert(repository.includes('overviewCache.invalidate()'));
   assert(overview.includes('walletRepository.loadOverview({ force: true })'), 'overview revalidates values when reopened');

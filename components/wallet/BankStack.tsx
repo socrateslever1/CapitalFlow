@@ -1,4 +1,4 @@
-import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
+import { PrivateMoney, useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, Copy, CreditCard, FileUp, Pencil, Plus, RotateCcw } from 'lucide-react';
@@ -24,6 +24,8 @@ type Props = {
   onNewExpense?: (card: PersonalWalletCard) => void;
   onPayInvoice?: (card: PersonalWalletCard) => void;
   bankLimitReference?: { cardId: string; amount: number; updatedAt: string; usageSinceReference?: number } | null;
+  /** Decisão estimada já resolvida pelo detalhe: não recuperar referência antiga do cache. */
+  bankLimitEstimateCardId?: string | null;
   bankAvailableReferences?: readonly CardBankAvailableReference[];
   bankLimitStatusCardId?: string | null;
   bankLimitStatus?: 'LOADING' | 'READY' | 'ERROR';
@@ -49,16 +51,16 @@ const useDesktopPointer = (): boolean => {
   return matches;
 };
 
-/** Percentual do limite usado (0–100), a partir do disponível exibido. */
-export const cardLimitUsagePercent = (creditLimit: number, available: number): number | null => {
+/** Percentual comprometido pelos lançamentos (0–100), independente do disponível bancário. */
+export const cardLimitUsagePercent = (creditLimit: number, usedLimit: number): number | null => {
   const limit = Number(creditLimit);
-  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(available)) return null;
-  return Math.min(100, Math.max(0, Math.round((1 - available / limit) * 100)));
+  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(usedLimit)) return null;
+  return Math.min(100, Math.max(0, Math.round(usedLimit / limit * 100)));
 };
 
 /** Medidor de limite dentro do cartão: quanto foi gasto e a fatia do limite. Âmbar a partir de 85%. */
 const LimitMeter: React.FC<{ percent: number | null; spent: number; className?: string }> = ({ percent, spent, className = '' }) => percent === null ? null : (
-  <span className={`block ${className}`} role="meter" aria-label={`Gasto ${formatMoney(spent)}, ${percent}% do limite`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+  <span className={`block ${className}`} role="meter" aria-label={`Limite usado nos lançamentos: ${formatMoney(spent)}, ${percent}% do limite`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
     <span className="flex items-baseline justify-between gap-2 text-[10px] font-bold text-white/90">
       <span className="shrink-0 tabular-nums">{percent}% do limite</span>
     </span>
@@ -68,22 +70,22 @@ const LimitMeter: React.FC<{ percent: number | null; spent: number; className?: 
   </span>
 );
 
-/** Quanto do limite já foi usado, a partir do disponível exibido (nunca negativo). */
-const spentFromAvailable = (creditLimit: number, available: number): number =>
-  Math.max(0, Math.round((Math.max(0, Number(creditLimit) || 0) - available) * 100) / 100);
+/** Valor comprometido calculado no snapshot canônico, sem inferir gasto pelo banco. */
+const registeredUsedLimit = (usedLimit: number): number =>
+  Number.isFinite(Number(usedLimit)) ? Math.max(0, Math.round(Number(usedLimit) * 100) / 100) : 0;
 
-const CardLimitValues: React.FC<{ limit: number; remaining: number | null; origin: string }> = ({ limit, remaining, origin }) => (
+const CardLimitValues: React.FC<{ limit: number; used: number; remaining: number | null; origin: string; fromBank: boolean }> = ({ limit, used, remaining, origin, fromBank }) => (
   <span className="@container grid w-full min-w-0 grid-cols-3 rounded-lg bg-black/20 py-1.5 text-center tabular-nums" title={origin}>
     <span className="min-w-0 px-1">
       <small className="block text-[10px] font-bold uppercase text-white/80">Limite</small>
       <strong className="mt-0.5 block text-[clamp(0.625rem,4.3cqi,0.875rem)] leading-tight font-bold [overflow-wrap:anywhere]"><PrivateMoney value={formatMoney(limit)} /></strong>
     </span>
     <span className="min-w-0 border-l border-white/15 px-1">
-      <small className="block text-[10px] font-bold uppercase text-white/80">Gasto</small>
-      <strong className="mt-0.5 block text-[clamp(0.625rem,4.3cqi,0.875rem)] leading-tight font-bold [overflow-wrap:anywhere]"><PrivateMoney value={remaining === null ? '—' : formatMoney(spentFromAvailable(limit, remaining))} /></strong>
+      <small className="block text-[10px] font-bold uppercase text-white/80" title="Limite comprometido pelos lançamentos">Usado</small>
+      <strong className="mt-0.5 block text-[clamp(0.625rem,4.3cqi,0.875rem)] leading-tight font-bold [overflow-wrap:anywhere]"><PrivateMoney value={formatMoney(used)} /></strong>
     </span>
     <span className="min-w-0 border-l border-white/15 px-1">
-      <small className="block text-[10px] font-bold uppercase text-white/80" aria-label={`Restante · ${origin}`}>Restante</small>
+      <small className="block text-[10px] font-bold uppercase text-white/80" aria-label={origin}>{remaining !== null && !fromBank ? 'Estimado' : 'Restante'}</small>
       <strong className="mt-0.5 block text-[clamp(0.625rem,4.3cqi,0.875rem)] leading-tight font-bold [overflow-wrap:anywhere]"><PrivateMoney value={remaining === null ? '—' : formatMoney(remaining)} /></strong>
     </span>
   </span>
@@ -162,8 +164,9 @@ export const CardPickerStack: React.FC<{
 };
 
 export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard, onCreateCard, onImportStatement, onSelectionChange, onNewExpense, onPayInvoice,
-  bankLimitReference, bankAvailableReferences = [], bankLimitStatusCardId, bankLimitStatus = 'READY', cardMovements, initialCardId, preferenceKey }) => {
+  bankLimitReference, bankLimitEstimateCardId, bankAvailableReferences = [], bankLimitStatusCardId, bankLimitStatus = 'READY', cardMovements, initialCardId, preferenceKey }) => {
   const isDesktop = useDesktopPointer();
+  const privacyHidden = useFinancialPrivacy();
   const availableCards = useMemo(() => cards.filter(card => card.status !== 'CANCELED'), [cards]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Âncora da ordem: o cartão preferido ao abrir. Não muda ao trocar de cartão; antes a escolha virava a nova âncora,
@@ -247,14 +250,16 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
     ? getCardAvailablePresentation(selected, bankAvailableReferences, cardMovements) : null;
   const explicitReference = currentCardIsResolved && bankLimitReference?.cardId === selected?.id
     ? bankLimitReference : null;
-  const selectedReference: CardBankAvailableReference | null = explicitReference
+  const explicitEstimate = currentCardIsResolved && Boolean(selected && bankLimitEstimateCardId === selected.id);
+  const selectedReference: CardBankAvailableReference | null = explicitEstimate ? null : explicitReference
     ? { card_id: explicitReference.cardId, available_limit: explicitReference.amount,
         updated_at: explicitReference.updatedAt }
     : cachedPresentation?.bankReference || null;
   const hasBankLimit = Boolean(selectedReference &&
     Number.isFinite(Number(selectedReference.available_limit)) && Number(selectedReference.available_limit) >= 0);
   const limitState = hasBankLimit ? 'READY' : currentCardIsResolved ? bankLimitStatus : 'LOADING';
-  const available = explicitReference ? explicitReference.amount : cachedPresentation?.amount ?? 0;
+  const available = explicitEstimate ? cachedPresentation?.estimatedAmount ?? 0
+    : explicitReference ? explicitReference.amount : cachedPresentation?.amount ?? 0;
   const availableLabel = limitState === 'LOADING' ? 'Conferindo limite'
     : limitState === 'ERROR' ? 'Referência indisponível'
       : formatCardAvailableOrigin(selectedReference,
@@ -262,8 +267,8 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
   const maskedNumber = selected?.last_four
     ? `•••• •••• •••• ${selected.last_four}`
     : '•••• •••• •••• ----';
-  const selectedUsage = selected && limitState === 'READY' ? cardLimitUsagePercent(Number(selected.credit_limit), available) : null;
-  const selectedSpent = selected ? spentFromAvailable(Number(selected.credit_limit), available) : 0;
+  const selectedSpent = selected ? registeredUsedLimit(selected.used_limit) : 0;
+  const selectedUsage = selected && !privacyHidden ? cardLimitUsagePercent(Number(selected.credit_limit), selectedSpent) : null;
   // Disponível de cada cartão da fileira (web): o selecionado usa a mesma leitura da página.
   const availabilityFor = (card: PersonalWalletCard) => {
     if (card.id === selected?.id) return { amount: available, label: availableLabel, ready: limitState === 'READY', fromBank: hasBankLimit };
@@ -319,11 +324,12 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
           const cardIdentity = identity(card);
           const isSelected = card.id === selected.id;
           const availability = availabilityFor(card);
-          const usage = availability.ready ? cardLimitUsagePercent(Number(card.credit_limit), availability.amount) : null;
+          const spent = registeredUsedLimit(card.used_limit);
+          const usage = privacyHidden ? null : cardLimitUsagePercent(Number(card.credit_limit), spent);
           const showBack = isSelected && isFlipped;
           return <div key={card.id} className="shrink-0" style={{ perspective: '900px' }}>
             <button type="button" role="radio" aria-checked={isSelected} tabIndex={isSelected ? 0 : -1}
-              aria-label={`${card.nickname}: disponível ${availability.ready ? formatMoney(availability.amount) : 'indisponível'}${usage !== null ? `, ${usage}% do limite usado` : ''}`}
+              aria-label={privacyHidden ? `${card.nickname}: valores protegidos` : `${card.nickname}: disponível ${availability.ready ? formatMoney(availability.amount) : 'indisponível'}${usage !== null ? `, ${usage}% do limite usado` : ''}`}
               onClick={() => selectCard(card.id)} onPointerMove={tilt} onPointerLeave={resetTilt}
               className={`relative block aspect-[1.586/1] w-[270px] rounded-2xl text-left text-white outline-none transition-[transform,opacity,box-shadow] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-blue-300 motion-reduce:transition-none motion-reduce:[transform:none] ${
                 isSelected ? 'opacity-100 shadow-2xl ring-2 ring-white/60' : 'opacity-60 shadow-lg hover:opacity-90'}`}
@@ -339,10 +345,10 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
                     <Network brand={card.brand}/>
                   </span>
                   <span className="flex items-center justify-between gap-2">
-                    <CardLimitValues limit={Number(card.credit_limit)} remaining={availability.ready ? availability.amount : null} origin={availability.label} />
+                    <CardLimitValues limit={Number(card.credit_limit)} used={spent} remaining={availability.ready ? availability.amount : null} origin={availability.label} fromBank={availability.fromBank} />
                   </span>
                   <span className="font-mono text-sm font-bold tracking-[0.11em]">{card.last_four ? `•••• •••• •••• ${card.last_four}` : '•••• •••• •••• ----'}</span>
-                  <LimitMeter percent={usage} spent={spentFromAvailable(Number(card.credit_limit), availability.amount)} className="mt-auto" />
+                  <LimitMeter percent={usage} spent={spent} className="mt-auto" />
                 </span>
               </span>
               <span className="absolute inset-0 overflow-hidden rounded-2xl border border-white/20" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: cardIdentity.visual.background }}>
@@ -458,7 +464,7 @@ export const BankStack: React.FC<Props> = ({ accounts, cards, onCard, onEditCard
                       <Network brand={selected.brand}/>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <CardLimitValues limit={Number(selected.credit_limit)} remaining={limitState === 'READY' ? available : null} origin={availableLabel} />
+                      <CardLimitValues limit={Number(selected.credit_limit)} used={selectedSpent} remaining={limitState === 'READY' ? available : null} origin={availableLabel} fromBank={hasBankLimit} />
                     </div>
                     <button type="button" data-card-section="number" onClick={event => { void handleCopyField('number', event); }} disabled={!selected.last_four} aria-label="Copiar apenas os quatro últimos dígitos do cartão" title="Copiar final do cartão" className="flex min-h-8 min-w-0 items-center justify-between gap-2 rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5 text-left transition hover:bg-black/30 disabled:pointer-events-none">
                       <span className="min-w-0 whitespace-nowrap font-mono text-[clamp(0.68rem,3.1vw,0.95rem)] font-bold tracking-[0.11em] text-white">{maskedNumber}</span>

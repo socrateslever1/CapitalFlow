@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 import { classifyCardSwipe } from '../../features/wallet/domain/cardSwipe';
-import { cardLimitUsagePercent } from '../../components/wallet/BankStack';
+import { BankStack, cardLimitUsagePercent } from '../../components/wallet/BankStack';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FinancialPrivacyProvider } from '../../contexts/FinancialPrivacyContext';
+import type { PersonalWalletCard } from '../../services/personalWallet.service';
 
-test('medidor de limite usa o disponível exibido e fica entre 0 e 100', () => {
-  assert.equal(cardLimitUsagePercent(10000, 2394), 76);
-  assert.equal(cardLimitUsagePercent(10000, 10000), 0);
-  assert.equal(cardLimitUsagePercent(1000, -50), 100);
-  assert.equal(cardLimitUsagePercent(1000, 1200), 0);
+test('medidor usa limite comprometido pelos lançamentos e fica entre 0 e 100', () => {
+  assert.equal(cardLimitUsagePercent(10000, 7606), 76);
+  assert.equal(cardLimitUsagePercent(10000, 0), 0);
+  assert.equal(cardLimitUsagePercent(1000, -50), 0);
+  assert.equal(cardLimitUsagePercent(1000, 1200), 100);
   assert.equal(cardLimitUsagePercent(0, 100), null);
   assert.equal(cardLimitUsagePercent(1000, Number.NaN), null);
 });
@@ -33,9 +37,9 @@ test('no computador com mouse os cartões ficam lado a lado; no celular a pilha 
   assert.doesNotMatch(page, /lg:sticky lg:top-6 lg:col-span-5/);
 });
 
-test('cartão mostra limite (do banco ou estimado) e o medidor "Gasto" no celular e na fileira', () => {
+test('cartão mostra limite disponível separado do comprometido no celular e na fileira', () => {
   const stack = fs.readFileSync('components/wallet/BankStack.tsx', 'utf8');
-  assert.match(stack, /<LimitMeter percent=\{usage\} spent=\{spentFromAvailable\(Number\(card\.credit_limit\), availability\.amount\)\}/);
+  assert.match(stack, /<LimitMeter percent=\{usage\} spent=\{spent\}/);
   assert.match(stack, /<LimitMeter percent=\{selectedUsage\} spent=\{selectedSpent\} className="self-end" \/>/);
   // Frente sem informação vazia: sem rótulo genérico "CRÉDITO" nem linha de titular/validade.
   assert.doesNotMatch(stack, /brand \|\| 'CRÉDITO'/);
@@ -43,7 +47,7 @@ test('cartão mostra limite (do banco ou estimado) e o medidor "Gasto" no celula
   assert.match(stack, /variant="emblem" size="xs"/);
   assert.match(stack, /aspect-\[1\.586\/1\] w-full touch-none/);
   assert.match(stack, /CardLimitValues limit=\{Number\(card\.credit_limit\)\}/);
-  assert.match(stack, /formatMoney\(spentFromAvailable\(limit, remaining\)\)/);
+  assert.match(stack, /formatMoney\(used\)/);
   // A origem (banco ou estimado) continua disponível ao passar o mouse.
   assert.match(stack, /title=\{origin\}/);
   assert.match(stack, /origin=\{availability\.label\}/);
@@ -112,4 +116,64 @@ test('mobile stack handles gestures on a stable ancestor, including copy buttons
   assert.match(stack, /onLostPointerCapture=/);
   assert.doesNotMatch(stack, /onPointerDown=\{event => event.stopPropagation\(\)\}/);
   assert.match(stack, /disabled:pointer-events-none/);
+});
+
+test('cartão renderiza gasto registrado e percentual mesmo que referência bancária indique disponível zero', () => {
+  const card: PersonalWalletCard = { id: 'dummy', nickname: 'Cartão teste', issuer: 'Banco teste',
+    brand: 'Visa', last_four: '0000', credit_limit: 5000, used_limit: 3000.25,
+    closing_day: 1, due_day: 10, current_bill: 1000, status: 'ACTIVE' };
+  const html = renderToStaticMarkup(React.createElement(BankStack, {
+    accounts: [], cards: [card], onAccount: () => {}, onCard: () => {}, onEditCard: () => {},
+    bankAvailableReferences: [{ card_id: card.id, available_limit: 0, updated_at: '2026-10-07T12:00:00Z' }],
+  }));
+  assert.match(html, /3\.000,25/);
+  assert.match(html, /60% do limite/);
+  assert.match(html, /aria-valuenow="60"/);
+  assert.match(html, /0,00/);
+  assert.doesNotMatch(html, /100% do limite/);
+});
+
+test('cartão com referência anterior a pagamento exibe estimativa contábil, não saldo bancário fabricado', () => {
+  const card: PersonalWalletCard = { id: 'ficticio', nickname: 'Cartão teste', issuer: 'Banco teste',
+    brand: 'Visa', last_four: '0000', credit_limit: 5000, used_limit: 3100.25,
+    closing_day: 1, due_day: 10, current_bill: 1000, status: 'ACTIVE' };
+  const html = renderToStaticMarkup(React.createElement(BankStack, {
+    accounts: [], cards: [card], onAccount: () => {}, onCard: () => {}, onEditCard: () => {},
+    bankAvailableReferences: [{card_id: card.id, available_limit: 100, updated_at: '2026-10-04T12:00:00Z'}],
+    cardMovements: {invoicePayments: [{card_id: card.id, amount: 300, created_at: '2026-10-05T12:00:00Z'}]},
+  }));
+  assert.match(html, /3\.100,25/);
+  assert.match(html, /1\.899,75/);
+  assert.match(html, /Estimado/);
+  assert.match(html, /62% do limite/);
+  assert.doesNotMatch(html, /Disponível · banco/);
+});
+
+test('com privacidade ativa a pilha não expõe gasto nem percentual no HTML', () => {
+  const card: PersonalWalletCard = { id: 'privacy-card', nickname: 'Cartão teste', issuer: 'Banco teste',
+    brand: 'Visa', last_four: '0000', credit_limit: 5001.11, used_limit: 3000.25,
+    closing_day: 1, due_day: 10, current_bill: 1000, status: 'ACTIVE' };
+  const html = renderToStaticMarkup(React.createElement(FinancialPrivacyProvider, {hidden: true, children:
+    React.createElement(BankStack, {
+      accounts: [], cards: [card], onAccount: () => {}, onCard: () => {}, onEditCard: () => {},
+    })
+  }));
+  for (const value of ['3.000,25','5.001,11','2.000,86','60%','role="meter"','aria-valuenow']) {
+    assert.ok(!html.includes(value), 'valor financeiro não deve aparecer em modo oculto: ' + value);
+  }
+});
+
+test('estimativa resolvida pelo detalhe prevalece sobre referência antiga do cache somente no cartão selecionado', () => {
+  const card: PersonalWalletCard = { id:'selected', nickname:'Cartão teste', issuer:'Banco teste',
+    brand:'Visa', last_four:'0000', credit_limit:5000, used_limit:3000.25,
+    closing_day:1, due_day:10, current_bill:1000, status:'ACTIVE' };
+  const render = (estimatedCardId: string) => renderToStaticMarkup(React.createElement(BankStack, {
+    accounts:[], cards:[card], onAccount:()=>{}, onCard:()=>{}, onEditCard:()=>{},
+    bankAvailableReferences:[{card_id:card.id,available_limit:125,updated_at:'2026-10-04T12:00:00Z'}],
+    bankLimitStatusCardId:card.id, bankLimitEstimateCardId:estimatedCardId, bankLimitStatus:'READY',
+  }));
+  assert.match(render(card.id), /1\.999,75/);
+  assert.match(render(card.id), /Estimado/);
+  assert.doesNotMatch(render(card.id), /125,00/);
+  assert.match(render('another-card'), /125,00/);
 });

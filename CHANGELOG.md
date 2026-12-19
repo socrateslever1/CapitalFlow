@@ -1,5 +1,8 @@
 # Changelog
 
+## 19/12/2026 — Carteira: limite utilizado e referência bancária
+- Correção: o valor usado e a barra do cartão passam a refletir exclusivamente o limite comprometido pelos lançamentos. Referência bancária anterior a pagamento confirmado não estornado fica histórica; exibe-se o limite estimado canônico sem presumir liberação no emissor. Nova confirmação bancária, inclusive zero, prevalece. Compras fora do limite não reduzem o disponível. Mesma regra na visão geral, detalhe e demais consumidores; sem alterar dados ou operações financeiras.
+
 ## 19/12/2026 — Carteira: carrossel completo de cartões
 - Correção: removido o corte de quatro cartões na Visão geral; todos os cartões da carteira elegíveis ao resumo aparecem na rolagem horizontal, preservando a ordem por crédito disponível, o layout responsivo, a navegação e os cálculos financeiros.
 

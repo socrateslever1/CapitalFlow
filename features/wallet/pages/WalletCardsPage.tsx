@@ -167,7 +167,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
   const invoiceFacts = invoiceFactsView.facts;
   const availablePresentation = selected ? getCardAvailablePresentation(selected, invoiceFacts, data || undefined) : null;
   const bankLimitStatus: 'LOADING' | 'READY' | 'ERROR' =
-    availablePresentation?.origin === 'BANK' ? 'READY' : invoiceFactsView.status;
+    availablePresentation?.origin === 'BANK' || availablePresentation?.staleBankReference ? 'READY' : invoiceFactsView.status;
   useEffect(() => {
     setEditingBankAvailable(false);
     setBankAvailableFeedback('');
@@ -718,6 +718,8 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
             bankLimitStatusCardId={selected?.id || null}
             cardMovements={data || undefined}
             bankLimitStatus={bankLimitStatus}
+            bankLimitEstimateCardId={bankLimitStatus === 'READY' && availablePresentation?.origin === 'ESTIMATED'
+              ? selected?.id : null}
             bankLimitReference={selected && availablePresentation?.bankReference ? {
               cardId: selected.id,
               // Referência do banco atualizada pelos lançamentos registrados depois dela.
@@ -866,6 +868,11 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 <PrivateMoney value={bankLimitStatus === 'READY' && availablePresentation
                   ? formatMoney(availablePresentation.amount) : '—'} />
               </strong>
+              {availablePresentation?.staleBankReference && (
+                <span className="mt-0.5 block text-[10px] leading-tight text-slate-400">
+                  Referência anterior a pagamento. Confira o disponível no banco.
+                </span>
+              )}
               {Number(selected.credit_limit) > 0 && (
                 <span className="mt-0.5 block truncate text-[10px] text-slate-400 tabular-nums">
                   Limite total: <PrivateMoney value={formatMoney(Number(selected.credit_limit))} />

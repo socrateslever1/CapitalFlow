@@ -173,7 +173,7 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selecte
 
   return {
     accounts, cards, invoiceList, bankAvailableReferences: snapshot.bankAvailableReferences || [],
-    cardMovements: { expenses: snapshot.expenses },
+    cardMovements: { expenses: snapshot.expenses, invoicePayments: snapshot.invoicePayments },
     accountBalance, institutionCount: institutionKeys.size,
     credit, currentInvoiceTotal, balance, currentBalance: currentProjection.balance!, accountProjections, upcoming, spending, overdueCount, overdueInvoiceCount, dueSoonCount,
     timelineEvents, selectedMonth, relation: projection.relation, monthItems, upcomingTotal: allUpcoming.length,

@@ -1,12 +1,61 @@
-/** Read-only public release discovery. The native installer still verifies the APK, checksum and certificate. */
+/**
+ * Read-only public release discovery.
+ *
+ * Primary source is the complete signed release manifest asset
+ * (android-update.json) served from the GitHub CDN — no GitHub API rate
+ * limit (the previous API-only lookup returned 503 in production when the
+ * shared egress IP was throttled). It is validated against the pinned
+ * public identity before anything is relayed. Fallbacks, in order: the
+ * static CapitalFlow-Android-release.json manifest, then the GitHub API.
+ * The response keeps the legacy `body`/`assets` fields so already
+ * installed builds keep discovering updates. The native installer still
+ * revalidates APK hash, package, versionCode and certificate.
+ */
+const MANIFEST_URL = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/android-update.json';
+const MANIFEST = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android-release.json';
 const API = 'https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta';
 const APK = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
-const MANIFEST = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android-release.json';
-const PACKAGE = 'com.socrateslever.capitalflow';
+const APPLICATION_ID = 'com.socrateslever.capitalflow';
+const CHANNEL = 'android-signed-beta';
+const CERTIFICATE_SHA256 = 'd878990798ba77e325ac3385b571fa24fa589eed358cada6705ab8ab5363ae5d';
 const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' };
+const HEX64 = /^[a-f\d]{64}$/i;
 const UPSTREAM_TIMEOUT_MS = 8_000;
 
+type Manifest = {
+  applicationId: string; channel: string; versionName: string; versionCode: number;
+  url: string; size: number; sha256: string; certificateSha256: string;
+  commit: string; publishedAt: string; changelog: string;
+};
 type ValidRelease = { code: number; commit: string };
+
+function validManifest(payload: unknown): Manifest | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const m = payload as Record<string, unknown>;
+  const manifest: Manifest = {
+    applicationId: String(m.applicationId || ''),
+    channel: String(m.channel || ''),
+    versionName: String(m.versionName || ''),
+    versionCode: Number(m.versionCode),
+    url: String(m.url || ''),
+    size: Number(m.size),
+    sha256: String(m.sha256 || '').toLowerCase(),
+    certificateSha256: String(m.certificateSha256 || '').toLowerCase(),
+    commit: String(m.commit || '').toLowerCase(),
+    publishedAt: String(m.publishedAt || ''),
+    changelog: typeof m.changelog === 'string' ? m.changelog.trim() : '',
+  };
+  if (manifest.applicationId !== APPLICATION_ID || manifest.channel !== CHANNEL) return null;
+  if (manifest.certificateSha256 !== CERTIFICATE_SHA256) return null;
+  if (!Number.isSafeInteger(manifest.versionCode) || manifest.versionCode < 100001) return null;
+  if (manifest.versionName !== `1.0.${manifest.versionCode - 100000}`) return null;
+  if (manifest.url !== APK) return null;
+  if (!Number.isSafeInteger(manifest.size) || manifest.size < 100000 || manifest.size > 150 * 1024 * 1024) return null;
+  if (!HEX64.test(manifest.sha256) || !/^[a-f\d]{40}$/.test(manifest.commit)) return null;
+  if (!manifest.publishedAt || Number.isNaN(Date.parse(manifest.publishedAt))) return null;
+  if (!manifest.changelog || manifest.changelog.length > 2000) return null;
+  return manifest;
+}
 
 function isTrustedUrl(rawUrl: string, allowHost: (host: string) => boolean): boolean {
   if (!rawUrl) return false;
@@ -32,7 +81,7 @@ function parseReleaseManifest(payload: unknown): ValidRelease | null {
   if (typeof data.versionCode !== 'number' || !Number.isSafeInteger(data.versionCode) || data.versionCode < 1) return null;
   if (typeof data.commit !== 'string' || !/^[0-9a-f]{40}$/.test(data.commit)) return null;
   if (typeof data.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(data.sha256)) return null;
-  if (data.packageName !== PACKAGE || data.apkUrl !== APK) return null;
+  if (data.packageName !== APPLICATION_ID || data.apkUrl !== APK) return null;
   return { code: data.versionCode, commit: data.commit };
 }
 
@@ -84,7 +133,23 @@ async function fetchJsonWithTimeout(
 
 export const onRequestGet = async (): Promise<Response> => {
   try {
-    // Preferir o manifesto estatico publicado na release (CDN GitHub sem rate limit de 60 req/h da REST API).
+    // 1) Manifesto completo validado contra a identidade pública pinada.
+    try {
+      const fullRes = await fetchJsonWithTimeout(MANIFEST_URL, 'application/json', 'follow', isManifestHost);
+      if (fullRes.status === 200) {
+        const manifest = validManifest(fullRes.data);
+        if (manifest) {
+          return new Response(JSON.stringify({
+            ...manifest,
+            body: 'versionCode: ' + manifest.versionCode,
+            assets: [{ name: 'CapitalFlow-Android.apk', browser_download_url: APK }],
+          }), { headers: HEADERS });
+        }
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message === 'untrusted redirect') throw error;
+    }
+    // 2) Manifesto estático da release (CDN, sem rate limit da REST API).
     try {
       const manifestRes = await fetchJsonWithTimeout(MANIFEST, 'application/json', 'follow', isManifestHost);
       if (manifestRes.status === 200) {
@@ -100,6 +165,7 @@ export const onRequestGet = async (): Promise<Response> => {
     } catch (error) {
       if (error instanceof Error && error.message === 'untrusted redirect') throw error;
     }
+    // 3) Último recurso: API do GitHub.
     const apiRes = await fetchJsonWithTimeout(API, 'application/vnd.github+json', 'error', isGitHubApiHost);
     if (apiRes.status !== 200) throw new Error('upstream');
     const parsed = parseGitHubApiRelease(apiRes.data);

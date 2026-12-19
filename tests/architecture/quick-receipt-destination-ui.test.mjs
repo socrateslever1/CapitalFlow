@@ -141,7 +141,7 @@ test('negotiated receipt explicitly reviews SETTLE and confirms actual received 
 
 test('quick receipt uses the floating dialog with fixed action footer, current Manaus date and single calendar icon', () => {
   const grid = read('components/cards/components/InstallmentGrid.tsx');
-  assert.match(grid, /<Modal onClose=\{resetSelection\}[^>]*variant="wallet" footerMode="custom" footer=\{receiptActions\} busy=\{isPreparingReview \|\| isSubmittingReceipt\}/);
+  assert.match(grid, /<Modal onClose=\{resetSelection\}[^\n]*variant="wallet" footerMode="custom" footer=\{receiptActions\} busy=\{isPreparingReview \|\| isSubmittingReceipt\}/);
   assert.match(grid, /const receiptActions = \(/);
   assert.match(grid, /setPaymentDateStr\(businessDateInManaus\(\)\)/);
   assert.match(grid, /<Calendar size=\{16\}/);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { getRouteBackFallback, resolveBackTarget } from '../../utils/nativeBackNavigation';
+import { allowNextDocumentExit, handleDocumentExit } from '../../utils/webExitGuard';
 import { createCardBackRegistry } from '../../utils/cardBackNavigation';
 
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -19,6 +20,15 @@ test('hardware back prioritizes modal, nav hub, nested route, tab and final exit
   assert.equal(getRouteBackFallback('/carteira/cartoes'), '/carteira/visao-geral');
   assert.equal(getRouteBackFallback('/contrato/abc'), '/painel');
   assert.equal(getRouteBackFallback('/carteira/visao-geral'), '/painel');
+});
+
+test('the canonical dashboard route confirms exit after internal back targets are exhausted', () => {
+  const base = { hasModal: false, hubOpen: false, pathname: '/painel', activeTab: 'DASHBOARD' };
+  assert.equal(resolveBackTarget(base), 'exit-dialog');
+  assert.equal(resolveBackTarget({ ...base, canGoBackTab: true }), 'tab');
+  assert.equal(resolveBackTarget({ ...base, hubOpen: true }), 'hub');
+  assert.equal(resolveBackTarget({ ...base, hasModal: true }), 'modal');
+  assert.equal(resolveBackTarget({ ...base, pathname: '/extrato' }), 'route');
 });
 
 test('only Capacitor Android receives hardware back; button exits only after explicit confirmation', () => {
@@ -209,4 +219,32 @@ test('authenticated browser home re-arms the back anchor after local Back', () =
   assert.match(guard, /event\.state\?\.cfBackBase/);
   assert.match(guard, /ensureAnchor\(\);\s*backRef\.current\(\)/);
   assert.match(guard, /window\.history\.go\(-2\)/);
+});
+
+test('document exit warns, explicit exit bypasses once, expired permission cannot bypass', () => {
+  const makeEvent = () => {
+    let prevented = false;
+    const event = { returnValue: 'initial', preventDefault: () => { prevented = true; } };
+    return { event: event as unknown as BeforeUnloadEvent, prevented: () => prevented };
+  };
+  const normal = makeEvent();
+  handleDocumentExit(normal.event, 1000);
+  assert.equal(normal.prevented(), true);
+  assert.equal(normal.event.returnValue, '');
+  allowNextDocumentExit(2000);
+  const confirmed = makeEvent();
+  handleDocumentExit(confirmed.event, 2100);
+  assert.equal(confirmed.prevented(), false);
+  const second = makeEvent();
+  handleDocumentExit(second.event, 2200);
+  assert.equal(second.prevented(), true);
+  allowNextDocumentExit(3000);
+  const expired = makeEvent();
+  handleDocumentExit(expired.event, 5000);
+  assert.equal(expired.prevented(), true);
+  const source = read('hooks/useExitGuard.ts');
+  assert.match(source, /if \(isNativeAndroid \|\| isPublicView \|\| !activeUser\) return/);
+  assert.match(source, /handleDocumentExit\(event\)/);
+  assert.match(source, /removeEventListener\('beforeunload', onBeforeUnload\)/);
+  assert.match(source, /allowNextDocumentExit\(\)/);
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 19/12/2026 — Consolidação #186 reconciliada com a main e recuperação de senha
+- Reconciliação do PR central #186 com a main de 19/12 (preservados carrossel completo de cartões `f920a0ac` e limite utilizado × referência bancária `b810a8d8`): manifesto Android completo validado contra identidade pinada com fallbacks (manifesto estático e API), instalador nativo baixando o asset imutável por versão conferindo hash/tamanho/certificado do manifesto, artefato debug renomeado como não oficial, workflow `Regression Lab` (#147, Playwright desktop/mobile em PR/main; banco somente manual até baseline schema-only) e smoke em emulador com upgrade sobre o oficial anterior (automação nos workflows aguarda escopo `workflow` do token; manifesto publicado manualmente a partir do APK assinado até lá). Rodapé do contrato mantém Renegociar único (prazo extra/só capital no modal de negociação) com grade uniforme de ações.
+- Recuperação de senha: nova página `/reset-password` (destino do link do e-mail, com timeout e link expirado tratado) e `redirectTo` explícito também na tela de login; antes o link caía no app sem tela para definir a nova senha.
+- Portal multi-contrato, alertas de parcelas encerradas, cabeçalhos/modais uniformes, confirmação de saída e boot/auth com timeout seguem do #186 reconciliado. Migration do portal `20261215030000` é aditiva/retrocompatível e aguarda aplicação/verificação no Supabase do CapitalFlow (frontend tolera a RPC anterior). Sem alteração de motores financeiros ou dados.
+
 ## 19/12/2026 — Carteira: limite utilizado e referência bancária
 - Correção: o valor usado e a barra do cartão passam a refletir exclusivamente o limite comprometido pelos lançamentos. Referência bancária anterior a pagamento confirmado não estornado fica histórica; exibe-se o limite estimado canônico sem presumir liberação no emissor. Nova confirmação bancária, inclusive zero, prevalece. Compras fora do limite não reduzem o disponível. Mesma regra na visão geral, detalhe e demais consumidores; sem alterar dados ou operações financeiras.
 
@@ -73,6 +78,16 @@
 
 ## 16/12/2026 — Janela de Perfil compacta
 - Correção visual: o painel de edição do Perfil agora respeita a altura disponível da viewport, usa rolagem interna e mantém o rodapé com “Salvar Alterações” visível enquanto os campos são percorridos. Dados, validações e persistência existentes foram preservados; sem mudança financeira, RPC, migration ou deploy. Teste estrutural em `tests/architecture/profile-integrations.test.ts`; validação visual em aparelho pendente. Rollback: revert.
+## 17/12/2026 — Confirmação de saída no Painel da web móvel
+- Corrigido o botão Voltar no endereço `/painel`: o Painel e a raiz antiga usam a mesma confirmação de saída, sem trocar a prioridade de cartões, janelas e navegação interna.
+
+
+## 15/12/2026 — Consolidação definitiva: atualização Android, portal e regressões
+- Causa raiz do APK que não atualizava: builds debug (certificado Android Debug, versionCode 1) distribuídos como atualização sobre o oficial (certificado permanente, versionCode acima de 101000). Identidade pública pinada em `scripts/android/release-identity.json`; manifesto completo `android-update.json` validado no CI, no endpoint Cloudflare, no app e no instalador nativo; CI bloqueia debug/certificado divergente/versionCode incompatível; artefato debug renomeado como não oficial; release oficial sem prerelease, com tag versionada e manifesto por último. Endpoint de versão usa o asset via CDN, sem depender da API do GitHub (503 por rate-limit).
+- Portal do cliente: `portal_list_contracts` traz acordo e parcelas de cada contrato (antes só o primário); todos os contratos visíveis, inclusive quitados com status próprio, parcelas pagas marcadas e saldos separados por contrato. Migration aditiva `20261215030000`.
+- Continuação #174 e alertas legados reconciliados: janelas suspensas/cabeçalhos compartilhados, Voltar fechando janela primeiro, confirmação só na raiz, sem sobreposição Atendimento/menu, alertas legados resolvidos contra a agenda atual.
+- Laboratório de regressão do #147: Playwright desktop/mobile em PR/main; regressão de banco manual até existir baseline schema-only validado (limitação registrada, sem declarar conclusão).
+- Matriz de rastreabilidade em `docs/MATRIZ_RASTREABILIDADE_20261214.md`. Sem alteração de motores financeiros, ledger, Payment Engine V4 ou cores aprovadas. Rollback por revert; migration do portal é aditiva e retrocompatível.
 
 ## 14/12/2026 — Trocar o devedor com fonte original indisponível (candidato)
 - Causa: em Ajustar Contrato, `validateLoanForm` exigia que toda fonte das alocações carregadas ainda existisse na lista ativa, mesmo sem mexer em dinheiro; contrato cuja fonte original foi arquivada/removida travava qualquer salvamento (ex.: trocar o devedor) com "Uma das fontes selecionadas não está disponível."
@@ -116,6 +131,14 @@
 
 ## 14/12/2026 — Cabeçalhos padronizados e janelas suspensas
 - Componente compartilhado `Modal`: toda janela de subpágina agora é suspensa (margem, cantos arredondados, safe-area, rolagem interna), não mais tela cheia no celular. Cabeçalho único com ícone redondo e animação de abertura (`cf-icon-header-in`), respeitando movimento reduzido. Ícones adicionados onde faltavam: Registrar recebimento, Mensagens do contrato, Notas e Renegociar dívida. Sem mudança financeira, RPC ou migration. Testes do Modal atualizados travando o padrão.
+## 13/12/2026 — Atendimento e menu de módulos (candidato)
+- Fechamento mútuo entre atendimento modal e menu de módulos, sem sobreposição residual; preserva navegação e mensagens. Teste de rodapé do cartão atualizado para ação única padrão e duas ações explícitas, com teste de renderização adicional. Gate anterior reprovou nesse contrato visual; nova execução e revisão pendentes. Sem alteração financeira ou banco. Rollback por revert.
+
+## 13/12/2026 — Proteção de saída web e cabeçalhos (candidato)
+- Confirmação nativa do navegador na saída do documento autenticado, sem interferir em navegação interna; saída e atualização explícitas têm permissão única temporária. Ícones próprios em recebimentos/mensagens e cabeçalhos Dossiê, módulos e detalhes do contrato. Sem alteração financeira. Testes adicionados, execução integral/revisão e validação em navegador pendentes. Rollback por revert.
+
+## 13/12/2026 — Janelas e cabeçalhos compartilhados (candidato)
+- Modal flutuante por padrão, ícones circulares animados compartilhados e rodapé sem cancelamento automático; exceções explícitas de câmera e documentos. Notas e renegociação compactadas; subpáginas tituladas da Carteira usam PageHeader. Sem alteração de regras financeiras ou dados. Testes atualizados; execução integral, revisão e validação visual pendentes. Rollback por revert.
 
 ## 13/12/2026 — Retorno web e recebimento de acordo (candidato)
 - Proteção de retorno no painel web autenticado após interação, janela flutuante de acordo, ação fixa e campo monetário em centavos. Preservados destino e RPC de pagamento. Inspeção estrutural PASS; CI, revisão independente e navegador/aparelho pendentes. Quitação total com desconto de principal exige operação contábil própria e permanece pendente; nenhuma alteração de dados. Reversão por revert.

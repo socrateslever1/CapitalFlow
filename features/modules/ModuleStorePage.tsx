@@ -1,5 +1,6 @@
 import React from 'react';
-import { Blocks, LoaderCircle, LockKeyhole, RefreshCw } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { LoaderCircle, LockKeyhole, RefreshCw } from 'lucide-react';
 import { AppIcon } from '../../components/icons/AppIcons';
 import { MODULE_REGISTRY, type ModuleKey, type ModulePreferenceKey, type WalletAvailability } from './moduleRegistry';
 
@@ -42,13 +43,7 @@ export const ModuleStorePage: React.FC<ModuleStorePageProps> = ({ installed, loa
 
   return (
     <section className="mx-auto w-full min-w-0 max-w-3xl px-1 py-2 sm:px-3 sm:py-4" aria-labelledby="module-store-title">
-      <header className="mb-5">
-        <div className="flex items-center gap-2.5">
-          <Blocks size={22} className="shrink-0 text-blue-400" aria-hidden="true" />
-          <h1 id="module-store-title" className="text-xl font-semibold tracking-tight text-white">Loja de módulos</h1>
-        </div>
-        <p className="mt-2 text-sm leading-relaxed text-slate-400">Personalize seus recursos. Desinstalar um módulo não apaga seus dados.</p>
-      </header>
+      <PageHeader className="mb-5" titleId="module-store-title" icon={<AppIcon name="settings" size={28} />} iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30" title="Loja de módulos" subtitle="Personalize seus recursos. Desinstalar um módulo não apaga seus dados." />
 
       {error && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/30 px-3 py-2 text-sm text-rose-200">
         <span className="min-w-0 flex-1 break-words">{error}</span>

@@ -147,7 +147,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
             </form>
       </Modal>
       {showCamera.active && (
-        <Modal onClose={stopCamera} title="Modo captura" icon={<Camera size={22} />} size="lg">
+        <Modal onClose={stopCamera} title="Modo captura" icon={<Camera size={22} />} size="lg" variant="fullscreen">
           <div className="mb-6 text-white text-[10px] font-black uppercase tracking-[0.3em] bg-blue-600 px-6 py-2 rounded-lg">MODO CAPTURA</div>
           <video ref={videoRef} autoPlay playsInline className="w-full max-w-2xl h-auto border-4 border-slate-900 rounded-lg shadow-2xl shadow-blue-900/20" />
           <div className="mt-8 sm:mt-12 flex gap-10">

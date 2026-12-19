@@ -173,6 +173,7 @@ export const useUiState = () => {
   }, []);
 
   const openModal = useCallback((type: ModalType, payload?: any) => {
+    if (type === 'SUPPORT_CHAT') setShowNavHub(false);
     setActiveModal({ type, payload });
   }, []);
 

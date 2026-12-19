@@ -68,3 +68,11 @@ test('prefix, deselection, contract switching and stale checkout selection',()=>
  assert.equal(validatePortalCheckout(loans,[{...fixed[0],amount:39}]),null);
  assert.equal(validatePortalCheckout(loans,[{...fixed[0],installmentIds:['a2']}]),null);
 });
+
+test('two contracts with their own agreements keep installments and balances separate',()=>{
+  const a={...header('a'),acordo_ativo_id:'agree-a',acordo_ativo:{id:'agree-a',status:'ATIVO'},acordo_parcelas:[{id:'aa1',acordo_id:'agree-a',numero:1,amount:111,due_date:'2099-12-20'}]};
+  const b={...header('b'),acordo_ativo_id:'agree-b',acordo_ativo:{id:'agree-b',status:'ATIVO'},acordo_parcelas:[{id:'bb1',acordo_id:'agree-b',numero:1,amount:222,due_date:'2099-12-21'},{id:'bb2',acordo_id:'agree-b',numero:2,amount:333,due_date:'2099-12-22'}]};
+  const data=assemblePortalContracts([a,b],a,[],[],[]);
+  assert.deepEqual(data.map(c=>c.parcelas_acordo.map((p:any)=>p.id)),[['aa1'],['bb1','bb2']]);
+  assert.deepEqual(data.map(c=>c.parcelas_acordo.reduce((sum:number,p:any)=>sum+p.amount,0)),[111,555]);
+});

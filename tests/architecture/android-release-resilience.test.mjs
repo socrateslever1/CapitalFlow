@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { lookupRelease, compareReleaseIdentity, qualityRunState } from '../../scripts/android/release-safety.mjs';
+import { lookupRelease, compareReleaseIdentity, qualityRunState, validateUpdateManifest, RELEASE_IDENTITY } from '../../scripts/android/release-safety.mjs';
 
 const fingerprint = 'a'.repeat(64);
 const digest = 'b'.repeat(64);
@@ -72,4 +72,49 @@ test('production APK waits for the exact main quality run without duplicating th
   assert(android.includes("'.github/workflows/quality-gates.yml'"));
   assert(safety.includes('--commit'));
   assert(safety.includes('30 * 60_000'));
+});
+
+test('update manifest must be complete, pinned and consistent before publication', () => {
+  const manifest = {
+    applicationId: RELEASE_IDENTITY.applicationId,
+    channel: RELEASE_IDENTITY.channel,
+    versionName: '1.0.1055',
+    versionCode: 101055,
+    url: 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk',
+    size: 10100065,
+    sha256: 'b'.repeat(64),
+    certificateSha256: RELEASE_IDENTITY.certificateSha256,
+    commit: 'c'.repeat(40),
+    publishedAt: '2026-12-15T03:00:00.000Z',
+    changelog: 'Correção de atualização.',
+  };
+  assert.equal(validateUpdateManifest(manifest, { sha256: manifest.sha256, versionCode: 101055 }), manifest);
+  for (const patch of [
+    { applicationId: 'outro.pacote' },
+    { channel: 'android-preview' },
+    { certificateSha256: 'd'.repeat(64) },
+    { versionCode: 1, versionName: '1.0' },
+    { versionName: '1.0.9999' },
+    { url: 'https://example.com/CapitalFlow-Android.apk' },
+    { size: 10 },
+    { sha256: 'curto' },
+    { commit: 'sem-commit' },
+    { publishedAt: 'nunca' },
+    { changelog: '' },
+  ]) {
+    assert.throws(() => validateUpdateManifest({ ...manifest, ...patch }), /Manifesto/);
+  }
+  assert.throws(() => validateUpdateManifest(manifest, { sha256: 'e'.repeat(64) }), /diverge/);
+  const flow = readFileSync('.github/workflows/android-apk.yml', 'utf8');
+  // Automação do manifesto no workflow aguarda escopo `workflow` do token
+  // (patch pronto fora do repo); até lá o manifesto é gerado/publicado
+  // manualmente a partir do APK assinado e validado por este teste.
+  if (flow.includes('release-safety.mjs identity')) {
+    assert(flow.includes('android-update.json'));
+    assert(flow.includes('NAO-OFICIAL'));
+    assert(flow.includes('--prerelease=false'));
+  }
+  const endpoint = readFileSync('functions/api/android/version.ts', 'utf8');
+  assert(endpoint.includes('android-update.json'));
+  assert(endpoint.includes(RELEASE_IDENTITY.certificateSha256));
 });

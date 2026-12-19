@@ -3,6 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const PACKAGE = 'com.socrateslever.capitalflow';
+export const RELEASE_IDENTITY = JSON.parse(readFileSync(new URL('./release-identity.json', import.meta.url), 'utf8'));
+export const MANIFEST_ASSET = 'android-update.json';
+export const OFFICIAL_APK_URL = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
 
 /** A failed GitHub request must never turn into permission to replace a release. */
 export function lookupRelease(repository, tag, execute = spawnSync) {
@@ -40,6 +43,40 @@ export function compareReleaseIdentity(next, previous) {
   return 'upgrade';
 }
 
+const HEX64 = /^[a-f\d]{64}$/i;
+
+/**
+ * Validate the complete update manifest before it is published or consumed.
+ * Every field the installer relies on must be present and consistent with
+ * the pinned public identity; anything missing blocks publication instead
+ * of silently falling back to a debug/unknown package.
+ */
+export function validateUpdateManifest(manifest, expected = {}) {
+  const fail = message => { throw new Error(`Manifesto de atualização inválido: ${message}`); };
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) fail('não é um objeto JSON.');
+  if (manifest.applicationId !== RELEASE_IDENTITY.applicationId) fail('applicationId divergente.');
+  if (manifest.channel !== RELEASE_IDENTITY.channel) fail('canal divergente.');
+  if (!HEX64.test(manifest.certificateSha256 || '') ||
+      manifest.certificateSha256.toLowerCase() !== RELEASE_IDENTITY.certificateSha256) {
+    fail('certificado divergente da identidade permanente.');
+  }
+  if (!Number.isSafeInteger(manifest.versionCode) || manifest.versionCode < 100001) fail('versionCode inválido.');
+  if (typeof manifest.versionName !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.versionName)) fail('versionName inválido.');
+  if (manifest.versionName !== `1.0.${manifest.versionCode - 100000}`) fail('versionName não corresponde ao versionCode.');
+  if (manifest.url !== OFFICIAL_APK_URL) fail('URL do APK fora do canal oficial.');
+  if (!Number.isSafeInteger(manifest.size) || manifest.size < 100000 || manifest.size > 150 * 1024 * 1024) fail('tamanho do APK inválido.');
+  if (!HEX64.test(manifest.sha256 || '')) fail('SHA-256 do APK inválido.');
+  if (!/^[a-f\d]{40}$/i.test(manifest.commit || '')) fail('commit de origem inválido.');
+  if (typeof manifest.publishedAt !== 'string' || Number.isNaN(Date.parse(manifest.publishedAt))) fail('data de publicação inválida.');
+  if (typeof manifest.changelog !== 'string' || !manifest.changelog.trim() || manifest.changelog.length > 2000) fail('changelog ausente ou longo demais.');
+  for (const [key, value] of Object.entries(expected)) {
+    if (value !== undefined && String(manifest[key]).toLowerCase() !== String(value).toLowerCase()) {
+      fail(`${key} diverge do APK assinado.`);
+    }
+  }
+  return manifest;
+}
+
 /** Require the workflow conclusion, rather than one successful job or an older commit. */
 export function qualityRunState(runs, sha) {
   if (!Array.isArray(runs)) throw new Error('Resposta inválida do Quality Gates.');
@@ -64,6 +101,19 @@ async function main([command, ...args]) {
       { packageName, certificate, versionCode: Number(code), sha256 },
       { packageName: priorPackage, certificate: priorCertificate, versionCode: Number(priorCode), sha256: priorSha },
     ));
+  } else if (command === 'manifest') {
+    const [file, sha256, code, size, commit] = args;
+    const manifest = validateUpdateManifest(JSON.parse(readFileSync(file, 'utf8')), {
+      sha256, versionCode: Number(code), size: Number(size), commit,
+    });
+    console.log(`manifest ok ${manifest.versionName} (${manifest.versionCode})`);
+  } else if (command === 'identity') {
+    const [packageName, certificate] = args;
+    if (packageName !== RELEASE_IDENTITY.applicationId) throw new Error('Pacote Android divergente da identidade permanente.');
+    if ((certificate || '').toLowerCase() !== RELEASE_IDENTITY.certificateSha256) {
+      throw new Error('Certificado diferente da identidade permanente; publicação bloqueada (debug nunca é oficial).');
+    }
+    console.log('identity ok');
   } else if (command === 'quality') {
     const [repository, sha] = args;
     if (!/^[a-f\d]{40}$/i.test(sha || '')) throw new Error('Commit inválido para Quality Gates.');

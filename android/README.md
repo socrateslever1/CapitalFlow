@@ -20,7 +20,7 @@ em pushes para `main` que afetem o app e manualmente. O processo:
 2. Recria `android/` **somente no runner descartavel** (esta pasta do repositorio
    contem apenas esta documentacao) e sincroniza o projeto Capacitor 8.
 3. Compila `assembleDebug`, valida a assinatura e gera o SHA-256.
-4. Publica o artefato `CapitalFlow-Android-debug`, com `app-debug.apk`.
+4. Publica o artefato `CapitalFlow-Android-debug-NAO-OFICIAL-nao-atualiza-o-instalado`, com `app-debug.apk`.
 
 Para instalar em um telefone, abra a execucao concluida em
 GitHub > Actions > CapitalFlow Android APK e baixe o artefato. APK debug serve
@@ -188,3 +188,41 @@ Android. Sem mudar o `appId`, assinatura, dados ou backend.
 Em versões novas, o launcher Android pode manter o ícone anterior em
 cache por algum tempo; o instalador e o sistema utilizam os novos
 recursos do APK assinado.
+
+
+## Identidade oficial, manifesto e recuperação de chave (14/12/2026)
+
+- Identidade pública permanente pinada em
+  `scripts/android/release-identity.json`: pacote
+  `com.socrateslever.capitalflow`, canal `android-signed-beta`,
+  certificado SHA-256
+  `d878990798ba77e325ac3385b571fa24fa589eed358cada6705ab8ab5363ae5d`
+  (`CN=CapitalFlow Android, OU=Aplicativo, O=CapitalFlow`, RSA 3072,
+  esquemas v2+v3). O CI bloqueia certificado divergente, pacote
+  divergente, `versionCode` igual/menor com bytes diferentes, APK sem
+  assinatura, debug no canal oficial, manifesto inconsistente e SHA
+  divergente. Não há fallback debug silencioso.
+- Causa raiz do "não atualiza" de 14/12/2026: APKs **debug** entregues
+  por link tinham certificado Android Debug diferente a cada runner e
+  `versionCode 1`, contra o oficial assinado (certificado acima,
+  `versionCode` 101037 → 101054). Mesmo nome de arquivo não basta:
+  o Android exige mesmo pacote + mesmo certificado + `versionCode`
+  maior. Debug nunca deve ser distribuído como atualização.
+- Cada publicação oficial gera `android-update.json` (versão,
+  versionCode, pacote, URL, tamanho, SHA-256 do APK, SHA-256 do
+  certificado, commit, canal, data e changelog), publicado por último
+  nas tags `android-signed-beta`, `android-preview` e na tag
+  versionada imutável `android-v<versionName>`, sem draft/prerelease.
+  O app detecta sozinho, baixa, valida manifesto/hash/certificado
+  antes de instalar e mostra no sino com botão Instalar; não há
+  botão manual "Procurar atualização".
+- Recuperação de chave: a chave privada vive nos secrets
+  `ANDROID_RELEASE_*` e no backup offline do dono
+  (`~/.config/capitalflow/android-signing/capitalflow-release.jks`
+  na máquina onde foi gerada). Se os secrets forem perdidos,
+  restaurar do backup offline e recadastrar os quatro secrets com
+  `scripts/setup-android-release-signing.sh` (ele reutiliza a
+  keystore existente). **Nunca gerar chave nova para o canal
+  oficial**: sem a chave original não existe atualização compatível;
+  a migração exigiria novo pacote ou reinstalação assistida com
+  preservação de dados, decisão explícita do dono.

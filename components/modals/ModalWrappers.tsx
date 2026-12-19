@@ -1,4 +1,5 @@
 
+import { AppIcon } from '../icons/AppIcons';
 import React from 'react';
 import { useModal } from '../../contexts/ModalContext';
 import { Modal } from '../ui/Modal';
@@ -8,7 +9,7 @@ import { FlowModal } from './FlowModal';
 import { ReceiptModal } from './ReceiptModal';
 import { MessageHubModal } from './MessageHubModal';
 import { AIAssistantModal } from './AIAssistantModal';
-import { Copy, FileEdit } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { Loan, Installment, AgreementInstallment } from '../../types';
 import { Editor } from '@tinymce/tinymce-react';
 
@@ -146,7 +147,7 @@ export const NoteWrapper = () => {
     if (!ui.noteModalLoan) return null;
 
     return (
-       <Modal onClose={closeModal} title={`Notas: ${ui.noteModalLoan.debtorName}`} icon={<FileEdit size={20} />}>
+       <Modal onClose={closeModal} guardUnsavedChanges title="Notas do contrato" subtitle={ui.noteModalLoan.debtorName} icon={<AppIcon name="notes" size={26} />} size="md" footer={<button type="button" onClick={loanCtrl.handleSaveNote} className="w-full min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Salvar alterações</button>}>
            <div className="space-y-4">
                <div className="bg-slate-900 rounded-lg border border-slate-800 overflow-hidden shadow-inner">
                    <Editor
@@ -182,20 +183,7 @@ export const NoteWrapper = () => {
                    />
                </div>
 
-               <div className="flex gap-3">
-                   <button
-                       onClick={closeModal}
-                       className="flex-1 py-3 rounded-lg bg-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[10px] hover:bg-slate-700 hover:text-white transition-all"
-                   >
-                       Cancelar
-                   </button>
-                   <button
-                       onClick={loanCtrl.handleSaveNote}
-                       className="flex-[2] py-3 rounded-lg bg-blue-600 text-white font-bold uppercase tracking-wider text-[10px] hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/10"
-                   >
-                       Salvar Alterações
-                   </button>
-               </div>
+
            </div>
        </Modal>
     );

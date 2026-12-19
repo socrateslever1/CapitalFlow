@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import type { NavigateFunction } from 'react-router-dom';
+import { allowNextDocumentExit, handleDocumentExit } from '../utils/webExitGuard';
 import { requestDialogBack } from '../utils/dialogNavigation';
 import { requestCardBack } from '../utils/cardBackNavigation';
 import { getRouteBackFallback, resolveBackTarget } from '../utils/nativeBackNavigation';
@@ -45,6 +46,7 @@ export const useExitGuard = (
     if (isNativeAndroid) {
       void NativeApp.exitApp();
     } else {
+      allowNextDocumentExit();
       // A confirmed browser exit may cross the document boundary. The root
       // anchor adds exactly one entry, so skip it and its underlying home entry.
       if (window.history.state?.cfBackAnchor && window.history.length > 2) {
@@ -168,10 +170,12 @@ export const useExitGuard = (
     // Create the root guard on first interaction in ordinary browser tabs.
     if (window.matchMedia('(display-mode: standalone)').matches || navigator.userActivation?.hasBeenActive) ensureAnchor();
     window.addEventListener('pointerdown', ensureAnchor, { passive: true });
+    window.addEventListener('click', ensureAnchor, true);
     window.addEventListener('keydown', ensureAnchor);
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('pointerdown', ensureAnchor);
+      window.removeEventListener('click', ensureAnchor, true);
       window.removeEventListener('keydown', ensureAnchor);
       window.removeEventListener('popstate', onPopState);
     };
@@ -180,12 +184,13 @@ export const useExitGuard = (
   // Aviso ao fechar a aba/janela (pedido do Sócrates, 14/12/2026): o
   // navegador só permite a confirmação nativa dele nesse momento; a
   // confirmação própria do app cobre o Voltar na página inicial.
+  // Saída já confirmada e reload de atualização explícito têm permissão
+  // única e curta (webExitGuard) e não pedem a confirmação de novo.
   useEffect(() => {
     if (isNativeAndroid || isPublicView || !activeUser) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (confirmedExitRef.current) return;
-      event.preventDefault();
-      event.returnValue = '';
+      handleDocumentExit(event);
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);

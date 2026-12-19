@@ -81,7 +81,7 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
     () => installmentsToShow.filter((item: any) => !isPortalInstallmentPaid(item)),
     [installmentsToShow]
   );
-  const visibleInstallments = showAllInstallments ? openInstallments : openInstallments.slice(0, 3);
+  const visibleInstallments = showAllInstallments ? installmentsToShow : openInstallments.slice(0, 3);
   const toggleInstallment = (id: string) => {
     const next=togglePortalInstallmentPrefix(loan,selectedInstallmentIds,id);
     if(next) onInstallmentSelectionChange(next.installmentIds,next.amount);
@@ -209,12 +209,12 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
       {/* Lado Direito: Botão Compacto de Pagamento */}
       </div>
 
-      {!isPaidOff && isInstallmentPlan && openInstallments.length > 0 && (
+      {isInstallmentPlan && installmentsToShow.length > 0 && (
         <div className="relative z-10 mt-4">
           <div className="mb-2 flex items-center justify-between px-1">
             <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">Escolha as parcelas</span>
             <span className="text-[9px] font-bold text-blue-400">
-              {selectedInstallmentIds.length} selecionada{selectedInstallmentIds.length === 1 ? '' : 's'}
+              {isPaidOff ? 'Todas quitadas' : `${selectedInstallmentIds.length} selecionada${selectedInstallmentIds.length === 1 ? '' : 's'}`}
             </span>
           </div>
           <div className={`overflow-x-hidden rounded-lg border border-slate-800/70 bg-slate-950/35 ${
@@ -224,6 +224,7 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
             const itemNumber = Number(item.number || item.numero_parcela || index + 1);
             const itemTotal = resolvePaymentOptions(loan, item).totalToPay;
             const selected = selectedInstallmentIds.includes(String(item.id));
+            const itemPaid = isPortalInstallmentPaid(item);
             const discountPercent = Number(item.paymentOfferDiscountPercent || 0);
             const discountAmount = Number(item.paymentOfferDiscountApplied || 0)
               + Number(item.paymentOfferLateFeeForgiven || 0);
@@ -232,6 +233,7 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
               <button
                 key={item.id}
                 type="button"
+                disabled={itemPaid}
                 aria-pressed={selected}
                 onClick={() => toggleInstallment(String(item.id))}
                 className={`flex min-h-14 w-full items-center gap-3 border-b border-slate-800/70 px-3 py-2.5 text-left transition-colors last:border-b-0 ${
@@ -248,7 +250,7 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
                     Parcela {String(itemNumber).padStart(2, '0')} de {String(installmentsToShow.length).padStart(2, '0')}
                   </span>
                   <span className="block text-[8px] font-bold text-slate-500">
-                    Vence {formatBRDate(item.dueDate || item.data_vencimento)}
+                      {itemPaid ? 'Quitada' : `Vence ${formatBRDate(item.dueDate || item.data_vencimento)}`}
                   </span>
                   {discountPercent > 0 ? (
                     <span className="block text-[8px] font-bold text-emerald-400">
@@ -264,7 +266,7 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
               </button>
             );
           })}
-          {openInstallments.length > 3 && (
+          {(installmentsToShow.length > visibleInstallments.length || showAllInstallments) && (
             <button
               type="button"
               onClick={() => setShowAllInstallments((current) => !current)}
@@ -272,7 +274,7 @@ const ContractBlock: React.FC<ContractBlockProps> = ({
             >
               {showAllInstallments
                 ? 'Mostrar menos'
-                : `Mostrar mais ${openInstallments.length - 3} parcelas`}
+                : `Mostrar todas as ${installmentsToShow.length} parcelas`}
             </button>
           )}
           </div>

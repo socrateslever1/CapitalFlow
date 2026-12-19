@@ -1,9 +1,10 @@
 
+import { AppIcon } from '../../../components/icons/AppIcons';
 import React, { useState, useEffect } from 'react';
 import { Loan, LoanStatus } from "../../../types";
 import { Modal } from "../../../components/ui/Modal";
 import { GuardedCloseButton } from "../../../components/ui/unsavedChangesGuard";
-import { Calculator, CheckCircle2, AlertTriangle, HandCoins } from "lucide-react";
+import { Calculator, CheckCircle2, AlertTriangle } from "lucide-react";
 import { simulateAgreement, CalculationMode, InterestApplicationMode, InterestBaseMode } from "../logic/calculations";
 import { buildAgreementBreakdown, parseAgreementInteger, parseAgreementMoney, parseAgreementRate } from "../logic/agreementInputs";
 import { formatMoney } from "../../../utils/formatters";
@@ -592,14 +593,14 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
         <Modal
             onClose={onClose}
             guardUnsavedChanges
-            title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'}
-            icon={<HandCoins size={20} />}
+            title={loans.length > 1 ? `Unificar ${loans.length} contratos` : 'Renegociar dívida'} icon={<AppIcon name="renegotiated" size={26} />}
             size="lg"
             busy={isSaving}
-            onBack={step === 2 ? () => setStep(1) : onClose}
+            onBack={step === 2 ? () => setStep(1) : undefined}
             footerMode="custom"
             footer={
                 <div className="flex w-full items-center gap-2">
+                    <GuardedCloseButton disabled={isSaving} className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200">Fechar</GuardedCloseButton>
                     {step === 1 ? (
                         <button type="button" disabled={isSaving || (flowMode === 'NORMAL_UNIFICATION' && normalUnificationBlocked) || (flowMode === 'KEEP_INTEREST_UNIFICATION' && keepInterestBlocked)} onClick={handleSimulate}
                             className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-blue-500 disabled:opacity-50">
@@ -615,8 +616,6 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                             </button>
                         </>
                     )}
-                    <GuardedCloseButton disabled={isSaving}
-                        className="min-h-11 rounded-lg px-2.5 text-xs font-medium text-slate-400 hover:text-slate-100 disabled:opacity-50">Fechar</GuardedCloseButton>
                 </div>
             }
         >

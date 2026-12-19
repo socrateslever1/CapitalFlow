@@ -137,6 +137,7 @@ export const useAuth = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const bootInProgress = useRef(false);
+  const explicitLoginInProgress = useRef(false);
   const authRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const authRecoveryAttemptRef = useRef(0);
 
@@ -154,25 +155,8 @@ export const useAuth = () => {
     const cleanEmail = String(email || '').toLowerCase().trim();
     const cleanPass = String(pass || '');
 
-    const { data: s, error: sessionError } = await getSynchronizedSession();
-
-    if (sessionError) {
-      if (isDev) console.warn('[AUTH_SYNC] erro sessão:', sessionError.message);
-      // Timeout/indisponibilidade temporária não invalida a sessão local.
-      // Sair aqui fazia a conta desaparecer mesmo quando o servidor voltava.
-      if (isDefinitiveAuthSessionError(sessionError)) {
-        await supabase.auth.signOut().catch(() => {});
-      }
-    }
-
-    if (s?.session?.user?.email?.toLowerCase() === cleanEmail) {
-      return;
-    }
-
-    if (s?.session) {
-      await supabase.auth.signOut();
-    }
-
+    // An explicit password login must authenticate those credentials, not reuse
+    // a possibly stale cached session or revoke sessions on other devices.
     const { data, error } = await supabase.auth.signInWithPassword({
       email: cleanEmail,
       password: cleanPass,
@@ -189,7 +173,9 @@ export const useAuth = () => {
       );
     }
 
-    if (isDev) console.log('[AUTH_SYNC] sessão criada:', !!data?.session);
+    if (!data.session?.access_token || !data.user?.id) throw new Error(translate('auth.invalidSession'));
+    if (isDev) console.log('[AUTH_SYNC] sessão criada:', !!data.session);
+    return data.session;
   };
 
   const mountedRef = useRef(true);
@@ -272,6 +258,7 @@ export const useAuth = () => {
     }
     
     bootInProgress.current = true;
+    setLoadError(null);
     
     try {
       if (isDev) console.log(`[AUTH_BOOT] Iniciando boot (force=${force})...`);
@@ -463,8 +450,14 @@ export const useAuth = () => {
     if (isDev) console.log('[AUTH] Boot effect running');
     boot();
 
+    const authEventTimers = new Set<ReturnType<typeof setTimeout>>();
     const { data: { subscription } } =
-      supabase.auth.onAuthStateChange(async (event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
+        // Supabase may hold its auth lock while notifying subscribers. Neither
+        // boot nor custom DOM event listeners may re-enter it synchronously.
+        const explicitLogin = explicitLoginInProgress.current;
+        const timer = setTimeout(() => {
+        authEventTimers.delete(timer);
         if (!mountedRef.current) return;
 
         const ev = String(event);
@@ -503,16 +496,21 @@ export const useAuth = () => {
         // ainda não houver um perfil salvo. O login explícito trata trocas de conta.
         if (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED') {
           setLoadError(null);
+          if (explicitLogin || explicitLoginInProgress.current) return;
           if (ev === 'SIGNED_IN' && session?.user && !readLocalProfileId()) {
             if (isDev) console.log('[AUTH] Sessão nova; resolvendo perfil...');
             void boot();
           }
           window.dispatchEvent(new Event('cm_auth_restored'));
         }
+        }, 0);
+        authEventTimers.add(timer);
       });
 
     return () => {
       subscription.unsubscribe();
+      authEventTimers.forEach(timer => clearTimeout(timer));
+      authEventTimers.clear();
     };
   }, [boot, isDev, scheduleAuthRecovery]);
 
@@ -557,6 +555,8 @@ export const useAuth = () => {
   const submitLogin = async (
     showToast: (msg: string, type?: 'error' | 'success' | 'warning') => void
   ) => {
+    if (explicitLoginInProgress.current) return;
+    explicitLoginInProgress.current = true;
     setIsLoading(true);
     try {
       const userInput = loginUser.trim();
@@ -573,12 +573,13 @@ export const useAuth = () => {
         throw new Error(translate('auth.loginWithEmail'));
       }
 
+      let authenticatedSession;
       try {
-        await ensureAuthSession(emailToLogin, authPass);
+        authenticatedSession = await ensureAuthSession(emailToLogin, authPass);
       } catch (err: any) {
         if (pass !== authPass) {
           try {
-            await ensureAuthSession(emailToLogin, pass);
+            authenticatedSession = await ensureAuthSession(emailToLogin, pass);
             authPass = pass;
           } catch {
             throw err;
@@ -588,20 +589,21 @@ export const useAuth = () => {
         }
       }
 
-      const { data: u } = await supabase.auth.getUser();
+      const { data: u, error: userError } = await supabase.auth.getUser(authenticatedSession.access_token);
       const uid = u.user?.id;
-      if (!uid) throw new Error(translate('auth.invalidSession'));
+      if (userError) throw userError;
+      if (!uid || uid !== authenticatedSession.user.id) throw new Error(translate('auth.invalidSession'));
 
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('perfis')
         .select('*')
         .eq('user_id', uid)
         .maybeSingle();
 
+      if (profileError) throw profileError;
       if (!profile) {
-        if (isDev) console.log('[AUTH] Perfil não encontrado no login direto, forçando boot para resolução...');
-        // Em vez de erro fatal, forçamos o boot que agora tem auto-criação
-        await boot(true);
+        if (isDev) console.log('[AUTH] Perfil não encontrado no login direto, resolvendo identidade autenticada...');
+        await resolveAndSetProfile(u.user);
         return;
       }
 
@@ -609,6 +611,7 @@ export const useAuth = () => {
     } catch (err: any) {
       showToast(mapLoginError(err), 'error');
     } finally {
+      explicitLoginInProgress.current = false;
       setIsLoading(false);
     }
   };
@@ -617,6 +620,8 @@ export const useAuth = () => {
     params: { document: string; phone: string; code: string },
     showToast: (msg: string, type?: 'error' | 'success' | 'warning') => void
   ) => {
+    if (explicitLoginInProgress.current) return;
+    explicitLoginInProgress.current = true;
     setIsLoading(true);
     try {
       const cleanDoc = onlyDigits(params.document);
@@ -648,6 +653,7 @@ export const useAuth = () => {
       showToast(mapLoginError(err), 'error');
       window.dispatchEvent(new Event('cm_auth_lost'));
     } finally {
+      explicitLoginInProgress.current = false;
       setIsLoading(false);
     }
   };
@@ -711,6 +717,7 @@ export const useAuth = () => {
     if (isDev) console.log('[AUTH] Executando logout...');
     setLoadError(null);
     setActiveProfileId(null);
+    setLoadError(null);
     setBootFinished(true);
 
     localStorage.removeItem('cm_session');

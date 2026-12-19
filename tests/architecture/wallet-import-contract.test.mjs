@@ -22,7 +22,10 @@ test('wallet cards keeps a visible FAB above the navigation while preserving imp
   const fab=read('features/wallet/components/WalletExpenseFab.tsx');
   assert.match(fab, /onCards \? 'bottom-28' : 'bottom-20'/);
   assert(module.includes('grid-cols-4'));
-  assert(frame.includes('grid-cols-[minmax(0,1fr)_auto]'));
+  const header=read('components/ui/PageHeader.tsx');
+  assert.match(frame, /<PageHeader\s+icon=\{<AppIcon[^>]*\/>\}\s+iconClassName="[^"]+"\s+title=\{title\}\s+subtitle=\{description\}\s+actions=\{actions\}\s*\/>/);
+  assert.match(header, /sm:grid-cols-\[3rem_minmax\(0,1fr\)_auto\]/);
+  assert.match(header, /col-span-2 w-full sm:col-span-1 sm:w-auto/);
   assert(stack.includes('onImportStatement'));
   assert(cards.includes('onImportStatement={openReader}'));
   assert.match(cards, /<Modal[\s\S]*variant="wallet"[\s\S]*<FlatSmartStatementReader/);

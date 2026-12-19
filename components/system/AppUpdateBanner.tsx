@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { allowNextDocumentExit } from '../../utils/webExitGuard';
 import { isNewPublishedVersion, parsePublishedVersion } from '../../utils/appVersion';
 import { dismissReleaseNotice, isReleaseNoticeDismissed } from '../../utils/releaseNotice';
 
@@ -79,15 +80,18 @@ export const AppUpdateBanner: React.FC<{ placement: 'notifications' }> = () => {
         const reload = () => {
           if (navigated) return;
           navigated = true;
+          allowNextDocumentExit();
           window.location.reload();
         };
         navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
         registration.waiting.postMessage({ type: 'SKIP_WAITING' });
         window.setTimeout(reload, 4_000);
       } else {
+        allowNextDocumentExit();
         window.location.reload();
       }
     } catch {
+      allowNextDocumentExit();
       window.location.reload();
     } finally {
       // A beforeunload guard may keep the user on this page.

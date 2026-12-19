@@ -26,3 +26,10 @@ test('saída confirmada não pede confirmação dupla', () => {
 test('observação do recebimento limitada a 500 caracteres', () => {
   assert.match(offer, /maxLength=\{500\}/);
 });
+
+test('a proteção do histórico cobre a rota publicada do Painel e o primeiro toque', () => {
+  assert.match(guard, /!isDashboardRoute\(options.pathname\)/);
+  assert.match(guard, /!isDashboardRoute\(window.location.pathname\)/g);
+  assert.match(guard, /addEventListener\('click', ensureAnchor, true\)/);
+  assert.match(guard, /removeEventListener\('click', ensureAnchor, true\)/);
+});

@@ -2,6 +2,10 @@ import { getAppTabRoute, isDashboardRoute } from '../hooks/appTabRoutes';
 
 export type BackTarget = 'exit-dialog' | 'modal' | 'hub' | 'route' | 'tab';
 
+export const DASHBOARD_PATH = '/painel';
+export const isDashboardPath = (pathname: string) =>
+  pathname === '/' || pathname === DASHBOARD_PATH || pathname === `${DASHBOARD_PATH}/`;
+
 /** Native back navigation order; the browser history alone doesn't track local tabs. */
 export function resolveBackTarget(input: {
   hasModal: boolean;

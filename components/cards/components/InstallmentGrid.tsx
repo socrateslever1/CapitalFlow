@@ -1,7 +1,8 @@
+import { AppIcon } from '../../icons/AppIcons';
 import React from 'react';
 import { BrazilianCentsInput } from '../../forms/BrazilianCentsInput';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Calendar, CheckCircle2, Loader2, WalletCards, ChevronRight, Check, HandCoins } from 'lucide-react';
+import { ArrowLeft, Calendar, CheckCircle2, Loader2, WalletCards, ChevronRight, Check } from 'lucide-react';
 import { Modal, modalPrimaryActionClass } from '../../ui/Modal';
 import { LateFeeWaiverOptions } from '../../modals/payment/LateFeeWaiverOptions';
 import { DebtCompositionSummary } from '../../modals/payment/DebtCompositionSummary';
@@ -381,7 +382,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                         </div>
                 );
                 const modalContent = (
-                <Modal onClose={resetSelection} guardUnsavedChanges guardResetKey={selectedInst.id} title="Registrar recebimento" subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt} icon={<HandCoins size={20} />}>
+                <Modal onClose={resetSelection} guardUnsavedChanges guardResetKey={selectedInst.id} title="Registrar recebimento" icon={<AppIcon name="receive" size={26} />} subtitle={`Parcela nº ${instNumber} · Vencimento ${dueDateFormatted}`} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={isPreparingReview || isSubmittingReceipt}>
                     <div className="space-y-3.5">
                         <div className="space-y-3">
                             <DebtCompositionSummary

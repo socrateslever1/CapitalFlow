@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { portalService } from '../../../services/portal.service';
 import { mapLoanFromDB } from '../../../services/adapters/loanAdapter';
-import { Loan, LoanStatus } from '../../../types';
+import { Loan } from '../../../types';
 import { resolveDebtSummary } from '../mappers/portalDebtRules';
 import { fetchWithRetry } from '../../../utils/fetchWithRetry';
 import { assemblePortalContracts } from '../mappers/portalContractHydration';
@@ -107,8 +107,9 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
           return true;
         }
 
-        if (contract.status === LoanStatus.PAID || contract.status === LoanStatus.PAGO) return false;
-
+        // Todos os contratos visíveis aparecem, inclusive quitados
+        // (status próprio no cartão); arquivados/cancelados já são
+        // filtrados pela RPC portal_status_allows_access.
         resolveDebtSummary(contract, contract.installments);
         return true;
       });
@@ -116,6 +117,11 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
       const sortedContracts = validContracts.sort((a, b) => {
         const summaryA = resolveDebtSummary(a, a.installments);
         const summaryB = resolveDebtSummary(b, b.installments);
+
+        const paidA = summaryA.pendingCount === 0;
+        const paidB = summaryB.pendingCount === 0;
+        if (paidA && !paidB) return 1;
+        if (!paidA && paidB) return -1;
 
         if (summaryA.hasLateInstallments && !summaryB.hasLateInstallments) return -1;
         if (!summaryA.hasLateInstallments && summaryB.hasLateInstallments) return 1;

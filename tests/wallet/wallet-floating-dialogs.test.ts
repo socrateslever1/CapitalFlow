@@ -7,9 +7,12 @@ const activitySource = readFileSync('components/wallet/AccountActivityPanel.tsx'
 const detailsSource = readFileSync('components/wallet/AccountDetailsPage.tsx', 'utf8');
 const cardsSource = readFileSync('features/wallet/pages/WalletCardsPage.tsx', 'utf8');
 
-test('Modal preserva variante padrão e adiciona variante wallet com margem, safe-area e visualViewport', () => {
-  assert.match(modalSource, /variant\?: 'default' \| 'wallet'/);
-  assert.match(modalSource, /variant = 'default'/);
+test('Modal flutuante é padrão com exceção explícita de tela inteira, safe-area e visualViewport', () => {
+  assert.match(modalSource, /variant\?: 'default' \| 'wallet' \| 'fullscreen'/);
+  assert.match(modalSource, /variant = 'wallet'/);
+  assert.match(modalSource, /variant !== 'fullscreen'/);
+  assert.match(modalSource, /<HeaderIcon/);
+  assert.match(modalSource, /footer \|\| showCancel/);
   assert.match(modalSource, /window\.visualViewport/);
   assert.match(modalSource, /safe-area-inset-top/);
   assert.match(modalSource, /safe-area-inset-bottom/);

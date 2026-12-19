@@ -52,6 +52,7 @@ const SimulatorPanel = lazy(() => import('./features/simulator/SimulatorPanel').
 const FlowModal = lazy(() => import('./components/modals/FlowModal').then(({ FlowModal }) => ({ default: FlowModal })));
 const InvitePage = lazy(() => import('./pages/InvitePage').then(({ InvitePage }) => ({ default: InvitePage })));
 const SetupPasswordPage = lazy(() => import('./pages/SetupPasswordPage').then(({ SetupPasswordPage }) => ({ default: SetupPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then(({ ResetPasswordPage }) => ({ default: ResetPasswordPage })));
 const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })));
 const ContractDetailsPage = lazy(() => import('./pages/ContractDetailsPage').then(({ ContractDetailsPage }) => ({ default: ContractDetailsPage })));
@@ -178,7 +179,10 @@ export const App: React.FC = () => {
     setActiveTab(resolvedTab);
   }, [moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability, setActiveTab, routerNavigate]);
 
-  const openNavHub = useCallback(() => ui.setShowNavHub(true), [ui.setShowNavHub]);
+  const openNavHub = useCallback(() => {
+    if (ui.activeModal?.type === 'SUPPORT_CHAT') ui.closeModal();
+    ui.setShowNavHub(true);
+  }, [ui.activeModal?.type, ui.closeModal, ui.setShowNavHub]);
   const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const goBack = isAppleMobile() || isNativeAndroid ? goBackPage : goBackStack;
@@ -187,7 +191,7 @@ export const App: React.FC = () => {
   const processedPathRef = useRef('');
 
   const isInvitePath =
-    window.location.pathname === '/invite' || window.location.pathname === '/setup-password';
+    window.location.pathname === '/invite' || window.location.pathname === '/setup-password' || window.location.pathname === '/reset-password';
 
   const contractMatch = location.pathname.match(/^\/contrato\/([a-f0-9-]+)$/i);
   const contractIdFromUrl = contractMatch ? contractMatch[1] : null;
@@ -449,6 +453,19 @@ const effectiveSelectedStaffId =
   activeUser && (activeUser.accessLevel === 'OPERATOR' || (activeUser as any).accessLevel === 2) ? activeUser.id : selectedStaffId;
 
 const isInitializing = !bootFinished || (!!activeProfileId && !activeUser && !loadError) || (!!activeUser && !isDataReady);
+// Startup must either finish or offer recovery. A timeout is not authentication:
+// never render the private dashboard with an unverified or incomplete profile.
+const [startupTimedOut, setStartupTimedOut] = useState(false);
+useEffect(() => {
+  setStartupTimedOut(false);
+  if (!isInitializing || isPublicView || isInvitePath) return;
+  const timer = window.setTimeout(() => setStartupTimedOut(true), 30_000);
+  return () => window.clearTimeout(timer);
+}, [isInitializing, activeProfileId, isPublicView, isInvitePath]);
+const reportedStartupError = loadError || authLoadError;
+const startupError = startupTimedOut && isInitializing && (!reportedStartupError || reportedStartupError === 'SESSAO_EXPIRADA')
+  ? 'Tempo limite de sincronização excedido. Verifique sua conexão ou tente reconectar.'
+  : reportedStartupError;
 
 if (isDev) {
   console.log('[APP_STATE]', {
@@ -488,7 +505,7 @@ if (hasPortalAccessParams && isPortalReceipt) {
   );
 }
 
-if (isInitializing && !isPublicView && !isInvitePath) {
+if (isInitializing && (!startupError || startupError === 'SESSAO_EXPIRADA') && !isPublicView && !isInvitePath) {
   return <LoadingScreen />;
 }
 
@@ -518,6 +535,7 @@ return (
       <>
         {window.location.pathname === '/invite' && <InvitePage />}
         {window.location.pathname === '/setup-password' && <SetupPasswordPage />}
+        {window.location.pathname === '/reset-password' && <ResetPasswordPage />}
       </>
     ) : (
       <ModalProvider
@@ -549,7 +567,7 @@ return (
           activeProfileId={activeProfileId}
           activeUser={activeUser}
           isLoadingData={isLoadingData || authLoading}
-          loadError={loadError || authLoadError}
+          loadError={startupError}
           loginUser={loginUser}
           setLoginUser={setLoginUser}
           loginPassword={loginPassword}
@@ -577,7 +595,7 @@ return (
             setActiveTab={handleSetActiveTab}
             activeUser={activeUser}
             isLoadingData={isLoadingData}
-            onOpenNav={() => ui.setShowNavHub(true)}
+            onOpenNav={openNavHub}
             onNewLoan={() => {
               ui.setEditingLoan(null);
               ui.openModal('LOAN_FORM');

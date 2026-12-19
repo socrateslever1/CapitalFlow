@@ -125,6 +125,7 @@ test('public Android version endpoint validates signed-release metadata and fail
   const original = globalThis.fetch;
   const url = 'https://github.com/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
   const manifestUrl = 'https://release-assets.githubusercontent.com/capitalflow/CapitalFlow-Android-release.json';
+  const fullManifestUrl = 'https://release-assets.githubusercontent.com/capitalflow/android-update.json';
   const apiUrl = 'https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta';
   const withUrl = (response: Response, finalUrl: string) => {
     Object.defineProperty(response, 'url', { value: finalUrl });
@@ -134,8 +135,27 @@ test('public Android version endpoint validates signed-release metadata and fail
     { name: 'CapitalFlow-Android.apk', browser_download_url: url, state: 'uploaded', size: 123 },
     { name: 'CapitalFlow-Android.apk.sha256', state: 'uploaded' }
   ] };
+  const manifest = {
+    applicationId: 'com.socrateslever.capitalflow', channel: 'android-signed-beta',
+    versionName: '1.0.800', versionCode: 100800, url, size: 10100065,
+    sha256: 'b'.repeat(64),
+    certificateSha256: 'd878990798ba77e325ac3385b571fa24fa589eed358cada6705ab8ab5363ae5d',
+    commit: 'a'.repeat(40), publishedAt: '2026-12-15T03:00:00.000Z',
+    changelog: 'Atualização de teste.',
+  };
   try {
+    globalThis.fetch = async (input: any) => withUrl(new Response(JSON.stringify(
+      String(input).includes('android-update.json') ? manifest : valid)), fullManifestUrl);
+    const fullResult = await onRequestGet();
+    assert.equal(fullResult.status, 200);
+    const fullBody = await fullResult.json();
+    assert.equal(fullBody.versionCode, 100800);
+    assert.equal(fullBody.sha256, manifest.sha256);
+    assert.equal(fullBody.body, 'versionCode: 100800');
     globalThis.fetch = async (input) => {
+      if (String(input).includes('android-update.json')) {
+        return withUrl(new Response('', { status: 404 }), fullManifestUrl);
+      }
       if (String(input).includes('CapitalFlow-Android-release.json')) {
         return withUrl(new Response('', { status: 404 }), manifestUrl);
       }
@@ -151,6 +171,9 @@ test('public Android version endpoint validates signed-release metadata and fail
       { ...valid, body: 'versionCode: 0' }
     ]) {
       globalThis.fetch = async (input) => {
+        if (String(input).includes('android-update.json')) {
+          return withUrl(new Response('', { status: 404 }), fullManifestUrl);
+        }
         if (String(input).includes('CapitalFlow-Android-release.json')) {
           return withUrl(new Response('', { status: 404 }), manifestUrl);
         }
@@ -159,6 +182,9 @@ test('public Android version endpoint validates signed-release metadata and fail
       assert.equal((await onRequestGet()).status, 503);
     }
     globalThis.fetch = async (input) => {
+      if (String(input).includes('android-update.json')) {
+        return withUrl(new Response('', { status: 404 }), fullManifestUrl);
+      }
       if (String(input).includes('CapitalFlow-Android-release.json')) {
         return withUrl(new Response('', { status: 404 }), manifestUrl);
       }
@@ -175,6 +201,9 @@ test('public Android version endpoint validates signed-release metadata and fail
       apkUrl: url,
     };
     globalThis.fetch = async (input) => {
+      if (String(input).includes('android-update.json')) {
+        return withUrl(new Response('', { status: 404 }), fullManifestUrl);
+      }
       assert.match(String(input), /CapitalFlow-Android-release\.json/);
       return withUrl(new Response(JSON.stringify(validManifest), { status: 200 }), manifestUrl);
     };
@@ -194,6 +223,9 @@ test('public Android version endpoint validates signed-release metadata and fail
       { ...validManifest, sha256: 'not-a-sha' },
     ]) {
       globalThis.fetch = async (input) => {
+        if (String(input).includes('android-update.json')) {
+          return withUrl(new Response('', { status: 404 }), fullManifestUrl);
+        }
         if (String(input).includes('CapitalFlow-Android-release.json')) {
           return withUrl(new Response(JSON.stringify(badManifest), { status: 200 }), manifestUrl);
         }
@@ -221,6 +253,9 @@ test('public Android version endpoint validates signed-release metadata and fail
     let calls = 0;
     globalThis.fetch = async (input) => {
       calls += 1;
+      if (String(input).includes('android-update.json')) {
+        return withUrl(new Response('', { status: 404 }), fullManifestUrl);
+      }
       if (String(input).includes('CapitalFlow-Android-release.json')) {
         return withUrl(new Response('', { status: 404 }), manifestUrl);
       }
@@ -228,7 +263,7 @@ test('public Android version endpoint validates signed-release metadata and fail
     };
     const fallbackResult = await onRequestGet();
     assert.equal(fallbackResult.status, 200);
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
   } finally { globalThis.fetch = original; }
 });
 
@@ -240,7 +275,10 @@ test('Android discovery checks both official sources and prepares a verified upd
   assert.match(native, /release\.versionCode > best\.versionCode/);
   assert.match(native, /sharedUpdate\.versionCode > latest\.versionCode/);
   assert.doesNotMatch(native, /Verificar atualizações|checkNow|Consultar atualização Android/);
-  assert.match(native, /apkInstaller\.prepareUpdate\(\{ versionCode: best\.versionCode \}\)/);
+  assert.match(native, /apkInstaller\.prepareUpdate\(\{/);
+  assert.match(native, /certificateSha256: best\.certificateSha256/);
+  assert.match(native, /parseAndroidUpdateManifest/);
+  assert.match(native, /ANDROID_MANIFEST_URL/);
   assert.match(native, /prepared\.stage === 'READY'/);
   assert.match(native, /!update\) return null/);
   assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);

@@ -110,7 +110,7 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({ agreemen
     };
 
     return (
-        <Modal onClose={onClose} title="Gestão de Título Executivo">
+        <Modal onClose={onClose} title="Gestão de título executivo" icon={<AppIcon name="scroll" size={26} />} variant="fullscreen">
             <div className="flex flex-col h-[85vh]">
                 <div className="cf-seg mb-4">
                     <button onClick={() => setViewMode('DOC')} type="button" data-active={viewMode === 'DOC'} className="cf-seg-tab">

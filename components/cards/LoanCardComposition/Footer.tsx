@@ -3,6 +3,7 @@ import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2 } from 'lucide-
 import { Loan } from '../../../types';
 import { isCapitalOnlyRecoveryLoan } from '../../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
+import { contractActionGrid, contractActionNeutral } from '../contractActionStyles';
 
 interface FooterProps {
     loan: Loan;
@@ -41,14 +42,13 @@ export const Footer: React.FC<FooterProps> = ({
     const showExtraTerm = !isArchived && !isFullyFinalized && Boolean(onExtraTerm);
     const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly || showExtraTerm;
 
-    const actionBtn =
-        'inline-flex min-h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70';
+    const actionBtn = contractActionNeutral;
 
     return (
         <div className="border-t border-slate-800/60 pt-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2">
                 {hasPrimaryActions && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className={`${contractActionGrid} auto-rows-fr items-stretch`}>
                         {showActivate && (
                             <button
                                 type="button"

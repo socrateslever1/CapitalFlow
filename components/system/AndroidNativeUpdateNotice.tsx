@@ -5,15 +5,18 @@ import { Download, RefreshCw } from 'lucide-react';
 import { friendlyAndroidUpdateError } from '../../utils/androidUpdateMessages';
 import { getPublicAppOrigin } from '../../utils/publicAppUrl';
 import { localDiagnostics } from '../../services/localDiagnostics';
+import {
+  ANDROID_MANIFEST_URL, parseAndroidUpdateManifest, type AndroidUpdateManifest,
+} from '../../utils/androidUpdateManifest';
 
 const RELEASE_API = 'https://api.github.com/repos/socrateslever1/CapitalFlow/releases/tags/android-signed-beta';
 const RELEASE_ASSET_PATH = '/socrateslever1/CapitalFlow/releases/download/android-signed-beta/CapitalFlow-Android.apk';
 
-type Update = { versionCode: number; downloadUrl: string };
+type Update = AndroidUpdateManifest & { downloadUrl: string };
 type NativeInstallStatus = { stage: string; message?: string };
 type InAppInstaller = {
-  prepareUpdate: (options: { versionCode: number }) => Promise<{ stage: string; versionCode: number }>;
-  downloadAndInstall: (options: { versionCode: number }) => Promise<{ stage: string }>;
+  prepareUpdate: (options: { versionCode: number; sha256: string; certificateSha256: string; size: number }) => Promise<{ stage: string; versionCode: number }>;
+  downloadAndInstall: (options: { versionCode: number; sha256: string; certificateSha256: string; size: number }) => Promise<{ stage: string }>;
   consumeInstallStatus: () => Promise<NativeInstallStatus>;
 };
 const apkInstaller = registerPlugin<InAppInstaller>('CapitalFlowApkInstaller');
@@ -26,6 +29,10 @@ function publishSharedUpdate(next: Update | null) {
 }
 
 export function parseSignedAndroidRelease(payload: unknown, installedCode: number): Update | null {
+  const manifest = parseAndroidUpdateManifest(payload);
+  if (manifest) {
+    return manifest.versionCode > installedCode ? { ...manifest, downloadUrl: manifest.url } : null;
+  }
   if (!payload || typeof payload !== 'object') return null;
   const data = payload as { body?: unknown; draft?: unknown; assets?: unknown };
   if (data.draft === true || !Array.isArray(data.assets)) return null;
@@ -37,7 +44,16 @@ export function parseSignedAndroidRelease(payload: unknown, installedCode: numbe
   try {
     const link = new URL(asset.browser_download_url);
     if (link.protocol !== 'https:' || link.hostname !== 'github.com' || link.pathname !== RELEASE_ASSET_PATH || link.username || link.password || link.search || link.hash) return null;
-    return { versionCode, downloadUrl: link.toString() };
+    // Descoberta legada (release sem manifesto): só sinaliza a versão.
+    // O download continua bloqueado no nativo até o manifesto completo
+    // validar hash/certificado/tamanho — nunca baixa pacote incompatível.
+    return {
+      applicationId: 'com.socrateslever.capitalflow', channel: 'android-signed-beta',
+      versionName: `1.0.${versionCode - 100000}`, versionCode,
+      url: link.toString(), downloadUrl: link.toString(),
+      size: 0, sha256: '', certificateSha256: '', commit: '',
+      publishedAt: '', changelog: '',
+    };
   } catch {
     return null;
   }
@@ -68,6 +84,7 @@ function checkRelease(force = false): Promise<void> {
       if (!Number.isSafeInteger(installedCode) || installedCode < 1) return;
       const results = await Promise.allSettled([
         fetchRelease(getPublicAppOrigin() + '/api/android/version'),
+        fetchRelease(ANDROID_MANIFEST_URL),
         fetchRelease(RELEASE_API),
       ]);
       const releases = results.flatMap(result => {
@@ -76,12 +93,23 @@ function checkRelease(force = false): Promise<void> {
         return release ? [release] : [];
       });
       if (!releases.length) throw new Error('Não foi possível consultar a versão oficial.');
-      const latest = releases.reduce((best, release) => release.versionCode > best.versionCode ? release : best);
+      // Manifesto completo vence descoberta legada da mesma versão.
+      const latest = releases.reduce((best, release) =>
+        release.versionCode > best.versionCode ||
+        (release.versionCode === best.versionCode && release.sha256 && !best.sha256) ? release : best);
       // A stale endpoint must not remove an already known newer release.
       const best = sharedUpdate && sharedUpdate.versionCode > latest.versionCode ? sharedUpdate : latest;
       if (best.versionCode <= installedCode) { publishSharedUpdate(null); return; }
-      if (sharedUpdate?.versionCode === best.versionCode) return;
-      const prepared = await apkInstaller.prepareUpdate({ versionCode: best.versionCode });
+      if (sharedUpdate?.versionCode === best.versionCode && sharedUpdate.sha256 === best.sha256) return;
+      if (!best.sha256 || !best.certificateSha256 || !best.size) {
+        // Sem manifesto completo não baixa nada; a próxima checagem
+        // automática tenta de novo quando a publicação terminar.
+        return;
+      }
+      const prepared = await apkInstaller.prepareUpdate({
+        versionCode: best.versionCode, sha256: best.sha256,
+        certificateSha256: best.certificateSha256, size: best.size,
+      });
       if (prepared.stage === 'READY' && prepared.versionCode === best.versionCode) publishSharedUpdate(best);
     } catch (error) {
       localDiagnostics.record('interface', error);
@@ -192,7 +220,10 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
     try {
       // Reuse the prepared APK and revalidate SHA, cert and version before installation.
       // Starting a system session is not proof that Android installed anything.
-      await apkInstaller.downloadAndInstall({ versionCode: update.versionCode });
+      await apkInstaller.downloadAndInstall({
+        versionCode: update.versionCode, sha256: update.sha256,
+        certificateSha256: update.certificateSha256, size: update.size,
+      });
       setInstallNotice('O Android vai concluir a atualização. Confirme se for solicitado.');
     } catch (error) {
       setInstallError(friendlyAndroidUpdateError(error));
@@ -209,8 +240,9 @@ export const AndroidNativeUpdateNotice: React.FC<{ placement: 'notifications' }>
       <RefreshCw size={16}/> Atualização disponível
     </div>
     <p className="mt-1 text-xs leading-relaxed text-slate-300">
-      Atualização baixada e verificada. Pronta para instalar.
+      Versão {update.versionName} baixada e verificada. Pronta para instalar sem apagar seus dados.
     </p>
+    {update.changelog && <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-400">{update.changelog}</p>}
     {installError && <p role="alert" className="mt-2 break-words text-xs leading-relaxed text-rose-300 [overflow-wrap:anywhere]">{installError}</p>}
     {installNotice && !installError && <p role="status" aria-live="polite" className="mt-2 break-words text-xs leading-relaxed text-cyan-100">{installNotice}</p>}
     <div className="mt-2 flex flex-wrap items-center gap-3">

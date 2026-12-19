@@ -32,6 +32,8 @@ import {
   recordTermsAcceptance,
 } from '../../services/terms.service';
 import { isDev } from '../../utils/isDev';
+import { getPublicAppOrigin } from '../../utils/publicAppUrl';
+import { Capacitor } from '@capacitor/core';
 
 /**
  * 1. CAMADA DE DADOS (QUERIES)
@@ -370,7 +372,8 @@ const useRecoveryAndSupport = (setIsRecoveringPassword: any, showToast: any, sup
       showToast(translate('auth.invalidEmailRecovery'), 'error');
       return;
     }
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const redirectOrigin = Capacitor.isNativePlatform() ? getPublicAppOrigin() : window.location.origin;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${redirectOrigin}/reset-password` });
     if (error) {
       const raw = String(error.message || '');
       showToast(/rate limit|too many requests|for security purposes/i.test(raw) ? authRateLimitMessage(error) : error.message, 'error');

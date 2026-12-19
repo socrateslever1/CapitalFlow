@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fetchWithRetry } from '../../utils/fetchWithRetry';
 import { hasAuthenticatedSyncSession, verifyAuthenticatedSyncSession } from '../../services/syncAuthGuard';
 
 test('sincronização só usa sessão autenticada e vigente', () => {
@@ -51,4 +52,77 @@ test('falta de sessão interrompe a leitura remota antes da tabela clientes e pr
   assert.match(appState, /restoreLocalState\('AUTH_SESSION_UNAVAILABLE'\)/);
   assert.match(appState, /addEventListener\('cm_auth_restored', onAuthRestored\)/);
   assert.match(appState, /void inFlight\.then\(retryAfterCurrent, retryAfterCurrent\)/);
+});
+
+test('startup never waits indefinitely and never bypasses the private gate on failure', () => {
+  const app = readFileSync('App.tsx', 'utf8');
+  const gate = readFileSync('components/AppGate.tsx', 'utf8');
+  assert.match(app, /setTimeout\(\(\) => setStartupTimedOut\(true\), 30_000\)/);
+  assert.ok(app.includes('window.clearTimeout(timer)'));
+  assert.ok(app.includes("(!startupError || startupError === 'SESSAO_EXPIRADA')"));
+  assert.ok(app.includes('loadError={startupError}'));
+  assert.ok(gate.indexOf("if (loadError && loadError !== 'SESSAO_EXPIRADA')") < gate.indexOf('{children}'));
+});
+
+test('stalled read is canceled instead of keeping startup pending', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(globalThis, 'fetch', async (_input: RequestInfo | URL, options?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    })
+  );
+  const pending = assert.rejects(fetchWithRetry('https://example.invalid/read', { maxRetries: 0 }), /tempo limite/);
+  t.mock.timers.tick(12_000);
+  await pending;
+});
+
+test('a caller can cancel a read without an additional retry', async t => {
+  const controller = new AbortController();
+  const call = t.mock.method(globalThis, 'fetch', async (_input: RequestInfo | URL, options?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    })
+  );
+  const pending = assert.rejects(fetchWithRetry('https://example.invalid/read', { signal: controller.signal }), /Aborted/);
+  controller.abort();
+  await pending;
+  assert.equal(call.mock.callCount(), 1);
+});
+
+test('financial write keeps its original cancellation signal without a new read timeout', async t => {
+  const controller = new AbortController();
+  const call = t.mock.method(globalThis, 'fetch', async (_input: RequestInfo | URL, options?: RequestInit) => {
+    assert.equal(options?.signal, controller.signal);
+    return new Response('ok');
+  });
+  const response = await fetchWithRetry('https://example.invalid/write', { method: 'POST', signal: controller.signal });
+  assert.equal(response.ok, true);
+  assert.equal(call.mock.callCount(), 1);
+});
+
+test('explicit password login does not reuse a stale session and defers auth listeners outside the lock', () => {
+  const auth = readFileSync('features/auth/useAuth.ts', 'utf8');
+  const ensure = auth.slice(auth.indexOf('const ensureAuthSession ='), auth.indexOf('const mountedRef ='));
+  assert.ok(ensure.includes('supabase.auth.signInWithPassword('));
+  assert.ok(!ensure.includes('getSynchronizedSession('));
+  assert.ok(!ensure.includes('signOut('));
+  const listener = auth.slice(auth.indexOf('supabase.auth.onAuthStateChange('), auth.indexOf('const handleLoginSuccess ='));
+  assert.ok(!listener.includes('onAuthStateChange(async'));
+  assert.ok(listener.indexOf('const timer = setTimeout(') < listener.indexOf('void boot()'));
+  assert.ok(listener.includes('authEventTimers.forEach(timer => clearTimeout(timer))'));
+  assert.ok(auth.includes('supabase.auth.getUser(authenticatedSession.access_token)'));
+  assert.ok(auth.includes('if (profileError) throw profileError'));
+});
+
+test('stalled auth token exchange times out without replaying the POST', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const call = t.mock.method(globalThis, 'fetch', async (_input: RequestInfo | URL, options?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    })
+  );
+  const pending = assert.rejects(fetchWithRetry('https://example.invalid/auth/v1/token?grant_type=password', { method: 'POST' }), /Tempo limite da autenticação/);
+  t.mock.timers.tick(12_000);
+  await pending;
+  assert.equal(call.mock.callCount(), 1);
 });

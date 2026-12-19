@@ -12,6 +12,8 @@ import type { AgreementReceiptDestination } from '../features/agreements/compone
  */
 
 import React from 'react';
+import { HeaderIcon } from '../components/ui/PageHeader';
+import { AppIcon } from '../components/icons/AppIcons';
 import { SystemBackButton } from '../components/ui/SystemBackButton';
 import { resolveAuthenticatedStorageUrl } from '../utils/storageUrl';
 import {
@@ -180,17 +182,15 @@ export const ContractDetailsPage: React.FC<ContractDetailsPageProps> = ({
     return (
         <div className="flex flex-col gap-3 animate-in fade-in duration-500 pb-24 md:pb-6">
             <div className="flex items-center">
-                <SystemBackButton onClick={onBack} label="Fechar" />
+                <SystemBackButton onClick={onBack} label="Voltar" />
             </div>
 
             <div className="bg-slate-950/90 backdrop-blur-md py-3 -mx-4 px-4 border-b border-slate-800/50 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-full bg-gradient-to-br flex items-center justify-center text-white shrink-0 shadow-lg ${status === 'PAID' ? 'from-emerald-500 to-emerald-600 shadow-emerald-900/20' : status === 'OVERDUE' ? 'from-rose-500 to-rose-600 shadow-rose-900/20' : 'from-blue-500 to-blue-600 shadow-blue-900/20'}`}>
-                        <FileText size={16} />
-                    </div>
+                    <HeaderIcon><AppIcon name={status === 'PAID' ? 'contractDone' : status === 'OVERDUE' ? 'contractLate' : 'contracts'} size={28} /></HeaderIcon>
                     <div>
                         <div className="flex items-center gap-2 mb-0.5">
-                            <h1 className="text-base font-semibold text-white uppercase tracking-tight">{loan.debtorName}</h1>
+                            <h1 className="page-header-title uppercase text-white">{loan.debtorName}</h1>
                             <span className={`px-2 py-0.5 rounded-full text-[9px] font-black text-white uppercase tracking-widest ${statusColor}`}>{String(loan.status).toUpperCase() === 'RENEGOCIADO' && status === 'PAID' ? 'Renegociado' : status === 'OVERDUE' ? 'Atrasado' : status === 'PAID' ? 'Quitado' : 'Ativo'}</span>
                             {extraTermBadgeLabel(loan) && (
                                 <span className="px-2 py-0.5 bg-sky-500/15 border border-sky-500/40 text-sky-300 rounded-full text-[9px] font-black uppercase tracking-widest">{extraTermBadgeLabel(loan)}</span>

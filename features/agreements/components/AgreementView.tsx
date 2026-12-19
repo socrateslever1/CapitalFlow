@@ -1,4 +1,5 @@
 import { formatBRDate } from '../../../utils/dateHelpers';
+import { AppIcon } from '../../../components/icons/AppIcons';
 import React, { useRef, useState } from 'react';
 import { AgreementReceiptDestinationField, type AgreementReceiptDestination } from './AgreementReceiptDestinationDialog';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
@@ -392,7 +393,7 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
                 );
                 const modalContent = (
                 <Modal onClose={() => { if (receiptLock.current) return; setDestination(null); setReceiptError(''); setConfirmAction(null); setSelectedInst(null); setPaymentAmount(''); setShowCustomAmount(false); setForgiveLateFee(false); }}
-                       title={confirmAction === 'PAY' ? 'Recebimento do acordo' : 'Confirmar estorno?'} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={submitting} guardUnsavedChanges={confirmAction === 'PAY'} guardResetKey={selectedInst.id}>
+                       title={confirmAction === 'PAY' ? 'Recebimento do acordo' : 'Confirmar estorno?'} icon={<AppIcon name={confirmAction === 'PAY' ? 'receive' : 'payments'} size={26} />} size="md" variant="wallet" footerMode="custom" footer={receiptActions} busy={submitting} guardUnsavedChanges={confirmAction === 'PAY'} guardResetKey={selectedInst.id}>
                     <div className="space-y-4">
                         <p className="text-sm text-slate-400">
                             {confirmAction === 'PAY' ? `Parcela nº ${selectedInst.number}` : `Estornar parcela nº ${selectedInst.number}? Ela voltará a ficar pendente.`}

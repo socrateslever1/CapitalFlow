@@ -1,14 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 apk="${1:?signed APK required}"
+previous_apk="${2:-}"
 package=com.socrateslever.capitalflow
-adb install -r "$apk"
+
+package_field() {
+  adb shell dumpsys package "$package" | sed -n "s/.*$1=//p" | head -1 | tr -d '\r'
+}
+
+launch_app() {
+  adb shell am start -W -n "$package/.MainActivity" | tee /tmp/cf-start.log
+  grep -q 'Status: ok' /tmp/cf-start.log
+  sleep 12
+  adb shell pidof "$package" | grep -Eq '[0-9]+'
+}
+
+if [ -n "$previous_apk" ] && [ -f "$previous_apk" ]; then
+  # Upgrade obrigatório: instala o oficial anterior distribuído, abre o
+  # app (cria dados/configuração locais) e instala o novo POR CIMA, sem
+  # desinstalar. firstInstallTime igual + versionCode maior provam
+  # aceitação e preservação dos dados pelo Android.
+  adb install -r "$previous_apk"
+  launch_app
+  previous_code="$(package_field versionCode | awk '{print $1}')"
+  first_install="$(package_field firstInstallTime)"
+  echo "Previous official installed: versionCode=$previous_code firstInstallTime=$first_install"
+  adb shell input keyevent KEYCODE_HOME
+  adb install -r "$apk"
+  new_code="$(package_field versionCode | awk '{print $1}')"
+  new_first_install="$(package_field firstInstallTime)"
+  echo "Upgraded in place: versionCode=$new_code firstInstallTime=$new_first_install"
+  [ "$new_code" -gt "$previous_code" ]
+  [ "$new_first_install" = "$first_install" ]
+else
+  adb install -r "$apk"
+fi
 adb shell pm path "$package" | grep -q 'package:'
 adb logcat -c
-adb shell am start -W -n "$package/.MainActivity" | tee /tmp/cf-start.log
-grep -q 'Status: ok' /tmp/cf-start.log
-sleep 12
-adb shell pidof "$package" | grep -Eq '[0-9]+'
+launch_app
 adb shell input keyevent KEYCODE_HOME
 sleep 2
 adb shell am start -W -n "$package/.MainActivity" | tee /tmp/cf-resume.log

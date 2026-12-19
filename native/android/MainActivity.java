@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CapitalFlowApkInstallerPlugin.class);
         registerPlugin(WalletBankNotificationsPlugin.class);
         registerPlugin(WalletQuickAccessPlugin.class);
+        registerPlugin(SystemCalendarPlugin.class);
         super.onCreate(savedInstanceState);
         CapitalFlowUpdateJob.schedule(getApplicationContext());
 

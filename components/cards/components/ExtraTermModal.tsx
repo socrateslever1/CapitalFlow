@@ -10,6 +10,7 @@ import {
   extraTermFreezeBlocker,
   extraTermService,
 } from '../../../services/extraTerm.service';
+import { addEventToSystemCalendar } from '../../../utils/systemCalendar';
 
 interface ExtraTermModalProps {
   loan: Loan;
@@ -30,6 +31,11 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
   const [note, setNote] = React.useState(current.active ? current.note || '' : '');
   const [isSaving, setIsSaving] = React.useState(false);
   const [error, setError] = React.useState('');
+  // Depois de salvar/cancelar, a janela mostra o passo da agenda do sistema
+  // em vez de fechar direto: salvar oferece criar o evento; cancelar avisa
+  // que um evento já criado continua na agenda (o app não apaga eventos).
+  const [doneStep, setDoneStep] = React.useState<null | { kind: 'saved'; until: string } | { kind: 'cancelled' }>(null);
+  const [isAddingToCalendar, setIsAddingToCalendar] = React.useState(false);
 
   const freezeBlocker = extraTermFreezeBlocker(loan);
   const freezePreview = calculateExtraTermFreezePreview(loan);
@@ -54,7 +60,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
     try {
       await extraTermService.set(loan, { until, freeze, note });
       await onSaved();
-      onClose();
+      setDoneStep({ kind: 'saved', until });
     } catch (reason: any) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível salvar o prazo extra. Tente novamente.');
     } finally {
@@ -68,13 +74,87 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
     try {
       await extraTermService.cancel(loan, 'Cancelado pelo operador');
       await onSaved();
-      onClose();
+      setDoneStep({ kind: 'cancelled' });
     } catch (reason: any) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível cancelar o prazo extra.');
     } finally {
       setIsSaving(false);
     }
   };
+
+  const addToCalendar = async () => {
+    if (!doneStep || doneStep.kind !== 'saved') return;
+    setIsAddingToCalendar(true);
+    setError('');
+    try {
+      const amount = freeze ? shownFrozenAmount : Number((loan as any).totalDebt || 0);
+      await addEventToSystemCalendar({
+        title: `CapitalFlow: prazo extra vence — ${loan.debtorName}`,
+        description: [
+          `Fim do prazo extra do contrato #${String(loan.id).substring(0, 6)} de ${loan.debtorName}.`,
+          amount > 0 ? `Valor em aberto: ${formatMoney(amount)}.` : '',
+          freeze ? 'Valor congelado durante o prazo.' : 'Juros, multa e mora correram normalmente durante o prazo.',
+          note ? `Observação: ${note}` : '',
+        ].filter(Boolean).join('\n'),
+        date: doneStep.until,
+      });
+      onClose();
+    } catch (reason: any) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível abrir a agenda do sistema.');
+    } finally {
+      setIsAddingToCalendar(false);
+    }
+  };
+
+  if (doneStep) {
+    const saved = doneStep.kind === 'saved';
+    return (
+      <Modal
+        onClose={onClose}
+        title="Prazo extra"
+        icon={<CalendarClock size={22} />}
+        size="lg"
+        busy={isAddingToCalendar}
+        variant="wallet"
+        footerMode="custom"
+        footer={(
+          <div className="grid w-full min-w-0 gap-2">
+            {saved && (
+              <button
+                type="button"
+                onClick={addToCalendar}
+                disabled={isAddingToCalendar}
+                className={modalPrimaryActionClass}
+              >
+                {isAddingToCalendar ? 'Abrindo agenda…' : 'Adicionar à agenda do celular'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isAddingToCalendar}
+              className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 disabled:opacity-50"
+            >
+              {saved ? 'Agora não' : 'Fechar'}
+            </button>
+          </div>
+        )}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-300">
+            {saved
+              ? `Prazo extra salvo até ${doneStep.until.split('-').reverse().join('/')}. Quer criar o lembrete na agenda do sistema para o dia do vencimento, às 9h?`
+              : 'Prazo extra cancelado. Se você criou um evento na agenda do celular para este prazo, ele continua lá — apague manualmente se não quiser mais o lembrete.'}
+          </p>
+          {error && (
+            <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+              {error}
+            </p>
+          )}
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal

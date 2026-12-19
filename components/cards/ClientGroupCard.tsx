@@ -5,7 +5,7 @@ import {
     CheckCircle2,
     ChevronDown,
     ChevronUp,
-    Clock,
+    CalendarClock,
     Copy,
     Link as LinkIcon,
     Layers,
@@ -19,6 +19,7 @@ import { ClientGroup, isLoanArchivedForDashboard } from '../../domain/dashboard/
 import { formatMoney, formatShortName } from '../../utils/formatters';
 import { parseDateOnlyUTC, todayDateOnlyUTC } from '../../utils/dateHelpers';
 import { LoanCard } from './LoanCard';
+import { ExtraTermModal } from './components/ExtraTermModal';
 import { useStableExpandedCardFocus } from './hooks/useStableExpandedCardFocus';
 import { useExpandedCardBack } from './hooks/useExpandedCardBack';
 
@@ -35,11 +36,13 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
     const isGroupSelected = selectedLoanId === 'GROUP_' + group.id;
     const isExpanded = hasSelectedLoan || isGroupSelected;
     const [showArchiveChoices, setShowArchiveChoices] = useState(false);
-    const [billFilter, setBillFilter] = useState<'ALL' | 'OVERDUE' | 'DUE_SOON' | null>(null);
+    const [billFilter, setBillFilter] = useState<'ALL' | 'OVERDUE' | null>(null);
     const [showUnifyChoices, setShowUnifyChoices] = useState(false);
     const [showPortalChoices, setShowPortalChoices] = useState(false);
+    const [showExtraTermChoices, setShowExtraTermChoices] = useState(false);
+    const [extraTermLoan, setExtraTermLoan] = useState<any>(null);
 
-    const actionPanelFocusKey = `${showArchiveChoices}:${billFilter || ''}:${showUnifyChoices}:${showPortalChoices}`;
+    const actionPanelFocusKey = `${showArchiveChoices}:${billFilter || ''}:${showUnifyChoices}:${showPortalChoices}:${showExtraTermChoices}`;
     const { ref: cardRef, focusCard, prepareForCollapse } = useStableExpandedCardFocus<HTMLDivElement>(
         isExpanded,
         actionPanelFocusKey
@@ -71,12 +74,6 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
         return !!due && due.getTime() < today.getTime();
     });
 
-    const dueSoonLoans = activeLoans.filter((loan) => {
-        const due = getNextOpenDueDate(loan);
-        if (!due) return false;
-        const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        return diffDays >= 0 && diffDays <= 3;
-    });
     const getLoanOpenAmount = (loan: any) => {
         const installmentsTotal = (loan.installments || []).reduce((total: number, inst: any) => {
             const status = String(inst?.status || '').toUpperCase();
@@ -163,11 +160,12 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
         setShowArchiveChoices(false);
         setShowUnifyChoices(false);
         setShowPortalChoices(false);
+        setShowExtraTermChoices(false);
     };
 
     const hasGroupCard = !(group.isStandalone && group.loans.length === 1);
     const canCloseGroup = Boolean(hasGroupCard && isExpanded && setSelectedLoanId);
-    const hasActionPanel = Boolean(billFilter || showArchiveChoices || showUnifyChoices || showPortalChoices);
+    const hasActionPanel = Boolean(billFilter || showArchiveChoices || showUnifyChoices || showPortalChoices || showExtraTermChoices);
     useExpandedCardBack(canCloseGroup && hasActionPanel, cardRef, closeActionPanels, 2);
     useExpandedCardBack(canCloseGroup, cardRef, () => {
         prepareForCollapse();
@@ -182,17 +180,9 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
         window.setTimeout(() => focusCard(), 0);
     };
 
-    const billChoices = billFilter === 'OVERDUE'
-        ? overdueLoans
-        : billFilter === 'DUE_SOON'
-            ? dueSoonLoans
-            : activeLoans;
+    const billChoices = billFilter === 'OVERDUE' ? overdueLoans : activeLoans;
 
-    const billFilterLabel = billFilter === 'OVERDUE'
-        ? 'Contratos vencidos'
-        : billFilter === 'DUE_SOON'
-            ? 'Contratos vencendo'
-            : 'Todos os contratos';
+    const billFilterLabel = billFilter === 'OVERDUE' ? 'Contratos vencidos' : 'Todos os contratos';
 
     if (group.isStandalone && group.loans.length === 1) {
         const loan = group.loans[0];
@@ -379,6 +369,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setBillFilter(null);
                                     setShowArchiveChoices(false);
                                     setShowUnifyChoices(false);
+                                    setShowExtraTermChoices(false);
                                 }}
                                 className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-blue-500/20 bg-blue-600/10 px-1.5 py-2 text-blue-400 transition-all hover:bg-blue-600 hover:text-white"
                             >
@@ -395,6 +386,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowArchiveChoices(false);
                                     setShowUnifyChoices(false);
                                     setShowPortalChoices(false);
+                                    setShowExtraTermChoices(false);
                                 }}
                                 className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${billFilter === 'ALL' ? 'border-emerald-400 bg-emerald-600 text-white' : 'border-emerald-500/20 bg-emerald-600/10 text-emerald-400 hover:bg-emerald-600 hover:text-white'}`}
                             >
@@ -411,6 +403,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowArchiveChoices(false);
                                     setShowUnifyChoices(false);
                                     setShowPortalChoices(false);
+                                    setShowExtraTermChoices(false);
                                 }}
                                 className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${billFilter === 'OVERDUE' ? 'border-rose-400 bg-rose-600 text-white' : 'border-rose-500/20 bg-rose-600/10 text-rose-400 hover:bg-rose-600 hover:text-white'}`}
                             >
@@ -421,21 +414,25 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                             </button>
                             <button
                                 type="button"
-                                aria-pressed={billFilter === 'DUE_SOON'}
+                                aria-pressed={showExtraTermChoices}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     keepGroupOpen();
-                                    setBillFilter((current) => current === 'DUE_SOON' ? null : 'DUE_SOON');
+                                    setBillFilter(null);
                                     setShowArchiveChoices(false);
                                     setShowUnifyChoices(false);
                                     setShowPortalChoices(false);
+                                    if (activeLoans.length === 1) {
+                                        setShowExtraTermChoices(false);
+                                        setExtraTermLoan(activeLoans[0]);
+                                    } else {
+                                        setShowExtraTermChoices((current) => !current);
+                                    }
                                 }}
-                                className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${billFilter === 'DUE_SOON' ? 'border-amber-400 bg-amber-600 text-white' : 'border-amber-500/20 bg-amber-600/10 text-amber-400 hover:bg-amber-600 hover:text-white'}`}
+                                className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${showExtraTermChoices ? 'border-sky-400 bg-sky-600 text-white' : 'border-sky-500/20 bg-sky-600/10 text-sky-400 hover:bg-sky-600 hover:text-white'}`}
                             >
-                                <Clock size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">
-                                    Prazo{dueSoonLoans.length > 0 ? ` (${dueSoonLoans.length})` : ''}
-                                </span>
+                                <CalendarClock size={15} className="shrink-0" />
+                                <span className="text-center text-[9px] font-black uppercase leading-3">Prazo extra</span>
                             </button>
                             <button
                                 onClick={(e) => {
@@ -445,6 +442,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setBillFilter(null);
                                     setShowArchiveChoices(false);
                                     setShowPortalChoices(false);
+                                    setShowExtraTermChoices(false);
                                 }}
                                 className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-indigo-500/20 bg-indigo-600/10 px-1.5 py-2 text-indigo-400 transition-all hover:bg-indigo-600 hover:text-white"
                             >
@@ -459,6 +457,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setBillFilter(null);
                                     setShowUnifyChoices(false);
                                     setShowPortalChoices(false);
+                                    setShowExtraTermChoices(false);
                                 }}
                                 className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-1.5 py-2 text-slate-400 transition-all hover:bg-slate-800 hover:text-amber-400"
                             >
@@ -466,6 +465,40 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                 <span className="text-center text-[9px] font-black uppercase leading-3">Arquivar</span>
                             </button>
                         </div>
+
+                        {showExtraTermChoices && (
+                            <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-2">
+                                <p className="px-1 text-[8px] font-black uppercase text-slate-500">Dar prazo extra em qual contrato?</p>
+                                {activeLoans.length === 0 ? (
+                                    <p className="px-3 py-2 text-[10px] font-semibold text-slate-400">Nenhum contrato ativo para prazo extra.</p>
+                                ) : (
+                                    <div className="grid gap-2">
+                                        {activeLoans.map((loan) => {
+                                            const nextDue = getNextOpenDueDate(loan);
+                                            const dueLabel = nextDue
+                                                ? nextDue.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
+                                                : null;
+                                            return (
+                                                <button
+                                                    key={loan.id}
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        keepGroupOpen();
+                                                        setShowExtraTermChoices(false);
+                                                        setExtraTermLoan(loan);
+                                                    }}
+                                                    className="w-full px-3 py-2 rounded-md bg-slate-950 text-slate-300 border border-slate-800 text-left text-[9px] font-black uppercase truncate hover:text-sky-400 flex items-center justify-between gap-2"
+                                                >
+                                                    <span className="truncate">Prazo extra {formatShortName(loan.debtorName)} · #{loan.id.substring(0, 6)}</span>
+                                                    {dueLabel && <span className="shrink-0 text-[9px] font-bold text-slate-400">Vence {dueLabel}</span>}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {showPortalChoices && (
                             <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2 space-y-2">
@@ -495,11 +528,9 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                 <p className="px-1 text-[8px] font-black uppercase text-slate-500">{billFilterLabel}</p>
                                 {billChoices.length === 0 ? (
                                     <p className="px-3 py-2 text-[10px] font-semibold text-slate-400">
-                                        {billFilter === 'DUE_SOON'
-                                            ? 'Nenhum contrato vencendo nos próximos 3 dias.'
-                                            : billFilter === 'OVERDUE'
-                                                ? 'Nenhum contrato vencido.'
-                                                : 'Nenhum contrato disponível para cobrança.'}
+                                        {billFilter === 'OVERDUE'
+                                            ? 'Nenhum contrato vencido.'
+                                            : 'Nenhum contrato disponível para cobrança.'}
                                     </p>
                                 ) : (
                                     <div className="grid gap-2">
@@ -573,6 +604,13 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                         )}
                     </div>
                 </div>
+            )}
+            {extraTermLoan && (
+                <ExtraTermModal
+                    loan={extraTermLoan}
+                    onClose={() => setExtraTermLoan(null)}
+                    onSaved={async () => { await passThroughProps.onRefresh?.(); }}
+                />
             )}
         </div>
     );

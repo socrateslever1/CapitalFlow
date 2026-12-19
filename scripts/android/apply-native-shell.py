@@ -127,6 +127,7 @@ def apply() -> None:
     shutil.copyfile(root / "native/android/WalletBankNotificationListenerService.java", target.with_name("WalletBankNotificationListenerService.java"))
     shutil.copyfile(root / "native/android/WalletBankNotificationsPlugin.java", target.with_name("WalletBankNotificationsPlugin.java"))
     shutil.copyfile(root / "native/android/WalletQuickAccessPlugin.java", target.with_name("WalletQuickAccessPlugin.java"))
+    shutil.copyfile(root / "native/android/SystemCalendarPlugin.java", target.with_name("SystemCalendarPlugin.java"))
 
     # Retain the old constrained FileProvider for compatibility with previous
     # native shells. The updater now stages through PackageInstaller.Session.

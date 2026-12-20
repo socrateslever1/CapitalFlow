@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect } from 'react';
 import { AppTab } from '../types';
+import { nextNavigationStack } from '../utils/navigationStack';
 
 const HUB_TABS: AppTab[] = ['DOSSIER', 'SOURCES', 'LEGAL', 'PROFILE', 'SETTINGS', 'CLIENTS'];
 
@@ -14,12 +15,11 @@ export const useNavigationStack = (
 ) => {
   const [stack, setStack] = useState<AppTab[]>(['DASHBOARD']);
 
-  // Sincroniza a stack quando a aba muda externamente
+  // Sincroniza a stack quando a aba muda externamente. Retorno a uma aba
+  // logo abaixo do topo (ex.: Voltar da Carteira pro Painel) desempilha;
+  // empilhar criaria o loop Painel <-> Carteira (utils/navigationStack).
   useEffect(() => {
-    setStack(prev => {
-      if (prev[prev.length - 1] === activeTab) return prev;
-      return [...prev, activeTab];
-    });
+    setStack(prev => nextNavigationStack(prev, activeTab));
   }, [activeTab]);
 
   const goBack = useCallback(() => {

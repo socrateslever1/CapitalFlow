@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 — Voltar sem loop Painel <-> Carteira
+- Correção: voltar da Carteira pro Painel não retorna mais sozinho pra Carteira. Causa: a pilha local de abas empilhava o Painel no retorno ([Painel, Carteira, Painel]) e o próximo Voltar lia essa pilha e reabria a Carteira, em ping-pong. Agora retornar a uma aba logo abaixo do topo desempilha (`utils/navigationStack.ts`), sincronizando pilha e histórico de rotas; no Painel com pilha esgotada, Voltar oferece sair. Aviso ao fechar, voltar de card/modal e rotas na URL preservados. Regressão em `tests/architecture/native-back-and-insets.test.ts` (test:native-navigation). Validação em aparelho físico pendente. Rollback: reverter o commit.
+
 ## 20/12/2026 — Gasto por período, cofrinho com metas, acordo atômico e manifesto automático
 - Novidade: gasto por período (Hoje/7/15/30 dias corridos, America/Manaus) na seção inicial da Carteira abrangendo tudo e dentro de cada conta e cartão; gasto = despesa efetivada na data do lançamento (compra no cartão pelo total, conta, dívida paga, PIX/TED), sem transferência entre contas próprias nem pagamento de fatura como gasto novo. Regra em `docs/GASTO_POR_PERIODO_E_ACORDO_ATOMICO.md`, travada em `tests/wallet/wallet-spending-period.test.ts`.
 - Novidade: cofrinho com metas (nome, alvo, guardado, progresso), guardar/retirar por conta sem virar gasto/receita e sem mudar o total da carteira; tabelas/RPCs idempotentes com RLS por usuário (migration `20261220010000`, aplicada e verificada no Supabase do CapitalFlow com smoke em transação com rollback), contrato p/ SimpleCapital em `docs/COFRINHO_CONTRATO.md`, frontend retrocompatível sem a migration.

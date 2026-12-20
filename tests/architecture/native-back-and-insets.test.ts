@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { getRouteBackFallback, resolveBackTarget } from '../../utils/nativeBackNavigation';
 import { allowNextDocumentExit, handleDocumentExit } from '../../utils/webExitGuard';
 import { createCardBackRegistry } from '../../utils/cardBackNavigation';
+import { nextNavigationStack } from '../../utils/navigationStack';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -104,6 +105,39 @@ test('Android 15+ system back is intercepted in native activity before default e
   assert.match(patch, /"false"/);
   assert.match(workflow, /python3 scripts\/android\/apply-native-shell\.py/);
   assert.match(workflow, /getOnBackPressedDispatcher/);
+});
+
+test('back from wallet to dashboard does not loop back into the wallet', () => {
+  // Painel -> Carteira empilha; Voltar desempilha a rota e a aba volta a
+  // DASHBOARD: a pilha tem que desempilhar junto, senão o próximo Voltar
+  // no Painel retorna pra Carteira em ping-pong infinito.
+  let stack = ['DASHBOARD'];
+  stack = nextNavigationStack(stack, 'MY_WALLET');
+  assert.deepEqual(stack, ['DASHBOARD', 'MY_WALLET']);
+  stack = nextNavigationStack(stack, 'DASHBOARD');
+  assert.deepEqual(stack, ['DASHBOARD'], 'retorno ao Painel desempilha a Carteira');
+  // No Painel com pilha esgotada, Voltar oferece sair — nunca reentra na Carteira.
+  assert.equal(
+    resolveBackTarget({
+      hasModal: false, hubOpen: false, pathname: '/painel',
+      activeTab: 'DASHBOARD', canGoBackTab: stack.length > 1,
+    }),
+    'exit-dialog',
+  );
+  // Caminho mais longo também desempilha passo a passo, sem crescer.
+  let deep = ['DASHBOARD'];
+  for (const tab of ['MY_WALLET', 'CLIENTS', 'MY_WALLET', 'DASHBOARD']) {
+    deep = nextNavigationStack(deep, tab);
+  }
+  assert.deepEqual(deep, ['DASHBOARD']);
+  // Aba repetida no topo não duplica; aba nova de verdade empilha.
+  assert.deepEqual(nextNavigationStack(['DASHBOARD'], 'DASHBOARD'), ['DASHBOARD']);
+  assert.deepEqual(
+    nextNavigationStack(['DASHBOARD', 'MY_WALLET'], 'CLIENTS'),
+    ['DASHBOARD', 'MY_WALLET', 'CLIENTS'],
+  );
+  const hook = read('hooks/useNavigationStack.ts');
+  assert.match(hook, /nextNavigationStack\(prev, activeTab\)/);
 });
 
 test('back from dashboard preserves earlier pages until tab history is exhausted', () => {

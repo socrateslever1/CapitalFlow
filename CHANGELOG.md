@@ -1,5 +1,8 @@
 # Changelog
 
+## 19/12/2026 — Smoke Android: manifesto de atualização defasado
+- Correção: o endpoint público `/api/android/version` priorizava o `android-update.json` mesmo defasado (101084) sobre a release nova já publicada pelo workflow (101085), derrubando o device smoke. Manifesto da release foi republicado conferindo hash/tamanho do APK assinado e o endpoint passou a consultar também o manifesto estático publicado a cada APK, vencendo o `versionCode` maior — sem enfraquecer validação de identidade/hash/certificado. Travado em `tests/architecture/app-updates.test.ts`.
+
 ## 19/12/2026 — Prazo extra no contêiner do cliente e agenda do sistema
 - Correção: no contêiner do cliente, o botão "Prazo" do contêiner era só um filtro de contratos vencendo nos próximos 3 dias e parecia não fazer nada quando só havia contratos vencidos; ele foi removido por completo.
 - Novidade: no lugar dele, ação "Prazo extra" de verdade no contêiner do cliente, com a estrutura completa de dar prazo da renegociação — com mais de um contrato ativo, escolhe-se o contrato e abre o mesmo `ExtraTermModal` (datas, congelar ou não, observação), reusando `extraTerm.service.ts` e as RPCs existentes, sem regra financeira nova.

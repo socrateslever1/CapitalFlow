@@ -27,7 +27,7 @@ type Manifest = {
   url: string; size: number; sha256: string; certificateSha256: string;
   commit: string; publishedAt: string; changelog: string;
 };
-type ValidRelease = { code: number; commit: string };
+type ValidRelease = { code: number; commit: string; sha256?: string };
 
 function validManifest(payload: unknown): Manifest | null {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
@@ -82,7 +82,7 @@ function parseReleaseManifest(payload: unknown): ValidRelease | null {
   if (typeof data.commit !== 'string' || !/^[0-9a-f]{40}$/.test(data.commit)) return null;
   if (typeof data.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(data.sha256)) return null;
   if (data.packageName !== APPLICATION_ID || data.apkUrl !== APK) return null;
-  return { code: data.versionCode, commit: data.commit };
+  return { code: data.versionCode, commit: data.commit, sha256: data.sha256 };
 }
 
 function parseGitHubApiRelease(payload: unknown): ValidRelease | null {
@@ -131,14 +131,67 @@ async function fetchJsonWithTimeout(
   }
 }
 
+async function fetchApkSize(): Promise<number | null> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const upstream = await fetch(APK, {
+      method: 'HEAD',
+      headers: { 'User-Agent': 'CapitalFlow-release-check', 'Cache-Control': 'no-cache' },
+      signal: timeout.signal,
+      redirect: 'follow',
+    });
+    if (!isTrustedUrl(upstream.url || '', isManifestHost) || !upstream.ok) return null;
+    const size = Number(upstream.headers.get('content-length'));
+    return Number.isSafeInteger(size) && size >= 100000 && size <= 150 * 1024 * 1024 ? size : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const onRequestGet = async (): Promise<Response> => {
   try {
-    // 1) Manifesto completo validado contra a identidade pública pinada.
+    // Manifesto completo (android-update.json) e manifesto estático da
+    // release (CapitalFlow-Android-release.json, publicado pelo workflow a
+    // cada APK) são consultados juntos: vence o versionCode maior. Sem
+    // isso, um android-update.json defasado escondia a release nova e o
+    // smoke de distribuição falhava mesmo com APK publicado.
+    let fullManifest: Manifest | null = null;
     try {
       const fullRes = await fetchJsonWithTimeout(MANIFEST_URL, 'application/json', 'follow', isManifestHost);
-      if (fullRes.status === 200) {
-        const manifest = validManifest(fullRes.data);
-        if (manifest) {
+      if (fullRes.status === 200) fullManifest = validManifest(fullRes.data);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'untrusted redirect') throw error;
+    }
+    let staticRelease: ValidRelease | null = null;
+    try {
+      const manifestRes = await fetchJsonWithTimeout(MANIFEST, 'application/json', 'follow', isManifestHost);
+      if (manifestRes.status === 200) staticRelease = parseReleaseManifest(manifestRes.data);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'untrusted redirect') throw error;
+    }
+    if (staticRelease && (!fullManifest || staticRelease.code > fullManifest.versionCode)) {
+      if (fullManifest && staticRelease.sha256) {
+        // Release nova ainda sem manifesto completo: monta o manifesto a
+        // partir do estático validado + identidade pinada; o instalador
+        // nativo revalida hash, pacote, versão e certificado do arquivo.
+        const size = await fetchApkSize();
+        if (size) {
+          const manifest: Manifest = {
+            applicationId: APPLICATION_ID,
+            channel: CHANNEL,
+            versionName: `1.0.${staticRelease.code - 100000}`,
+            versionCode: staticRelease.code,
+            url: APK,
+            size,
+            sha256: staticRelease.sha256,
+            certificateSha256: CERTIFICATE_SHA256,
+            commit: staticRelease.commit,
+            publishedAt: new Date().toISOString(),
+            changelog: 'Atualização do CapitalFlow Android.',
+          };
           return new Response(JSON.stringify({
             ...manifest,
             body: 'versionCode: ' + manifest.versionCode,
@@ -146,26 +199,20 @@ export const onRequestGet = async (): Promise<Response> => {
           }), { headers: HEADERS });
         }
       }
-    } catch (error) {
-      if (error instanceof Error && error.message === 'untrusted redirect') throw error;
+      return new Response(JSON.stringify({
+        body: 'versionCode: ' + staticRelease.code,
+        commit: staticRelease.commit,
+        assets: [{ name: 'CapitalFlow-Android.apk', browser_download_url: APK }],
+      }), { headers: HEADERS });
     }
-    // 2) Manifesto estático da release (CDN, sem rate limit da REST API).
-    try {
-      const manifestRes = await fetchJsonWithTimeout(MANIFEST, 'application/json', 'follow', isManifestHost);
-      if (manifestRes.status === 200) {
-        const parsed = parseReleaseManifest(manifestRes.data);
-        if (parsed) {
-          return new Response(JSON.stringify({
-            body: 'versionCode: ' + parsed.code,
-            commit: parsed.commit,
-            assets: [{ name: 'CapitalFlow-Android.apk', browser_download_url: APK }],
-          }), { headers: HEADERS });
-        }
-      }
-    } catch (error) {
-      if (error instanceof Error && error.message === 'untrusted redirect') throw error;
+    if (fullManifest) {
+      return new Response(JSON.stringify({
+        ...fullManifest,
+        body: 'versionCode: ' + fullManifest.versionCode,
+        assets: [{ name: 'CapitalFlow-Android.apk', browser_download_url: APK }],
+      }), { headers: HEADERS });
     }
-    // 3) Último recurso: API do GitHub.
+    // Último recurso: API do GitHub.
     const apiRes = await fetchJsonWithTimeout(API, 'application/vnd.github+json', 'error', isGitHubApiHost);
     if (apiRes.status !== 200) throw new Error('upstream');
     const parsed = parseGitHubApiRelease(apiRes.data);

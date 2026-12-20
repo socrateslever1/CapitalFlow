@@ -264,6 +264,32 @@ test('public Android version endpoint validates signed-release metadata and fail
     const fallbackResult = await onRequestGet();
     assert.equal(fallbackResult.status, 200);
     assert.equal(calls, 3);
+    // Manifesto completo defasado nao esconde release nova do manifesto
+    // estatico publicado pelo workflow (causa da falha do smoke 19/12).
+    globalThis.fetch = async (input, init) => {
+      const target = String(input);
+      if (target.includes('android-update.json')) {
+        return withUrl(new Response(JSON.stringify(manifest), { status: 200 }), fullManifestUrl);
+      }
+      if (target.includes('CapitalFlow-Android-release.json')) {
+        return withUrl(new Response(JSON.stringify({
+          versionCode: 100801, commit: 'd'.repeat(40), sha256: 'e'.repeat(64),
+          packageName: 'com.socrateslever.capitalflow', apkUrl: url,
+        }), { status: 200 }), manifestUrl);
+      }
+      assert.equal(init?.method, 'HEAD');
+      return withUrl(new Response(null, {
+        status: 200, headers: { 'content-length': '10104362' },
+      }), 'https://release-assets.githubusercontent.com/capitalflow/CapitalFlow-Android.apk');
+    };
+    const staleResult = await onRequestGet();
+    assert.equal(staleResult.status, 200);
+    const staleBody = await staleResult.json();
+    assert.equal(staleBody.versionCode, 100801);
+    assert.equal(staleBody.commit, 'd'.repeat(40));
+    assert.equal(staleBody.sha256, 'e'.repeat(64));
+    assert.equal(staleBody.size, 10104362);
+    assert.equal(staleBody.certificateSha256, manifest.certificateSha256);
   } finally { globalThis.fetch = original; }
 });
 

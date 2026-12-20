@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 — Gasto por período no padrão visual
+- Melhoria: o cartão "Gasto por período" entra no padrão dos cartões vizinhos da Carteira (mesmo fundo, respiro e título do Cofrinho) e o seletor Hoje/7/15/30 dias segue o seletor segmentado do sistema (cantos retos, seleção azul suave), em vez da pílula azul cheia. Hierarquia mantida: título e valor no topo, seletor embaixo, texto de apoio discreto — sem o "(Manaus)", que é detalhe interno do cálculo. Sem mudança de regra, valor ou período padrão.
+
 ## 20/12/2026 — Fechar fatura em outra data
 - Novidade: botão "Fechar em outra data" junto à data de fechamento da fatura atual (e nos lançamentos), para quando o banco fecha fora do dia habitual. A janela explica o efeito antes de confirmar (selo Aberta/Fechada, compras a partir do fechamento vão para a próxima, lançamentos já registrados não mudam), confirma em "Confirmar fechamento" e oferece "Voltar ao dia habitual" quando há data ajustada, indicada no cabeçalho. Reusa a RPC `personal_wallet_set_invoice_closing_date`, sem migration nova.
 

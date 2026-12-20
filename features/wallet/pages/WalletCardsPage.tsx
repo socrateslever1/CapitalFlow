@@ -3,7 +3,7 @@ import { AppIcon } from '../../../components/icons/AppIcons';
 import { CatReceipt } from '../../../components/icons/CategoryIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, CreditCard, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, Camera, CheckCircle2, CreditCard, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { useWalletOwnerDefaults } from '../hooks/useWalletOwnerDefaults';
 import { CardCameraScannerModal } from '../../../components/wallet/CardCameraScannerModal';
 import type { UserProfile } from '../../../types';
@@ -96,6 +96,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
   const [invoiceHistoryOpen, setInvoiceHistoryOpen] = useState(false);
   // Fechamento real informado só para a fatura selecionada (não muda o cartão).
   const [closingEditOpen, setClosingEditOpen] = useState(false);
+  const [closingEditMonth, setClosingEditMonth] = useState<string | null>(null);
   const [closingEditValue, setClosingEditValue] = useState('');
   const [closingEditError, setClosingEditError] = useState('');
   const [closingEditSaving, setClosingEditSaving] = useState(false);
@@ -768,8 +769,18 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 </div>
                 <div data-current-invoice-actions className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-slate-800/80 pt-3 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
                   <dl className="grid min-w-0 grid-cols-1 gap-2 text-xs min-[390px]:grid-cols-2 sm:flex sm:items-center sm:gap-6">
-                    <div><dt className="text-[11px] text-slate-400">Fechamento</dt>
-                      <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd></div>
+                    <div><dt className="text-[11px] text-slate-400">Fechamento{selected.invoice_closing_dates?.[`${currentInvoiceMonth.slice(0, 7)}-01`] ? ' · data ajustada' : ''}</dt>
+                      <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.closingDate.split('-').reverse().join('/')}</dd>
+                      <button type="button" aria-haspopup="dialog"
+                        onClick={() => {
+                          setClosingEditMonth(currentInvoiceMonth);
+                          setClosingEditValue(selected.invoice_closing_dates?.[`${currentInvoiceMonth.slice(0, 7)}-01`] || currentInvoice.dates.closingDate);
+                          setClosingEditError('');
+                          setClosingEditOpen(true);
+                        }}
+                        className="mt-1 inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-[11px] font-semibold text-blue-300 hover:bg-slate-800 hover:text-blue-200 focus-visible:outline-2 focus-visible:outline-blue-500">
+                        <CalendarClock size={13} className="shrink-0" /> Fechar em outra data
+                      </button></div>
                     <div className="min-w-0 border-l border-slate-800 pl-2 sm:pl-3"><dt className="text-[11px] text-slate-400">Vencimento</dt>
                       <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-100">{hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}</dd></div>
                   </dl>
@@ -916,13 +927,14 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     </button>
                     {statementMonth && selected && <button type="button" aria-haspopup="dialog"
                       onClick={() => {
+                        setClosingEditMonth(statementMonth);
                         setClosingEditValue(selected.invoice_closing_dates?.[`${statementMonth.slice(0, 7)}-01`]
                           || getInvoiceCycleDates(statementMonth, selected.closing_day, selected.due_day, null, selected).closingDate);
                         setClosingEditError('');
                         setClosingEditOpen(true);
                       }}
                       className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-blue-500 hover:text-white">
-                      Fechamento deste mês
+                      Fechar em outra data
                     </button>}
                     {statementMonth && selected && data?.invoicePayments.some(payment => payment.card_id === selected.id
                       && payment.due_month.slice(0, 7) === statementMonth.slice(0, 7)) && <button type="button" aria-haspopup="dialog"
@@ -1037,15 +1049,15 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 }} className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{reopenSaving ? 'Reabrindo…' : 'Reabrir fatura'}</button>
               </div>
             </Modal>}
-            {closingEditOpen && selected && statementMonth && <Modal compact guardUnsavedChanges busy={closingEditSaving} title="Fechamento desta fatura"
-              subtitle="Informe a data em que o banco fechou esta fatura. Vale só para este mês; para mudar as próximas, edite o cartão."
+            {closingEditOpen && selected && closingEditMonth && <Modal compact guardUnsavedChanges busy={closingEditSaving} title="Fechar fatura em outra data"
+              subtitle="Para quando o banco fecha esta fatura fora do dia habitual — antes ou depois. Vale só para este mês; as próximas seguem a regra do cartão."
               onClose={() => setClosingEditOpen(false)}>
               <form className="space-y-3" onSubmit={async event => {
                 event.preventDefault();
                 if (closingEditSaving) return;
                 setClosingEditSaving(true); setClosingEditError('');
                 try {
-                  await personalWalletService.setInvoiceClosingDate(selected.id, statementMonth, closingEditValue || null);
+                  await personalWalletService.setInvoiceClosingDate(selected.id, closingEditMonth, closingEditValue || null);
                   await refresh();
                   setClosingEditOpen(false);
                 } catch (cause) {
@@ -1056,19 +1068,24 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   <input type="date" required value={closingEditValue} onChange={event => setClosingEditValue(event.target.value)}
                     className="mt-1.5 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500" />
                 </label>
-                <p className="text-[11px] text-slate-400">Compras feitas no próprio dia do fechamento entram na fatura seguinte. Lançamentos já registrados não mudam de fatura.</p>
+                {closingEditValue && <p role="status" className="rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-[11px] leading-relaxed text-slate-300">
+                  {closingEditValue <= businessDateInManaus()
+                    ? <>Fechando em <strong className="text-white">{closingEditValue.split('-').reverse().join('/')}</strong>, esta fatura passa a aparecer como <strong className="text-amber-200">Fechada</strong>.</>
+                    : <>Fechando em <strong className="text-white">{closingEditValue.split('-').reverse().join('/')}</strong>, esta fatura continua <strong className="text-blue-300">Aberta</strong> até essa data.</>}
+                  {' '}Compras feitas a partir do dia do fechamento entram na fatura seguinte. Lançamentos já registrados não mudam de fatura.
+                </p>}
                 {closingEditError && <p role="alert" className="text-xs text-red-300">{closingEditError}</p>}
                 <div className="flex flex-wrap justify-end gap-2">
-                  {selected.invoice_closing_dates?.[`${statementMonth.slice(0, 7)}-01`] && <button type="button" disabled={closingEditSaving}
+                  {selected.invoice_closing_dates?.[`${closingEditMonth.slice(0, 7)}-01`] && <button type="button" disabled={closingEditSaving}
                     onClick={async () => {
                       setClosingEditSaving(true); setClosingEditError('');
-                      try { await personalWalletService.setInvoiceClosingDate(selected.id, statementMonth, null); await refresh(); setClosingEditOpen(false); }
+                      try { await personalWalletService.setInvoiceClosingDate(selected.id, closingEditMonth, null); await refresh(); setClosingEditOpen(false); }
                       catch (cause) { setClosingEditError(cause instanceof Error ? cause.message : 'Não foi possível remover.'); }
                       finally { setClosingEditSaving(false); }
                     }}
-                    className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Usar a regra do cartão</button>}
+                    className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Voltar ao dia habitual</button>}
                   <button type="submit" disabled={closingEditSaving}
-                    className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{closingEditSaving ? 'Salvando…' : 'Salvar'}</button>
+                    className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{closingEditSaving ? 'Aplicando…' : 'Confirmar fechamento'}</button>
                 </div>
               </form>
             </Modal>}

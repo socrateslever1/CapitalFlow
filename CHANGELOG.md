@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 — Fechar fatura em outra data
+- Novidade: botão "Fechar em outra data" junto à data de fechamento da fatura atual (e nos lançamentos), para quando o banco fecha fora do dia habitual. A janela explica o efeito antes de confirmar (selo Aberta/Fechada, compras a partir do fechamento vão para a próxima, lançamentos já registrados não mudam), confirma em "Confirmar fechamento" e oferece "Voltar ao dia habitual" quando há data ajustada, indicada no cabeçalho. Reusa a RPC `personal_wallet_set_invoice_closing_date`, sem migration nova.
+
 ## 20/12/2026 — Voltar sem loop Painel <-> Carteira
 - Correção: voltar da Carteira pro Painel não retorna mais sozinho pra Carteira. Causa: a pilha local de abas empilhava o Painel no retorno ([Painel, Carteira, Painel]) e o próximo Voltar lia essa pilha e reabria a Carteira, em ping-pong. Agora retornar a uma aba logo abaixo do topo desempilha (`utils/navigationStack.ts`), sincronizando pilha e histórico de rotas; no Painel com pilha esgotada, Voltar oferece sair. Aviso ao fechar, voltar de card/modal e rotas na URL preservados. Regressão em `tests/architecture/native-back-and-insets.test.ts` (test:native-navigation). Validação em aparelho físico pendente. Rollback: reverter o commit.
 

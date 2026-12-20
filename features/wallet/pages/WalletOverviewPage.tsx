@@ -23,6 +23,8 @@ import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
 import { getWalletSpendingOverview } from '../domain/walletSpendingInsights';
 import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletTimeline';
 import { CreateAccountModal } from '../components/CreateAccountModal';
+import { WalletSpendingPeriodCard } from '../components/WalletSpendingPeriodCard';
+import { SavingsGoalsSection } from '../components/SavingsGoalsSection';
 
 type Props = {
   activeUser?: UserProfile | null;
@@ -313,6 +315,12 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       cardMovements={overview.cardMovements}
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
+
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch">
+      <WalletSpendingPeriodCard scope={{ kind: 'all' }} title="Gasto por período · tudo"
+        expenses={snapshot?.expenses || []} operations={snapshot?.spendingOperations || []} />
+      <SavingsGoalsSection accounts={accounts} />
+    </div>
 
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch">
     {/* 1. SEÇÃO BALANÇO DO MÊS */}

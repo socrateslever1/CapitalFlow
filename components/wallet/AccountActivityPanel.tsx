@@ -38,7 +38,7 @@ type Props = {
   onSaved: () => Promise<void>;
   betweenMovementAndStatement?: React.ReactNode;
 };
-type Action = Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC'>;
+type Action = Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC' | 'SAVINGS_DEPOSIT' | 'SAVINGS_WITHDRAW'>;
 const labels: Record<Action,string> = {
   LOAN_DISBURSEMENT:'Empréstimo concedido', LOAN_REPAYMENT:'Parcela recebida',
   INCOME:'Receita', RECEIPT:'Recebimento', EXPENSE:'Despesa', PAYMENT:'Pagamento', TRANSFER:'Transferência',

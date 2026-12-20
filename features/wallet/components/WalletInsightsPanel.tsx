@@ -13,6 +13,7 @@ import { getCardAvailablePresentation } from '../domain/cardAvailablePresentatio
 import { buildWalletInvoiceCommitments, buildWalletMonthProjection } from '../domain/walletMonthView';
 import { collectSummary, monthShift } from '../domain/walletInsights.mjs';
 import type { WalletInsightScope } from './WalletInsightsButton';
+import { WalletSpendingPeriodCard } from './WalletSpendingPeriodCard';
 
 const monthName = (month: string, short = false) => new Intl.DateTimeFormat('pt-BR', {
   month: short ? 'short' : 'long', year: short ? undefined : 'numeric', timeZone: 'UTC',
@@ -123,6 +124,12 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
         {[1,3,6,12].map(n => <button key={n} type="button" aria-pressed={span === n} onClick={() => {setSpan(n);setCategory(null);setShowFinance(false);setExpandedRows(false);}} className={`h-8 min-w-0 flex-1 rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 sm:flex-none sm:px-2.5 ${span === n ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}>{n === 1 ? '1 mês' : `${n} meses`}</button>)}
       </div>
     </div>
+    {!overviewMode && <WalletSpendingPeriodCard
+      scope={scope.kind === 'account' ? { kind: 'account', accountId: scope.accountId }
+        : scope.kind === 'card' ? { kind: 'card', cardId: scope.cardId } : { kind: 'all' }}
+      title={scope.kind === 'account' ? 'Gasto por período · esta conta'
+        : scope.kind === 'card' ? 'Gasto por período · este cartão' : 'Gasto por período · tudo'}
+      expenses={data.expenses} operations={data.accountOperations || []} />}
     {!overviewMode && <section className={scope.kind === 'card' ? 'py-1' : 'overflow-hidden rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5'}>
       {scope.kind !== 'card' && <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><p className="text-xs font-medium text-slate-400">{withAccounts ? 'Saldo em contas hoje' : 'Saldo da fatura a pagar · mês final'}</p>

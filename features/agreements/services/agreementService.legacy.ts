@@ -153,7 +153,16 @@ export const agreementService = {
     loanId: string,
     agreementData: Omit<Agreement, "id" | "createdAt" | "status" | "installments">,
     installments: AgreementInstallment[],
-    profileId: string
+    profileId: string,
+    options?: {
+      requestId?: string;
+      otherLoanIds?: string[];
+      downPaymentAccountId?: string | null;
+      downPaymentPrincipal?: number;
+      downPaymentInterest?: number;
+      /** true = RPC atômica fez tudo (inclusive legados); false = fluxo antigo. */
+      onAtomic?: (atomic: boolean) => void;
+    }
   ) {
 
     const agreementId = generateUUID();
@@ -271,6 +280,66 @@ export const agreementService = {
       throw new Error("Erro ao criar acordo: contrato vinculado nao existe no banco. Sincronize os dados e tente novamente.");
     }
 
+    const originalNotes = String((agreementData as any).notes ?? "");
+    const notesWithPreviousContract = originalNotes.includes("[CONTRATO_ANTES_ACORDO:")
+      ? originalNotes
+      : `${originalNotes ? `${originalNotes}\n` : ""}${buildPreviousContractMarker((loanExists as any)?.status, (loanExists as any)?.billing_cycle)}`;
+
+    // Caminho atômico (20/12/2026): uma RPC transacional e idempotente faz
+    // tudo, inclusive creditar a entrada na conta escolhida. Só cai para o
+    // fluxo antigo se a RPC ainda não existir neste banco (PGRST202) — nesse
+    // fallback a entrada NÃO credita a carteira, como era antes.
+    const downPayment = safeNumber((agreementData as any).downPayment, 0);
+    const atomicInstallments = (installments || []).length ? installments : [{
+      number: 1, dueDate: firstDueDate, amount: valorParcela || totalAmount,
+    } as AgreementInstallment];
+    const { data: atomicData, error: atomicError } = await supabase.rpc("create_agreement_atomic_v2", {
+      p_request_id: options?.requestId || generateUUID(),
+      p_loan_id: safeLoanId,
+      p_profile_id: profileId,
+      p_agreement: {
+        id: agreementId, tipo, periodicidade, juros_modo: jurosModo,
+        first_due_date: firstDueDate, total_amount: totalAmount,
+        valor_parcela: valorParcela, interest_rate: interestRate,
+        total_negociado: negotiatedTotal, total_base: totalBase,
+        juros_mensal_percent: safeNumber((agreementData as any).juros_mensal_percent, 0),
+        principal_base: safeNumber((agreementData as any).principal_base, 0),
+        interest_base: safeNumber((agreementData as any).interest_base, 0),
+        late_fee_base: safeNumber((agreementData as any).late_fee_base, 0),
+        notes: notesWithPreviousContract,
+        grace_period: safeNumber((agreementData as any).gracePeriod, 0),
+        discount: safeNumber((agreementData as any).discount, 0),
+        down_payment: downPayment,
+        calculation_mode: calculationMode,
+        interest_application_mode: interestApplicationMode,
+        interest_base_mode: interestBaseMode,
+        installment_value: installmentValue,
+        calculation_result: calculationResult,
+        legal_document_id: (agreementData as any).legalDocumentId ?? null,
+        ledger_notes: `Contrato renegociado em ${numParcelas}x de R$ ${valorParcela.toFixed(2)}. Acordo vinculado.`,
+      },
+      p_installments: atomicInstallments.map((inst) => ({
+        id: generateUUID(),
+        numero: Math.max(1, safeNumber(inst.number, 1)) | 0,
+        due_date: toISODateOnly(inst.dueDate),
+        amount: safeNumber(inst.amount, 0),
+      })),
+      p_other_loan_ids: (options?.otherLoanIds || []).map((id) => safeUUID(id)).filter(Boolean),
+      p_down_payment_account_id: downPayment > 0 ? (options?.downPaymentAccountId || null) : null,
+      p_down_payment_principal: downPayment > 0
+        ? safeNumber(options?.downPaymentPrincipal, downPayment) : 0,
+      p_down_payment_interest: downPayment > 0
+        ? safeNumber(options?.downPaymentInterest, 0) : 0,
+    });
+    if (!atomicError && atomicData) {
+      options?.onAtomic?.(true);
+      return String((atomicData as any).agreement_id || agreementId);
+    }
+    options?.onAtomic?.(false);
+    if (atomicError && atomicError.code !== "PGRST202") {
+      throw new Error("Erro ao criar acordo: " + atomicError.message);
+    }
+
     const { error: previousAgreementError } = await supabase
       .from("acordos_inadimplencia")
       .update({ status: "CANCELADO" })
@@ -280,11 +349,6 @@ export const agreementService = {
     if (previousAgreementError) {
       throw new Error("Erro ao criar acordo: falha ao inativar acordo anterior: " + previousAgreementError.message);
     }
-
-    const originalNotes = String((agreementData as any).notes ?? "");
-    const notesWithPreviousContract = originalNotes.includes("[CONTRATO_ANTES_ACORDO:")
-      ? originalNotes
-      : `${originalNotes ? `${originalNotes}\n` : ""}${buildPreviousContractMarker((loanExists as any)?.status, (loanExists as any)?.billing_cycle)}`;
 
     const { error: headerError } =
       await supabase.from("acordos_inadimplencia").insert({

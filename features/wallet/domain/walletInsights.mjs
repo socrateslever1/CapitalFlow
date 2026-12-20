@@ -43,6 +43,7 @@ export function collectSummary(data,scope,end,span){
      if(!amount||(!from&&!to))continue;
      if(o.operation_type==="EXPENSE"&&from)push("account:"+o.id,m,o.category,o.description,amount,"Conta",financialCategory(o.category));
      if(o.operation_type==='LOAN_DISBURSEMENT'&&from)push('loan:'+o.id,m,'Empréstimos',o.description,amount,'Conta',true);
+     if(o.operation_type==='SAVINGS_DEPOSIT'||o.operation_type==='SAVINGS_WITHDRAW')continue; // cofrinho: nem gasto/receita nem fluxo
      if(o.operation_type==="INCOME"&&normalize(o.category)==="saldo inicial")continue;
      if(["TRANSFER","CAPITAL_TRANSFER","CAPITAL_SYNC"].includes(o.operation_type)){
        if(months.includes(m))internal+=amount;

@@ -94,6 +94,9 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
     const [gracePeriod, setGracePeriod] = useState('');
     const [discount, setDiscount] = useState('');
     const [downPayment, setDownPayment] = useState('');
+    const [downPaymentAccountId, setDownPaymentAccountId] = useState('');
+    const [walletAccounts, setWalletAccounts] = useState<Array<{ id: string; nickname: string; balance: number }>>([]);
+    const agreementRequest = React.useRef<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
 
     const [firstDueDate, setFirstDueDate] = useState('');
@@ -117,6 +120,21 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
     });
     const normalUnificationBlocked = loans.length < 2 || loansWithActiveAgreement.length > 0;
     const keepInterestBlocked = loans.length < 2 || loansWithActiveAgreement.length > 0 || !mainIsMonthly || !(mainRate > 0);
+
+    useEffect(() => {
+        // Contas da carteira p/ creditar a entrada do acordo (obrigatória se houver entrada).
+        let active = true;
+        void supabase.from('personal_wallet_accounts')
+            .select('id,nickname,balance').is('archived_at', null).order('nickname')
+            .then(({ data }) => {
+                if (!active || !data) return;
+                setWalletAccounts(data.map((account: any) => ({
+                    id: account.id, nickname: account.nickname, balance: Number(account.balance || 0),
+                })));
+                setDownPaymentAccountId(current => current || data[0]?.id || '');
+            });
+        return () => { active = false; };
+    }, []);
 
     useEffect(() => {
         if (!loans || loans.length === 0) return;
@@ -181,6 +199,10 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
         }
         if (grace === null || entry === null || reduction === null) {
             setFormError('Revise os valores da entrada, desconto ou carência. Use, por exemplo, 1.000,00.');
+            return;
+        }
+        if (entry > 0 && !downPaymentAccountId) {
+            setFormError('Escolha a conta da carteira que recebe a entrada do acordo.');
             return;
         }
         if (entry + (calculationMode === 'BY_VALUE_AND_COUNT' ? 0 : reduction) > baseDebtForAgreement + 0.001) {
@@ -478,13 +500,33 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                 }
                 // --------------------------------------------------------------------------------------
 
+                // Entrada: abate primeiro juros/encargos da base, resto é capital
+                // (sem juros: tudo capital). RPC atômica credita a conta escolhida.
+                const entryAmount = parseAgreementMoney(downPayment) ?? 0;
+                const entryInterest = finalType === 'PARCELADO_SEM_JUROS' ? 0
+                    : Math.min(entryAmount, Math.round((currentDebtSnapshot.interestDebt + currentDebtSnapshot.lateFeeDebt) * 100) / 100);
+                const entryPrincipal = Math.round((entryAmount - entryInterest) * 100) / 100;
+                if (!agreementRequest.current) agreementRequest.current = generateUUID();
+                let atomicDone = false;
                 const agreementId = await agreementService.createAgreement(
                     mainLoanId,
                     { ...commonAgreementData, loanId: mainLoanId } as any,
                     simulation.installments,
-                    activeUser.id
+                    activeUser.id,
+                    {
+                        requestId: agreementRequest.current,
+                        otherLoanIds: loans.slice(1).map(loan => safeUUID(loan.id)).filter((id): id is string => id !== null),
+                        downPaymentAccountId: entryAmount > 0 ? downPaymentAccountId : null,
+                        downPaymentPrincipal: entryPrincipal,
+                        downPaymentInterest: entryInterest,
+                        onAtomic: (atomic) => { atomicDone = atomic; },
+                    }
                 );
+                agreementRequest.current = null;
 
+                // RPC atômica já congelou parcelas e marcou os legados; repetir
+                // aqui duplicaria a nota de legado. Só o fallback antigo precisa.
+                if (!atomicDone) {
                 // Somente congela parcelas ainda abertas após o novo acordo ter sido criado.
                 // Parcelas já pagas permanecem históricas e não podem ser reclassificadas.
                 const openInstallmentIds = loans.flatMap(loan =>
@@ -507,6 +549,7 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                         `Contrato unificado no parcelamento ${mainLoanShortId}.`;
                     const updatedNotes = (loan.notes || '') + legacyNote;
                     await supabase.from('contratos').update({ status: LoanStatus.RENEGOCIADO, notes: updatedNotes }).eq('id', loan.id);
+                }
                 }
 
                 try {
@@ -764,6 +807,17 @@ export const RenegotiationModal: React.FC<RenegotiationModalProps> = ({ loans, a
                                             <input type="text" inputMode="numeric" placeholder="Opcional" value={gracePeriod}
                                                 onChange={event => { setGracePeriod(event.target.value); setFormError(null); }} className={fieldClass} />
                                         </label>
+                                        {(parseAgreementMoney(downPayment) ?? 0) > 0 && (
+                                            <label className={labelClass + ' col-span-2'}>Conta que recebe a entrada
+                                                <select value={downPaymentAccountId} onChange={event => { setDownPaymentAccountId(event.target.value); setFormError(null); }} className={fieldClass}>
+                                                    <option value="">Escolha a conta…</option>
+                                                    {walletAccounts.map(account => (
+                                                        <option key={account.id} value={account.id}>{account.nickname} · {formatMoney(account.balance)}</option>
+                                                    ))}
+                                                </select>
+                                                <span className="mt-1 block text-[11px] font-normal text-slate-400">A entrada credita esta conta ao confirmar o acordo.</span>
+                                            </label>
+                                        )}
                                     </div>
                                 </details>
 

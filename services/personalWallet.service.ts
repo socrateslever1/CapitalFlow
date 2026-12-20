@@ -276,7 +276,7 @@ export type PersonalWalletInvoicePayment = {
 export type WalletAccountOperation = {
   id: string;
   request_id: string;
-  operation_type: 'INCOME' | 'RECEIPT' | 'EXPENSE' | 'PAYMENT' | 'TRANSFER' | 'EXTERNAL_TRANSFER' | 'LOAN_DISBURSEMENT' | 'LOAN_REPAYMENT' | 'CAPITAL_SYNC';
+  operation_type: 'INCOME' | 'RECEIPT' | 'EXPENSE' | 'PAYMENT' | 'TRANSFER' | 'EXTERNAL_TRANSFER' | 'LOAN_DISBURSEMENT' | 'LOAN_REPAYMENT' | 'CAPITAL_SYNC' | 'SAVINGS_DEPOSIT' | 'SAVINGS_WITHDRAW';
   from_account_id: string | null;
   to_account_id: string | null;
   amount: number;
@@ -367,7 +367,7 @@ export type PersonalWalletCharge = {
   created_at: string;
 };
 export type RecordWalletOperation = {
-  type: Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC'>;
+  type: Exclude<WalletAccountOperation['operation_type'], 'EXTERNAL_TRANSFER' | 'CAPITAL_SYNC' | 'SAVINGS_DEPOSIT' | 'SAVINGS_WITHDRAW'>;
   fromAccountId: string | null;
   toAccountId: string | null;
   amount: number;
@@ -495,8 +495,15 @@ const personalWalletServiceImpl = {
    */
   async loadOverview() {
     const walletReset = await getActiveWalletReset();
-    // Despesas pagas pela conta desde o mês anterior: entram no resumo de gastos por categoria.
-    const spendingSince = (() => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10); })();
+    // Despesas pagas pela conta desde o mês anterior (resumo por categoria) e
+    // saídas dos últimos 30 dias em Manaus (gasto por período): a janela mais antiga vence.
+    const spendingSince = (() => {
+      const now = new Date();
+      const previousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+      const [y, m, d] = businessDateInManaus().split('-').map(Number);
+      const last30 = new Date(Date.UTC(y, m - 1, d - 29)).toISOString().slice(0, 10);
+      return previousMonth < last30 ? previousMonth : last30;
+    })();
     const [accounts, cards, expenses, installments, invoicePayments, payables, recurringIncomes, recurringReceipts, cardInvoiceDates, spendingOperations, cycleSettings, pendingOperations] =
       await Promise.all([
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_accounts').select('*').order('created_at', { ascending: false }).order('id').range(from, to)),
@@ -516,8 +523,8 @@ const personalWalletServiceImpl = {
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_invoice_facts').select('card_id,due_month,due_date,closing_date,available_limit,updated_at')
           .order('due_month', { ascending: false }).order('card_id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations')
-          .select('id,operation_type,from_account_id,amount,category,description,operation_date,voided_at,voids_operation_id')
-          .eq('operation_type', 'EXPENSE').gte('operation_date', spendingSince)
+          .select('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id')
+          .in('operation_type', ['EXPENSE', 'PAYMENT', 'EXTERNAL_TRANSFER']).gte('operation_date', spendingSince)
           .order('operation_date', { ascending: false }).order('id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_cycle_settings')
           .select('card_id,effective_month,closing_mode,closing_day,closing_days_before_due,due_day,due_business_days')

@@ -24,9 +24,10 @@ test('overview fetches twelve lightweight sources including exact invoice dates,
   assert.equal((query.match(/supabase\.from\('/g) ?? []).length, 12);
   // Lançamentos pendentes: só os ainda pendentes, para o saldo previsto.
   assert.match(query, /from\('personal_wallet_pending_operations'\)[\s\S]*?\.eq\('status', 'PENDING'\)/);
-  // Operações de conta só entram filtradas: despesas desde o mês anterior, poucas colunas.
+  // Operações de conta só entram filtradas: saídas de gasto (despesa, dívida
+  // paga, PIX externo) na janela de 30 dias/mês anterior, poucas colunas.
   assert(query.includes("from('personal_wallet_account_operations')"));
-  assert.match(query, /\.select\('id,operation_type,from_account_id,amount,category,description,operation_date,voided_at,voids_operation_id'\)\s*\.eq\('operation_type', 'EXPENSE'\)\.gte\('operation_date', spendingSince\)/);
+  assert.match(query, /\.select\('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id'\)\s*\.in\('operation_type', \['EXPENSE', 'PAYMENT', 'EXTERNAL_TRANSFER'\]\)\.gte\('operation_date', spendingSince\)/);
   for (const excluded of [
     'personal_wallet_statement_rows',
     'personal_wallet_payable_payments','personal_wallet_recurring_obligations',

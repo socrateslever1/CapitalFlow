@@ -58,3 +58,112 @@ ela deve entrar junto do baseline, com revisão própria.
 Pendência explícita: exportar baseline schema-only do banco real
 (sem dados), validar replay completo + pgTAP + ciclo HTTP e só
 então promover `database-regression` a gate de PR.
+
+## Baseline schema-only — procedimento pronto e bloqueio (20/12/2026)
+
+### Bloqueio nomeado (verificado nesta data)
+
+Não há acesso ao banco real do CapitalFlow nesta sessão: o conector
+Supabase conectado lista **um único projeto, `CICOM`
+(`eirfnjutpuxtfqanegqz`, sa-east-1, ACTIVE_HEALTHY)**; o projeto do
+CapitalFlow (`hzchchbxkhryextaymkn`, ref pública no repositório) não
+aparece. Sem esse acesso não existe baseline honesto: ele **não** deve
+ser fabricado a partir das migrations (medição da Fase 1.4: 252 de 285
+falhavam por objetos pré-migrations ausentes). Estado atual medido:
+**301 arquivos** em `supabase/migrations/` (primeiro
+`20260222_campaign_bot_trigger.sql`, último
+`20261215030000_portal_list_contracts_agreement_per_contract.sql`),
+contra 275 versões registradas relatadas; há ainda prefixo de versão
+duplicado (`20261105190500`, dois arquivos). Nenhuma migration foi
+reaplicada e nenhum dado histórico foi alterado nesta frente.
+
+### Desenho correto (não é "dump + replay de tudo")
+
+Um dump do schema **atual** de produção já contém o efeito de todas as
+migrations aplicadas; reaplicar os 301 arquivos sobre ele falharia por
+objetos duplicados. O baseline serve ao laboratório assim:
+
+1. baseline schema-only do estado atual, versionado **fora** de
+   `supabase/migrations/` (nunca deve rodar em produção via `db push`);
+2. lista de versões já aplicadas em produção, semeada só no banco
+   local descartável do lab;
+3. `supabase migration up --local` aplica apenas o que não estiver
+   registrado — ou seja, migrations futuras e qualquer arquivo antigo
+   ainda não reconciliado (ver passo 4);
+4. cada arquivo local sem registro correspondente é classificado com
+   evidência, um a um: (a) aplicado manualmente com carimbo divergente
+   (objeto conferido em produção) → entra na lista de aplicadas com a
+   evidência anotada; (b) realmente não aplicado → deve rodar no lab e
+   gera decisão separada do dono sobre aplicar em produção; (c)
+   obsoleto/substituído → move para `supabase/migration_archive/` com
+   nota. **Proibido** `migration repair` em massa ou marcar tudo como
+   aplicado para obter verde.
+
+### Procedimento exato para quem tem acesso (dono)
+
+Pré-requisitos: Supabase CLI logada na conta dona do projeto ou a
+connection string do banco (Dashboard → Connect). A senha/connection
+string **nunca** vai para chat, commit ou log; usar variável de
+ambiente local ou o cofre da CLI.
+
+```bash
+# 1) Conferir que é o projeto certo (ref pública do repo)
+supabase projects list   # precisa listar hzchchbxkhryextaymkn (CapitalFlow)
+
+# 2) Inventário somente-leitura (colar no SQL Editor do Dashboard ou psql)
+#    select count(*) from supabase_migrations.schema_migrations;
+#    select version from supabase_migrations.schema_migrations order by 1;
+#    select extname, extversion from pg_extension order by 1;
+#    select count(*) filter (where relkind='r') as tabelas,
+#           count(*) filter (where relkind='v') as views
+#      from pg_class c join pg_namespace n on n.oid=c.relnamespace
+#     where n.nspname='public';
+#    select count(*) from pg_policies where schemaname='public';
+#    Guardar a saída das versões em supabase/baseline/applied_versions.txt
+#    (só versões, nenhum dado).
+
+# 3) Dump schema-only, sem dados (escolher UMA das vias)
+supabase link --project-ref hzchchbxkhryextaymkn
+supabase db dump --linked --schema public \
+  -f supabase/baseline/baseline_schema_only.sql
+#    ou, com pg_dump direto (DATABASE_URL só no ambiente local):
+pg_dump "$DATABASE_URL" --schema-only --schema=public --no-owner \
+  -f supabase/baseline/baseline_schema_only.sql
+```
+
+Notas do dump: só o schema `public` (o `supabase start` local já cria
+`auth`/`storage` e os papéis `anon`/`authenticated`/`service_role`);
+manter grants e policies (RLS faz parte do que o lab testa); extensões
+usadas (ex.: `pgcrypto`) anotadas no inventário e criadas no lab se o
+dump não as trouxer. Antes de commitar, revisar o arquivo: **zero**
+`COPY`/`INSERT` de dados, nenhum segredo, nenhum dado pessoal em
+comentários ou corpos de função; registrar no cabeçalho do arquivo
+data, versão do Postgres, ref do projeto e contagem de migrations
+registradas no momento do dump.
+
+### Validação (local descartável, nunca produção)
+
+```bash
+supabase start
+# aplicar o baseline no banco local (porta 54322 do config.toml)
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  -v ON_ERROR_STOP=1 -f supabase/baseline/baseline_schema_only.sql
+# semear as versões aplicadas SOMENTE no local
+#   insert into supabase_migrations.schema_migrations(version)
+#   select unnest(string_to_array(pg_read_file(...), E'\n')) ...;
+#   (ou gerar os INSERTs a partir de applied_versions.txt)
+supabase migration up --local   # só o não registrado deve rodar
+```
+
+Critérios de aceite: (i) baseline aplica limpo em banco local vazio;
+(ii) `migration up` roda zero arquivos antigos já reconciliados e
+qualquer arquivo que rodar é exatamente um classificado em (b);
+(iii) contagens locais de tabelas/views/policies batem com o
+inventário de produção; (iv) pgTAP + os três testes Python + ciclo
+HTTP do lab passam no mesmo SHA; (v) revisão independente do diff do
+baseline. Só então ligar o baseline no job `database-regression`
+(hoje manual e ainda no patch de workflow aguardando escopo
+`workflow` do token) e promovê-lo a gate de PR. Rollback: remover
+`supabase/baseline/` e voltar o job a manual — produção nunca é
+tocada por este procedimento (dump e inventário são somente-leitura;
+`db push`/`migration repair` em produção estão fora dele).

@@ -1,8 +1,9 @@
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { AppIcon } from '../../../components/icons/AppIcons';
+import { CatReceipt } from '../../../components/icons/CategoryIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, CreditCard, MoreHorizontal, Plus, ReceiptText, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, CreditCard, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
 import { useWalletOwnerDefaults } from '../hooks/useWalletOwnerDefaults';
 import { CardCameraScannerModal } from '../../../components/wallet/CardCameraScannerModal';
 import type { UserProfile } from '../../../types';
@@ -864,20 +865,29 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 ? 'Conferindo referência bancária'
                 : bankLimitStatus === 'ERROR' ? 'Referência indisponível'
                   : formatCardAvailableOrigin(availablePresentation?.bankReference || null, availablePresentation?.usageSinceReference)}</span>
-              <strong className="mt-1 block truncate text-sm font-bold tabular-nums text-emerald-300">
-                <PrivateMoney value={bankLimitStatus === 'READY' && availablePresentation
-                  ? formatMoney(availablePresentation.amount) : '—'} />
+              <strong className="mt-1 flex items-center gap-1.5 text-sm font-bold tabular-nums text-emerald-300">
+                <span className="truncate"><PrivateMoney value={bankLimitStatus === 'READY' && availablePresentation
+                  ? formatMoney(availablePresentation.amount) : '—'} /></span>
+                {(availablePresentation?.staleBankReference || Number(selected.credit_limit) > 0) && (
+                  <span
+                    role="img"
+                    tabIndex={0}
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-600 text-[10px] font-bold leading-none text-slate-400"
+                    title={[
+                      availablePresentation?.staleBankReference
+                        ? 'Referência anterior a pagamento. Confira o disponível no banco.' : '',
+                      Number(selected.credit_limit) > 0 && !hideFinancialValues
+                        ? `Limite total: ${formatMoney(Number(selected.credit_limit))}` : '',
+                    ].filter(Boolean).join(' ')}
+                    aria-label={[
+                      availablePresentation?.staleBankReference
+                        ? 'Referência anterior a pagamento. Confira o disponível no banco.' : '',
+                      Number(selected.credit_limit) > 0 && !hideFinancialValues
+                        ? `Limite total: ${formatMoney(Number(selected.credit_limit))}` : 'Limite total oculto',
+                    ].filter(Boolean).join(' ')}
+                  >i</span>
+                )}
               </strong>
-              {availablePresentation?.staleBankReference && (
-                <span className="mt-0.5 block text-[10px] leading-tight text-slate-400">
-                  Referência anterior a pagamento. Confira o disponível no banco.
-                </span>
-              )}
-              {Number(selected.credit_limit) > 0 && (
-                <span className="mt-0.5 block truncate text-[10px] text-slate-400 tabular-nums">
-                  Limite total: <PrivateMoney value={formatMoney(Number(selected.credit_limit))} />
-                </span>
-              )}
             </div>
           </div>
           {invoiceTotalDifferenceCents !== null && invoiceTotalDifferenceCents !== 0 && (
@@ -891,7 +901,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
               <div className="min-w-0">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <h3 className="flex min-w-0 items-center gap-2 break-words text-sm font-semibold text-white">
-                    <ReceiptText size={16} className="shrink-0 text-blue-400" />
+                    <CatReceipt size={16} color="#60a5fa" className="shrink-0" />
                     <span>Lançamentos da fatura</span>
                   </h3>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">

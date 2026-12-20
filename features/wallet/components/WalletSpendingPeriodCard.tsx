@@ -34,31 +34,31 @@ export function WalletSpendingPeriodCard({ scope, expenses, operations, title }:
     { label: 'PIX/TED', value: result.externalAmount },
   ].filter(part => part.value > 0);
   return <section aria-label={title || 'Gasto por período'}
-    className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-sm sm:text-base font-bold text-white">
-        <TrendingDown size={17} className="text-rose-300" aria-hidden="true" />
-        {title || 'Gasto por período'}
+    className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5">
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      <h3 className="flex min-w-0 items-center gap-1.5 truncate text-[13px] font-bold text-white">
+        <TrendingDown size={15} className="shrink-0 text-rose-300" aria-hidden="true" />
+        <span className="truncate">{title || 'Gasto por período'}</span>
       </h3>
-      <div role="group" aria-label="Período do gasto"
-        className="flex min-w-0 items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-1">
-        {SPENDING_PERIODS.map(item => <button key={item.key} type="button" aria-pressed={period === item.key}
-          onClick={() => setPeriod(item.key)}
-          className={`h-8 min-w-0 flex-1 rounded-md px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 sm:flex-none sm:px-2.5 ${period === item.key ? 'bg-blue-600/20 text-blue-200' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}>
-          {item.label}
-        </button>)}
-      </div>
+      <p className="shrink-0 text-lg font-bold tabular-nums leading-none text-slate-100">
+        <PrivateMoney value={formatMoney(result.total)} />
+      </p>
     </div>
-    <p className="mt-3 break-words text-2xl font-bold tabular-nums text-slate-100 sm:text-3xl">
-      <PrivateMoney value={formatMoney(result.total)} />
-    </p>
-    <p className="mt-1 text-xs text-slate-400">
+    <div role="group" aria-label="Período do gasto"
+      className="mt-2 flex items-center gap-0.5 rounded-full border border-slate-800 bg-slate-950 p-0.5">
+      {SPENDING_PERIODS.map(item => <button key={item.key} type="button" aria-pressed={period === item.key}
+        onClick={() => setPeriod(item.key)}
+        className={`h-7 min-w-0 flex-1 whitespace-nowrap rounded-full px-1 text-[11px] font-semibold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 ${period === item.key ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}>
+        {item.label}
+      </button>)}
+    </div>
+    <p className="mt-1.5 truncate text-[11px] text-slate-400"
+      title="Transferência entre suas contas e pagamento de fatura não contam como gasto novo.">
       {result.count} {result.count === 1 ? 'despesa efetivada' : 'despesas efetivadas'}
-      {period === 'DAY' ? ' hoje' : ` de ${result.from.split('-').reverse().join('/')} a hoje`} (Manaus).
-      {' '}Transferência entre suas contas e pagamento de fatura não contam como gasto novo.
+      {period === 'DAY' ? ' hoje' : ` de ${result.from.split('-').reverse().join('/')} a hoje`} (Manaus)
     </p>
-    {!hidden && parts.length > 1 && <dl className="mt-3 flex min-w-0 flex-wrap gap-x-4 gap-y-1 border-t border-slate-800 pt-2.5 text-xs text-slate-300">
-      {parts.map(part => <div key={part.label} className="flex items-baseline gap-1.5">
+    {!hidden && parts.length > 1 && <dl className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 border-t border-slate-800 pt-1.5 text-[11px] text-slate-300">
+      {parts.map(part => <div key={part.label} className="flex items-baseline gap-1">
         <dt className="text-slate-400">{part.label}</dt>
         <dd className="font-semibold tabular-nums"><PrivateMoney value={formatMoney(part.value)} /></dd>
       </div>)}

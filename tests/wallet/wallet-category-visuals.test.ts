@@ -103,7 +103,12 @@ test('gasto por dia usa os dias corridos até hoje', () => {
   assert.equal(elapsedDaysInPeriod('2026-11-01', '2026-11-30', '2026-11-01'), 1);
 });
 
-test('ícones vêm de lucide-react; nenhum arquivo de outro aplicativo é usado', () => {
+test('ícones principais são próprios (CategoryIcons); nenhum arquivo de outro aplicativo é usado', () => {
+  assert.equal(getWalletCategoryVisual('Família').icon, getWalletCategoryVisual('Filhos').icon);
+  assert.notEqual(getWalletCategoryVisual('Família').icon, getWalletCategoryVisual('categoria inventada').icon);
+  const own = fs.readFileSync('components/icons/CategoryIcons.tsx', 'utf8');
+  assert.match(own, /CatFamily/);
+  assert.match(own, /fillRule="evenodd"/);
   const domain = fs.readFileSync('features/wallet/domain/walletCategoryVisual.ts', 'utf8');
   assert.match(domain, /from 'lucide-react'/);
   assert.doesNotMatch(domain, /spendee/i);

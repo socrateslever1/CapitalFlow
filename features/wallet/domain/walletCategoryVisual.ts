@@ -1,17 +1,20 @@
 import {
-  ArrowLeftRight, Banknote, Baby, Beer, BookOpen, Briefcase, Bus, CalendarSync, Car, Coffee, CreditCard, Drama, Droplet, Dumbbell, Ellipsis, Film, Fuel, Gamepad2, Gift,
-  GraduationCap, Hammer, HandCoins, HandHeart, HeartPulse, House, Landmark, Music, ParkingCircle, PawPrint, Percent, PiggyBank, Pill, Pizza, Plane,
-  Receipt, Repeat, Scissors, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sofa, Sparkles, Tag, TrendingUp, Utensils,
-  Wallet, Wifi, Wrench, Zap,
+  ArrowLeftRight, Beer, BookOpen, Briefcase, CalendarSync, Car, Coffee, CreditCard, Drama, Droplet, Dumbbell, Fuel, Gamepad2, Hammer, HandCoins, HandHeart, HeartPulse, Landmark, Music, ParkingCircle, PawPrint, Percent, PiggyBank, Pizza, Plane,
+  Receipt, Repeat, Scissors, ShieldCheck, Shirt, Smartphone, Sofa, Sparkles, Tag, TrendingUp, Wallet, Wifi, Wrench, Zap,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  CatBag, CatBus, CatCart, CatFamily, CatGift, CatHome, CatMedication, CatMovie, CatOther,
+  CatPayments, CatReceipt, CatRestaurant, CatSchool, type CategoryIconComponent,
+} from '../../../components/icons/CategoryIcons';
 
 /**
- * Identidade visual das categorias de despesa: ícone (lucide-react, licença ISC)
+ * Identidade visual das categorias de despesa: ícone próprio em silhueta cheia
+ * (mesmo desenho do SimpleCapital; lucide-react, licença ISC, só nas demais)
  * e cor própria do CapitalFlow. Somente apresentação; não altera a categoria salva.
  */
 export type WalletCategoryVisual = {
-  icon: LucideIcon;
+  icon: LucideIcon | CategoryIconComponent;
   /** Cor do ícone e do anel medidor (hex, legível no tema escuro). */
   color: string;
   /** Fundo do círculo do ícone. */
@@ -21,38 +24,39 @@ export type WalletCategoryVisual = {
 const tone = (color: string): Pick<WalletCategoryVisual, 'color' | 'background'> =>
   ({ color, background: color + '26' });
 
-const VISUALS: Array<{ keys: string[]; icon: LucideIcon; color: string }> = [
-  { keys: ['alimentacao', 'comida', 'restaurante', 'refeicao', 'lanche', 'delivery', 'ifood'], icon: Utensils, color: '#F97316' },
-  { keys: ['supermercado', 'mercado', 'feira', 'hortifruti'], icon: ShoppingCart, color: '#F59E0B' },
+const VISUALS: Array<{ keys: string[]; icon: LucideIcon | CategoryIconComponent; color: string }> = [
+  { keys: ['alimentacao', 'comida', 'restaurante', 'refeicao', 'lanche', 'delivery', 'ifood'], icon: CatRestaurant, color: '#F97316' },
+  { keys: ['supermercado', 'mercado', 'feira', 'hortifruti'], icon: CatCart, color: '#F59E0B' },
   { keys: ['padaria', 'cafe', 'cafeteria'], icon: Coffee, color: '#D97706' },
   { keys: ['transporte', 'uber', '99', 'taxi', 'corrida', 'aplicativo de transporte'], icon: Car, color: '#38BDF8' },
-  { keys: ['onibus', 'transporte publico', 'metro'], icon: Bus, color: '#0EA5E9' },
+  { keys: ['onibus', 'transporte publico', 'metro'], icon: CatBus, color: '#0EA5E9' },
   { keys: ['combustivel', 'gasolina', 'posto'], icon: Fuel, color: '#06B6D4' },
-  { keys: ['moradia', 'casa', 'aluguel', 'condominio'], icon: House, color: '#84CC16' },
+  { keys: ['moradia', 'casa', 'aluguel', 'condominio'], icon: CatHome, color: '#84CC16' },
   { keys: ['energia', 'luz', 'contas de consumo'], icon: Zap, color: '#FACC15' },
   { keys: ['agua', 'saneamento'], icon: Droplet, color: '#60A5FA' },
   { keys: ['internet', 'telefone', 'celular', 'telefonia'], icon: Wifi, color: '#818CF8' },
   { keys: ['saude', 'medico', 'hospital', 'clinica', 'plano de saude'], icon: HeartPulse, color: '#F43F5E' },
-  { keys: ['farmacia', 'drogaria', 'remedio', 'medicamento'], icon: Pill, color: '#FB7185' },
+  { keys: ['farmacia', 'drogaria', 'remedio', 'medicamento'], icon: CatMedication, color: '#FB7185' },
   { keys: ['academia', 'esporte', 'fitness'], icon: Dumbbell, color: '#10B981' },
   { keys: ['lazer', 'entretenimento', 'diversao', 'passeio'], icon: Drama, color: '#14B8A6' },
-  { keys: ['cinema', 'streaming', 'filmes'], icon: Film, color: '#A855F7' },
+  { keys: ['cinema', 'streaming', 'filmes'], icon: CatMovie, color: '#A855F7' },
   { keys: ['viagem', 'viagens', 'passagem', 'hotel'], icon: Plane, color: '#EC4899' },
   { keys: ['servicos', 'manutencao', 'reparo'], icon: Wrench, color: '#94A3B8' },
   { keys: ['assinaturas', 'assinatura', 'mensalidade'], icon: Repeat, color: '#8B5CF6' },
   { keys: ['eletronicos', 'tecnologia', 'aplicativos'], icon: Smartphone, color: '#6366F1' },
-  { keys: ['compras', 'shopping', 'loja'], icon: ShoppingBag, color: '#E879F9' },
+  { keys: ['compras', 'shopping', 'loja'], icon: CatBag, color: '#E879F9' },
   { keys: ['vestuario', 'roupas', 'roupa', 'calcados'], icon: Shirt, color: '#F472B6' },
   { keys: ['beleza', 'cuidados pessoais', 'salao'], icon: Sparkles, color: '#FDA4AF' },
-  { keys: ['presentes', 'presente', 'doacao', 'doacoes'], icon: Gift, color: '#EF4444' },
-  { keys: ['educacao', 'escola', 'curso', 'faculdade', 'livros'], icon: GraduationCap, color: '#3B82F6' },
-  { keys: ['filhos', 'bebe', 'criancas', 'brinquedos'], icon: Baby, color: '#FBBF24' },
+  { keys: ['presentes', 'presente', 'doacao', 'doacoes'], icon: CatGift, color: '#EF4444' },
+  { keys: ['educacao', 'escola', 'curso', 'faculdade', 'livros'], icon: CatSchool, color: '#3B82F6' },
+  { keys: ['familia', 'family', 'parentes', 'pensao familiar'], icon: CatFamily, color: '#DF5F2B' },
+  { keys: ['filhos', 'bebe', 'criancas', 'brinquedos'], icon: CatFamily, color: '#FBBF24' },
   { keys: ['pets', 'pet', 'animais', 'veterinario'], icon: PawPrint, color: '#A3E635' },
   { keys: ['trabalho', 'negocios', 'escritorio'], icon: Briefcase, color: '#64748B' },
   { keys: ['emprestimos', 'emprestimo', 'financiamento', 'banco', 'tarifas', 'tarifa'], icon: Landmark, color: '#7C3AED' },
   { keys: ['juros e encargos', 'juros', 'encargos'], icon: Percent, color: '#DC2626' },
   { keys: ['parcelamento de fatura', 'parcelamento'], icon: CalendarSync, color: '#C2410C' },
-  { keys: ['impostos e taxas', 'impostos', 'imposto', 'taxas', 'contas'], icon: Receipt, color: '#F87171' },
+  { keys: ['impostos e taxas', 'impostos', 'imposto', 'taxas', 'contas'], icon: CatReceipt, color: '#F87171' },
   { keys: ['pizza', 'pizzaria', 'hamburguer', 'fast food'], icon: Pizza, color: '#FB923C' },
   { keys: ['bar', 'bebidas', 'cerveja', 'balada'], icon: Beer, color: '#EAB308' },
   { keys: ['seguros', 'seguro'], icon: ShieldCheck, color: '#2DD4BF' },
@@ -64,7 +68,7 @@ const VISUALS: Array<{ keys: string[]; icon: LucideIcon; color: string }> = [
   { keys: ['moveis', 'decoracao', 'utensilios'], icon: Sofa, color: '#A16207' },
   { keys: ['dizimo', 'caridade', 'ofertas'], icon: HandHeart, color: '#F87171' },
   { keys: ['leitura', 'revistas', 'papelaria'], icon: BookOpen, color: '#60A5FA' },
-  { keys: ['salario', 'ordenado', 'remuneracao', 'pro-labore', 'pro labore', 'decimo terceiro', '13o salario'], icon: Banknote, color: '#22C55E' },
+  { keys: ['salario', 'ordenado', 'remuneracao', 'pro-labore', 'pro labore', 'decimo terceiro', '13o salario'], icon: CatPayments, color: '#22C55E' },
   { keys: ['pensao', 'pensao alimenticia', 'beneficio', 'aposentadoria'], icon: HandCoins, color: '#2DD4BF' },
   { keys: ['investimentos', 'investimento', 'rendimentos', 'rendimento', 'dividendos'], icon: TrendingUp, color: '#10B981' },
   { keys: ['reserva', 'poupanca', 'guardado'], icon: PiggyBank, color: '#F472B6' },
@@ -72,10 +76,10 @@ const VISUALS: Array<{ keys: string[]; icon: LucideIcon; color: string }> = [
   { keys: ['saldo inicial', 'saldo', 'saldo anterior', 'saldo de abertura', 'ajuste de saldo'], icon: Wallet, color: '#38BDF8' },
   { keys: ['transferencia interna', 'transferencia', 'transferencias', 'movimentacao interna de capital', 'movimentacao interna'], icon: ArrowLeftRight, color: '#A78BFA' },
   { keys: ['pagamento de contrato', 'recebimento de contrato', 'contrato', 'contratos', 'recebimentos', 'recebimento'], icon: HandCoins, color: '#FBBF24' },
-  { keys: ['outras receitas', 'receitas', 'receita', 'renda extra'], icon: Banknote, color: '#34D399' },
+  { keys: ['outras receitas', 'receitas', 'receita', 'renda extra'], icon: CatPayments, color: '#34D399' },
   { keys: ['despesas', 'despesa', 'gastos', 'gasto'], icon: Receipt, color: '#FB7185' },
   { keys: ['auditoria', 'conferencia', 'ajuste'], icon: ShieldCheck, color: '#94A3B8' },
-  { keys: ['outros', 'sem categoria', 'diversos', 'demais categorias', 'demais'], icon: Ellipsis, color: '#9CA3AF' },
+  { keys: ['outros', 'sem categoria', 'diversos', 'demais categorias', 'demais'], icon: CatOther, color: '#9CA3AF' },
 ];
 
 /** Nome comparável: minúsculo, sem acentos e sem espaços extras. */

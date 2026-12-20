@@ -1,5 +1,8 @@
 # Changelog
 
+## 20/12/2026 — Ícones de categoria próprios em silhueta cheia
+- Melhoria: categorias principais (mercado, alimentação, ônibus, moradia, contas, compras, educação, farmácia, cinema, família/filhos, presentes, salário/receitas e outros) ganham desenho próprio em silhueta cheia com detalhe recortado, legível em círculo pequeno e idêntico ao SimpleCapital 1.5.22 (`components/icons/CategoryIcons.tsx`); família são duas pessoas adultas com uma criança à frente e passa a ter ícone próprio em vez do genérico. Cores das categorias e layout inalterados; sem financeiro/RPC/migration. Travado em `tests/wallet/wallet-category-visuals.test.ts`.
+
 ## 19/12/2026 — Smoke Android: manifesto de atualização defasado
 - Correção: o endpoint público `/api/android/version` priorizava o `android-update.json` mesmo defasado (101084) sobre a release nova já publicada pelo workflow (101085), derrubando o device smoke. Manifesto da release foi republicado conferindo hash/tamanho do APK assinado e o endpoint passou a consultar também o manifesto estático publicado a cada APK, vencendo o `versionCode` maior — sem enfraquecer validação de identidade/hash/certificado. Travado em `tests/architecture/app-updates.test.ts`.
 

@@ -24,13 +24,13 @@ const paths: Record<AppIconName, React.ReactNode> = {
     <rect data-cf-part="bar" x="15" y="10.5" width="3" height="7.5" rx="1" fill="#fbbf24" />
   </>,
   // Carteira (pessoal): cartão com chip.
-  wallet: <>
-    <g data-cf-part="fan"><rect x="5" y="3.5" width="16" height="11" rx="2.2" fill="#7c3aed" transform="rotate(-8 13 9)" /></g>
-    <rect x="2.5" y="8" width="17" height="11.5" rx="2.4" fill="#c084fc" />
-    <rect x="2.5" y="10.6" width="17" height="2.2" fill="#6b21a8" opacity="0.55" />
-    <rect x="5" y="14.4" width="4" height="3" rx="0.7" fill="#fde68a" />
-    <rect data-cf-part="shine" x="5" y="14.4" width="4" height="3" rx="0.7" fill="#fff" opacity="0" />
-  </>,
+  // Cartão: traço próprio, tarja, chip e aproximação.
+  wallet: <g fill="none" stroke="#c084fc" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2.8" y="5.4" width="18.4" height="13.2" rx="2.6" />
+    <path d="M2.8 9.7h18.4" stroke="#a855f7" />
+    <rect x="5.6" y="12.7" width="4.2" height="3.2" rx="0.9" stroke="#fde68a" />
+    <path d="M15.4 12.9a2.6 2.6 0 0 1 0 3.4M17.6 11.7a4.4 4.4 0 0 1 0 5.8" stroke="#e9d5ff" />
+  </g>,
   // Capital: pilha de moedas.
   capital: <>
     <g data-cf-part="layer"><ellipse cx="12" cy="18" rx="8" ry="2.8" fill="#b45309" />
@@ -143,10 +143,11 @@ const paths: Record<AppIconName, React.ReactNode> = {
     <circle cx="12" cy="12" r="3" fill="#059669" />
     <path d="M12 12l7-7M16.5 4.5H19.5V7.5" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
   </>,
-  payments: <>
-    <path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="#0d9488" />
-    <path d="M12 7.5 16.5 12 12 16.5 7.5 12z" fill="#5eead4" />
-  </>,
+  payments: <g fill="none" stroke="#2dd4bf" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3.2 20.8 12 12 20.8 3.2 12z" />
+    <path d="M12 7.6 16.4 12 12 16.4 7.6 12z" stroke="#5eead4" />
+    <circle cx="12" cy="12" r="1.1" fill="#fde68a" stroke="none" />
+  </g>,
   export: <>
     <rect x="3.5" y="3" width="17" height="18" rx="3" fill="#15803d" />
     <path d="M3.5 9h17M3.5 15h17M10 3v18" stroke="#86efac" strokeWidth="1.2" opacity="0.8" />
@@ -211,12 +212,12 @@ const paths: Record<AppIconName, React.ReactNode> = {
     <path d="M7.5 8h9M7.5 11.5h6" stroke="#fffbeb" strokeWidth="1.4" strokeLinecap="round" />
   </>,
   // Estado do contrato no cabeçalho do card.
-  calendar: <>
-    <rect x="3" y="4.5" width="18" height="16.5" rx="3" fill="#1d4ed8" />
-    <rect x="3" y="4.5" width="18" height="5" rx="2.5" fill="#60a5fa" />
-    <path d="M8 2.8v3.4M16 2.8v3.4" stroke="#bfdbfe" strokeWidth="1.8" strokeLinecap="round" />
-    <rect x="7" y="12.5" width="3" height="3" rx="0.8" fill="#bfdbfe" /><rect x="14" y="12.5" width="3" height="3" rx="0.8" fill="#fbbf24" />
-  </>,
+  // Compromissos: calendário em traço com check.
+  calendar: <g fill="none" stroke="#60a5fa" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3.2" y="5" width="17.6" height="15.8" rx="2.8" />
+    <path d="M3.2 9.8h17.6M7.8 2.9v4M16.2 2.9v4" />
+    <path d="m8.6 14.9 2.4 2.4 4.4-4.6" stroke="#34d399" />
+  </g>,
   contractLate: <>
     <path d="M12 3 21.5 19.5h-19z" fill="#e11d48" />
     <path d="M12 9.5v4.5" stroke="#fff1f2" strokeWidth="2.2" strokeLinecap="round" />
@@ -308,38 +309,46 @@ const paths: Record<AppIconName, React.ReactNode> = {
     <path d="M12 2.5 19.5 5.5v6c0 4.6-3.2 8.4-7.5 10-4.3-1.6-7.5-5.4-7.5-10v-6z" fill="#047857" />
     <path d="M8.5 12l2.4 2.4 4.6-4.8" stroke="#d1fae5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
   </>,
-  bank: <>
-    <path d="M12 2.5 21 7.5H3z" fill="#0e7490" />
-    <rect x="5" y="9" width="2.4" height="8" fill="#22d3ee" /><rect x="10.8" y="9" width="2.4" height="8" fill="#22d3ee" /><rect x="16.6" y="9" width="2.4" height="8" fill="#22d3ee" />
-    <rect x="3" y="18" width="18" height="3" rx="1" fill="#0e7490" />
-  </>,
-  clock: <>
-    <circle cx="12" cy="12" r="9" fill="#2563eb" />
-    <path d="M12 7v5l3.2 2" stroke="#dbeafe" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-  </>,
-  walletGreen: <>
-    <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H18a3 3 0 0 1 3 3v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18z" fill="#10b981" />
-    <path d="M14 11.2h7v4.6h-7a2.3 2.3 0 0 1 0-4.6z" fill="#047857" />
-    <circle cx="15.2" cy="13.5" r="1" fill="#d1fae5" />
-  </>,
+  // Conta: caderneta em traço com lombada e moeda (sem templo genérico).
+  bank: <g fill="none" stroke="#22d3ee" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="2.9" width="14" height="18.2" rx="2.6" />
+    <path d="M8.6 2.9v18.2" stroke="#0e7490" />
+    <circle cx="13.9" cy="9.2" r="2.7" stroke="#fbbf24" />
+    <path d="M13.9 7.4v3.6M12.7 8.3h2.4" stroke="#fbbf24" strokeWidth="1.4" />
+    <path d="M11.2 15.6h5.4M11.2 18.2h3.6" stroke="#67e8f9" strokeWidth="1.5" />
+  </g>,
+  clock: <g fill="none" stroke="#60a5fa" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="8.6" />
+    <path d="M12 7.2V12l3.2 2" stroke="#dbeafe" />
+    <circle cx="12" cy="12" r="1" fill="#fbbf24" stroke="none" />
+  </g>,
+  // Carteira: bolso em traço com moeda saindo.
+  walletGreen: <g fill="none" stroke="#34d399" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="16.8" cy="5.4" r="2.5" stroke="#fbbf24" />
+    <path d="M16.8 3.9v3" stroke="#fbbf24" strokeWidth="1.3" />
+    <path d="M3.4 8.2A2.4 2.4 0 0 1 5.8 5.8h9.4" />
+    <path d="M3.4 8.2v9.6a2.4 2.4 0 0 0 2.4 2.4h12.4a2.4 2.4 0 0 0 2.4-2.4V10a2.4 2.4 0 0 0-2.4-2.4H5.8a2.4 2.4 0 0 1-2.4-2.4z" />
+    <path d="M14.2 12.4h6.4v4h-6.4a2 2 0 0 1 0-4z" stroke="#6ee7b7" />
+    <circle cx="16" cy="14.4" r="0.9" fill="#d1fae5" stroke="none" />
+  </g>,
   chat: <>
     <path d="M12 3c-5 0-9 3.3-9 7.5 0 2.4 1.3 4.5 3.4 5.9L5.5 21l4.4-2.6c.7.1 1.4.2 2.1.2 5 0 9-3.3 9-7.5S17 3 12 3z" fill="#2563eb" />
     <circle cx="8.5" cy="10.5" r="1.2" fill="#dbeafe" /><circle cx="12" cy="10.5" r="1.2" fill="#dbeafe" /><circle cx="15.5" cy="10.5" r="1.2" fill="#dbeafe" />
   </>,
   // Movimentar conta.
-  income: <>
-    <rect x="3" y="12" width="18" height="9" rx="2.5" fill="#047857" />
-    <path d="M12 3v10M8 9.2 12 13.2l4-4" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-  </>,
-  expense: <>
-    <rect x="3" y="12" width="18" height="9" rx="2.5" fill="#be123c" />
-    <path d="M12 13.5v-10M8 7.5 12 3.5l4 4" stroke="#fda4af" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-  </>,
-  transfer: <>
-    <circle cx="12" cy="12" r="9" fill="#0e7490" />
-    <path d="M7 9.5h9.5M14 7l2.5 2.5L14 12" stroke="#a5f3fc" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    <path d="M17 14.5H7.5M10 12l-2.5 2.5L10 17" stroke="#fde68a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-  </>,
+  income: <g fill="none" stroke="#34d399" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3.4 14.5h17.2v4.1a2.4 2.4 0 0 1-2.4 2.4H5.8a2.4 2.4 0 0 1-2.4-2.4z" />
+    <path d="M12 3.4v8.2M8.2 8.2 12 12l3.8-3.8" stroke="#6ee7b7" />
+  </g>,
+  expense: <g fill="none" stroke="#fb7185" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3.4 14.5h17.2v4.1a2.4 2.4 0 0 1-2.4 2.4H5.8a2.4 2.4 0 0 1-2.4-2.4z" />
+    <path d="M12 11.6V3.4M8.2 6.8 12 3l3.8 3.8" stroke="#fda4af" />
+  </g>,
+  transfer: <g fill="none" stroke="#22d3ee" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="8.6" stroke="#0e7490" />
+    <path d="M7.2 9.6h9.2M13.8 7.2l2.6 2.4-2.6 2.4" stroke="#a5f3fc" />
+    <path d="M16.8 14.4H7.6M10.2 12l-2.6 2.4 2.6 2.4" stroke="#fde68a" />
+  </g>,
   trash: <>
     <path d="M4.5 6.5h15" stroke="#fb7185" strokeWidth="2" strokeLinecap="round" />
     <path d="M9.5 4h5" stroke="#fda4af" strokeWidth="2" strokeLinecap="round" />

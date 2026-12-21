@@ -95,12 +95,13 @@ test('navegação de faturas apresenta linhas compactas e meses efetivamente reg
   assert.match(page, /getInvoiceCycleDates\(/);
 });
 
-test('a tela do cartão exibe uma fatura e consulta as demais por Ver mais', () => {
+test('a tela do cartão exibe seletor fechada/atual e consulta as demais por Todas', () => {
   const page = read('features/wallet/pages/WalletCardsPage.tsx');
   const statement = read('components/wallet/CardInvoiceStatement.tsx');
   assert.match(page, /invoiceCycles\.filter\(cycle => cycle\.dueMonth === statementMonth\)/);
-  assert.match(page, /invoiceCycles\.length > 1 && <button/);
-  assert.match(page, /Ver mais \(\{invoiceCycles\.length - 1\}\)/);
+  assert.match(page, /aria-label="Selecionar fatura"/);
+  assert.match(page, /getInvoiceSelectorOptions/);
+  assert.doesNotMatch(page, /Ver mais \(\{invoiceCycles\.length - 1\}\)/);
   assert.match(page, /setInvoiceHistoryOpen\(true\)/);
   assert.match(page, /aria-label="Consultar outras faturas"/);
   assert.match(page, /setStatementMonth\(cycle\.dueMonth\)/);

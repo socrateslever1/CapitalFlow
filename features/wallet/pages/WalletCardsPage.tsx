@@ -46,6 +46,7 @@ import { resolveCardInvoiceFactsView } from '../domain/cardInvoiceFactsView';
 import { CategoryBreakdownPanel } from '../../../components/wallet/CategoryBreakdownPanel';
 import { WalletInsightsSection } from '../components/WalletInsightsButton';
 import { getCardInvoiceCategoryBreakdown } from '../domain/walletCategoryBreakdown';
+import { getInvoiceSelectorOptions } from '../domain/invoiceSelector';
 
 /** Fatura identificada pelo mês de vencimento, como o banco a chama (ex.: "dez/2026"). */
 const invoiceDueMonthLabel = (dueDate: string): string => {
@@ -414,6 +415,17 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
     const nextDates = next ? getInvoiceCycleDates(next.dueMonth, selected.closing_day, selected.due_day, nextFact?.due_date, selected) : null;
     return { amount, dates, state, next, nextDates };
   })();
+  const invoiceSelectorOptions = currentInvoice ? getInvoiceSelectorOptions({
+    payableMonth: currentInvoiceMonth,
+    payableState: currentInvoice.state,
+    openMonth: suggestedNewInvoiceMonth > currentInvoiceMonth ? suggestedNewInvoiceMonth : (currentInvoice.next?.dueMonth || currentInvoiceMonth),
+  }).map(option => ({
+    ...option,
+    amount: option.dueMonth === currentInvoiceMonth ? currentInvoice.amount
+      : invoiceCycles.find(cycle => cycle.dueMonth === option.dueMonth)?.amount || 0,
+    dueDate: option.dueMonth === currentInvoiceMonth ? currentInvoice.dates.dueDate
+      : getInvoiceCycleDates(option.dueMonth, selected?.closing_day ?? null, selected?.due_day ?? null, null, selected).dueDate,
+  })) : [];
   const savedInvoiceTotalCents = savedInvoiceFacts?.invoice_total == null
     ? null : Math.round(Number(savedInvoiceFacts.invoice_total) * 100);
   // Compare o saldo líquido do ciclo, incluindo créditos e estornos.
@@ -792,15 +804,28 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   </button>}
                 </div>
               </div>
-              {currentInvoice.next && currentInvoice.nextDates && (
-                <p className="mt-2 border-t border-slate-800 pt-2 text-[11px] text-slate-400">
-                  Próxima fatura ({invoiceDueMonthLabel(currentInvoice.nextDates.dueDate)}): <span className="font-semibold tabular-nums text-slate-200"><PrivateMoney value={formatMoney(currentInvoice.next.amount)} /></span>
-                </p>
-              )}
-              {statementMonth !== currentInvoiceMonth && <div className="mt-2 flex justify-end">
-                <button type="button" onClick={() => { setStatementMonth(currentInvoiceMonth); setActionMenuOpen(false); }}
-                  className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Ver lançamentos da fatura atual</button>
-              </div>}
+              <div className="mt-3 border-t border-slate-800 pt-3">
+                <div role="group" aria-label="Selecionar fatura" className="grid grid-cols-[1fr_1fr_auto] gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1">
+                  {invoiceSelectorOptions.map(option => {
+                    const active = statementMonth === option.dueMonth;
+                    return (
+                      <button key={option.key} type="button" aria-pressed={active}
+                        onClick={() => { setStatementMonth(option.dueMonth); setActionMenuOpen(false); }}
+                        className={`min-h-11 min-w-0 rounded-md px-2 py-1.5 text-left transition-colors ${active ? 'bg-blue-600/25 text-white ring-1 ring-blue-500/60' : 'text-slate-300 hover:bg-slate-800'}`}>
+                        <span className="block truncate text-[11px] font-bold">{option.label} · {invoiceDueMonthLabel(option.dueDate)}</span>
+                        <span className="block truncate text-xs font-semibold tabular-nums"><PrivateMoney value={formatMoney(option.amount)} /></span>
+                      </button>
+                    );
+                  })}
+                  <button type="button" aria-haspopup="dialog" onClick={() => setInvoiceHistoryOpen(true)}
+                    className="min-h-11 rounded-md px-3 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-slate-800">Todas</button>
+                </div>
+                {currentInvoice.state === 'CLOSED' && (
+                  <p className="mt-2 text-[11px] text-slate-400">
+                    A fatura fechada fica em destaque até vencer ({hideFinancialValues ? '••/••' : currentInvoice.dates.dueDate.split('-').reverse().join('/')}) ou ser paga — é a que precisa pagar. A atual (aberta) está a um toque acima.
+                  </p>
+                )}
+              </div>
             </section>
           )}
           {selected && (
@@ -916,11 +941,6 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     <span>Lançamentos da fatura</span>
                   </h3>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    {invoiceCycles.length > 1 && <button type="button" onClick={() => setInvoiceHistoryOpen(true)}
-                      aria-haspopup="dialog"
-                      className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-blue-500 hover:text-white">
-                      Ver mais ({invoiceCycles.length - 1})
-                    </button>}
                     <button type="button" onClick={() => setCreatingInvoice(true)}
                       className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-blue-500 hover:text-white">
                       + Adicionar fatura

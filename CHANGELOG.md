@@ -1,5 +1,9 @@
 # Changelog
 
+## 21/12/2026 — Seletor de fatura visível: fechada e atual aberta
+- Correção: o seletor de faturas do cartão estava escondido atrás de "Ver mais (N)" e a fatura aberta só aparecia como linha pequena "Próxima fatura". Agora o detalhe do cartão traz seletor segmentado visível com "Fechada · mês" e "Atual (aberta) · mês", cada um com o total, mais "Todas" para o modal de consulta existente. Trocar acompanha lançamentos/categorias/totais da fatura selecionada, sem misturar.
+- Regra de destaque (já era assim, agora explicada na tela): a fatura fechada fica em destaque até o vencimento ou o pagamento, porque é a que precisa pagar; depois disso o destaque passa para a aberta. Sem mudança de regra financeira, valores, fechamento ou vencimento. Travado em `tests/architecture/invoice-selector.test.ts` (ligado ao `test:architecture`). Validação em aparelho físico pendente. Rollback: reverter o commit.
+
 ## 21/12/2026 — Notificações bancárias: Bradesco, 99Pay e InfinitePay
 - Melhoria: o leitor de notificações bancárias (Minha Carteira > + > Notificações bancárias) passa a aceitar Bradesco (`com.bradesco`), 99Pay (`com.pay99.wallet`) e InfinitePay (`io.cloudwalk.infinitepaydash`), além de Nubank, C6, Inter, PicPay e Mercado Pago. Pacotes verificados nas listagens oficiais da Play Store; o app de corridas da 99 (`com.taxis99`) fica fora de propósito. Mesmo padrão conservador: opt-in, seleção por banco, só despesa com valor, OTP/login/saldo/receita/estorno/oferta ignorados, sem texto bruto, fila cifrada e sugestão com confirmação manual — nada lança sozinho. Travado em `tests/architecture/android-bank-notifications.test.mjs`. Validação em aparelho físico pendente: autorizar o acesso a notificações no Android, selecionar os bancos e fazer compra de teste real. Rollback: reverter o commit.
 

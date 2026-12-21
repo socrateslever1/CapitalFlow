@@ -10,13 +10,14 @@ const VALID_TABS = new Set<AppTab>([
   'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE',
   'CONTRACT_DETAILS', 'SIMULATOR', 'FLOW',
   'LEGAL_DOCUMENT_EDITOR', 'SUPPORT', 'REPORTS',
-  'MY_WALLET', 'PLATFORM_ADMIN', 'MODULE_STORE',
+  'MY_WALLET', 'PLATFORM_ADMIN',
 ]);
 
 /** Abas removidas em ordens salvas antigas migram para a tela real equivalente. */
 export const LEGACY_TAB_ALIASES: Record<string, AppTab> = {
   SETTINGS: 'PROFILE',
   EXTRATO: 'DOSSIER',
+  MODULE_STORE: 'DASHBOARD',
 };
 
 export function resolveLegacyTab(tab: string): AppTab | null {

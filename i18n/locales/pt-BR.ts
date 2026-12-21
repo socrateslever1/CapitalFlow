@@ -24,7 +24,6 @@ export const ptBR = {
   'nav.MY_WALLET': 'Minha Carteira',
   'nav.PLATFORM_ADMIN': 'Administração',
   'nav.HUB': 'Menu',
-  'nav.MODULE_STORE': 'Loja de módulos',
   'navShort.MY_WALLET': 'Carteira',
 
   'errors.network': 'Sem conexão com o servidor. Verifique a internet e tente novamente.',

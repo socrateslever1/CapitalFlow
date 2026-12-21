@@ -5,13 +5,10 @@ import { confirmAgreementReceipt } from './features/agreements/services/agreemen
 import React, { useEffect, lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AppShell } from './layout/AppShell';
-import { NavHubController } from './layout/NavHubController';
+import { AppMenu } from './layout/AppMenu';
 import { AppGate } from './components/AppGate';
 import { useAuth } from './features/auth/useAuth';
 import { useToast } from './hooks/useToast';
-import { useModuleInstallations } from './features/modules/useModuleInstallations';
-import { ModuleStorePage } from './features/modules/ModuleStorePage';
-import { LEGACY_TAB_MODULE, OPTIONAL_TAB_MODULE, type ModulePreferenceKey } from './features/modules/moduleRegistry';
 import { motion } from 'framer-motion';
 import { useAppState } from './hooks/useAppState';
 import { useUiState } from './hooks/useUiState';
@@ -80,7 +77,6 @@ export const App: React.FC = () => {
   // ✅ Hooks SEMPRE no topo (regra do React)
   const { portalToken, portalCode, legalSignToken: legalSignTokenFromHook } = usePortalRouting();
   const { toast, showToast, clearToast } = useToast();
-  const moduleInstallations = useModuleInstallations();
 
   const {
     activeProfileId,
@@ -148,13 +144,8 @@ export const App: React.FC = () => {
   const location = useLocation();
 
   const handleSetActiveTab = useCallback((tab: any) => {
-    const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab === 'EXTRATO' ? 'DOSSIER' : tab;
-    const requiredModule = OPTIONAL_TAB_MODULE[resolvedTab as AppTab] ?? LEGACY_TAB_MODULE[resolvedTab as AppTab];
-    const moduleUnavailable = requiredModule && (!moduleInstallations.installed.has(requiredModule) || (requiredModule === 'wallet' && moduleInstallations.walletAvailability !== 'available'));
-    if (requiredModule && moduleUnavailable) {
-      if (!moduleInstallations.loading) setActiveTab('MODULE_STORE');
-      return;
-    }
+    // Abas antigas salvas migram para a tela real; nenhuma aba exige "instalar" módulo.
+    const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab === 'EXTRATO' ? 'DOSSIER' : tab === 'MODULE_STORE' ? 'DASHBOARD' : tab;
     const appTabRoute = getAppTabRoute(resolvedTab as AppTab);
     if (appTabRoute) {
       if (window.location.pathname !== appTabRoute || window.location.search) {
@@ -176,13 +167,13 @@ export const App: React.FC = () => {
       routerNavigate('/', { replace: true });
     }
     setActiveTab(resolvedTab);
-  }, [moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability, setActiveTab, routerNavigate]);
+  }, [setActiveTab, routerNavigate]);
 
-  const openNavHub = useCallback(() => {
+  const openAppMenu = useCallback(() => {
     if (ui.activeModal?.type === 'SUPPORT_CHAT') ui.closeModal();
-    ui.setShowNavHub(true);
-  }, [ui.activeModal?.type, ui.closeModal, ui.setShowNavHub]);
-  const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openNavHub);
+    ui.setShowAppMenu(true);
+  }, [ui.activeModal?.type, ui.closeModal, ui.setShowAppMenu]);
+  const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openAppMenu);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const goBack = isAppleMobile() || isNativeAndroid ? goBackPage : goBackStack;
 
@@ -215,7 +206,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     // Se o path já foi processado ou é o mesmo, ignora (evita loop ao fechar)
-    if (CHAT_INTEGRATION_ENABLED && !isPublicView && activeUser && location.pathname === '/carteira/integracoes' && !moduleInstallations.loading && moduleInstallations.installed.has('wallet') && moduleInstallations.walletAvailability === 'available') {
+    if (CHAT_INTEGRATION_ENABLED && !isPublicView && activeUser && location.pathname === '/carteira/integracoes') {
       processedPathRef.current = location.pathname;
       setActiveTab('PROFILE');
       routerNavigate('/?secao=integracoes&conexao=ia', { replace: true });
@@ -227,37 +218,19 @@ export const App: React.FC = () => {
       if (activeTab !== 'PROFILE') setActiveTab('PROFILE');
       return;
     }
-    const restrictedWalletPath = isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available');
-    const restrictedLegalPath = !!legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal');
-    const restrictedAppTabPath = !!appTabFromUrl && !moduleInstallations.loading && (
-      (appTabFromUrl === 'LEGAL' && !moduleInstallations.installed.has('legal')) ||
-      (appTabFromUrl === 'SUPPORT' && !moduleInstallations.installed.has('chat'))
-    );
-    if (location.pathname === processedPathRef.current && !restrictedWalletPath && !restrictedLegalPath) return;
+    if (location.pathname === processedPathRef.current) return;
 
-    if (isWalletPath && !moduleInstallations.loading && (!moduleInstallations.installed.has('wallet') || moduleInstallations.walletAvailability !== 'available')) {
-      processedPathRef.current = location.pathname;
-      routerNavigate('/', { replace: true });
-      handleSetActiveTab('MODULE_STORE');
-    } else if (restrictedAppTabPath) {
-      processedPathRef.current = location.pathname;
-      routerNavigate('/', { replace: true });
-      handleSetActiveTab('MODULE_STORE');
-    } else if (appTabFromUrl) {
+    if (appTabFromUrl) {
       processedPathRef.current = location.pathname;
       if (activeTab !== appTabFromUrl) setActiveTab(appTabFromUrl);
-    } else if (isWalletPath && activeTab !== 'MY_WALLET' && moduleInstallations.installed.has('wallet') && moduleInstallations.walletAvailability === 'available') {
+    } else if (isWalletPath && activeTab !== 'MY_WALLET') {
       processedPathRef.current = location.pathname;
       setActiveTab('MY_WALLET');
     } else if (contractIdFromUrl) {
       processedPathRef.current = location.pathname;
       ui.setSelectedLoanId(contractIdFromUrl);
       if (activeTab !== 'CONTRACT_DETAILS') handleSetActiveTab('CONTRACT_DETAILS');
-    } else if (legalIdFromUrl && !moduleInstallations.loading && !moduleInstallations.installed.has('legal')) {
-      processedPathRef.current = location.pathname;
-      routerNavigate('/', { replace: true });
-      handleSetActiveTab('MODULE_STORE');
-    } else if (legalIdFromUrl && moduleInstallations.installed.has('legal')) {
+    } else if (legalIdFromUrl) {
       processedPathRef.current = location.pathname;
       ui.setSelectedLoanId(legalIdFromUrl);
       if (activeTab !== 'LEGAL') {
@@ -270,19 +243,13 @@ export const App: React.FC = () => {
       }
       processedPathRef.current = location.pathname;
     }
-}, [appTabFromUrl, contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isProfileConnectionPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
+}, [appTabFromUrl, contractIdFromUrl, legalIdFromUrl, isWalletPath, isPublicView, activeUser, isProfileConnectionPath, isPlatformSuperAdmin, isPlatformAccessChecked, activeTab, handleSetActiveTab, location.pathname, location.search, routerNavigate, setActiveTab]);
 
 const navigate = (path: string) => {
   routerNavigate(path);
 };
 
 usePersistedTab(activeTab, handleSetActiveTab, isProfileConnectionPath);
-
-useEffect(() => {
-  if (moduleInstallations.loading) return;
-  const requiredModule = OPTIONAL_TAB_MODULE[activeTab as AppTab] ?? LEGACY_TAB_MODULE[activeTab as AppTab];
-  if (requiredModule && (!moduleInstallations.installed.has(requiredModule) || (requiredModule === 'wallet' && moduleInstallations.walletAvailability !== 'available'))) handleSetActiveTab('MODULE_STORE');
-}, [activeTab, handleSetActiveTab, moduleInstallations.loading, moduleInstallations.installed, moduleInstallations.walletAvailability]);
 
 const controllers = useControllers(
   activeUser,
@@ -333,15 +300,8 @@ const visibleHubOrder = isPlatformSuperAdmin
   ? Array.from(new Set([...hubOrder, 'MY_WALLET' as any, 'PLATFORM_ADMIN' as any]))
   : Array.from(new Set([...filterRestrictedTabs(hubOrder), 'MY_WALLET' as any]));
 
-const getTabModule = (tab: AppTab): ModulePreferenceKey | null =>
-  OPTIONAL_TAB_MODULE[tab] ?? LEGACY_TAB_MODULE[tab] ?? null;
-const filterTabByInstallation = (tab: AppTab) => {
-  const moduleKey = getTabModule(tab);
-  // Keep confirmed modules visible during background revalidation; the hook clears them on identity changes.
-  return !moduleKey || (moduleInstallations.installed.has(moduleKey) && (moduleKey !== 'wallet' || moduleInstallations.walletAvailability === 'available'));
-};
-const visibleMobileNavOrder = mobileNavOrder.filter(filterTabByInstallation);
-const visibleDesktopNavOrder = visibleNavOrder.filter(filterTabByInstallation);
+const visibleMobileNavOrder = mobileNavOrder;
+const visibleDesktopNavOrder = visibleNavOrder;
 
 const handleOpenClientFromDashboard = useCallback((clientId: string | null | undefined, clientName: string) => {
   const client = (clients as any[]).find((item: any) => item.id === clientId)
@@ -594,7 +554,7 @@ return (
             setActiveTab={handleSetActiveTab}
             activeUser={activeUser}
             isLoadingData={isLoadingData}
-            onOpenNav={openNavHub}
+            onOpenNav={openAppMenu}
             onNewLoan={() => {
               ui.setEditingLoan(null);
               ui.openModal('LOAN_FORM');
@@ -755,7 +715,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'LEGAL' && moduleInstallations.installed.has('legal') && (
+                {activeTab === 'LEGAL' && (
                   <motion.div
                     key="legal-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -778,7 +738,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'REPORTS' && moduleInstallations.installed.has('reports') && (
+                {activeTab === 'REPORTS' && (
                   <motion.div
                     key="reports-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -800,7 +760,7 @@ return (
                   </motion.div>
                 )}
 
-                  { activeTab === 'MY_WALLET' && moduleInstallations.installed.has('wallet') && (
+                  { activeTab === 'MY_WALLET' && (
                     <motion.div
                       key="wallet-view"
                       initial={{ opacity: 0, y: 6 }}
@@ -826,7 +786,7 @@ return (
 
                 {/* Removido tab SUPPORT não autorizada */}
 
-                {activeTab === 'SUPPORT' && moduleInstallations.installed.has('chat') && activeUser && (
+                {activeTab === 'SUPPORT' && activeUser && (
                   <motion.div
                     key="support-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -961,7 +921,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'SIMULATOR' && moduleInstallations.installed.has('simulator') && (
+                {activeTab === 'SIMULATOR' && (
                   <motion.div
                     key="sim-view"
                     initial={{ opacity: 0, y: 6 }}
@@ -981,22 +941,7 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'MODULE_STORE' && (
-                  <ModuleStorePage
-                    installed={moduleInstallations.installed}
-                    loading={moduleInstallations.loading}
-                    pendingKeys={moduleInstallations.pendingKeys}
-                    walletAvailability={moduleInstallations.walletAvailability}
-                    error={moduleInstallations.error}
-                    onInstall={moduleInstallations.install}
-                    onUninstall={moduleInstallations.uninstall}
-                    onError={message => showToast(message, 'error')}
-                    onSuccess={message => showToast(message, 'success')}
-                    onRefresh={() => void moduleInstallations.refresh()}
-                  />
-                )}
-
-                {activeTab === 'FLOW' && moduleInstallations.installed.has('intelligence') && activeUser && (
+                {activeTab === 'FLOW' && activeUser && (
                   <motion.div key="flow-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1, ease: 'linear' }}>
                     <FlowModal
                       loans={loans}
@@ -1007,23 +952,13 @@ return (
               </>
 
             </Suspense>
-            <NavHubController
-              ui={ui}
-              setActiveTab={handleSetActiveTab}
-              activeUser={activeUser}
-              hubOrder={visibleHubOrder}
-              activeTab={activeTab}
-              installed={moduleInstallations.installed}
-              loadingModules={moduleInstallations.loading}
-              pendingKeys={moduleInstallations.pendingKeys}
-              walletAvailability={moduleInstallations.walletAvailability}
-              moduleError={moduleInstallations.error}
-              onRefreshModules={() => void moduleInstallations.refresh()}
-              installModule={moduleInstallations.install}
-              uninstallModule={moduleInstallations.uninstall}
-              onOpenStore={() => handleSetActiveTab('MODULE_STORE')}
-              showToast={showToast}
-            />
+            {ui.showAppMenu && ui.activeModal?.type !== 'SUPPORT_CHAT' && (
+              <AppMenu
+                activeTab={activeTab}
+                onClose={() => ui.setShowAppMenu(false)}
+                onNavigate={(tab) => { ui.setShowAppMenu(false); handleSetActiveTab(tab); }}
+              />
+            )}
           </AppShell>
         </AppGate>
 

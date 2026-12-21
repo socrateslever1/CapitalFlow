@@ -22,7 +22,6 @@ export const en: Record<MessageKey, string> = {
   'nav.MY_WALLET': 'My Wallet',
   'nav.PLATFORM_ADMIN': 'Administration',
   'nav.HUB': 'Menu',
-  'nav.MODULE_STORE': 'Module store',
   'navShort.MY_WALLET': 'Wallet',
 
   'errors.network': 'No connection to the server. Check your internet and try again.',

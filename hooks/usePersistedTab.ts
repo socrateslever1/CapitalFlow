@@ -9,7 +9,7 @@ const VALID_TABS = new Set<AppTab>([
 ]);
 
 /** Aba salva por versões antigas: SETTINGS virou Perfil e EXTRATO é o DOSSIER. */
-const LEGACY_SAVED_TABS: Record<string, AppTab> = { SETTINGS: 'PROFILE', EXTRATO: 'DOSSIER' };
+const LEGACY_SAVED_TABS: Record<string, AppTab> = { SETTINGS: 'PROFILE', EXTRATO: 'DOSSIER', MODULE_STORE: 'DASHBOARD' };
 
 export const usePersistedTab = (
   activeTab: AppTab,

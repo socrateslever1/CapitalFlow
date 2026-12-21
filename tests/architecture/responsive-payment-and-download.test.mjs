@@ -91,13 +91,12 @@ test('contract expand control keeps a discreet glyph and a full touch target', (
   assert.doesNotMatch(header, /ml-1\.5 flex h-8 w-8 shrink-0/);
 });
 
-test('support chat and module drawer cannot remain open together', () => {
+test('support chat and app menu cannot remain open together', () => {
   const ui = readFileSync('hooks/useUiState.ts', 'utf8');
   const app = readFileSync('App.tsx', 'utf8');
-  const hub = readFileSync('layout/NavHubController.tsx', 'utf8');
-  assert.match(ui, /if \(type === 'SUPPORT_CHAT'\) setShowNavHub\(false\);\s*setActiveModal/);
-  assert.match(app, /const openNavHub = useCallback\(\(\) => \{\s*if \(ui\.activeModal\?\.type === 'SUPPORT_CHAT'\) ui\.closeModal\(\);\s*ui\.setShowNavHub\(true\)/);
-  assert.match(app, /onOpenNav=\{openNavHub\}/);
-  assert.match(hub, /if \(!ui\.showNavHub \|\| ui\.activeModal\?\.type === 'SUPPORT_CHAT'\) return null/);
-  assert.match(hub, /const handleNavNavigate = [^\n]+\n\s*ui\.setShowNavHub\(false\)/);
+  assert.match(ui, /if \(type === 'SUPPORT_CHAT'\) setShowAppMenu\(false\);\s*setActiveModal/);
+  assert.match(app, /const openAppMenu = useCallback\(\(\) => \{\s*if \(ui\.activeModal\?\.type === 'SUPPORT_CHAT'\) ui\.closeModal\(\);\s*ui\.setShowAppMenu\(true\)/);
+  assert.match(app, /onOpenNav=\{openAppMenu\}/);
+  assert.match(app, /ui\.showAppMenu && ui\.activeModal\?\.type !== 'SUPPORT_CHAT'/);
+  assert.match(app, /onNavigate=\{\(tab\) => \{ ui\.setShowAppMenu\(false\); handleSetActiveTab\(tab\); \}\}/);
 });

@@ -1,5 +1,8 @@
 # Changelog
 
+## 21/12/2026 — Enxugamento 2/5: loja de módulos removida, abas normais
+- Melhoria: removida a loja de módulos (`features/modules`, `ModuleStorePage`, `NavHub`/`NavHubController`) que bloqueava aba sem "instalar". Jurídico, Simulador, Minha Carteira e Chat viram abas normais, acessíveis pelo menu lateral simples (`layout/AppMenu.tsx`, sem instalar/desinstalar) e pelas barras existentes. A Carteira continua se protegendo pelo acesso do plano (`useWalletAccess`); nenhuma preferência ou dado de usuário foi apagado — a tabela `user_module_installations` e sua migration ficam intactas, e estado salvo com a aba antiga da loja migra para o Painel. Travado em `tests/architecture/no-module-store.test.mjs` (script `test:app-menu` substitui `test:module-store`). Rollback: reverter o commit.
+
 ## 21/12/2026 — Enxugamento 1/5: código morto removido
 - Melhoria: removidos `features/master` (MasterScreen não era importada por nenhuma tela), a página estática `SettingsPage` (a aba SETTINGS já redirecionava para Perfil) e as abas mortas SETTINGS/EXTRATO do tipo `AppTab` e dos dicionários — a aba real de extrato é DOSSIER ("Extrato"). Estado salvo antigo migra sem quebrar: ordem de menu e última aba com SETTINGS abrem Perfil e com EXTRATO abrem o Extrato. Sem dados, RPC ou migration tocados. Travado em `tests/architecture/dead-code-removed.test.mjs`. Rollback: reverter o commit.
 

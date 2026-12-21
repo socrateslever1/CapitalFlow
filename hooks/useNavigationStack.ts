@@ -11,7 +11,7 @@ const HUB_TABS: AppTab[] = ['DOSSIER', 'SOURCES', 'LEGAL', 'PROFILE', 'CLIENTS']
 export const useNavigationStack = (
   activeTab: AppTab,
   setActiveTab: (tab: AppTab) => void,
-  _openNavHub: () => void,
+  _openAppMenu: () => void,
 ) => {
   const [stack, setStack] = useState<AppTab[]>(['DASHBOARD']);
 
@@ -23,7 +23,7 @@ export const useNavigationStack = (
   }, [activeTab]);
 
   const goBack = useCallback(() => {
-    // Volta sempre pelo caminho real percorrido na stack, sem desviar para outro menu (NavHub).
+    // Volta sempre pelo caminho real percorrido na stack, sem desviar para outro menu.
     if (stack.length > 1) {
       const newStack = stack.slice(0, -1);
       const prevTab = newStack[newStack.length - 1];

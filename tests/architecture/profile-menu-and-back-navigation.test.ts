@@ -32,9 +32,9 @@ test('Perfil sincroniza seção com ?secao= e respeita histórico de voltar', ()
   assert.match(profile, /capitalflow:back/);
 });
 
-test('useNavigationStack volta pelo caminho real percorrido e nunca desvia para NavHub', () => {
+test('useNavigationStack volta pelo caminho real percorrido e nunca desvia para o menu', () => {
   const stack = read('hooks/useNavigationStack.ts');
-  assert.doesNotMatch(stack, /openNavHub\(\)/);
+  assert.doesNotMatch(stack, /openAppMenu\(\)/);
   assert.match(stack, /const newStack = stack\.slice\(0, -1\)/);
 });
 

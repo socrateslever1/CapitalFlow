@@ -53,7 +53,7 @@ test('FAB restaura o conjunto circular anterior e deixa apenas o pequeno mais qu
   for (const action of ['onClick={onNewLoan}', '<ReminderFAB', 'onClick={onSupport}']) assert.ok(conditional.includes(action), action);
   assert.doesNotMatch(fab, /<section|<span>\{expanded|Cadastrar um empréstimo|ChevronRight/);
   assert.match(fab, /setFabCollapsed\(true\)/);
-  assert.match(shell, /!activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator/);
+  assert.match(shell, /!activeModal && !isSupportOpen && !walletModuleRoute && !isSimulator/);
 });
 test('importação de WhatsApp reconecta cadastro e contrato à seleção explícita', () => {
   const controller = readFileSync('hooks/controllers/useClientController.ts', 'utf8');

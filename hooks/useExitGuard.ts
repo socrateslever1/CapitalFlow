@@ -75,7 +75,7 @@ export const useExitGuard = (
 
     const target = resolveBackTarget({
       hasModal: !!ui?.activeModal,
-      hubOpen: !!ui?.showNavHub,
+      hubOpen: !!ui?.showAppMenu,
       pathname: options.pathname,
       activeTab,
       canGoBackTab: options.canGoBackTab,
@@ -86,7 +86,7 @@ export const useExitGuard = (
       return;
     }
     if (target === 'hub') {
-      ui?.setShowNavHub?.(false);
+      ui?.setShowAppMenu?.(false);
       return;
     }
     // Inline cards are not browser history entries. Close a visible card

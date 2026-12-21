@@ -6,26 +6,10 @@ import {
   isTransientAuthInfrastructureError,
   isTransientConnectionMessage,
 } from '../../features/auth/authResilience';
-import {
-  clearCachedModuleInstallations,
-  formatModuleInstallationError,
-  readCachedModuleInstallations,
-  readStoredAuthUserId,
-  writeCachedModuleInstallations,
-} from '../../features/modules/moduleInstallationsCache';
 import { ptBR } from '../../i18n/locales/pt-BR';
 import { en } from '../../i18n/locales/en';
 import { es } from '../../i18n/locales/es';
 import { translateServerMessage } from '../../i18n';
-
-const createMemoryStorage = () => {
-  const map = new Map<string, string>();
-  return {
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => { map.set(key, value); },
-    removeItem: (key: string) => { map.delete(key); },
-  };
-};
 
 test('classifica erro real de refresh token por rede como falha transitória, nunca logout definitivo', () => {
   const networkRefreshError = new Error(
@@ -89,37 +73,7 @@ test('AppGate reconhece todas as mensagens traduzidas de falha de servidor/conex
   }
 });
 
-test('erro de módulos sanitiza URL técnica e preserva cache apenas para a mesma identidade', () => {
-  const formatted = formatModuleInstallationError(
-    new Error('Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)'),
-  );
-  assert.doesNotMatch(formatted, /https?:\/\//i);
-  assert.doesNotMatch(formatted, /\/auth\/v1\/token/i);
-  assert.match(formatted, /módulos verificados foram preservados/i);
-
-  const storage = createMemoryStorage();
-  storage.setItem('cm_supabase_auth', JSON.stringify({ user: { id: 'user-a' } }));
-  assert.equal(readStoredAuthUserId(storage), 'user-a');
-
-  writeCachedModuleInstallations(
-    'user-a',
-    { installed: new Set(['wallet', 'legal']), walletAvailability: 'available' },
-    storage,
-  );
-
-  const ownCache = readCachedModuleInstallations('user-a', storage);
-  assert.ok(ownCache);
-  assert.deepEqual(ownCache.installed, new Set(['wallet', 'legal']));
-  assert.equal(ownCache.walletAvailability, 'available');
-
-  // Isolamento estrito entre identidades: outro usuário nunca herda o cache.
-  assert.equal(readCachedModuleInstallations('user-b', storage), null);
-
-  clearCachedModuleInstallations(storage);
-  assert.equal(readCachedModuleInstallations('user-a', storage), null);
-});
-
-test('notificações de erro de rede, sessão e módulos saem sempre corretas e em português', () => {
+test('notificações de erro de rede saem sempre corretas e em português', () => {
   const networkCases = [
     'Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)',
     'TypeError: fetch failed',
@@ -132,15 +86,4 @@ test('notificações de erro de rede, sessão e módulos saem sempre corretas e 
     assert.doesNotMatch(translated, /https?:\/\//i);
   }
 
-  const modNetwork = formatModuleInstallationError(
-    new Error('Failed to fetch (URL: https://example.supabase.co/auth/v1/token?grant_type=refresh_token)'),
-  );
-  assert.match(modNetwork, /Sem conexão com o servidor/i);
-  assert.doesNotMatch(modNetwork, /https?:\/\//i);
-
-  const modExpired = formatModuleInstallationError(new Error('Invalid Refresh Token: Refresh Token Not Found'));
-  assert.match(modExpired, /Sua sessão expirou/i);
-
-  const modEnglish = formatModuleInstallationError(new Error('Unexpected server failure while reading state'));
-  assert.equal(modEnglish, ptBR['errors.generic']);
 });

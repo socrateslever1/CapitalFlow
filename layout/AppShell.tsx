@@ -96,7 +96,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     return () => { void bindBankNotificationsProfile(null).catch(() => {}); };
   }, [activeUser?.id]);
   const walletModuleRoute = activeTab === 'MY_WALLET' || location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
-  const isModuleStore = activeTab === 'MODULE_STORE';
   const isProfile = activeTab === 'PROFILE';
   const isProfileConnections = isProfile && new URLSearchParams(location.search).get('conexao') === 'ia';
   const isSimulator = activeTab === 'SIMULATOR';
@@ -262,17 +261,17 @@ export const AppShell: React.FC<AppShellProps> = ({
         addNotification={addNotification}
       />
 
-      {FLUX_ASSISTANT_ENABLED && !isModuleStore && !isSimulator && <MasterMascot activeUser={activeUser} notifications={notifications} />}
+      {FLUX_ASSISTANT_ENABLED && !isSimulator && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
-      <main ref={mainRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${isDashboard ? 'lg:overflow-hidden lg:pb-0' : ''} ${walletModuleRoute || isModuleStore || isSimulator || isProfile || isProfileConnections ? 'pb-28 md:pb-12' : 'pb-28 md:pb-16'}`}>
+      <main ref={mainRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${isDashboard ? 'lg:overflow-hidden lg:pb-0' : ''} ${walletModuleRoute || isSimulator || isProfile || isProfileConnections ? 'pb-28 md:pb-12' : 'pb-28 md:pb-16'}`}>
         <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} isReady={isReady} />
         <div className={`w-full max-w-[93.75rem] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 ${isDashboard ? 'lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:pb-0 lg:[&>.cf-page-enter]:flex lg:[&>.cf-page-enter]:min-h-0 lg:[&>.cf-page-enter]:flex-1 lg:[&>.cf-page-enter]:flex-col' : ''}`}>
           {children}
         </div>
       </main>
 
-      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isModuleStore && !isSimulator && !isProfileConnections && (
+      {activeUser && !activeModal && !isSupportOpen && !walletModuleRoute && !isSimulator && !isProfileConnections && (
         <QuickActionsFab
           key={`${activeUser.id}:${activeTab}:${location.pathname}`}
           fabCollapsed={fabCollapsed}

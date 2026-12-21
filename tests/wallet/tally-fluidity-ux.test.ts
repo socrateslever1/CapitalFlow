@@ -100,7 +100,7 @@ test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab s
   const statCard = read('components/StatCard.tsx');
   const appShell = read('layout/AppShell.tsx');
   const walletFab = read('features/wallet/components/WalletExpenseFab.tsx');
-  const navHub = read('layout/NavHub.tsx');
+  const appMenu = read('layout/AppMenu.tsx');
 
   assert.doesNotMatch(modal, /bg-clip-text/);
   assert.doesNotMatch(modal, /from-blue-950\/50/);
@@ -110,10 +110,11 @@ test('limpeza /unslop aplicada em Modal, StatCard, AppShell e WalletExpenseFab s
   assert.match(appShell, /<QuickActionsFab/);
   assert.match(read('layout/QuickActionsFab.tsx'), /fab-action-container fixed/);
   assert.doesNotMatch(walletFab, /from-emerald-600 to-teal-500/);
-  assert.match(navHub, /Módulos/);
-  assert.doesNotMatch(navHub, /DRE Financeiro|Painel Geral|Inteligência|Administração/);
-  assert.doesNotMatch(navHub, /hidden md:flex/);
-  assert.doesNotMatch(navHub, /displayOrder|DASHBOARD.*REPORTS.*SETTINGS/);
+  assert.match(appMenu, /Menu/);
+  assert.doesNotMatch(appMenu, /Instalar|Desinstalar|Loja de módulos/);
+  assert.doesNotMatch(appMenu, /DRE Financeiro|Painel Geral|Inteligência|Administração/);
+  assert.doesNotMatch(appMenu, /hidden md:flex/);
+  assert.doesNotMatch(appMenu, /displayOrder|DASHBOARD.*REPORTS.*SETTINGS/);
   assert.doesNotMatch(read('layout/HeaderBar.tsx'), /id="menu-button-container" className="hidden md:flex/);
   assert.match(read('features/finance/extrato/components/ExtratoCards.tsx'), /formatMoney/);
   assert.doesNotMatch(read('features/finance/extrato/pages/ExtratoPage.tsx'), /Meu Negócio/);

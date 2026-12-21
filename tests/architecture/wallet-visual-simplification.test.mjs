@@ -74,7 +74,7 @@ test('Carteira: confirmar à direita e pagar a fatura junto das datas', () => {
   const income=readFileSync('features/wallet/components/QuickIncomeModal.tsx','utf8');
   const payment=readFileSync('components/wallet/PayInvoiceModal.tsx','utf8');
   const start=cards.indexOf('data-current-invoice-actions');
-  const end=cards.indexOf('currentInvoice.next && currentInvoice.nextDates',start);
+  const end=cards.indexOf('aria-label="Selecionar fatura"',start);
   assert.ok(start>=0 && end>start);
   const group=cards.slice(start,end);
   assert.ok(group.includes('grid-cols-[minmax(0,1fr)_auto]'));

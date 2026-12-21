@@ -78,3 +78,28 @@ test('ponte nativa não envia conteúdo de notificações para servidor ou LLM',
   assert.match(bridge, /Capacitor\.getPlatform\(\) === 'android'/);
   assert.doesNotMatch(bridge, /fetch\(|supabase|gemini|openrouter|Groq/);
 });
+
+test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo/receita', () => {
+  const src = read('native/android/WalletBankNotificationStore.java');
+  const grab = name => {
+    const m = src.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    assert.ok(m, name);
+    return new RegExp(m[1].replace(/\\\\/g, '\\'), 'iu');
+  };
+  const purchase = grab('PURCHASE');
+  const blocked = grab('BLOCKED');
+  const amount = grab('AMOUNT');
+  const accepts = text => purchase.test(text) && !blocked.test(text) && amount.test(text);
+  // Redação típica do Bradesco (valores fictícios).
+  assert.ok(accepts('Bradesco Compra aprovada no cartão final 0000 de R$ 52,50 em LOJA EXEMPLO'));
+  assert.ok(accepts('Compra aprovada R$ 21,00. Limite disponível R$ 1.000,00'));
+  assert.ok(accepts('Transação aprovada no débito de R$ 15,75'));
+  assert.ok(accepts('Você pagou R$ 13,70 via Pix'));
+  // Continuam fora: OTP, login, receita, estorno, saldo/limite sem despesa, oferta.
+  assert.ok(!accepts('Seu código de autenticação é 123456. Compra de R$ 52,50'));
+  assert.ok(!accepts('Pix recebido de R$ 100,00'));
+  assert.ok(!accepts('Estorno de compra R$ 52,50 realizado'));
+  assert.ok(!accepts('Seu saldo é R$ 1.000,00'));
+  assert.ok(!accepts('Limite disponível de R$ 1.000,00'));
+  assert.ok(!accepts('Oferta: compra com desconto de R$ 50,00'));
+});

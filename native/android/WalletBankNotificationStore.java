@@ -41,10 +41,10 @@ final class WalletBankNotificationStore {
     private static final int MAX_PENDING = 40;
     private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2})", Pattern.CASE_INSENSITIVE);
     private static final Pattern PURCHASE = Pattern.compile(
-        "compra|comprou|pagamento (efetuado|realizado|aprovado)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado)|voc[eê] pagou",
+        "compra|comprou|transa[çc][aã]o aprovada|pagamento (efetuado|realizado|aprovado)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado)|voc[eê] pagou",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BLOCKED = Pattern.compile(
-        "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|recebid[oa]|estorno|reembolso|devolu|saldo|limite|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em",
+        "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|recebid[oa]|estorno|reembolso|devolu|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private WalletBankNotificationStore() {}

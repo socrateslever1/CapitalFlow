@@ -2,7 +2,7 @@ import { useCallback, useState, useEffect } from 'react';
 import { AppTab } from '../types';
 import { nextNavigationStack } from '../utils/navigationStack';
 
-const HUB_TABS: AppTab[] = ['DOSSIER', 'SOURCES', 'LEGAL', 'PROFILE', 'SETTINGS', 'CLIENTS'];
+const HUB_TABS: AppTab[] = ['DOSSIER', 'SOURCES', 'LEGAL', 'PROFILE', 'CLIENTS'];
 
 /**
  * Hook central de navegação com STACK REAL.

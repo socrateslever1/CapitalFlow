@@ -54,7 +54,6 @@ const InvitePage = lazy(() => import('./pages/InvitePage').then(({ InvitePage })
 const SetupPasswordPage = lazy(() => import('./pages/SetupPasswordPage').then(({ SetupPasswordPage }) => ({ default: SetupPasswordPage })));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then(({ ResetPasswordPage }) => ({ default: ResetPasswordPage })));
 const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })));
 const ContractDetailsPage = lazy(() => import('./pages/ContractDetailsPage').then(({ ContractDetailsPage }) => ({ default: ContractDetailsPage })));
 const FinancialStatementPage = lazy(() => import('./pages/FinancialStatementPage').then(({ FinancialStatementPage }) => ({ default: FinancialStatementPage })));
 const WalletModule = lazy(() => import('./features/wallet/WalletModule'));
@@ -149,7 +148,7 @@ export const App: React.FC = () => {
   const location = useLocation();
 
   const handleSetActiveTab = useCallback((tab: any) => {
-    const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab;
+    const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab === 'EXTRATO' ? 'DOSSIER' : tab;
     const requiredModule = OPTIONAL_TAB_MODULE[resolvedTab as AppTab] ?? LEGACY_TAB_MODULE[resolvedTab as AppTab];
     const moduleUnavailable = requiredModule && (!moduleInstallations.installed.has(requiredModule) || (requiredModule === 'wallet' && moduleInstallations.walletAvailability !== 'available'));
     if (requiredModule && moduleUnavailable) {
@@ -836,18 +835,6 @@ return (
                     transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
                   >
                     <OperatorSupportChat activeUser={activeUser} onClose={() => setActiveTab('DASHBOARD')} />
-                  </motion.div>
-                )}
-
-                {activeTab === 'SETTINGS' && (
-                  <motion.div
-                    key="settings-view"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-                  >
-                    <SettingsPage />
                   </motion.div>
                 )}
 

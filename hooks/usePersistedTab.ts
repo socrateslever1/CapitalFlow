@@ -3,10 +3,13 @@ import { useEffect, useRef } from 'react';
 import { AppTab } from '../types';
 
 const VALID_TABS = new Set<AppTab>([
-  'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE', 'SETTINGS',
+  'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE',
   'CONTRACT_DETAILS', 'SIMULATOR', 'FLOW', 'LEGAL_DOCUMENT_EDITOR',
-  'EXTRATO', 'SUPPORT', 'REPORTS', 'MY_WALLET', 'PLATFORM_ADMIN',
+  'SUPPORT', 'REPORTS', 'MY_WALLET', 'PLATFORM_ADMIN',
 ]);
+
+/** Aba salva por versões antigas: SETTINGS virou Perfil e EXTRATO é o DOSSIER. */
+const LEGACY_SAVED_TABS: Record<string, AppTab> = { SETTINGS: 'PROFILE', EXTRATO: 'DOSSIER' };
 
 export const usePersistedTab = (
   activeTab: AppTab,
@@ -23,6 +26,12 @@ export const usePersistedTab = (
     }
     const lastTab = localStorage.getItem('cm_last_tab');
     if (lastTab && typeof lastTab === 'string') {
+      const migrated = LEGACY_SAVED_TABS[lastTab];
+      if (migrated) {
+        localStorage.setItem('cm_last_tab', migrated);
+        setActiveTab(migrated);
+        return;
+      }
       if (!VALID_TABS.has(lastTab as AppTab)) {
         localStorage.removeItem('cm_last_tab');
         setActiveTab('DASHBOARD');

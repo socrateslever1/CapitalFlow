@@ -9,7 +9,7 @@ const migration = readFileSync('supabase/migrations/20261210222905_user_module_i
 test('loan-core routes stay available and optional routes map to their installed module', () => {
   assert.match(app, /OPTIONAL_TAB_MODULE/);
   assert.match(app, /installed\.has\(moduleKey\)/);
-  for (const tab of ['DASHBOARD', 'CLIENTS', 'DOSSIER', 'SOURCES', 'SETTINGS', 'CONTRACT_DETAILS']) assert.match(app, new RegExp(`'${tab}'`));
+  for (const tab of ['DASHBOARD', 'CLIENTS', 'DOSSIER', 'SOURCES', 'PROFILE', 'CONTRACT_DETAILS']) assert.match(app, new RegExp(`'${tab}'`));
 });
 
 test('direct contract, wallet, and legal URLs honor module installation state', () => {

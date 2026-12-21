@@ -38,7 +38,7 @@ test('inglês e espanhol têm exatamente as mesmas chaves do português', () => 
 });
 
 test('menus nunca exibem o código interno da tela', () => {
-  for (const code of ['SUPPORT', 'REPORTS', 'SETTINGS', 'FLOW', 'CODIGO_INEXISTENTE']) {
+  for (const code of ['SUPPORT', 'REPORTS', 'FLOW', 'CODIGO_INEXISTENTE']) {
     assert.notEqual(navLabel(code, { lang: 'pt-BR' }), code);
   }
   assert.equal(navLabel('MY_WALLET', { short: true, lang: 'pt-BR' }), 'Carteira');

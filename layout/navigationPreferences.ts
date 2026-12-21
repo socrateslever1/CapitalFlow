@@ -8,18 +8,30 @@ export const DEFAULT_MOBILE_NAV: readonly AppTab[] = Object.freeze([
 
 const VALID_TABS = new Set<AppTab>([
   'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE',
-  'SETTINGS', 'CONTRACT_DETAILS', 'SIMULATOR', 'FLOW',
-  'LEGAL_DOCUMENT_EDITOR', 'EXTRATO', 'SUPPORT', 'REPORTS',
+  'CONTRACT_DETAILS', 'SIMULATOR', 'FLOW',
+  'LEGAL_DOCUMENT_EDITOR', 'SUPPORT', 'REPORTS',
   'MY_WALLET', 'PLATFORM_ADMIN', 'MODULE_STORE',
 ]);
+
+/** Abas removidas em ordens salvas antigas migram para a tela real equivalente. */
+export const LEGACY_TAB_ALIASES: Record<string, AppTab> = {
+  SETTINGS: 'PROFILE',
+  EXTRATO: 'DOSSIER',
+};
+
+export function resolveLegacyTab(tab: string): AppTab | null {
+  if (VALID_TABS.has(tab as AppTab)) return tab as AppTab;
+  return LEGACY_TAB_ALIASES[tab] ?? null;
+}
 
 export function normalizeMenuOrder(value: unknown, fallback: readonly AppTab[]): AppTab[] {
   const items = Array.isArray(value) && value.length ? value : fallback;
   const seen = new Set<AppTab>();
   const out: AppTab[] = [];
   for (const item of items) {
-    if (typeof item !== 'string' || !VALID_TABS.has(item as AppTab)) continue;
-    const tab = item as AppTab;
+    if (typeof item !== 'string') continue;
+    const tab = resolveLegacyTab(item);
+    if (!tab) continue;
     if (seen.has(tab)) continue;
     seen.add(tab);
     out.push(tab);

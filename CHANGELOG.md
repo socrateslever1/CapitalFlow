@@ -1,5 +1,8 @@
 # Changelog
 
+## 21/12/2026 — Enxugamento 1/5: código morto removido
+- Melhoria: removidos `features/master` (MasterScreen não era importada por nenhuma tela), a página estática `SettingsPage` (a aba SETTINGS já redirecionava para Perfil) e as abas mortas SETTINGS/EXTRATO do tipo `AppTab` e dos dicionários — a aba real de extrato é DOSSIER ("Extrato"). Estado salvo antigo migra sem quebrar: ordem de menu e última aba com SETTINGS abrem Perfil e com EXTRATO abrem o Extrato. Sem dados, RPC ou migration tocados. Travado em `tests/architecture/dead-code-removed.test.mjs`. Rollback: reverter o commit.
+
 ## 21/12/2026 — Seletor de fatura visível: fechada e atual aberta
 - Correção: o seletor de faturas do cartão estava escondido atrás de "Ver mais (N)" e a fatura aberta só aparecia como linha pequena "Próxima fatura". Agora o detalhe do cartão traz seletor segmentado visível com "Fechada · mês" e "Atual (aberta) · mês", cada um com o total, mais "Todas" para o modal de consulta existente. Trocar acompanha lançamentos/categorias/totais da fatura selecionada, sem misturar.
 - Regra de destaque (já era assim, agora explicada na tela): a fatura fechada fica em destaque até o vencimento ou o pagamento, porque é a que precisa pagar; depois disso o destaque passa para a aberta. Sem mudança de regra financeira, valores, fechamento ou vencimento. Travado em `tests/architecture/invoice-selector.test.ts` (ligado ao `test:architecture`). Validação em aparelho físico pendente. Rollback: reverter o commit.

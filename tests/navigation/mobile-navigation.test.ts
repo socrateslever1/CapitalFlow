@@ -21,7 +21,7 @@ test('arrastar altera apenas a posição, nunca remove um botão', () => {
  assert.deepEqual(changed.slice(0, 2), ['MY_WALLET','DASHBOARD']);
  assert.equal(changed.length, initial.length);
  assert.deepEqual(moveMobileTab(changed, 'MY_WALLET', 'MY_WALLET'), changed);
- assert.deepEqual(moveMobileTab(initial, 'SETTINGS', 'CLIENTS'), initial);
+ assert.deepEqual(moveMobileTab(initial, 'PROFILE' as never, 'CLIENTS'), initial);
 });
 test('preferências ficam isoladas por perfil e podem ser recuperadas após reabrir', () => {
  const records = new Map<string,string>();
@@ -88,6 +88,7 @@ test('armazenamento indisponível ou malformado não derruba o sistema', () => {
    assert.doesNotThrow(()=>writeStoredNavigation('a',{pendingMobile:true}));
    assert.deepEqual(normalizeMobileNavOrder(undefined),[...DEFAULT_MOBILE_NAV]);
    assert.deepEqual(normalizeMenuOrder(['UNKNOWN'],['DASHBOARD']),['DASHBOARD']);
-   assert.deepEqual(normalizeDesktopNavOrder(['EXTRATO'],['DASHBOARD','CLIENTS']),['EXTRATO','DASHBOARD','CLIENTS']);
+   assert.deepEqual(normalizeDesktopNavOrder(['EXTRATO'],['DASHBOARD','CLIENTS']),['DOSSIER','DASHBOARD','CLIENTS']);
+   assert.deepEqual(normalizeDesktopNavOrder(['SETTINGS','EXTRATO'],['DASHBOARD']),['PROFILE','DOSSIER','DASHBOARD']);
  } finally {(globalThis as any).localStorage = original;}
 });

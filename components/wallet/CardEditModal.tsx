@@ -111,7 +111,9 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
      <label className="flex flex-col justify-between text-xs text-slate-300">Mês da validade<input type="number" min="1" max="12" autoComplete="cc-exp-month" className={field} value={form.expiry_month} onChange={e=>change('expiry_month',e.target.value)} placeholder="MM"/></label>
      <label className="flex flex-col justify-between text-xs text-slate-300">Ano da validade<input type="number" min="2000" max="2200" autoComplete="cc-exp-year" className={field} value={form.expiry_year} onChange={e=>change('expiry_year',e.target.value)} placeholder="AAAA"/></label>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3 sm:col-span-2">
+    <details className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 sm:col-span-2">
+     <summary className="cursor-pointer text-xs font-semibold text-slate-200">Avançado — cofre do cartão</summary>
+     <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
      <div className="space-y-1">
       <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
        <span>Numeração do cartão</span>
@@ -120,7 +122,8 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
       <p className="text-xs text-slate-400">Número e CVC são guardados criptografados, com senha própria, fora das listas e extratos. O final de 4 dígitos é atualizado automaticamente pelo número completo.</p>
      </div>
      <button type="button" onClick={()=>setVaultOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-blue-500/40 bg-blue-500/10 px-4 py-2 text-sm font-semibold text-blue-200 hover:bg-blue-500/20"><LockKeyhole size={17}/>Número completo e código de segurança</button>
-    </div>
+     </div>
+    </details>
     <label className="text-xs text-slate-300">Limite total<FinancialCalculatorInput required className={field} value={form.credit_limit} onCommit={value=>change('credit_limit',value)} fieldLabel="limite de crédito"/><span className="mt-1 block text-[11px] text-slate-400">Disponível atual: <strong className="text-emerald-300">{formatMoney(Math.max(0,(() => { try { return parseWalletMoney(form.credit_limit); } catch { return 0; } })()-Number(card.used_limit)))}</strong></span></label>
     <div className="grid grid-cols-2 items-start gap-2">
      <div className="col-span-2 min-w-0 space-y-1 text-xs text-slate-300"><span className="block truncate">Como a fatura fecha</span>

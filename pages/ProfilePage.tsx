@@ -48,11 +48,8 @@ import { useProfilePageLogic } from '../features/profile/hooks/useProfilePageLog
 import { ProfileAuditLog } from '../features/profile/components/ProfileAuditLog';
 import { ProfileChangelog } from '../features/profile/components/ProfileChangelog';
 import { ProfileDangerZone } from '../features/profile/components/ProfileDangerZone';
-import { MercadoPagoConfig } from '../features/profile/components/MercadoPagoConfig';
-import { AsaasConfig } from '../features/profile/components/AsaasConfig';
 import { InfinitePayConfig } from '../features/profile/components/InfinitePayConfig';
 import { ProfileExportReports } from '../features/profile/components/ProfileExportReports';
-import { LanguageSelector } from '../components/settings/LanguageSelector';
 import { AndroidQuickAccessSettings } from '../components/settings/AndroidQuickAccessSettings';
 import { ChatIntegrationEntry } from '../components/settings/ChatIntegrationEntry';
 import { useI18n } from '../i18n/useI18n';
@@ -898,7 +895,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex flex-col justify-between gap-3 hover:border-blue-500/50 transition-colors">
                     <div>
                       <h4 className="text-white font-semibold text-sm">
@@ -935,6 +932,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     </button>
                   </div>
 
+                </div>
+              </div>
+              <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-200">Avançado — restaurar backup</summary>
+                <div className="mt-3">
                   <div className="bg-slate-950 border border-slate-800 p-4 rounded-xl flex flex-col justify-between gap-3 hover:border-amber-500/50 transition-colors">
                     <div>
                       <h4 className="text-white font-semibold text-sm">
@@ -953,7 +955,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     </button>
                   </div>
                 </div>
-              </div>
+              </details>
 
               <input
                 type="file"
@@ -989,9 +991,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <p className="mt-0.5 text-xs text-slate-400">Checkout de cobrança, assistentes de IA e canais externos</p>
                 </div>
                 <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950/50">
-                  <InfinitePayConfig key={profileEditForm.id} profileId={profileEditForm.id} showToast={showToast} />
                   <ChatIntegrationEntry onConnect={openConnections} />
                 </div>
+                <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-200">Avançado — gateways de pagamento</summary>
+                  <div className="mt-3 divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950/50">
+                    <InfinitePayConfig key={profileEditForm.id} profileId={profileEditForm.id} showToast={showToast} />
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500">Mercado Pago e WhatsApp API seguem em revisão e não são montados aqui; configurações e cobrança automática existentes não mudam.</p>
+                </details>
                 <section className="space-y-2" aria-label="Recursos em revisão">
                   <h4 className="text-xs font-medium text-slate-400">Em revisão</h4>
                   <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800/70 bg-slate-950/30">
@@ -1019,10 +1027,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <Settings size={18} className="text-blue-400 shrink-0" />
                 <div>
                   <h3 className="text-base font-bold text-white">Preferências e Menus</h3>
-                  <p className="text-xs text-slate-400">Idioma, atalhos do aparelho e ordem das abas.</p>
+                  <p className="text-xs text-slate-400">Atalhos do aparelho e ordem das abas. Idioma: português (Brasil).</p>
                 </div>
               </div>
-              <LanguageSelector />
               <AndroidQuickAccessSettings />
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">

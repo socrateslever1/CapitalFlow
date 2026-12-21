@@ -1026,8 +1026,6 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   <span>Mais opções</span>
                 </button>
                 {actionMenuOpen && <div className="absolute right-0 top-full z-30 mt-1 min-w-56 max-w-[min(19rem,90vw)] rounded-xl border border-slate-700 bg-slate-950 p-1.5 shadow-2xl">
-                  <button type="button" onClick={() => { setActionMenuOpen(false); setVaultCard(selected); }}
-                    className="block w-full rounded-lg px-3 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-800">Dados do cartão</button>
                   <button type="button" onClick={() => { setActionMenuOpen(false); setCardOpeningModalOpen(true); }}
                     className="block w-full rounded-lg px-3 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-800">Situação inicial</button>
                   <button type="button" onClick={() => { setActionMenuOpen(false); setFlatReaderOpen(true); }}

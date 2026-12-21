@@ -19,6 +19,8 @@ interface LoanFormProps {
   sources: CapitalSource[];
   userProfile?: UserProfile | null;
   onOpenNewAporte?: () => void;
+  /** Simulador fundido no Novo Contrato (fora da barra): abre a aba Simulador. */
+  onOpenSimulator?: () => void;
 }
 
 export const LoanForm: React.FC<LoanFormProps> = (props) => {
@@ -50,6 +52,15 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
         title={props.initialData ? 'Ajustar Contrato' : 'Novo Contrato'} subtitle="Configuração de Empréstimo"
         icon={<AppIcon name={props.initialData ? 'edit' : 'contracts'} size={26} className="cf-icon-header-in" />} size="xl" busy={isSubmitting || isUploading}
         footer={<LoanFormActions formId={formId} isSubmitting={isSubmitting || isUploading} isEditing={!!props.initialData} />}>
+            {!props.initialData && props.onOpenSimulator && (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                <p className="text-xs text-slate-400">Quer testar valores, prazos e taxas antes de preencher? O simulador emite o contrato a partir da simulação.</p>
+                <button type="button" onClick={props.onOpenSimulator}
+                  className="shrink-0 rounded-lg border border-blue-500/40 bg-blue-500/10 px-4 py-2 text-xs font-semibold text-blue-200 hover:bg-blue-500/20">
+                  Simular antes
+                </button>
+              </div>
+            )}
             {props.initialData && (
                 <div className="mb-8 bg-blue-600/5 p-4 rounded-lg border border-blue-500/15 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4 min-w-0 flex-1">

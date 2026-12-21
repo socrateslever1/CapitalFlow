@@ -167,6 +167,7 @@ export const App: React.FC = () => {
     setActiveTab(resolvedTab);
   }, [setActiveTab, routerNavigate]);
 
+  ui.setActiveTab = handleSetActiveTab;
   const openAppMenu = useCallback(() => {
     if (ui.activeModal?.type === 'SUPPORT_CHAT') ui.closeModal();
     ui.setShowAppMenu(true);

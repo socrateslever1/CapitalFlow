@@ -41,7 +41,7 @@ test('preferências ficam isoladas por perfil e podem ser recuperadas após reab
    },['DASHBOARD'],['DOSSIER']);
    assert.deepEqual(restored.mobile,mobile);
    assert.deepEqual(restored.nav,['CLIENTS','DASHBOARD']);
-   assert.deepEqual(restored.hub,['LEGAL']);
+   assert.deepEqual(restored.hub,['DOSSIER']); // LEGAL fora da navegação padrão (menu)
    writeStoredNavigation('profile-A',{...readStoredNavigation('profile-A'),pendingMobile:false,pendingDesktop:false});
    const fromRemote=resolveNavigationPreferences('profile-A',{
      ui_nav_order:['DASHBOARD','CLIENTS'],ui_hub_order:['SOURCES'],
@@ -71,7 +71,7 @@ test('ordem desktop alterada permanece após recarregar o perfil', () => {
      ui_mobile_nav_order: [...DEFAULT_MOBILE_NAV],
    }, ['DASHBOARD'], ['DOSSIER']);
    assert.deepEqual(reloaded.nav, [...nav]);
-   assert.deepEqual(reloaded.hub, [...hub]);
+   assert.deepEqual(reloaded.hub, ['SOURCES']); // LEGAL filtrado do hub padrão
  } finally {
    (globalThis as any).localStorage = original;
  }
@@ -91,4 +91,13 @@ test('armazenamento indisponível ou malformado não derruba o sistema', () => {
    assert.deepEqual(normalizeDesktopNavOrder(['EXTRATO'],['DASHBOARD','CLIENTS']),['DOSSIER','DASHBOARD','CLIENTS']);
    assert.deepEqual(normalizeDesktopNavOrder(['SETTINGS','EXTRATO'],['DASHBOARD']),['PROFILE','DOSSIER','DASHBOARD']);
  } finally {(globalThis as any).localStorage = original;}
+});
+
+test('Jurídico e Simulador fora da barra padrão; ordens salvas são filtradas', () => {
+ assert.equal(DEFAULT_MOBILE_NAV.includes('LEGAL' as never), false);
+ assert.equal(DEFAULT_MOBILE_NAV.includes('SIMULATOR' as never), false);
+ const order = normalizeMobileNavOrder(['LEGAL','SIMULATOR','DASHBOARD','CLIENTS']);
+ assert.deepEqual(order.slice(0, 2), ['DASHBOARD','CLIENTS']);
+ assert.equal(order.includes('LEGAL' as never), false);
+ assert.deepEqual(normalizeDesktopNavOrder(['LEGAL','SIMULATOR','CLIENTS'],['DASHBOARD','CLIENTS']),['CLIENTS','DASHBOARD']);
 });

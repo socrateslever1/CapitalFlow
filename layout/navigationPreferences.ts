@@ -1,10 +1,18 @@
 import type { AppTab } from '../types';
 
-/** Every mobile destination remains available; preferences change ORDER only. */
+/**
+ * Barra padrão enxugada (21/12/2026): Jurídico e Simulador saem da navegação
+ * padrão — Jurídico continua acessível pelo menu e o Simulador pelo Novo
+ * Contrato (e pelo menu). Preferências salvas com essas abas são filtradas na
+ * leitura, sem apagar dados nem documentos.
+ */
 export const DEFAULT_MOBILE_NAV: readonly AppTab[] = Object.freeze([
-  'DASHBOARD', 'DOSSIER', 'SIMULATOR', 'CLIENTS',
-  'SOURCES', 'MY_WALLET', 'LEGAL', 'SUPPORT',
+  'DASHBOARD', 'DOSSIER', 'CLIENTS',
+  'SOURCES', 'MY_WALLET', 'SUPPORT',
 ]);
+
+/** Abas fora da navegação padrão (área avançada/menu), nunca apagadas. */
+export const ADVANCED_TABS: readonly AppTab[] = Object.freeze(['LEGAL', 'SIMULATOR']);
 
 const VALID_TABS = new Set<AppTab>([
   'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE',
@@ -43,9 +51,10 @@ export function normalizeMenuOrder(value: unknown, fallback: readonly AppTab[]):
 }
 
 export function normalizeDesktopNavOrder(value: unknown, fallback: readonly AppTab[]): AppTab[] {
-  const order = normalizeMenuOrder(value, fallback);
+  const order = normalizeMenuOrder(value, fallback)
+    .filter(tab => !ADVANCED_TABS.includes(tab));
   const seen = new Set(order);
-  for (const tab of fallback) if (!seen.has(tab)) order.push(tab);
+  for (const tab of fallback) if (!seen.has(tab) && !ADVANCED_TABS.includes(tab)) order.push(tab);
   return order;
 }
 
@@ -125,7 +134,11 @@ export function resolveNavigationPreferences(
   const stored = readStoredNavigation(profileId);
   return {
     nav: normalizeDesktopNavOrder(stored?.pendingDesktop ? stored.nav : remote.ui_nav_order, defaultNav),
-    hub: normalizeMenuOrder(stored?.pendingDesktop ? stored.hub : remote.ui_hub_order, defaultHub),
+    hub: (() => {
+      const hub = normalizeMenuOrder(stored?.pendingDesktop ? stored.hub : remote.ui_hub_order, defaultHub)
+        .filter(tab => !ADVANCED_TABS.includes(tab));
+      return hub.length ? hub : defaultHub.filter(tab => !ADVANCED_TABS.includes(tab));
+    })(),
     mobile: normalizeMobileNavOrder(stored?.pendingMobile ? stored.mobile : remote.ui_mobile_nav_order),
     pending: stored,
   };

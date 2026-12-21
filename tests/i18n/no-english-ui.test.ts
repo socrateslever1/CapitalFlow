@@ -59,9 +59,9 @@ test('erros técnicos em inglês viram mensagens claras no idioma escolhido', ()
   assert.equal(translateServerMessage('', 'pt-BR'), translate('errors.generic', undefined, 'pt-BR'));
 });
 
-test('avisos de erro passam pelo tradutor e o seletor de idioma está no Perfil', () => {
+test('avisos de erro passam pelo tradutor e o idioma está congelado em PT-BR', () => {
   assert.match(readFileSync('hooks/useToast.ts', 'utf8'), /translateServerMessage\(rawMsg\)/);
-  assert.match(readFileSync('pages/ProfilePage.tsx', 'utf8'), /<LanguageSelector /);
+  assert.doesNotMatch(readFileSync('pages/ProfilePage.tsx', 'utf8'), /<LanguageSelector/);
   assert.match(readFileSync('index.html', 'utf8'), /<html lang="pt-br"/i);
 });
 
@@ -72,9 +72,9 @@ test('áreas já traduzidas não têm texto fixo no código (tudo vem do dicion�
   assert.equal(found.length, 0, `Texto fixo em área traduzida (use t('chave') e o dicionário):\n${report}`);
 });
 
-test('tela de login tem o botão de idioma e o login fica completo nos três idiomas', () => {
+test('login sem botão de idioma (EN/ES congelados) e dicionários completos retidos', () => {
   const auth = readFileSync('features/auth/AuthScreen.tsx', 'utf8');
-  assert.match(auth, /<LoginLanguageSwitcher /);
+  assert.doesNotMatch(auth, /<LoginLanguageSwitcher/);
   const authKeys = Object.keys(ptBR).filter(key => key.startsWith('auth.'));
   assert.ok(authKeys.length >= 60, 'dicionário do login incompleto');
   const sameInBoth = new Set(['auth.email']); // "E-mail" se escreve igual em português e inglês

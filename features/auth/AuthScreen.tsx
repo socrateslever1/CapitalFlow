@@ -23,7 +23,6 @@ import { maskDocument, onlyDigits } from '../../utils/formatters';
 import { normalizeEmailAddress, isEmailAddressValid } from '../../utils/authEmail';
 import { translate } from '../../i18n';
 import { useI18n } from '../../i18n/useI18n';
-import { LoginLanguageSwitcher } from '../../components/settings/LoginLanguageSwitcher';
 import { TermsAcceptanceModal } from './TermsAcceptanceModal';
 import { AuthCommercialSection } from './AuthCommercialSection';
 import {
@@ -713,7 +712,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         <div className="cf-auth-panel relative my-auto flex w-full min-w-0 max-w-sm flex-col justify-center rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl animate-in zoom-in-95 duration-300 sm:p-8">
         <div className="pointer-events-none absolute inset-0 rounded-2xl bg-blue-600/5 blur-3xl"></div>
-        <LoginLanguageSwitcher className="cf-auth-language absolute left-3 top-3 z-20 sm:left-4 sm:top-4" />
         <button
           type="button"
           aria-label={t('auth.openHelp')}

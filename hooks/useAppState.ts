@@ -4,11 +4,11 @@ import { verifyAuthenticatedSyncSession } from '../services/syncAuthGuard';
 import { Loan, Client, CapitalSource, UserProfile, SortOption, AppTab, LoanStatusFilter } from '../types';
 import { asString, asNumber } from '../utils/safe';
 import { filterDeletedLoans } from '../services/deletedContracts.service';
-import { DEFAULT_MOBILE_NAV, normalizeMenuOrder, normalizeMobileNavOrder,
+import { ADVANCED_TABS, DEFAULT_MOBILE_NAV, normalizeMenuOrder, normalizeMobileNavOrder,
   readStoredNavigation, resolveNavigationPreferences, writeStoredNavigation } from '../layout/navigationPreferences';
 
 const DEFAULT_NAV: AppTab[] = [...DEFAULT_MOBILE_NAV];
-const DEFAULT_HUB: AppTab[] = ['DOSSIER', 'SOURCES', 'LEGAL', 'PROFILE'] as AppTab[];
+const DEFAULT_HUB: AppTab[] = ['DOSSIER', 'SOURCES', 'PROFILE'] as AppTab[];
 const CACHE_KEY = (profileId: string) => `cm_cache_${profileId}`;
 const CACHE_MAX_AGE = 12 * 60 * 60 * 1000;
 
@@ -24,6 +24,12 @@ type AppCacheSnapshot = {
 };
 
 const sanitizeTabs = (tabs: unknown, fallback: AppTab[]) => normalizeMenuOrder(tabs, fallback);
+// Jurídico/Simulador fora da navegação padrão: ordens salvas antigas são
+// filtradas na leitura (dados e documentos intactos, acesso pelo menu).
+const sanitizeNavTabs = (tabs: unknown, fallback: AppTab[]) => {
+  const order = sanitizeTabs(tabs, fallback).filter(tab => !ADVANCED_TABS.includes(tab));
+  return order.length ? order : [...fallback];
+};
 
 const persistNavigation = async (
   profileId: string,
@@ -122,8 +128,8 @@ const markSyncPaused = (reason: string) => {
 };
 
 const mapProfileFromDB = (data: any): UserProfile => {
-  const navOrder = sanitizeTabs(data.ui_nav_order, DEFAULT_NAV);
-  const hubOrder = sanitizeTabs(data.ui_hub_order, DEFAULT_HUB);
+  const navOrder = sanitizeNavTabs(data.ui_nav_order, DEFAULT_NAV);
+  const hubOrder = sanitizeNavTabs(data.ui_hub_order, DEFAULT_HUB);
 
   return {
     id: data.id,
@@ -213,8 +219,8 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
     if (!snapshot?.activeUser) return false;
 
     const stored = readStoredNavigation(profileId);
-    const nav = sanitizeTabs(stored?.nav ?? snapshot.navOrder, DEFAULT_NAV);
-    const hub = sanitizeTabs(stored?.hub ?? snapshot.hubOrder, DEFAULT_HUB);
+    const nav = sanitizeNavTabs(stored?.nav ?? snapshot.navOrder, DEFAULT_NAV);
+    const hub = sanitizeNavTabs(stored?.hub ?? snapshot.hubOrder, DEFAULT_HUB);
     const mobile = normalizeMobileNavOrder(stored?.mobile ?? snapshot.activeUser.ui_mobile_nav_order);
     const user = {...snapshot.activeUser, ui_nav_order:nav, ui_hub_order:hub, ui_mobile_nav_order:mobile};
     setActiveUser(user);
@@ -240,8 +246,8 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       setActiveUser(DEMO_USER);
       setProfileEditForm(DEMO_USER);
       const stored = readStoredNavigation('DEMO');
-      setNavOrder(sanitizeTabs(stored?.nav, DEFAULT_NAV));
-      setHubOrder(sanitizeTabs(stored?.hub, DEFAULT_HUB));
+      setNavOrder(sanitizeNavTabs(stored?.nav, DEFAULT_NAV));
+      setHubOrder(sanitizeNavTabs(stored?.hub, DEFAULT_HUB));
       setMobileNavOrder(normalizeMobileNavOrder(stored?.mobile));
       setIsDataReady(true);
       return;
@@ -268,8 +274,8 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
       if (requestedProfileRef.current !== profileId) return true;
 
       const stored = readStoredNavigation(searchId);
-      const nav = sanitizeTabs(stored?.nav ?? user.ui_nav_order, DEFAULT_NAV);
-      const hub = sanitizeTabs(stored?.hub ?? user.ui_hub_order, DEFAULT_HUB);
+      const nav = sanitizeNavTabs(stored?.nav ?? user.ui_nav_order, DEFAULT_NAV);
+      const hub = sanitizeNavTabs(stored?.hub ?? user.ui_hub_order, DEFAULT_HUB);
       const mobile = normalizeMobileNavOrder(stored?.mobile ?? user.ui_mobile_nav_order);
       const updatedUser={...user,ui_nav_order:nav,ui_hub_order:hub,ui_mobile_nav_order:mobile};
       setActiveUser(updatedUser);
@@ -450,7 +456,7 @@ export const useAppState = (activeProfileId: string | null, onProfileNotFound?: 
 
   const saveNavConfig = async (newNav: AppTab[], newHub: AppTab[]): Promise<void> => {
     if(!activeUser)throw new Error('Entre na conta para editar os menus.');
-    const nav=sanitizeTabs(newNav,DEFAULT_NAV),hub=sanitizeTabs(newHub,DEFAULT_HUB);
+    const nav=sanitizeNavTabs(newNav,DEFAULT_NAV),hub=sanitizeNavTabs(newHub,DEFAULT_HUB);
     const profileId=activeUser.id, stored=readStoredNavigation(profileId);
     writeStoredNavigation(profileId,{...stored,nav,hub,pendingDesktop:profileId!=='DEMO'});
     setNavOrder(nav);setHubOrder(hub);

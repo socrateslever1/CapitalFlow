@@ -10,17 +10,21 @@ export const LoanModalsWrapper = () => {
 
     if (activeModal?.type === 'LOAN_FORM') {
         return (
-            <LoanForm 
-                onAdd={loanCtrl.handleSaveLoan} 
-                onCancel={closeModal} 
+            <LoanForm
+                onAdd={loanCtrl.handleSaveLoan}
+                onCancel={closeModal}
                 initialData={activeModal.payload}
-                clients={clients} 
-                sources={sources} 
+                clients={clients}
+                sources={sources}
                 userProfile={activeUser}
+                onOpenSimulator={!activeModal.payload ? () => {
+                    closeModal();
+                    ui.setActiveTab?.('SIMULATOR');
+                } : undefined}
                 onOpenNewAporte={activeModal.payload && !activeModal.payload.isArchived && !activeModal.payload.activeAgreement ? () => {
                     ui.setNewAporteModalLoan(activeModal.payload);
                     ui.openModal('NEW_APORTE');
-                } : undefined} 
+                } : undefined}
             />
         );
     }

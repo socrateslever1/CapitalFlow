@@ -9,6 +9,10 @@ test('integration settings preserve profile navigation and do not mount unfinish
  assert.doesNotMatch(page,/<WhatsAppConfig/);
  for(const label of ['Dados do Perfil','Segurança & Conta','Dados & Exportação','Financeiro & Metas','Preferências & Menus','Atualizações','WhatsApp','CRM']) assert.ok(page.includes(label),label);
  assert.match(page,/<InfinitePayConfig key=\{profileEditForm.id\}/);
+ assert.ok(page.indexOf('Avançado — gateways de pagamento') < page.indexOf('<InfinitePayConfig'),
+   'InfinitePay atrás do Avançado recolhido');
+ assert.ok(page.indexOf('<ChatIntegrationEntry') < page.indexOf('Avançado — gateways de pagamento'),
+   'conexões com IA continuam visíveis');
  assert.doesNotMatch(page,/max-h-\[calc\(100dvh-11rem\)\]/);
  assert.doesNotMatch(page,/sticky[^>]*bottom-0[\s\S]*Salvar Alterações/);
  assert.match(page,/border-t border-slate-800 flex justify-end[\s\S]*Salvar Alterações/);

@@ -7,9 +7,13 @@ A permissão é abrangente no sistema operacional: o serviço pode receber notif
 mas o código descarta todas imediatamente, exceto as dos pacotes explicitamente selecionados.
 Mesmo nesses apps, só considera textos com indicação de despesa e quantia monetária.
 
-Suporte inicial: Nubank (`com.nu.production`), C6 (`com.c6bank.app`), Inter (`br.com.intermedium`),
-PicPay (`com.picpay`) e Mercado Pago (`com.mercadopago.wallet`). Os nomes de pacotes foram
-verificados em listagens da Play Store, mas a redação das notificações muda sem aviso.
+Bancos suportados: Bradesco (`com.bradesco`), Nubank (`com.nu.production`), C6
+(`com.c6bank.app`), Inter (`br.com.intermedium`), PicPay (`com.picpay`), Mercado Pago
+(`com.mercadopago.wallet`), 99Pay (`com.pay99.wallet`, app próprio da conta — o app de
+corridas `com.taxis99` fica fora para não capturar aviso de corrida) e InfinitePay
+(`io.cloudwalk.infinitepaydash`). Os nomes de pacotes foram verificados em listagens da
+Play Store, mas a redação das notificações muda sem aviso; compra aprovada sem notificação
+do banco, ou com texto fora dos filtros conservadores, não vira sugestão.
 
 ## Funcionamento
 1. Entrar no CapitalFlow e abrir **Minha Carteira > + > Notificações bancárias**.

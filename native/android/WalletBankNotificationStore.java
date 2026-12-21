@@ -25,11 +25,13 @@ import org.json.JSONObject;
  */
 final class WalletBankNotificationStore {
     static final String[] PACKAGE_IDS = {
-        "com.nu.production", "com.c6bank.app", "br.com.intermedium",
-        "com.picpay", "com.mercadopago.wallet"
+        "com.bradesco", "com.nu.production", "com.c6bank.app", "br.com.intermedium",
+        "com.picpay", "com.mercadopago.wallet", "com.pay99.wallet",
+        "io.cloudwalk.infinitepaydash"
     };
     static final String[] PACKAGE_LABELS = {
-        "Nubank", "C6 Bank", "Inter", "PicPay", "Mercado Pago"
+        "Bradesco", "Nubank", "C6 Bank", "Inter", "PicPay", "Mercado Pago",
+        "99Pay", "InfinitePay"
     };
     private static final String PREFS = "cf_bank_notification_settings";
     private static final String KEY_ALIAS = "capitalflow_bank_notice_v1";

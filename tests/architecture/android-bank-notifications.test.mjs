@@ -39,6 +39,11 @@ test('somente bancos permitidos, sem tokens, e sugestões cifradas e limitadas',
   assert.match(src, /setProfile\(Context context, String profile\)/);
   assert.match(src, /putBoolean\("enabled", false\)/);
   assert.match(src, /"seen"/);
+  for (const pkg of ['com.bradesco', 'com.pay99.wallet', 'io.cloudwalk.infinitepaydash',
+    'com.nu.production', 'com.c6bank.app', 'br.com.intermedium', 'com.picpay',
+    'com.mercadopago.wallet']) assert.ok(src.includes(`"${pkg}"`), pkg);
+  for (const label of ['Bradesco', '99Pay', 'InfinitePay']) assert.ok(src.includes(`"${label}"`), label);
+  assert.doesNotMatch(src, /com\.taxis99/);
 });
 
 test('tela de revisão exige confirmação e usa escrita financeira existente', () => {

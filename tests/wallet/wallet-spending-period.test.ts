@@ -17,6 +17,7 @@ test('janelas corridas inclusivas terminando hoje', () => {
   assert.deepEqual(spendingPeriodWindow('WEEK', today), { from: '2026-12-14', to: today });
   assert.deepEqual(spendingPeriodWindow('DAYS_15', today), { from: '2026-12-06', to: today });
   assert.deepEqual(spendingPeriodWindow('DAYS_30', today), { from: '2026-11-21', to: today });
+  assert.deepEqual(spendingPeriodWindow('MONTH', today), { from: '2026-12-01', to: today });
 });
 
 test('gasto de tudo: cartão, conta, dívida paga e PIX externo; sem fatura nem transferência interna', () => {

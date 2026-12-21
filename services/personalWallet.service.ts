@@ -495,14 +495,16 @@ const personalWalletServiceImpl = {
    */
   async loadOverview() {
     const walletReset = await getActiveWalletReset();
-    // Despesas pagas pela conta desde o mês anterior (resumo por categoria) e
-    // saídas dos últimos 30 dias em Manaus (gasto por período): a janela mais antiga vence.
+    // Saídas desde a janela mais antiga da reflexão/resumo por categoria:
+    // mês anterior (mesmos dias) e os 30 dias anteriores aos últimos 30
+    // (comparação da reflexão), em Manaus. Sem isso o período anterior
+    // viria truncado e o veredito compararia contra base incompleta.
     const spendingSince = (() => {
       const now = new Date();
       const previousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
       const [y, m, d] = businessDateInManaus().split('-').map(Number);
-      const last30 = new Date(Date.UTC(y, m - 1, d - 29)).toISOString().slice(0, 10);
-      return previousMonth < last30 ? previousMonth : last30;
+      const last60 = new Date(Date.UTC(y, m - 1, d - 59)).toISOString().slice(0, 10);
+      return previousMonth < last60 ? previousMonth : last60;
     })();
     const [accounts, cards, expenses, installments, invoicePayments, payables, recurringIncomes, recurringReceipts, cardInvoiceDates, spendingOperations, cycleSettings, pendingOperations] =
       await Promise.all([

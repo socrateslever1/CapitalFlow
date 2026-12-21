@@ -8,7 +8,7 @@ import { getWalletSpendingOverview } from '../../features/wallet/domain/walletSp
 import { WalletSpendingGuide } from '../../features/wallet/components/WalletSpendingGuide';
 
 const expense = (id: string, date: string, category: string, amount: number, extra: Partial<PersonalWalletExpense> = {}): PersonalWalletExpense => ({
-  id, expense_date: date, category, amount, description: 'Compra de teste',
+  id, expense_date: date, category, amount, description: 'Compra de teste', card_id: 'card1',
   due_date: null, status: 'ACTIVE', installment_count: 1, ...extra,
 });
 
@@ -79,4 +79,27 @@ test('the banking presentation preserves card/carousel and accounts are independ
   assert(overview.includes('getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || [], {'));
   assert(overview.includes('Sobra prevista após compromissos'));
   assert(overview.includes('getCreditSummary(cards)'));
+});
+
+test('resumo mensal usa a regra canônica e compara mesmos dias com today', () => {
+  const op = (over: Record<string, unknown>) => ({
+    id: 'o', operation_type: 'EXPENSE', from_account_id: 'a1', amount: 10,
+    category: 'Casa', description: 'x', operation_date: '2026-12-05',
+    voided_at: null, voids_operation_id: null, ...over,
+  }) as never;
+  const result = getWalletSpendingOverview([
+    expense('a','2026-12-04','Mercado',100),
+    expense('b','2026-12-04','Mercado',999,{ is_invoice_credit: true }),
+    expense('c','2026-12-04','Casa',999,{ card_id: null, account_id: 'a1', status: 'PENDING' }),
+    expense('d','2026-11-04','Mercado',40),
+    expense('e','2026-11-25','Mercado',999), // fora dos mesmos dias
+    expense('f','2026-12-25','Mercado',999), // futuro
+  ], '2026-12', 4, [
+    op({ id: 'o1', operation_type: 'PAYMENT', category: 'Contas a pagar', amount: 30 }),
+    op({ id: 'o2', operation_type: 'EXTERNAL_TRANSFER', amount: 20 }),
+    op({ id: 'o3', operation_type: 'PAYMENT', category: 'Cartão de crédito', amount: 999 }),
+  ], {}, '2026-12-20');
+  assert.equal(result.total, 150);
+  assert.equal(result.previousTotal, 40);
+  assert.equal(result.count, 3);
 });

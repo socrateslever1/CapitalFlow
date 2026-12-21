@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import { collectSummary, monthShift } from '../../features/wallet/domain/walletInsights.mjs';
 const fixture = () => ({
  accounts:[{id:'a'},{id:'b'}],cards:[{id:'c',status:'ACTIVE'},{id:'d',status:'ACTIVE'}],
- expenses:[{id:'e',card_id:'c',status:'PAID',category:'Mercado',description:'Compra fictícia'},
- {id:'f',card_id:'c',status:'PENDING',category:'Empréstimos'},
- {id:'g',card_id:'c',status:'PENDING',is_invoice_credit:true},
- {id:'h',card_id:'c',status:'PENDING',entry_type:'INVOICE_OVERRIDE'},
- {id:'j',card_id:'d',status:'PAID',category:'Saúde'}],
+ // Gasto canônico: valor total na data da compra (parcelas não mandam mais).
+ expenses:[{id:'e',card_id:'c',status:'PAID',category:'Mercado',description:'Compra fictícia',amount:100.12,expense_date:'2026-12-04'},
+ {id:'f',card_id:'c',status:'PENDING',category:'Empréstimos',amount:70,expense_date:'2026-12-05'},
+ {id:'g',card_id:'c',status:'PENDING',is_invoice_credit:true,amount:50,expense_date:'2026-12-05'},
+ {id:'h',card_id:'c',status:'PENDING',entry_type:'INVOICE_OVERRIDE',amount:999,expense_date:'2026-12-05'},
+ {id:'j',card_id:'d',status:'PAID',category:'Saúde',amount:40,expense_date:'2026-11-10'}],
  installments:[
  {id:'1',expense_id:'e',due_month:'2026-12-01',amount:100.12,status:'PAID'},
  {id:'2',expense_id:'f',due_month:'2026-12-01',amount:70,status:'PENDING'},
@@ -25,10 +26,10 @@ const fixture = () => ({
 });
 test('all five scopes preserve cent-level totals and do not duplicate invoice payments',()=>{
  const f=fixture(), run=scope=>collectSummary(f,scope,'2026-12',1);
- assert.equal(run({kind:'overview'}).total,120.35);
+ assert.equal(run({kind:'overview'}).total,190.35); // encargos dentro do total
  assert.equal(run({kind:'overview'}).finance,70);
- assert.equal(run({kind:'cards'}).total,100.12);
- assert.equal(run({kind:'card',cardId:'c'}).total,100.12);
+ assert.equal(run({kind:'cards'}).total,170.12);
+ assert.equal(run({kind:'card',cardId:'c'}).total,170.12);
  assert.equal(run({kind:'card',cardId:'d'}).total,0);
  assert.equal(run({kind:'accounts'}).total,20.23);
  assert.equal(run({kind:'account',accountId:'a'}).total,20.23);
@@ -44,7 +45,7 @@ test('individual cash flow sees internal transfers, consolidated does not',()=>{
 });
 test('history is not fabricated and calendar boundaries are consistent',()=>{
  const f=fixture(), a=collectSummary(f,{kind:'overview'},'2026-12',3);
- assert.equal(a.total,160.35); assert.equal(a.prior,null);
+ assert.equal(a.total,230.35); assert.equal(a.prior,null);
  assert.equal(a.history[0].amount,null);
  assert.equal(monthShift('2026-01',-1),'2025-12');
  assert.throws(()=>collectSummary(f,{kind:'overview'},'2026-13',1),RangeError);
@@ -56,7 +57,7 @@ test('duplicate identities, reversed operations and card-funded accounting mirro
  f.cardFundedLoanIds=['contract'];
  f.accountOperations.push({id:'7',contract_id:'contract',operation_type:'LOAN_DISBURSEMENT',from_account_id:'a',amount:70,operation_date:'2026-12-03'});
  const a=collectSummary(f,{kind:'overview'},'2026-12',1);
- assert.equal(a.total,120.35); assert.equal(a.outgoing,120.23);assert.equal(a.finance,70);
+ assert.equal(a.total,190.35); assert.equal(a.outgoing,120.23);assert.equal(a.finance,70);
 });
 test('all five screens render the analytics inline after their operational content',()=>{
  const read=p=>readFileSync(p,'utf8');
@@ -76,4 +77,17 @@ test('all five screens render the analytics inline after their operational conte
  assert.ok(cards.indexOf('<WalletInsightsSection') > cards.indexOf('<CardInvoiceStatement'));
  const accounts=read('features/wallet/pages/WalletAccountsPage.tsx');
  assert.ok(accounts.indexOf('<WalletInsightsSection') > accounts.indexOf('Extrato geral das contas'));
+});
+
+test('regra canônica: dívida paga e PIX entram, empréstimo concedido e futuro não',()=>{
+ const f=fixture();
+ f.accountOperations.push(
+  {id:'20',operation_type:'PAYMENT',category:'Contas a pagar',from_account_id:'a',amount:30,operation_date:'2026-12-06'},
+  {id:'21',operation_type:'EXTERNAL_TRANSFER',from_account_id:'a',amount:10,operation_date:'2026-12-06'},
+  {id:'22',operation_type:'LOAN_DISBURSEMENT',from_account_id:'a',amount:500,operation_date:'2026-12-06'},
+  {id:'23',operation_type:'EXPENSE',from_account_id:'a',amount:999,operation_date:'2026-12-25'});
+ const a=collectSummary(f,{kind:'overview'},'2026-12',1,'2026-12-20');
+ assert.equal(a.total,230.35);
+ assert.equal(a.finance,70);
+ assert.equal(a.prior,40); // mesmos dias do mês anterior (saúde 10/11)
 });

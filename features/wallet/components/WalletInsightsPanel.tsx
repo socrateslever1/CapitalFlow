@@ -41,7 +41,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
   const [expandedRows, setExpandedRows] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [showFinance, setShowFinance] = useState(false);
-  const summary = useMemo(() => data ? collectSummary(data, scope, end, span) : null, [data, scope, end, span]);
+  const summary = useMemo(() => data ? collectSummary(data, scope, end, span, today) : null, [data, scope, end, span, today]);
   const distribution = useMemo(() => buildCategoryBreakdown(summary?.rows.map(row => ({ category: row.category, cents: row.cents })) || []), [summary]);
   const cards = useMemo(() => (data?.cards || []).filter(c => c.status !== 'CANCELED' && (scope.kind !== 'card' || c.id === scope.cardId)), [data, scope]);
   const accounts = useMemo(() => (data?.accounts || []).filter(a => scope.kind !== 'account' || a.id === scope.accountId), [data, scope]);
@@ -171,7 +171,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
         <div className="flex items-start justify-between gap-2">
           <div>
             <h4 className="text-sm font-bold text-white">Despesas por categoria</h4>
-            <p className="mt-0.5 text-xs text-slate-400">Toque em uma categoria para ver os lançamentos</p>
+            <p className="mt-0.5 text-xs text-slate-400">Mês-calendário selecionado, até hoje · toque numa categoria para ver os lançamentos. O cartão “Gasto por período” usa dias corridos — mesma regra de gasto, janela diferente.</p>
           </div>
           {!hidden && distribution.slices.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{money(summary.total)}</span>}
         </div>
@@ -210,7 +210,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
       </section>
     </div>
     {!hidden && summary.financeRows.length > 0 && <button type="button" aria-expanded={showFinance} onClick={()=>{setShowFinance(v=>!v);setCategory(null);setExpandedRows(false);}} className={panelClass+' flex w-full items-center gap-3 text-left hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-teal-300'}>
-      <HandCoins size={22} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block">Operações financeiras</strong><span className="text-xs text-slate-400">Empréstimos, tarifas e encargos identificados por categoria</span></span><strong className="tabular-nums">{money(summary.finance)}</strong><ChevronRight size={16}/>
+      <HandCoins size={22} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block">Operações financeiras</strong><span className="text-xs text-slate-400">Tarifas e encargos identificados por categoria — já incluídos no total acima</span></span><strong className="tabular-nums">{money(summary.finance)}</strong><ChevronRight size={16}/>
     </button>}
     {!hidden && (category || showFinance) && <section className={panelClass} aria-label="Lançamentos da categoria"><h4 className="font-bold">{showFinance?'Operações financeiras':category}</h4>
       {hidden ? <p className="mt-3 text-sm text-slate-400">Lançamentos ocultos pelo modo privacidade.</p> : <div className="mt-2 divide-y divide-slate-800">{shown.slice(0,expandedRows?shown.length:20).map(row=><div key={row.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="break-words text-sm">{row.description}</p><p className="text-xs text-slate-400">{monthName(row.month)} · {row.source}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(row.cents/100)}</strong></div>)}</div>}
@@ -263,7 +263,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
     )}
     <details className="text-xs text-slate-400">
       <summary className="min-h-9 cursor-pointer py-2 font-medium hover:text-slate-200">Como este resumo é calculado</summary>
-      <p className="max-w-4xl pb-2 leading-relaxed">Somente consulta. O período selecionado usa movimentações registradas; compras no cartão entram pelo mês de vencimento das parcelas e despesas em conta pela data do lançamento. Pagamentos de fatura, créditos, saldos iniciais e transferências internas não são novas despesas. {scope.kind === 'account' ? 'Transferências desta conta aparecem no fluxo.' : 'Transferências internas e movimentos de capital ficam fora do fluxo consolidado.'} Valores podem não incluir extratos ainda não conciliados ou registros legados sem vínculo.</p>
+      <p className="max-w-4xl pb-2 leading-relaxed">Somente consulta. Gasto é uma regra só em toda a Carteira: compra no cartão pelo valor total na data da compra (parcelada entra inteira), despesa paga da conta, dívida paga e PIX/TED. Aqui a janela é o mês-calendário selecionado, sem lançamentos futuros; no cartão “Gasto por período” são dias corridos até hoje — por isso os totais podem diferir sem se contradizer. Pagamentos de fatura, créditos, saldos iniciais, cofrinho e transferências internas não são gasto novo. Tarifas e encargos já estão dentro do total e aparecem separados só para conferência. {scope.kind === 'account' ? 'Transferências desta conta aparecem no fluxo.' : 'Transferências internas e movimentos de capital ficam fora do fluxo consolidado.'} Valores podem não incluir extratos ainda não conciliados ou registros legados sem vínculo.</p>
     </details>
   </div>;
 }

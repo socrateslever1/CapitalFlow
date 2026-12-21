@@ -81,7 +81,10 @@ export function deriveOverviewFromSnapshot(
     payables: full.payables,
     recurringIncomes: full.recurringIncomes,
     recurringReceipts: full.recurringReceipts,
-    spendingOperations: full.accountOperations.filter(op => op.operation_type === 'EXPENSE'),
+    // Mesma regra canônica de gasto do online: dívida paga e PIX/TED também
+    // contam; filtrar só EXPENSE fazia o total offline divergir do online.
+    spendingOperations: full.accountOperations.filter(op =>
+      ['EXPENSE', 'PAYMENT', 'EXTERNAL_TRANSFER'].includes(op.operation_type)),
     // Cópias offline antigas não têm pendentes.
     pendingOperations: full.pendingOperations || [],
     cardInvoiceDates: resolvedDates,

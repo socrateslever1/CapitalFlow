@@ -166,11 +166,11 @@ test('trilha: cada categoria traz as compras que a compõem, da mais recente à 
   const e = (id: string, date: string, amount: number, extra: Partial<PersonalWalletExpense> = {}) =>
     expense(id, { expense_date: date, amount, category: 'Alimentação', ...extra });
   const overview = getWalletSpendingOverview(
-    [e('a', '2026-11-02', 10), e('b', '2026-11-20', 20, { installment_count: 3 }), e('c', '2026-11-09', 5, { card_id: null, account_id: 'acc-1' })],
+    [e('a', '2026-11-02', 10), e('b', '2026-11-20', 20, { installment_count: 3 }), e('c', '2026-11-09', 5, { card_id: null, account_id: 'acc-1', status: 'PAID' })],
     '2026-11', 4, [], { cards: { 'card-1': 'Cartão Roxo' }, accounts: { 'acc-1': 'Conta Principal' } });
   const food = overview.categories[0];
   assert.equal(food.entries.length, food.count);
-  assert.deepEqual(food.entries.map(x => x.id), ['b', 'c', 'a']);
+  assert.deepEqual(food.entries.map(x => x.id), ['expense:b', 'expense:c', 'expense:a']);
   assert.equal(food.entries[0].via, 'Cartão Roxo');
   assert.equal(food.entries[1].via, 'Conta Principal');
   assert.match(String(food.entries[0].detail), /3x/);

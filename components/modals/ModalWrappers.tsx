@@ -5,7 +5,6 @@ import { useModal } from '../../contexts/ModalContext';
 import { Modal } from '../ui/Modal';
 import { PaymentManagerModal } from './PaymentManagerModal';
 import { CalculatorModal } from './CalculatorModal';
-import { FlowModal } from './FlowModal';
 import { ReceiptModal } from './ReceiptModal';
 import { MessageHubModal } from './MessageHubModal';
 import { AIAssistantModal } from './AIAssistantModal';
@@ -116,12 +115,6 @@ export const DonateModalWrapper = () => {
             </div>
         </Modal>
     );
-};
-
-export const FlowWrapper = () => {
-    const { activeUser, loans } = useModal();
-    if (!activeUser) return null;
-    return <FlowModal loans={loans} businessName={activeUser.businessName || activeUser.name || 'CapitalFlow'} />;
 };
 
 export const CalculatorWrapper = () => {

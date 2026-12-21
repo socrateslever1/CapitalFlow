@@ -46,11 +46,9 @@ const ProfileContainer = lazy(() => import('./containers/ProfileContainer'));
 const LegalContainer = lazy(() => import('./containers/LegalContainer').then(({ LegalContainer }) => ({ default: LegalContainer })));
 const OperatorSupportChat = lazy(() => import('./features/support/OperatorSupportChat'));
 const SimulatorPanel = lazy(() => import('./features/simulator/SimulatorPanel').then(({ SimulatorPanel }) => ({ default: SimulatorPanel })));
-const FlowModal = lazy(() => import('./components/modals/FlowModal').then(({ FlowModal }) => ({ default: FlowModal })));
 const InvitePage = lazy(() => import('./pages/InvitePage').then(({ InvitePage }) => ({ default: InvitePage })));
 const SetupPasswordPage = lazy(() => import('./pages/SetupPasswordPage').then(({ SetupPasswordPage }) => ({ default: SetupPasswordPage })));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage').then(({ ResetPasswordPage }) => ({ default: ResetPasswordPage })));
-const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })));
 const ContractDetailsPage = lazy(() => import('./pages/ContractDetailsPage').then(({ ContractDetailsPage }) => ({ default: ContractDetailsPage })));
 const FinancialStatementPage = lazy(() => import('./pages/FinancialStatementPage').then(({ FinancialStatementPage }) => ({ default: FinancialStatementPage })));
 const WalletModule = lazy(() => import('./features/wallet/WalletModule'));
@@ -145,7 +143,7 @@ export const App: React.FC = () => {
 
   const handleSetActiveTab = useCallback((tab: any) => {
     // Abas antigas salvas migram para a tela real; nenhuma aba exige "instalar" módulo.
-    const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab === 'EXTRATO' ? 'DOSSIER' : tab === 'MODULE_STORE' ? 'DASHBOARD' : tab;
+    const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab === 'EXTRATO' ? 'DOSSIER' : tab === 'MODULE_STORE' ? 'DASHBOARD' : tab === 'REPORTS' || tab === 'FLOW' ? 'DOSSIER' : tab;
     const appTabRoute = getAppTabRoute(resolvedTab as AppTab);
     if (appTabRoute) {
       if (window.location.pathname !== appTabRoute || window.location.search) {
@@ -590,7 +588,6 @@ return (
               >
                 <DashboardContainer
                   profileId={activeProfileId || ''}
-                  onOpenReports={() => handleSetActiveTab('REPORTS')}
                   loans={loans}
                   sources={sources}
                   activeUser={activeUser}
@@ -734,28 +731,6 @@ return (
                       onRefresh={() => fetchFullData(activeUser?.id || '')}
                       goBack={goBack}
                       onNavigate={navigate}
-                    />
-                  </motion.div>
-                )}
-
-                {activeTab === 'REPORTS' && (
-                  <motion.div
-                    key="reports-view"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-                  >
-                    <ReportsPage
-                      profileId={activeProfileId || ''}
-                      onOpenLoan={(loanId) => {
-                        ui.setSelectedLoanId(loanId);
-                        navigate(`/contrato/${loanId}`);
-                      }}
-                      loans={loans}
-                      sources={sources}
-                      activeUser={activeUser}
-                      isStealthMode={ui.isStealthMode}
                     />
                   </motion.div>
                 )}
@@ -941,14 +916,6 @@ return (
                   </motion.div>
                 )}
 
-                {activeTab === 'FLOW' && activeUser && (
-                  <motion.div key="flow-view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1, ease: 'linear' }}>
-                    <FlowModal
-                      loans={loans}
-                      businessName={activeUser.businessName || activeUser.name || 'CapitalFlow'}
-                    />
-                  </motion.div>
-                )}
               </>
 
             </Suspense>

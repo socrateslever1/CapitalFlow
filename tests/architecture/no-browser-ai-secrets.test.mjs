@@ -20,7 +20,6 @@ test('módulos de IA chamam somente o proxy autenticado', () => {
     'services/geminiService.ts',
     'services/geminiGateway.service.ts',
     'features/legal/services/legalAIService.ts',
-    'features/finance/extrato/services/extratoAIService.ts',
     'utils/statementSmartReader.ts',
   ]) {
     const content = read(file);
@@ -45,7 +44,6 @@ test('gateway usa modelo compatível e diagnostica erro externo sem divulgar seg
   assert.ok(!proxy.includes('console.error(upstream'));
   for (const file of [
     'services/geminiService.ts', 'services/geminiGateway.service.ts',
-    'features/finance/extrato/services/extratoAIService.ts',
     'utils/statementSmartReader.ts',
   ]) {
     assert.ok(read(file).includes("'gemini-2.5-flash'"), file);

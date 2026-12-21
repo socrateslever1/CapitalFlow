@@ -90,15 +90,13 @@ test('future profit projections are not realized income; unclassified movements 
 
 test('personal report is queried by profile and guarded against cross-account rows', () => {
   const source = readFileSync('services/finance/monthlyBalance.service.ts','utf8');
-  const ui = readFileSync('features/reports/pages/ReportsPage.tsx','utf8');
-  const app = readFileSync('App.tsx','utf8');
+  const dashboard = readFileSync('pages/DashboardPage.tsx','utf8');
   assert.match(source,/\.eq\('profile_id', id\)/);
   assert.match(source,/entry\.profile_id !== id/);
-  assert.match(ui,/activeUser\?\.id === profileId/);
+  assert.match(dashboard,/activeUser\?\.id === profileId/);
   const report = readFileSync('features/reports/components/MonthlyBalanceReport.tsx','utf8');
   assert.match(report,/loadedProfileId === profileId/);
   assert.match(report,/loan\.profile_id===profileId/);
   assert.match(report,/source\.profile_id===profileId/);
-  assert.match(app,/profileId=\{activeProfileId \|\| ''\}/);
-  assert.match(ui,/<MonthlyBalanceReport/);
+  assert.match(dashboard,/<MonthlyBalanceReport profileId=\{profileId\}/);
 });

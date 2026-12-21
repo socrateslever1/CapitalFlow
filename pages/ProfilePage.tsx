@@ -714,7 +714,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <FinanceLink icon={<CalendarRange size={16} />} label="Extrato financeiro" description="Entradas, saídas e recebíveis" onClick={() => onNavigate?.('DOSSIER')} />
-                  <FinanceLink icon={<BarChart3 size={16} />} label="Inteligência" description="Análises e projeções" onClick={() => onNavigate?.('REPORTS')} />
+                  <FinanceLink icon={<BarChart3 size={16} />} label="Balanço mensal" description="Resumo do mês no Painel" onClick={() => onNavigate?.('DASHBOARD')} />
                   <FinanceLink icon={<Wallet size={16} />} label="Minha Carteira" description="Contas e cartões" onClick={() => onNavigate?.('MY_WALLET')} />
                 </div>
               </section>

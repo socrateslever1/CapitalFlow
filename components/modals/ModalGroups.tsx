@@ -6,7 +6,6 @@ import { useModal } from '../../contexts/ModalContext';
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { PaymentManagerModal } from './PaymentManagerModal';
 import { CalculatorModal } from './CalculatorModal';
-import { FlowModal } from './FlowModal';
 import { ReceiptModal } from './ReceiptModal';
 import { MessageHubModal } from './MessageHubModal';
 import { AIAssistantModal } from './AIAssistantModal';

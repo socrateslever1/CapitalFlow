@@ -96,7 +96,6 @@ interface DashboardPageProps {
   filteredLoans: Loan[];
   stats: any;
   profileId: string;
-  onOpenReports?: () => void;
   activeUser: UserProfile | null;
   staffMembers: UserProfile[];
   selectedStaffId: string;
@@ -146,7 +145,7 @@ interface DashboardPageProps {
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
-  loans, sources, filteredLoans, stats, activeUser, profileId, onOpenReports, staffMembers, selectedStaffId, onStaffChange,
+  loans, sources, filteredLoans, stats, activeUser, profileId, staffMembers, selectedStaffId, onStaffChange,
   mobileDashboardTab, setMobileDashboardTab, statusFilter, setStatusFilter, sortOption, setSortOption,
   searchTerm, setSearchTerm, selectedLoanId, setSelectedLoanId, onEdit, onMessage, onArchive, onRestore,
   onDelete, onActivate, onNote, onPortalLink, onUploadPromissoria, onUploadDoc, onViewPromissoria,
@@ -373,10 +372,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <div className="space-y-2" data-dashboard-balance>
                   <MonthlyBalanceReport profileId={profileId} loans={loans} sources={sources}
                     compact isStealthMode={isStealthMode} onOpenLoan={id=>onNavigate(`/contrato/${id}`)} />
-                  {onOpenReports && <button type="button" onClick={onOpenReports}
-                    className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-blue-500/30 bg-blue-600/10 px-3 py-2 text-xs font-bold text-blue-300">
-                    Histórico mensal completo <AppIcon name="dashboard" size={16} />
-                  </button>}
                 </div>
               )}
 

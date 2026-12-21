@@ -3,7 +3,7 @@ import React, { createContext, useContext, ReactNode } from 'react';
 import { UserProfile, Client, Loan, CapitalSource } from '../types';
 import { isDev } from '../utils/isDev';
 
-export type ModalType = 
+export type ModalType =
     | 'LOAN_FORM'
     | 'CLIENT_FORM'
     | 'SOURCE_FORM'
@@ -13,7 +13,6 @@ export type ModalType =
     | 'CONFIRMATION'
     | 'DONATE'
     | 'CALC'
-    | 'FLOW'
     | 'MESSAGE_HUB'
     | 'RECEIPT'
     | 'PROOF_VIEW'
@@ -39,7 +38,7 @@ interface ModalContextType {
     activeModal: ModalState | null;
     openModal: (type: ModalType, payload?: any) => void;
     closeModal: () => void;
-    ui: any; 
+    ui: any;
     activeUser: UserProfile | null;
     clients: Client[];
     sources: CapitalSource[];

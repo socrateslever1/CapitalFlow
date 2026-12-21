@@ -385,8 +385,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         return <AppIcon name="capital" size={18} onColor={active} />;
       case 'SIMULATOR':
         return <AppIcon name="simulator" size={18} onColor={active} />;
-      case 'FLOW':
-        return <AppIcon name="statement" size={18} onColor={active} />;
       case 'LEGAL':
         return <AppIcon name="legal" size={18} onColor={active} />;
       case 'PROFILE':

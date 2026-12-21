@@ -127,7 +127,6 @@ for (const page of [
   ['pages', 'SourcesPage.tsx'],
   ['pages', 'LegalPage.tsx'],
   ['pages', 'ProfilePage.tsx'],
-  ['features', 'reports', 'pages', 'ReportsPage.tsx'],
 ]) {
   if (!read(...page).includes('PageHeader')) {
     failures.push(`${page.join('/')} -> cabeçalho principal fora do padrão compartilhado`);

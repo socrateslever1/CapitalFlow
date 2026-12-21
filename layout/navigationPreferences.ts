@@ -8,8 +8,8 @@ export const DEFAULT_MOBILE_NAV: readonly AppTab[] = Object.freeze([
 
 const VALID_TABS = new Set<AppTab>([
   'DASHBOARD', 'DOSSIER', 'CLIENTS', 'LEGAL', 'SOURCES', 'PROFILE',
-  'CONTRACT_DETAILS', 'SIMULATOR', 'FLOW',
-  'LEGAL_DOCUMENT_EDITOR', 'SUPPORT', 'REPORTS',
+  'CONTRACT_DETAILS', 'SIMULATOR',
+  'LEGAL_DOCUMENT_EDITOR', 'SUPPORT',
   'MY_WALLET', 'PLATFORM_ADMIN',
 ]);
 
@@ -18,6 +18,8 @@ export const LEGACY_TAB_ALIASES: Record<string, AppTab> = {
   SETTINGS: 'PROFILE',
   EXTRATO: 'DOSSIER',
   MODULE_STORE: 'DASHBOARD',
+  REPORTS: 'DOSSIER',
+  FLOW: 'DOSSIER',
 };
 
 export function resolveLegacyTab(tab: string): AppTab | null {

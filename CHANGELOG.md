@@ -1,5 +1,8 @@
 # Changelog
 
+## 21/12/2026 — Enxugamento 3/5: relatórios legados e FLOW removidos
+- Melhoria: removidos os relatórios legados duplicados (aba REPORTS com balanço mensal/atrasados em `ReportsPage`/`OverdueList`, botão "Histórico mensal completo" e atalho "Inteligência" do Perfil) e a aba/modal FLOW ("inteligência" legada: `FlowModal` era só um invólucro da página de extrato antiga em `features/finance/extrato`, removida junto). Ficam o Extrato real (DOSSIER), o balanço mensal compacto do Painel (`MonthlyBalanceReport`, mesmo cálculo) e o relatório da Carteira (`WalletReportPage`). Aba salva REPORTS/FLOW migra para o Extrato. Sem dados/RPC/migration tocados. Travado em `tests/architecture/no-legacy-reports-flow.test.mjs`. Rollback: reverter o commit.
+
 ## 21/12/2026 — Enxugamento 2/5: loja de módulos removida, abas normais
 - Melhoria: removida a loja de módulos (`features/modules`, `ModuleStorePage`, `NavHub`/`NavHubController`) que bloqueava aba sem "instalar". Jurídico, Simulador, Minha Carteira e Chat viram abas normais, acessíveis pelo menu lateral simples (`layout/AppMenu.tsx`, sem instalar/desinstalar) e pelas barras existentes. A Carteira continua se protegendo pelo acesso do plano (`useWalletAccess`); nenhuma preferência ou dado de usuário foi apagado — a tabela `user_module_installations` e sua migration ficam intactas, e estado salvo com a aba antiga da loja migra para o Painel. Travado em `tests/architecture/no-module-store.test.mjs` (script `test:app-menu` substitui `test:module-store`). Rollback: reverter o commit.
 

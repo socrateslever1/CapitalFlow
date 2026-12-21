@@ -28,12 +28,12 @@ test('wallet cards keeps a visible FAB above the navigation while preserving imp
   assert.match(header, /col-span-2 w-full sm:col-span-1 sm:w-auto/);
   assert(stack.includes('onImportStatement'));
   assert(cards.includes('onImportStatement={openReader}'));
-  assert.match(cards, /<Modal[\s\S]*variant="wallet"[\s\S]*<FlatSmartStatementReader/);
+  assert.match(cards, /<Modal[\s\S]*variant="wallet"[\s\S]*<WalletStatementImport/);
 });
 
 test('document reader keeps local PDF and OFX parsing and disables cloud AI statement reading', () => {
   const reader=read('utils/statementSmartReader.ts');
-  const importer=read('components/wallet/FlatSmartStatementReader.tsx');
+  const importer=read('components/wallet/WalletStatementImport.tsx');
   assert(reader.includes('parseStatementOfx(file, kind)'));
   assert(reader.includes('parseStatementPdf(file, kind, options?.pdfPassword)'));
   assert(reader.includes('A leitura de faturas por IA foi desativada'));
@@ -48,7 +48,7 @@ test('card invoice review receives card limit and cycle commitments without savi
   const details = read('components/wallet/CardDetailModal.tsx');
   const personalWallet = read('pages/PersonalWalletPage.tsx');
   const nativeInbox = read('features/wallet/NativeWalletFileInbox.tsx');
-  const flatReader = read('components/wallet/FlatSmartStatementReader.tsx');
+  const flatReader = read('components/wallet/WalletStatementImport.tsx'); // apresentação inline (isFlat)
   const importer = read('components/wallet/WalletStatementImport.tsx');
   const preview = read('components/wallet/CardInvoiceSummaryPreview.tsx');
   const summary = read('utils/cardInvoiceSummary.ts');
@@ -74,4 +74,16 @@ test('card invoice review receives card limit and cycle commitments without savi
   assert.doesNotMatch(preview, /Sugerido do cadastro do cartão; confirme com o banco\./);
   assert.doesNotMatch(preview.slice(preview.indexOf('const submit'), preview.indexOf('const renderAmountField')), /estimatedAvailableLimit|estimatedUsedLimit/);
   assert.match(summary, /withCardCreditLimitSuggestion/);
+});
+
+test('um importador só: FlatSmartStatementReader fundido no WalletStatementImport', async () => {
+  const { existsSync } = await import('node:fs');
+  assert.equal(existsSync('components/wallet/FlatSmartStatementReader.tsx'), false);
+  const importer = read('components/wallet/WalletStatementImport.tsx');
+  assert.match(importer, /isFlat = false/); // padrão modal; inline onde já era plano
+  assert.match(importer, /hasOpening \? 'REVIEW' : 'NEW'/);
+  assert.match(importer, /Autorizar análise externa da imagem/);
+  const inbox = read('features/wallet/NativeWalletFileInbox.tsx');
+  assert.match(inbox, /WalletStatementImport/);
+  assert.doesNotMatch(inbox, /FlatSmartStatementReader/);
 });

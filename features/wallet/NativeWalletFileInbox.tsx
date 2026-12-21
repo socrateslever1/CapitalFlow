@@ -9,8 +9,8 @@ import { getCardCreditPosition } from '../../components/wallet/invoiceStatementD
 import { SelectOptionList } from '../../components/ui/SelectOptionList';
 import { WalletAccountLogo, WalletCardLogo } from '../../components/wallet/WalletAccountLogo';
 
-const FlatStatementReader = React.lazy(() => import('../../components/wallet/FlatSmartStatementReader')
-  .then(module => ({ default: module.FlatSmartStatementReader })));
+const StatementImporter = React.lazy(() => import('../../components/wallet/WalletStatementImport')
+  .then(module => ({ default: module.WalletStatementImport })));
 
 const fileKind = (fileName: string, header: string): 'CARD' | 'ACCOUNT' => {
   if (/<BANKACCTFROM|<STMTRS|<BANKMSGSRSV1/i.test(header)) return 'ACCOUNT';
@@ -101,7 +101,7 @@ const WalletFileReview: React.FC<{ file: File; onClose: () => void }> = ({ file,
           </p>
         </>}
         {data && readerOpen && selected && <React.Suspense fallback={<p>Preparando leitor...</p>}>
-          <FlatStatementReader isFlat key={selected.id} initialFile={file}
+          <StatementImporter isFlat key={selected.id} initialFile={file}
             kind={kind} targetId={selected.id} targetName={selectedName}
             targetCreditLimit={selectedCard ? Number(selectedCard.credit_limit || 0) || null : null}
             targetEstimatedUsedLimit={selectedCreditPosition?.committedLimit ?? null}

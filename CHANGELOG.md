@@ -1,5 +1,8 @@
 # Changelog
 
+## 21/12/2026 — Enxugamento 4/5 — um importador de fatura/extrato só
+- `FlatSmartStatementReader` fundido no `WalletStatementImport`: mesmo componente em duas apresentações (`isFlat` inline onde já era plano — Cartões e inbox de arquivo; modal próprio nos demais pontos). Modos NEW/INCLUDED/DOCUMENT/REVIEW, duplicidades/recuperáveis, senha local de PDF, busca de linhas, totais apurados × fatura, ciclo do cartão e gravação atômica/idempotente preservados; portados do antigo modal o modo REVIEW com abertura pendente e a imagem de conta com consentimento explícito (linhas começam desmarcadas; imagem de fatura segue rejeitada localmente sem IA). Sem dados/RPC/migration.
+
 ## 21/12/2026 — Enxugamento 3/5: relatórios legados e FLOW removidos
 - Melhoria: removidos os relatórios legados duplicados (aba REPORTS com balanço mensal/atrasados em `ReportsPage`/`OverdueList`, botão "Histórico mensal completo" e atalho "Inteligência" do Perfil) e a aba/modal FLOW ("inteligência" legada: `FlowModal` era só um invólucro da página de extrato antiga em `features/finance/extrato`, removida junto). Ficam o Extrato real (DOSSIER), o balanço mensal compacto do Painel (`MonthlyBalanceReport`, mesmo cálculo) e o relatório da Carteira (`WalletReportPage`). Aba salva REPORTS/FLOW migra para o Extrato. Sem dados/RPC/migration tocados. Travado em `tests/architecture/no-legacy-reports-flow.test.mjs`. Rollback: reverter o commit.
 

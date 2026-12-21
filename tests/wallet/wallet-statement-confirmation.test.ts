@@ -33,7 +33,8 @@ const parsed = {
 
 // Execute the production component and its event handlers without adding a DOM
 // dependency. Only React's synchronous hook storage and external I/O are replaced.
-function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport') {
+// Um importador só, duas apresentações: inline (isFlat) e modal próprio.
+function readerHarness(isFlat: boolean) {
   const slots: any[] = [];
   let cursor = 0;
   let effects: Array<() => void> = [];
@@ -87,10 +88,11 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
     async importCardStatementPurchase(...args: any[]) { calls.purchases.push(args); },
   };
   const SummaryPreview = () => null;
-  const filename = resolve('components/wallet', name + '.tsx');
+  const filename = resolve('components/wallet', 'WalletStatementImport.tsx');
   const require = createRequire(filename);
   const localRequire = (specifier: string) => {
     if (specifier === 'react') return { ...React, useState, useRef, useEffect };
+    if (specifier === 'react-dom') return { createPortal: (children: any) => children };
     if (specifier.endsWith('/personalWallet.service')) return { personalWalletService: service };
     if (specifier.endsWith('/statementSmartReader')) return {
       parseSmartFinancialDocument: async (...args: any[]) => { calls.parses.push(args); return io.parseResult; },
@@ -102,15 +104,15 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true },
   }).outputText;
   const module = { exports: {} as any };
-  new Function('require', 'module', 'exports', 'window', compiled)(
-    localRequire, module, module.exports, { confirm: () => io.consent },
+  new Function('require', 'module', 'exports', 'window', 'document', compiled)(
+    localRequire, module, module.exports, { confirm: () => io.consent }, { body: {} },
   );
-  const Component = module.exports[name];
+  const Component = module.exports.WalletStatementImport;
   let tree: any;
   const props: any = {
     kind: 'CARD', targetId: 'card-a', targetName: 'Cartão A', targetIssuer: 'Nubank',
     targetLastFour: '1234', initialDueMonth: '2026-11-01', hasOpening: false, existingRows: [],
-    onClose: () => {}, onImported: async () => {},
+    isFlat, onClose: () => {}, onImported: async () => {},
     onSummarySaved: async () => { await io.refreshed(); props.hasOpening = true; },
   };
   const render = () => {
@@ -136,10 +138,6 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
     find(node => node.type === 'input' && node.props.type === 'file')
       .props.onChange({ target: { files: [file], value: filename } });
     await flush();
-    if (name === 'WalletStatementImport') {
-      button('Dissecar').props.onClick();
-      await flush();
-    }
   };
   render(); render();
   return { props, calls, io, render, find, button, load, flush,
@@ -161,9 +159,9 @@ function readerHarness(name: 'FlatSmartStatementReader' | 'WalletStatementImport
   };
 }
 
-for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as const) {
-  test(`${reader}: confirmed opening is detailed once after the parent snapshot refresh`, async () => {
-    const app = readerHarness(reader);
+for (const reader of [{ label: 'WalletStatementImport inline', isFlat: true }, { label: 'WalletStatementImport modal', isFlat: false }] as const) {
+  test(`${reader.label}: confirmed opening is detailed once after the parent snapshot refresh`, async () => {
+    const app = readerHarness(reader.isFlat);
     await app.load();
     await app.confirmSummary();
     await app.save();
@@ -181,29 +179,29 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
     assert.equal(getEffectiveInvoiceCycles('card-a', expenses, installments)[0].amount, 100);
   });
 
-  test(`${reader}: observations without a financial opening remain new purchases`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: observations without a financial opening remain new purchases`, async () => {
+    const app = readerHarness(reader.isFlat);
     app.io.confirm = async () => commit(false);
     await app.load(); await app.confirmSummary(); await app.save();
     assert.deepEqual(app.calls.purchases, [['saved-row', '2026-11-01', false]]);
   });
 
-  test(`${reader}: document-only mode survives an opening confirmation`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: document-only mode survives an opening confirmation`, async () => {
+    const app = readerHarness(reader.isFlat);
     await app.load(); app.setMode('DOCUMENT');
     await app.confirmSummary(); await app.save();
     assert.equal(app.calls.rows.length, 1);
     assert.equal(app.calls.purchases.length, 0);
   });
 
-  test(`${reader}: automatic inclusion is restricted to the confirmed payment month`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: automatic inclusion is restricted to the confirmed payment month`, async () => {
+    const app = readerHarness(reader.isFlat);
     await app.load(); await app.confirmSummary(); app.setMonth('2026-12'); await app.save();
     assert.deepEqual(app.calls.purchases, [['saved-row', '2026-12-01', false]]);
   });
 
-  test(`${reader}: uncertain confirmation retries with the same request identity`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: uncertain confirmation retries with the same request identity`, async () => {
+    const app = readerHarness(reader.isFlat);
     let attempts = 0;
     app.io.confirm = async () => {
       if (++attempts === 1) throw new Error('Resposta perdida após commit');
@@ -218,8 +216,8 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
     assert.deepEqual(app.calls.purchases, [['saved-row', '2026-11-01', true]]);
   });
 
-  test(`${reader}: refresh failure cannot turn a confirmed opening back into new purchases`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: refresh failure cannot turn a confirmed opening back into new purchases`, async () => {
+    const app = readerHarness(reader.isFlat);
     app.io.refreshed = async () => { throw new Error('Snapshot indisponível'); };
     await app.load();
     await assert.rejects(() => app.confirmSummary(), /Snapshot indisponível/);
@@ -227,21 +225,17 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
     assert.deepEqual(app.calls.purchases, [['saved-row', '2026-11-01', true]]);
   });
 
-  test(`${reader}: changing destination discards the previous card's parsed transactions`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: changing destination discards the previous card's parsed transactions`, async () => {
+    const app = readerHarness(reader.isFlat);
     await app.load(); await app.confirmSummary();
     app.props.targetId = 'card-b'; app.props.targetName = 'Cartão B'; app.props.hasOpening = false;
     app.render(); app.render();
-    if (reader === 'FlatSmartStatementReader') {
-      assert.throws(() => app.button('Confirmar'), /Expected reader control is present/);
-    } else {
-      assert.equal(app.button('Confirmar').props.disabled, true);
-    }
+    assert.throws(() => app.button('Confirmar'), /Expected reader control is present/);
     assert.equal(app.calls.rows.length, 0);
   });
 
-  test(`${reader}: fresh duplicate review blocks writes and remains explicitly overridable`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: fresh duplicate review blocks writes and remains explicitly overridable`, async () => {
+    const app = readerHarness(reader.isFlat);
     app.io.review = async () => [{ id: 'older-row', target_kind: 'CARD', target_id: 'card-a',
       document_hash: 'b'.repeat(64), row_key: 'old-statement', expense_id: 'linked-expense',
       entry_date: '2026-10-20', description: 'MERCADO', amount: 100, category: 'Compras' }];
@@ -254,8 +248,8 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
     assert.equal(app.calls.rows.length, 1);
   });
 
-  test(`${reader}: a failed history review blocks all financial writes and can be retried`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: a failed history review blocks all financial writes and can be retried`, async () => {
+    const app = readerHarness(reader.isFlat);
     app.io.review = async () => { throw new Error('Histórico indisponível'); };
     await app.load(); await app.save();
     assert.equal(app.calls.rows.length, 0);
@@ -263,8 +257,8 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
     assert.equal(app.calls.rows.length, 1);
   });
 
-  test(`${reader}: image files are rejected locally without invoking cloud AI parsing`, async () => {
-    const app = readerHarness(reader);
+  test(`${reader.label}: image files are rejected locally without invoking cloud AI parsing`, async () => {
+    const app = readerHarness(reader.isFlat);
     await app.load('image/png', 'synthetic.png');
     assert.equal(app.calls.parses.length, 0);
     assert.throws(() => app.button('Ler imagem com IA'), /Expected reader control is present/);
@@ -272,7 +266,7 @@ for (const reader of ['FlatSmartStatementReader', 'WalletStatementImport'] as co
 }
 
 test('WalletStatementImport: account image requires consent, review and explicit confirmation', async () => {
-  const app = readerHarness('WalletStatementImport');
+  const app = readerHarness(false);
   app.props.kind = 'ACCOUNT'; app.props.targetId = 'account-a'; app.props.targetName = 'Conta A';
   app.io.parseResult = { ...parsed, sourceType: 'IMAGE_AI', invoiceSummary: undefined, rows: [
     { ...parsed.rows[0], rowKey: 'income', amount: 100, confidence: 'REVIEW', selected: false },

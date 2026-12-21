@@ -55,9 +55,8 @@ test('backend mantém idempotência e impede segunda compra sem confirmação', 
   assert.match(sql, /personal_wallet_import_card_statement_purchase/);
   assert.match(sql, /v_existing.amount <> p_amount/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.personal_wallet_record_card_purchase_atomic/);
-  const modal = readFileSync('components/wallet/WalletStatementImport.tsx','utf8');
-  const flat = readFileSync('components/wallet/FlatSmartStatementReader.tsx','utf8');
-  for (const code of [modal,flat]) {
+  const importer = readFileSync('components/wallet/WalletStatementImport.tsx','utf8');
+  for (const code of [importer]) {
     assert.match(code, /recordAndImportCardStatementPurchase/);
     assert.match(code, /const blockedDuplicates = new Set/);
     assert.match(code, /allowDuplicates,/);

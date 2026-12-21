@@ -59,7 +59,7 @@ test('card-specific expense actions lock the selected card and default historica
 });
 
 test('statement import search filters rows without merging installment data into descriptions', () => {
-  const reader = read('components/wallet/FlatSmartStatementReader.tsx');
+  const reader = read('components/wallet/WalletStatementImport.tsx');
   const parser = read('utils/walletStatementPdf.ts');
   assert.match(reader, /type="search"/);
   assert.match(reader, /matchesStatementRowSearch\(row, rowSearch\)/);
@@ -69,7 +69,7 @@ test('statement import search filters rows without merging installment data into
 });
 
 test('statement import compares extracted rows with the invoice amount in the PDF', () => {
-  const reader = read('components/wallet/FlatSmartStatementReader.tsx');
+  const reader = read('components/wallet/WalletStatementImport.tsx');
   const parser = read('utils/walletStatementPdf.ts');
   const summary = read('utils/cardInvoiceSummary.ts');
   assert.match(reader, /Compras apuradas/);

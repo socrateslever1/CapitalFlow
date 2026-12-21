@@ -7,8 +7,7 @@ const sql = read('supabase/migrations/20261030215000_wallet_confirm_issuer_invoi
 const service = read('services/personalWallet.service.ts');
 const preview = read('components/wallet/CardInvoiceSummaryPreview.tsx');
 const page = read('features/wallet/pages/WalletCardsPage.tsx');
-const readers = ['components/wallet/WalletStatementImport.tsx',
-                 'components/wallet/FlatSmartStatementReader.tsx'].map(read);
+const readers = ['components/wallet/WalletStatementImport.tsx'].map(read); // importador único (inline e modal)
 
 test('issuer PDF is saved AND opening is posted in one authenticated transaction only when eligible', () => {
   assert.match(service, /supabase\.rpc\('personal_wallet_confirm_issuer_invoice'/);

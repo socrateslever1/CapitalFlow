@@ -73,11 +73,10 @@ test('Bradesco Eucatur refund keeps -R$ 86,00 while prior invoice payment stays 
 
 test('cloud AI statement reading is disabled across dispatcher and statement readers', () => {
   const dispatch = readFileSync('utils/statementSmartReader.ts','utf8');
-  const flat = readFileSync('components/wallet/FlatSmartStatementReader.tsx','utf8');
-  const modal = readFileSync('components/wallet/WalletStatementImport.tsx','utf8');
+  const importer = readFileSync('components/wallet/WalletStatementImport.tsx','utf8');
   assert(dispatch.includes('A leitura de faturas por IA foi desativada'));
   assert(dispatch.includes('A leitura de faturas por imagem/IA foi desativada'));
-  for (const ui of [flat, modal]) {
+  for (const ui of [importer]) {
     assert(!ui.includes('window.confirm('), 'must not use browser confirm popup');
     assert(!ui.includes('Ler PDF com IA'), 'cloud AI PDF button must not be exposed');
     assert(!ui.includes('Ler imagem com IA'), 'cloud AI image button must not be exposed');
@@ -100,10 +99,7 @@ test('OFX distinguishes invoice PIX settlement from Pix no Crédito charge',asyn
 test('encrypted PDF requires local password and never persists document secrets', () => {
   const parser = readFileSync('utils/walletStatementPdf.ts', 'utf8');
   const dispatcher = readFileSync('utils/statementSmartReader.ts', 'utf8');
-  const panels = [
-    readFileSync('components/wallet/FlatSmartStatementReader.tsx','utf8'),
-    readFileSync('components/wallet/WalletStatementImport.tsx','utf8'),
-  ];
+  const panels = [readFileSync('components/wallet/WalletStatementImport.tsx','utf8')];
   assert(parser.includes('StatementPdfPasswordError'));
   assert(parser.includes('PDF_PASSWORD_REQUIRED'));
   assert(parser.includes('PDF_PASSWORD_INCORRECT'));

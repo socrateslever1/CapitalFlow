@@ -47,7 +47,7 @@ test('Detalhe da conta usa janelas suspensas para Editar, Arquivar, Excluir e Re
 
 test('Cartões mantém fluxos em janelas e move importação de extrato/fatura para Modal variant wallet', () => {
   assert.match(cardsSource, /<Modal[\s\S]*variant="wallet"[\s\S]*title="Importar extrato ou fatura"/);
-  assert.match(cardsSource, /<FlatSmartStatementReader/);
+  assert.match(cardsSource, /<WalletStatementImport/);
   assert.match(cardsSource, /<CardEditModal/);
   assert.match(cardsSource, /<PayInvoiceModal/);
   assert.match(cardsSource, /<InvoiceOverrideModal/);

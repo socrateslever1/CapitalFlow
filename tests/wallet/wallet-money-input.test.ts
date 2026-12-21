@@ -289,7 +289,7 @@ test('valores de extrato aceitam centavos e sinais sem coerção pelo input numb
   assert.equal(backspaceLiveBrazilianSignedCents('-0,08').value, '');
   assert.equal(formatPastedBrazilianMoney('-700', false, true), '-700,00');
   assert.equal(formatPastedBrazilianMoney('-8,80', false, true), '-8,80');
-  for (const name of ['WalletStatementImport.tsx', 'FlatSmartStatementReader.tsx']) {
+  for (const name of ['WalletStatementImport.tsx']) {
     const source = readFileSync('components/wallet/' + name, 'utf8');
     assert.match(source, /FinancialCalculatorInput signed centsEntry/);
     assert.match(source, /parseWalletSignedMoney\(raw, 'valor do lançamento'\)/);

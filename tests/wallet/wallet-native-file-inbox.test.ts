@@ -37,7 +37,7 @@ test('received Android files require review before financial writes', () => {
   const activity=readFileSync('native/android/MainActivity.java','utf8');
   const build=readFileSync('scripts/android/apply-native-shell.py','utf8');
   const inbox=readFileSync('features/wallet/NativeWalletFileInbox.tsx','utf8');
-  const reader=readFileSync('components/wallet/FlatSmartStatementReader.tsx','utf8');
+  const reader=readFileSync('components/wallet/WalletStatementImport.tsx','utf8');
   const launcher=readFileSync('main.tsx','utf8');
   for(const mime of ['application/pdf','application/x-ofx','application/vnd.intu.qfx','application/octet-stream'])
     assert(build.includes(mime));

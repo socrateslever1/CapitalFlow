@@ -2,17 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { businessDateInManaus } from '../../utils/businessDate';
 import {
-  FileText,
-  UploadCloud,
-  AlertTriangle,
-  CheckCircle2,
-  X,
   Sparkles,
   Zap,
-  Check,
-  Receipt,
-  CreditCard,
-  Building2,
+  UploadCloud,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  Search,
 } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
@@ -21,12 +17,19 @@ import { WalletOptionGlyph } from './WalletAccountLogo';
 import { CategoryGaugeIcon } from './CategoryGaugeIcon';
 import { parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { CardInvoiceSummaryPreview } from './CardInvoiceSummaryPreview';
+import { getInvoiceCycleDates, type CardCycleSource } from './invoiceStatementDomain';
 import { issuerMatchesBank, type CardInvoiceSummary } from '../../utils/cardInvoiceSummary';
 import { detectPreviouslyImported, detectRecoverableStatementRows } from '../../utils/walletStatementDuplicates';
 import type { WalletStatementRow } from '../../services/personalWallet.service';
 import { personalWalletService } from '../../services/personalWallet.service';
 import type { WalletIssuerInvoiceCommit } from '../../services/personalWallet.service';
-import { isCardInvoicePaymentDescription, parseStatementPdf, ParsedStatementRow } from '../../utils/walletStatementPdf';
+import {
+  calculateStatementTotals,
+  isCardInvoicePaymentDescription,
+  matchesStatementRowSearch,
+  parseStatementPdf,
+  ParsedStatementRow,
+} from '../../utils/walletStatementPdf';
 import { generateUUID } from '../../utils/generators';
 import {
   parseSmartFinancialDocument,
@@ -45,11 +48,18 @@ type Props = {
   targetEstimatedAvailableLimit?: number | null;
   targetEstimateDueMonth?: string | null;
   existingRows?: WalletStatementRow[];
+  initialFile?: File;
   initialDueMonth?: string | null;
+  closingDay?: number | null;
+  dueDay?: number | null;
+  /** Regras de ciclo do cartão (fechamento dinâmico, dia útil, fechamento do mês). */
+  cardCycle?: CardCycleSource | null;
   hasOpening?: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   onImported: () => Promise<void>;
   onSummarySaved?: (dueMonth: string) => Promise<void>;
+  /** true: inline dentro de outra tela/modal; false (padrão): modal próprio em portal. */
+  isFlat?: boolean;
 };
 
 const extraCategories = ['Compras'];
@@ -66,6 +76,11 @@ const categories = [
   'Serviços',
 ];
 
+/**
+ * Importador único de fatura/extrato (enxugamento 21/12/2026): funde o antigo
+ * leitor plano e o modal de importação, que duplicavam os mesmos modos
+ * (NEW/INCLUDED/DOCUMENT/REVIEW), duplicidades, senha de PDF e gravação.
+ */
 export const WalletStatementImport: React.FC<Props> = ({
   kind,
   targetId,
@@ -78,11 +93,16 @@ export const WalletStatementImport: React.FC<Props> = ({
   targetEstimatedAvailableLimit,
   targetEstimateDueMonth,
   existingRows = [],
+  initialFile,
   initialDueMonth,
+  closingDay,
+  dueDay,
+  cardCycle,
   hasOpening = false,
   onClose,
   onImported,
   onSummarySaved,
+  isFlat = false,
 }) => {
   const [mode, setMode] = useState<'NEW' | 'INCLUDED' | 'DOCUMENT' | 'REVIEW'>(
     hasOpening ? 'REVIEW' : 'NEW'
@@ -95,12 +115,14 @@ export const WalletStatementImport: React.FC<Props> = ({
   const isImage = Boolean(source && (source.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(source.name)));
   const [result, setResult] = useState<SmartStatementParseResult | null>(null);
   const [rows, setRows] = useState<ParsedStatementRow[]>([]);
+  const [rowSearch, setRowSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [finished, setFinished] = useState<number | null>(null);
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [pdfPassword, setPdfPassword] = useState('');
   const [pdfPasswordRequired, setPdfPasswordRequired] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [reviewedRows, setReviewedRows] = useState<WalletStatementRow[]>([]);
   const [confirmedOpening, setConfirmedOpening] = useState<{ cardId: string; month: string } | null>(null);
   const confirmationAttempt = useRef<{ signature: string; requestId: string } | null>(null);
@@ -113,6 +135,7 @@ export const WalletStatementImport: React.FC<Props> = ({
     setCloudConsent(false);
     setResult(null);
     setRows([]);
+    setRowSearch('');
     setReviewedRows([]);
     setAllowDuplicates(false);
     setConfirmedOpening(null);
@@ -167,9 +190,13 @@ export const WalletStatementImport: React.FC<Props> = ({
   };
 
   const selectedCount = rows.filter((row) => row.selected).length;
-  const selectedSum = rows
-    .filter((row) => row.selected)
-    .reduce((sum, row) => sum + row.amount, 0);
+  const visibleRows = rows.map((row, index) => ({ row, index }))
+    .filter(({ row }) => matchesStatementRowSearch(row, rowSearch));
+  const invoiceRows = kind === 'CARD'
+    ? rows.filter((row) => !isCardInvoicePaymentDescription(row.description))
+    : rows;
+  const extractedTotals = calculateStatementTotals(invoiceRows, result?.invoiceSummary?.invoiceTotal);
+  const selectedTotals = calculateStatementTotals(rows.filter((row) => row.selected));
 
   const selectedInvalid = rows.some(
     (row) =>
@@ -181,24 +208,31 @@ export const WalletStatementImport: React.FC<Props> = ({
         !row.description.trim())
   );
 
-  const parse = async (forceAi = false, password?: string) => {
-    if (!source) return;
-    if ((isImage && kind === 'CARD') || forceAi) {
+  const handleFileProcess = async (fileToProcess: File, forceAi = false, password?: string, consent = false) => {
+    setSource(fileToProcess);
+    setResult(null);
+    setRows([]);
+    setRowSearch('');
+    setReviewedRows([]);
+    setError('');
+    setPdfPasswordRequired(false);
+    setFinished(null);
+    const fileIsImage = fileToProcess.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(fileToProcess.name);
+    if ((fileIsImage && kind === 'CARD') || forceAi) {
       setError('A leitura de faturas por imagem/IA foi desativada. Envie o arquivo PDF original do banco ou OFX.');
       return;
     }
-    if (isImage && !cloudConsent) {
+    if (fileIsImage && kind === 'ACCOUNT' && !consent && !cloudConsent) {
+      // Imagem de conta só sai do aparelho com autorização explícita na tela.
       setError('Autorize o envio da imagem para análise antes de continuar.');
       return;
     }
     setBusy(true);
-    setError('');
-    setPdfPasswordRequired(false);
-    setFinished(null);
+
     try {
-      const parsed = await parseSmartFinancialDocument(source, kind, {
+      const parsed = await parseSmartFinancialDocument(fileToProcess, kind, {
         pdfPassword: password,
-        cloudConsent: kind === 'ACCOUNT' && isImage && cloudConsent,
+        cloudConsent: kind === 'ACCOUNT' && fileIsImage && (consent || cloudConsent),
       });
       setPdfPassword('');
       if (kind === 'CARD' && parsed.invoiceSummary?.dueDate) changeDueMonth(parsed.invoiceSummary.dueDate.slice(0,7));
@@ -213,9 +247,9 @@ export const WalletStatementImport: React.FC<Props> = ({
 
       if (!parsed.rows.length) {
         setError(
-          source.name.toLowerCase().endsWith('.pdf')
+          fileToProcess.name.toLowerCase().endsWith('.pdf')
             ? 'A leitura local não encontrou compras neste PDF. Use o PDF original com texto exportado pelo banco ou o arquivo OFX.'
-            : 'Nenhuma transação válida encontrada. Confira se o documento mostra data, valor e direção da movimentação.'
+            : 'Não foram encontradas transações válidas. Confira se o arquivo contém um extrato detalhado.'
         );
       }
     } catch (reason: any) {
@@ -227,6 +261,14 @@ export const WalletStatementImport: React.FC<Props> = ({
       setBusy(false);
     }
   };
+
+  const importedFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!initialFile || importedFileRef.current === initialFile) return;
+    importedFileRef.current = initialFile;
+    void handleFileProcess(initialFile);
+    // Intent data is a stable File reference for the lifetime of this reader.
+  }, [initialFile]);
 
   const revise = (index: number, change: Partial<ParsedStatementRow>) =>
     setRows((current) =>
@@ -309,36 +351,28 @@ export const WalletStatementImport: React.FC<Props> = ({
     }
   };
 
-  const isOfx = source?.name?.toLowerCase().endsWith('.ofx') || source?.name?.toLowerCase().endsWith('.qfx');
-
-  const dialog = (
-    <div
-      role="dialog"
-      aria-modal="true"
-      data-modal-open="true"
-      className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-950/90 p-2 sm:p-5 backdrop-blur-sm"
-    >
-      <section className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-white shadow-2xl">
-        {/* Header */}
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-700 px-4 py-3.5 bg-slate-950/50">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white shadow-md">
-              <Sparkles size={20} className="animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-100">
-                  Leitor Inteligente de Faturas e Extratos
-                </h2>
-                <span className="rounded-full bg-cyan-950 px-2 py-0.5 text-[10px] font-semibold text-cyan-300 border border-cyan-800">
-                  {kind === 'ACCOUNT' ? 'Documentos' : 'OFX / PDF Local'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Destino: <strong className="text-slate-200">{targetName}</strong> ({kind === 'CARD' ? 'Fatura do Cartão' : 'Conta Bancária'})
-              </p>
-            </div>
+  const content = (
+    <div className="space-y-4">
+      {/* Header Plano */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white shadow-md">
+            <Sparkles size={18} className="animate-pulse" />
           </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              Importar fatura ou extrato
+              <span className="rounded-full bg-cyan-950 px-2 py-0.5 text-[10px] font-semibold text-cyan-300 border border-cyan-800">
+                Conferência obrigatória
+              </span>
+            </h3>
+            <p className="text-xs text-slate-400">
+              Importação para <strong className="text-slate-200">{targetName}</strong> ({kind === 'CARD' ? 'Cartão' : 'Conta'})
+            </p>
+          </div>
+        </div>
+
+        {onClose && (
           <button
             type="button"
             aria-label="Fechar"
@@ -346,333 +380,436 @@ export const WalletStatementImport: React.FC<Props> = ({
             onClick={onClose}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
           >
-            <X size={19} />
+            <X size={18} />
           </button>
-        </header>
+        )}
+      </div>
 
-        {/* Content */}
-        <div className="space-y-4 overflow-y-auto p-4 sm:p-5">
-          {/* Banner de Custo & Inteligência */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-emerald-200">
-            <Zap size={18} className="shrink-0 text-emerald-400 mt-0.5" />
-            <div>
-              <strong className="block font-semibold text-emerald-300">
-                Leitura local de documentos
-              </strong>
-              PDF com texto, OFX e planilhas são lidos no aparelho, sem envio para análise externa. {kind === 'ACCOUNT' && 'Imagens exigem autorização específica e conferência antes de salvar.'}
+      {/* OFX e PDFs nativos são 100% locais, sem envio para IA externa. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
+        <div className="flex items-center gap-2">
+          <Zap size={16} className="shrink-0 text-emerald-400" />
+          <span>
+            <strong className="text-white">OFX, CSV, XLSX e PDF com texto</strong> · leitura 100% local no dispositivo{kind === 'ACCOUNT' && ' · imagens exigem autorização específica e conferência antes de salvar'}
+          </span>
+        </div>
+      </div>
+
+      {/* Configuração de Destino do Cartão */}
+      {kind === 'CARD' && (
+        <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+          <label className="block text-xs text-slate-300 font-medium">
+            Mês de vencimento (pagamento)
+            <input
+              required
+              type="month"
+              value={dueMonth}
+              disabled={busy}
+              onChange={(event) => changeDueMonth(event.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
+            />
+            {(() => {
+              if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(dueMonth) || (!closingDay && !dueDay)) return null;
+              try {
+                const dates = getInvoiceCycleDates(dueMonth + '-01', closingDay ?? null, dueDay ?? null, null, cardCycle);
+                const closeFmt = `${dates.closingDate.slice(8, 10)}/${dates.closingDate.slice(5, 7)}/${dates.closingDate.slice(0, 4)}`;
+                const dueFmt = `${dates.dueDate.slice(8, 10)}/${dates.dueDate.slice(5, 7)}/${dates.dueDate.slice(0, 4)}`;
+                return (
+                  <span className="mt-1 block text-[11px] font-normal text-slate-400">
+                    Apuração até {closeFmt} · Vence em {dueFmt}
+                  </span>
+                );
+              } catch {
+                return null;
+              }
+            })()}
+          </label>
+
+          <details className="pt-1 text-[11px] text-slate-400">
+            <summary className="cursor-pointer font-medium text-slate-400 hover:text-slate-200">
+              Opções avançadas de registro
+            </summary>
+            <div className="mt-2 block text-xs text-slate-300 font-medium">
+              <span className="mb-1 block">Modo de lançamento</span>
+              <SelectOptionList
+                disabled={busy}
+                ariaLabel="Modo de lançamento"
+                value={mode}
+                onChange={(next) => setMode(next as typeof mode)}
+                options={[
+                  { value: 'NEW', label: 'Lançar compras na fatura', subtitle: 'Padrão', icon: <WalletOptionGlyph name="expense" /> },
+                  { value: 'INCLUDED', label: 'Detalhar fatura inicial', subtitle: 'Fatura já registrada', icon: <WalletOptionGlyph name="paid" /> },
+                  { value: 'DOCUMENT', label: 'Somente conferência', subtitle: 'Não altera a fatura', icon: <WalletOptionGlyph name="details" /> },
+                ]}
+              />
             </div>
-          </div>
-
-          {/* Configuração de Destino do Cartão */}
-          {kind === 'CARD' && (
-            <div className="grid gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 sm:grid-cols-2">
-              <div className="text-xs text-slate-300 font-medium">
-                <span className="mb-1 block">Como registrar na Carteira</span>
-                <SelectOptionList
-                  disabled={busy}
-                  ariaLabel="Como registrar na Carteira"
-                  value={mode}
-                  placeholder="Escolha como esta fatura afeta o saldo"
-                  onChange={(next) => setMode(next as typeof mode)}
-                  options={[
-                    { value: 'NEW', label: 'Novos gastos', subtitle: 'Somar ao limite usado da fatura', icon: <WalletOptionGlyph name="expense" /> },
-                    { value: 'INCLUDED', label: 'Já incluídos', subtitle: 'Fazem parte da situação inicial da fatura', icon: <WalletOptionGlyph name="paid" /> },
-                    { value: 'DOCUMENT', label: 'Somente conferência', subtitle: 'Não altera limites nem saldos', icon: <WalletOptionGlyph name="details" /> },
-                  ]}
-                />
-              </div>
-
-              <label className="text-xs text-slate-300 font-medium">
-                Mês de vencimento da fatura
-                <input
-                  required
-                  type="month"
-                  value={dueMonth}
-                  disabled={busy}
-                  onChange={(event) => changeDueMonth(event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
-                />
-              </label>
-            </div>
-          )}
+          </details>
+        </div>
+      )}
 
       {kind === 'CARD' && result?.invoiceSummary && <CardInvoiceSummaryPreview key={result.hash} summary={result.invoiceSummary}
-        suggestedCreditLimit={targetCreditLimit} estimatedUsedLimit={targetEstimatedUsedLimit}
+        suggestedCreditLimit={targetCreditLimit}
+        statementRows={rows}
+        suggestedDueDate={(() => {
+          if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(dueMonth) || !dueDay) return null;
+          try { return getInvoiceCycleDates(dueMonth + '-01', closingDay ?? null, dueDay, null, cardCycle).dueDate; } catch { return null; }
+        })()}
+        estimatedUsedLimit={targetEstimatedUsedLimit}
         estimatedFutureCommitments={targetEstimatedFutureCommitments}
         estimatedAvailableLimit={targetEstimatedAvailableLimit} estimatedDueMonth={targetEstimateDueMonth}
         dueMonth={dueMonth + '-01'} onSave={saveSummary} />}
-          {destinationMismatch && <p role="alert" className="text-xs text-rose-300">Banco da fatura diferente do cartão selecionado. Não é seguro alocar automaticamente.</p>}
+      {destinationMismatch && (
+        <p role="alert" className="text-xs text-rose-300">
+          {bankMismatch
+            ? `O banco identificado nesta fatura (${declaredBank}) é diferente do cartão de destino (${targetIssuer || targetName}). Selecione o cartão correto.`
+            : `O final de cartão identificado nesta fatura (•••• ${result?.invoiceSummary?.cardLastFour}) é diferente do final cadastrado neste cartão (•••• ${targetLastFour}). Selecione o cartão correto ou ajuste os 4 últimos dígitos no cadastro do cartão.`}
+        </p>
+      )}
 
-          {duplicateKeys.size > 0 && <label className="flex items-start gap-2 text-xs text-amber-200">
-            <input type="checkbox" checked={allowDuplicates} onChange={event => setAllowDuplicates(event.target.checked)}/>
-            {duplicateKeys.size} possível(is) repetição(ões) já importada(s). Permitir novamente somente após conferir.
-          </label>}
-          {pdfPasswordRequired && source && <form className="space-y-2 rounded-xl border border-amber-600/30 bg-slate-950 p-3"
-            onSubmit={event => { event.preventDefault(); if (pdfPassword && !busy) void parse(false, pdfPassword); }}>
-            <p role="status" className="text-sm font-semibold text-amber-200">{error || 'Este PDF tem senha.'}</p>
-            <label className="block text-xs text-slate-200" htmlFor="modal-wallet-pdf-password">Senha do PDF (leitura local)</label>
-            <div className="flex gap-2">
-              <input id="modal-wallet-pdf-password" type="password" autoComplete="off" maxLength={256} autoFocus
-                value={pdfPassword} onChange={event => setPdfPassword(event.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"
-                placeholder="Senha do arquivo"/>
-              <button type="submit" disabled={busy || !pdfPassword} className="rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-40">Desbloquear e ler</button>
-            </div>
-            <p className="text-[11px] text-slate-400">A senha não é salva nem transmitida ao servidor.</p>
-          </form>}
-          {/* Upload Area */}
-          <div className="space-y-2">
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/80 p-6 text-center hover:border-cyan-500/70 hover:bg-slate-950 transition">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-cyan-400">
-                <UploadCloud size={26} />
-              </div>
-              <div className="space-y-1">
-                <span className="text-sm font-semibold text-slate-200">
-                  {source?.name || 'Clique ou arraste a fatura ou extrato aqui'}
+      {duplicateKeys.size > 0 && <label className="flex items-start gap-2 text-xs text-amber-200">
+        <input type="checkbox" checked={allowDuplicates} onChange={event => setAllowDuplicates(event.target.checked)}/>
+        {duplicateKeys.size} possível(is) repetição(ões) já importada(s). Repetir somente após conferência.
+      </label>}
+      {/* Área Plana de Drag & Drop */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) { setPdfPassword(''); setCloudConsent(false); void handleFileProcess(f); }
+        }}
+        className={`relative flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-center transition ${
+          isDragging
+            ? 'border-cyan-400 bg-cyan-950/30'
+            : 'border-slate-700 bg-slate-950/70 hover:border-slate-500 hover:bg-slate-950'
+        }`}
+      >
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-cyan-400">
+          <UploadCloud size={24} />
+        </div>
+
+        <div className="space-y-0.5">
+          <p className="text-sm font-semibold text-slate-200">
+            {source ? source.name : 'Arraste ou solte o arquivo aqui'}
+          </p>
+          <p className="text-xs text-slate-400">
+            Suporta faturas e extratos em <strong>OFX</strong>, <strong>CSV</strong>, <strong>XLSX</strong> ou <strong>PDF com texto</strong> (leitura local)
+          </p>
+        </div>
+
+        <label className="mt-1 cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white transition">
+          {busy ? 'Processando arquivo...' : 'Selecionar do Computador ou Celular'}
+          <input
+            type="file"
+            accept={'.ofx,.qfx,.pdf,.csv,.xlsx,.xls,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' + (kind === 'ACCOUNT' ? ',.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp' : '')}
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) { setPdfPassword(''); setCloudConsent(false); void handleFileProcess(f); }
+            }}
+          />
+        </label>
+      </div>
+
+      {kind === 'ACCOUNT' && isImage && source && !result && (
+        <div className="space-y-2">
+          <label className="flex items-start gap-2 rounded-xl border border-amber-700/50 p-3 text-xs text-amber-200">
+            <input type="checkbox" aria-label="Autorizar análise externa da imagem" checked={cloudConsent} disabled={busy}
+              onChange={event => setCloudConsent(event.target.checked)} />
+            Autorizo o envio desta imagem ao serviço Google Gemini para identificar lançamentos. Pode haver custo de análise; confira data, valor e direção antes de confirmar.
+          </label>
+          <button type="button" disabled={!cloudConsent || busy}
+            onClick={() => void handleFileProcess(source, false, undefined, true)}
+            className="rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 disabled:opacity-40 transition">
+            Dissecar documento
+          </button>
+        </div>
+      )}
+      {kind === 'ACCOUNT' && <p className="text-xs text-slate-400">A importação registra linhas do extrato para conferência; não altera automaticamente o saldo bancário.</p>}
+
+      {/* Alertas e Mensagens */}
+      {error && !pdfPasswordRequired && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-950/20 p-3 text-xs text-rose-300">
+          <AlertTriangle size={16} className="shrink-0 text-rose-400 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {finished !== null && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 text-sm text-emerald-300">
+          <CheckCircle2 size={16} className="text-emerald-400" />
+          <span><strong>{finished} lançamento(s)</strong> registrados com sucesso!</span>
+        </div>
+      )}
+
+      {pdfPasswordRequired && source && <form className="space-y-2 rounded-xl border border-amber-600/30 bg-slate-950 p-3"
+        onSubmit={event => { event.preventDefault(); if (pdfPassword && !busy) void handleFileProcess(source, false, pdfPassword); }}>
+        <p role="status" className="text-sm font-semibold text-amber-200">{error || 'Este PDF tem senha.'}</p>
+        <label className="block text-xs text-slate-200" htmlFor="flat-wallet-pdf-password">Senha do PDF (somente neste dispositivo)</label>
+        <div className="flex gap-2">
+          <input id="flat-wallet-pdf-password" type="password" autoComplete="off" maxLength={256} autoFocus
+            value={pdfPassword} onChange={event => setPdfPassword(event.target.value)}
+            className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"
+            placeholder="Informe a senha"/>
+          <button type="submit" disabled={busy || !pdfPassword} className="rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-40">Desbloquear e ler</button>
+        </div>
+        <p className="text-[11px] text-slate-400">A senha não é salva nem transmitida ao servidor.</p>
+      </form>}
+      {/* Lista Plana de Lançamentos Extraídos */}
+      {result && result.rows.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 text-xs">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="rounded-md bg-emerald-950 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-800">
+                {result.costLabel}
+              </span>
+              {result.institutionDetected && (
+                <span className="font-semibold text-slate-200">
+                  {result.institutionDetected}
                 </span>
-                <p className="text-xs text-slate-400">
-                  PDF com texto, OFX, QFX, CSV e XLSX até 10 MB. {kind === 'ACCOUNT' && 'PNG, JPEG e WebP até 5 MB.'}
-                </p>
-              </div>
-
-              {source && (
-                <div className="mt-1 flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs text-cyan-300 border border-slate-700">
-                  {isOfx ? <Building2 size={14} /> : <FileText size={14} />}
-                  <span>{source.name}</span>
-                  <span className="text-slate-400 text-[10px]">({(source.size / 1024).toFixed(1)} KB)</span>
-                </div>
               )}
+              <span className="text-slate-400">
+                · {visibleRows.length} de {rows.length} itens
+              </span>
+            </div>
 
+            <label className="order-3 flex min-h-9 basis-full items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-slate-400 sm:order-none sm:basis-64">
+              <Search size={14} aria-hidden="true" />
               <input
-                type="file"
-                accept={'.ofx,.qfx,.pdf,.csv,.xlsx,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' + (kind === 'ACCOUNT' ? ',.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp' : '')}
-                className="sr-only"
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0] || null;
-                  setSource(f);
-                  setCloudConsent(false);
-                  setPdfPassword('');
-                  setPdfPasswordRequired(false);
-                  setResult(null);
-                  setRows([]);
-                  setError('');
-                  setFinished(null);
-                }}
+                type="search"
+                aria-label="Buscar lançamentos por nome, data, valor, categoria ou parcela"
+                placeholder="Buscar lançamento…"
+                value={rowSearch}
+                onChange={event => setRowSearch(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-slate-500"
               />
             </label>
 
-            {kind === 'ACCOUNT' && isImage && <label className="flex items-start gap-2 rounded-xl border border-amber-700/50 p-3 text-xs text-amber-200">
-              <input type="checkbox" aria-label="Autorizar análise externa da imagem" checked={cloudConsent} disabled={busy}
-                onChange={event => setCloudConsent(event.target.checked)} />
-              Autorizo o envio desta imagem ao serviço Google Gemini para identificar lançamentos. Pode haver custo de análise; confira data, valor e direção antes de confirmar.
-            </label>}
-            {kind === 'ACCOUNT' && <p className="text-xs text-slate-400">A importação registra linhas do extrato para conferência; não altera automaticamente o saldo bancário.</p>}
-            <div className="flex items-center justify-between gap-3">
+            <div className="order-2 flex shrink-0 items-center gap-3 sm:order-none">
               <button
-                disabled={!source || busy || (kind === 'ACCOUNT' && isImage && !cloudConsent)}
-                onClick={() => void parse()}
                 type="button"
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 hover:from-blue-500 hover:to-cyan-500 disabled:opacity-40 transition"
+                className="text-cyan-400 hover:text-cyan-300 text-xs font-semibold underline"
+                disabled={busy}
+                onClick={() =>
+                  setRows((current) =>
+                    current.map((x) => ({ ...x, selected: kind !== 'CARD' || x.amount > 0 }))
+                  )
+                }
               >
-                {busy ? (
-                  <>
-                    <Sparkles size={16} className="animate-spin" />
-                    Processando arquivo...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={16} />
-                    Dissecar Fatura ou Extrato
-                  </>
-                )}
+                Marcar todos
+              </button>
+              <button
+                type="button"
+                className="text-slate-400 hover:text-slate-200 text-xs underline"
+                disabled={busy}
+                onClick={() =>
+                  setRows((current) =>
+                    current.map((x) => ({ ...x, selected: false }))
+                  )
+                }
+              >
+                Desmarcar
               </button>
             </div>
           </div>
 
-          {error && !pdfPasswordRequired && (
-            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-950/20 p-3.5 text-xs text-rose-300">
-              <AlertTriangle size={18} className="shrink-0 text-rose-400 mt-0.5" />
-              <div>{error}</div>
-            </div>
-          )}
-
-          {finished !== null && (
-            <div role="status" className="flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3.5 text-sm text-emerald-300">
-              <CheckCircle2 size={18} className="text-emerald-400" />
-              <span><strong>{finished} lançamento(s)</strong> registrados com sucesso no sistema!</span>
-            </div>
-          )}
-
-          {/* Resultados Identificados */}
-          {result && result.rows.length > 0 && (
-            <div className="space-y-3 pt-2">
-              {/* Header do Resultado */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-4 py-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-emerald-950 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-800">
-                    {result.costLabel}
-                  </span>
-                  {result.institutionDetected && (
-                    <span className="font-semibold text-slate-200">
-                      Banco: {result.institutionDetected}
-                    </span>
-                  )}
-                  <span className="text-slate-400">
-                    · {result.rows.length} lançamento(s) encontrados
-                  </span>
-                  {result.skipped > 0 && <span role="status" className="text-amber-300">{result.skipped} linha(s) não identificadas com segurança. Confira o documento original.</span>}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    className="text-cyan-400 hover:text-cyan-300 text-xs font-semibold underline"
-                    disabled={busy}
-                    onClick={() =>
-                      setRows((current) =>
-                        current.map((x) => ({ ...x, selected: true }))
-                      )
-                    }
-                  >
-                    Marcar todos
-                  </button>
-                  <button
-                    type="button"
-                    className="text-slate-400 hover:text-slate-200 text-xs underline"
-                    disabled={busy}
-                    onClick={() =>
-                      setRows((current) =>
-                        current.map((x) => ({ ...x, selected: false }))
-                      )
-                    }
-                  >
-                    Desmarcar
-                  </button>
-                </div>
+          <section
+            aria-label="Comparação do total apurado com a fatura"
+            className="grid grid-cols-1 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5 text-xs sm:grid-cols-3 sm:gap-3"
+          >
+            <div className="flex items-center justify-between gap-3 sm:block">
+              <div>
+                <span className="text-slate-400">
+                  {kind === 'CARD' ? 'Compras apuradas' : 'Total apurado'} ({invoiceRows.length})
+                </span>
+                {extractedTotals.invalidAmountCount > 0 && (
+                  <p className="text-[10px] text-amber-300">
+                    {extractedTotals.invalidAmountCount} valor(es) inválido(s); corrija para comparar.
+                  </p>
+                )}
               </div>
+              <strong className={`tabular-nums ${extractedTotals.invalidAmountCount ? 'text-amber-300' : 'text-cyan-300'}`}>
+                {extractedTotals.invalidAmountCount
+                  ? 'Não calculável'
+                  : formatMoney(extractedTotals.extractedTotalCents / 100)}
+              </strong>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-1.5 sm:block sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+              <span className="text-slate-400">Total da fatura no PDF</span>
+              <strong className="tabular-nums text-white">
+                {extractedTotals.invoiceTotalCents === null
+                  ? 'Não identificado'
+                  : formatMoney(extractedTotals.invoiceTotalCents / 100)}
+              </strong>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-1.5 sm:block sm:border-l sm:pt-0 sm:pl-3">
+              <span className="text-slate-400">Diferença (fatura − apurado)</span>
+              <strong className={`tabular-nums ${extractedTotals.differenceCents === null
+                ? 'text-slate-500'
+                : extractedTotals.differenceCents === 0
+                  ? 'text-emerald-300'
+                  : 'text-amber-300'}`}>
+                {extractedTotals.differenceCents === null
+                  ? '—'
+                  : extractedTotals.differenceCents === 0
+                    ? 'R$ 0,00 · confere'
+                    : `${extractedTotals.differenceCents > 0 ? '+' : '−'}${formatMoney(Math.abs(extractedTotals.differenceCents) / 100)}`}
+              </strong>
+            </div>
+          </section>
 
-              {/* Tabela de Lançamentos */}
-              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                {rows.map((row, i) => (
-                  <div
-                    key={row.rowKey}
-                    className={`grid grid-cols-[auto_1fr] gap-3 rounded-xl border p-3 transition ${
-                      row.selected
-                        ? 'border-cyan-700/60 bg-slate-950/90'
-                        : 'border-slate-800 bg-slate-950/40 opacity-70'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-1.5 h-4 w-4 rounded accent-cyan-500 cursor-pointer"
-                      checked={row.selected}
-                      disabled={busy}
-                      onChange={(e) => revise(i, { selected: e.target.checked })}
-                      aria-label={`Incluir linha ${i + 1}`}
-                    />
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {visibleRows.map(({ row, index }) => (
+              <div
+                key={row.rowKey}
+                className={`grid grid-cols-[auto_1fr] gap-3 rounded-xl border p-2.5 transition ${
+                  row.selected
+                    ? 'border-cyan-700/60 bg-slate-950/90'
+                    : 'border-slate-800 bg-slate-950/40 opacity-70'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-1.5 h-4 w-4 rounded accent-cyan-500 cursor-pointer"
+                  checked={row.selected}
+                  disabled={busy}
+                  onChange={(e) => revise(index, { selected: e.target.checked })}
+                  aria-label={`Incluir linha ${index + 1}`}
+                />
 
-                    <div className="grid min-w-0 gap-2 sm:grid-cols-[115px_1fr_135px]">
-                      {/* Data */}
-                      <input
-                        type="date"
-                        aria-label="Data do lançamento"
-                        value={row.date}
-                        disabled={busy}
-                        onChange={(e) => revise(i, { date: e.target.value })}
-                        className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
-                      />
-
-                      {/* Descrição & Parcelas */}
-                      <div className="flex flex-col gap-1 min-w-0">
-                        <input
-                          aria-label="Descrição do lançamento"
-                          value={row.description}
-                          disabled={busy}
-                          maxLength={240}
-                          onChange={(e) => revise(i, { description: e.target.value })}
-                          className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
-                        />
-                        {row.installmentNumber && row.installmentTotal && (
-                          <span className="text-[10px] text-cyan-400 font-medium">
-                            Parcela {row.installmentNumber}/{row.installmentTotal} detectada
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Valor */}
-                      <div className="text-right">
-                        <FinancialCalculatorInput signed centsEntry
-                    aria-label="Valor do lançamento; positivo entrada, negativo saída"
-                    className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-right text-xs font-mono font-bold text-white focus:border-cyan-500 focus:outline-none"
-                    disabled={busy} value={row.amount}
-                    onCommit={raw => revise(i, { amount: raw ? parseWalletSignedMoney(raw, 'valor do lançamento') : 0 })}
+                <div className="grid min-w-0 gap-2 sm:grid-cols-[115px_1fr_130px]">
+                  <input
+                    type="date"
+                    aria-label="Data"
+                    value={row.date}
+                    disabled={busy}
+                    onChange={(e) => revise(index, { date: e.target.value })}
+                    className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"
                   />
-                        {kind === 'ACCOUNT' && <div className="mt-1 flex gap-1" role="group" aria-label="Tipo de lançamento">
-                          {([['Receita', 1], ['Despesa', -1]] as const).map(([label, sign]) => <button key={label} type="button" disabled={busy}
-                            aria-pressed={Math.sign(row.amount) === sign} onClick={() => revise(i, { amount: sign * Math.abs(row.amount) })}
-                            className={`flex-1 rounded px-1 py-1 text-[10px] font-semibold ${Math.sign(row.amount) === sign ? sign > 0 ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300' : 'bg-slate-800 text-slate-400'}`}>{label}</button>)}
-                        </div>}
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {formatMoney(row.amount)}
-                        </p>
-                      </div>
 
-                      {/* Categoria */}
-                      <div className="sm:col-span-3 flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400 shrink-0">Categoria:</span>
-                        <div className="w-full min-w-0 sm:max-w-64">
-                          <SelectOptionList
-                            disabled={busy}
-                            ariaLabel="Categoria"
-                            value={row.category}
-                            onChange={(next) => revise(i, { category: next })}
-                            options={[...new Set([...categories, ...extraCategories])].map((c) => ({ value: c, label: c, icon: <CategoryGaugeIcon category={c} size={26} /> }))}
-                          />
-                        </div>
-                      </div>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <input
+                      aria-label="Descrição"
+                      value={row.description}
+                      disabled={busy}
+                      maxLength={240}
+                      onChange={(e) => revise(index, { description: e.target.value })}
+                      className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                    />
+                    {row.installmentNumber && row.installmentTotal && (
+                      <span className="text-[10px] text-cyan-400 font-medium">
+                        Parcela {row.installmentNumber}/{row.installmentTotal}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-right">
+                    <FinancialCalculatorInput signed centsEntry
+                    aria-label="Valor"
+                    className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs font-mono font-bold text-white focus:border-cyan-500 focus:outline-none"
+                    disabled={busy} value={row.amount}
+                    onCommit={raw => revise(index, { amount: raw ? parseWalletSignedMoney(raw, 'valor do lançamento') : 0 })}
+                  />
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      {formatMoney(row.amount)}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-3 flex items-center gap-2">
+                    <span className="text-[10px] text-slate-400 shrink-0">Categoria:</span>
+                    <div className="w-full min-w-0 sm:max-w-64">
+                      <SelectOptionList
+                        disabled={busy}
+                        ariaLabel="Categoria"
+                        value={row.category}
+                        onChange={(next) => revise(index, { category: next })}
+                        options={[...new Set([...categories, ...extraCategories])].map((c) => ({ value: c, label: c, icon: <CategoryGaugeIcon category={c} size={26} /> }))}
+                      />
                     </div>
                   </div>
-                ))}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-700 p-4 bg-slate-950/70">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
-            <span className="text-xs text-slate-400">
-              <strong>{selectedCount}</strong> selecionado(s)
-            </span>
-            {selectedCount > 0 && (
-              <span className="text-xs font-mono font-semibold text-cyan-300">
-                Total: {formatMoney(selectedSum)}
-              </span>
+            ))}
+            {visibleRows.length === 0 && (
+              <p className="rounded-lg border border-dashed border-slate-700 px-3 py-5 text-center text-xs text-slate-400">
+                Nenhum lançamento corresponde à busca.
+              </p>
             )}
           </div>
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition"
-            >
-              Fechar
-            </button>
-            <button
-              type="button"
-              disabled={busy || !result || selectedCount === 0 || selectedInvalid || mode === 'REVIEW'}
-              onClick={save}
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 disabled:opacity-40 transition"
-            >
-              {busy ? 'Registrando...' : 'Confirmar'}
-            </button>
+          {/* Aviso explícito quando o botão de confirmação estiver bloqueado */}
+          {!busy && selectedCount > 0 && (mode === 'REVIEW' || selectedInvalid) && (
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
+              <AlertTriangle size={15} className="shrink-0 text-amber-400 mt-0.5" />
+              <span>
+                {mode === 'REVIEW'
+                  ? 'Para liberar a importação, role até o topo, abra "Opções avançadas de registro" e escolha o modo de lançamento (Lançar compras na fatura, Detalhar fatura inicial ou Somente conferência).'
+                  : 'Há lançamento selecionado com data, descrição ou valor inválido. Revise ou desmarque o item para continuar.'}
+              </span>
+            </div>
+          )}
+
+          {/* Rodapé de Confirmação */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3">
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-400">
+                <strong>{selectedCount}</strong> selecionado(s)
+              </span>
+              <span className="text-xs font-mono font-semibold text-cyan-300">
+                Selecionado para importar: {formatMoney(selectedTotals.extractedTotalCents / 100)}
+              </span>
+            </div>
+
+            <div className="flex gap-2">
+              {onClose && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onClose}
+                  className="rounded-xl border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 transition"
+                >
+                  Cancelar
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busy || !result || selectedCount === 0 || selectedInvalid || mode === 'REVIEW'}
+                onClick={save}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-1.5 text-xs font-bold text-white shadow disabled:opacity-40 transition"
+              >
+                {busy ? 'Registrando...' : 'Confirmar'}
+              </button>
+            </div>
           </div>
-        </footer>
-      </section>
+        </div>
+      )}
     </div>
   );
-  return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body);
+
+  if (isFlat) {
+    return (
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5 text-white shadow-xl">
+        {content}
+      </section>
+    );
+  }
+
+  return createPortal((
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-modal-open="true"
+      className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-950/90 p-2 sm:p-5 backdrop-blur-sm"
+    >
+      <section className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-slate-900 text-white shadow-2xl p-4 sm:p-5">
+        {content}
+      </section>
+    </div>
+  ), document.body);
 };

@@ -18,7 +18,6 @@ import { CardInvoiceStatement } from '../../../components/wallet/CardInvoiceStat
 import { CardEditModal } from '../../../components/wallet/CardEditModal';
 import { PayInvoiceModal } from '../../../components/wallet/PayInvoiceModal';
 import { WalletStatementImport } from '../../../components/wallet/WalletStatementImport';
-import { FlatSmartStatementReader } from '../../../components/wallet/FlatSmartStatementReader';
 import { InvoiceOverrideModal } from '../../../components/wallet/InvoiceOverrideModal';
 import { getCardCreditPosition, getInvoiceCycleDates, getPurchaseInvoiceMonth, getSelectedInvoiceCycle, getVisibleInvoiceCycles, resolveInvoiceCycleState } from '../../../components/wallet/invoiceStatementDomain';
 import { formatMoney } from '../../../utils/formatters';
@@ -1159,7 +1158,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 footerMode="custom"
                 onClose={() => setFlatReaderOpen(false)}
               >
-                <FlatSmartStatementReader
+                <WalletStatementImport
                   kind="CARD"
                   targetId={selected.id}
                   targetName={selected.nickname}

@@ -7,6 +7,10 @@ export type CapturedBankNotice = {
   cents: number;
   mode: 'CARD' | 'ACCOUNT';
   at: number;
+  /** Final do cartão quando a notificação o traz (só 4 dígitos). */
+  cardLastFour?: string;
+  /** Estabelecimento curto quando a notificação o traz. */
+  merchant?: string;
 };
 export type BankNoticeBank = { id: string; label: string };
 export type BankNoticeStatus = {
@@ -59,11 +63,20 @@ export async function setBankNoticePackages(packages: string[]): Promise<void> {
 export async function listBankNotices(): Promise<CapturedBankNotice[]> {
   if (!bankNotificationsSupported()) return [];
   const result = await native.listPending();
-  return Array.isArray(result.items) ? result.items.filter(item =>
+  if (!Array.isArray(result.items)) return [];
+  return result.items.filter(item =>
     /^[a-f0-9]{64}$/.test(item.id) &&
     Number.isSafeInteger(item.cents) && item.cents > 0 && item.cents <= 100_000_000_000 &&
     Number.isFinite(item.at) && (item.mode === 'CARD' || item.mode === 'ACCOUNT') &&
-    typeof item.institution === 'string') : [];
+    typeof item.institution === 'string')
+    .map(item => ({
+      ...item,
+      cardLastFour: /^\d{4}$/.test(String(item.cardLastFour || '')) ? String(item.cardLastFour) : undefined,
+      merchant: typeof item.merchant === 'string'
+        && item.merchant.trim().length >= 3 && item.merchant.trim().length <= 48
+        && !/[<>\u0000-\u001f]/.test(item.merchant)
+        ? item.merchant.trim() : undefined,
+    }));
 }
 export async function dismissBankNotice(id: string): Promise<void> {
   if (!bankNotificationsSupported()) return;

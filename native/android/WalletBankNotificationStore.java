@@ -46,8 +46,32 @@ final class WalletBankNotificationStore {
     private static final Pattern BLOCKED = Pattern.compile(
         "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|recebid[oa]|estorno|reembolso|devolu|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // Structured hints for cross-app duplicate detection. Only the card's
+    // last four digits and a short merchant label are kept (encrypted queue);
+    // the raw notification text is still never persisted.
+    private static final Pattern CARD_LAST_FOUR = Pattern.compile(
+        "(?:final|terminado em|termina em)\\s*:?\\s*(\\d{4})\\b|(?:\\*{2,}|•{2,}|x{2,})\\s*(\\d{4})\\b",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern MERCHANT_LABEL = Pattern.compile(
+        "estabelecimento\\s*:?\\s+([^.,;]{2,48})",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern MERCHANT_AFTER_EM = Pattern.compile(
+        "\\bem\\s+([A-ZÀ-ÖØ-Þ0-9][A-ZÀ-ÖØ-Þ0-9 .&'\\-]{2,47}?)(?:\\.|,|;| no cart| pelo| via|$)",
+        Pattern.UNICODE_CASE);
 
     private WalletBankNotificationStore() {}
+
+    /** Short merchant label only; anything amount-like or generic is dropped. */
+    private static String cleanMerchant(String value) {
+        if (value == null) return null;
+        String clean = value.replaceAll("\\s+", " ").trim();
+        if (clean.length() > 48) clean = clean.substring(0, 48).trim();
+        if (clean.length() < 3 || clean.matches("[0-9 .\\-]+")) return null;
+        String lower = clean.toLowerCase(Locale.ROOT);
+        if (lower.contains("r$") || lower.equals("pix") || lower.equals("conta")
+            || lower.startsWith("cartão") || lower.startsWith("cartao")) return null;
+        return clean;
+    }
 
     static String label(String pkg) {
         for (int i = 0; i < PACKAGE_IDS.length; i++) if (PACKAGE_IDS[i].equals(pkg)) return PACKAGE_LABELS[i];
@@ -169,6 +193,14 @@ final class WalletBankNotificationStore {
             long cents = Long.parseLong(digits);
             if (cents <= 0 || cents > MAX_AMOUNT_CENTS) return false;
             String mode = raw.toLowerCase(Locale.ROOT).matches(".*(pix|transfer[eê]ncia|d[eé]bito).*") ? "ACCOUNT" : "CARD";
+            String cardLastFour = null;
+            Matcher lastFour = CARD_LAST_FOUR.matcher(raw);
+            if (lastFour.find()) cardLastFour = lastFour.group(1) != null ? lastFour.group(1) : lastFour.group(2);
+            String merchant = null;
+            Matcher labeled = MERCHANT_LABEL.matcher(raw);
+            Matcher afterEm = MERCHANT_AFTER_EM.matcher(raw);
+            if (labeled.find()) merchant = cleanMerchant(labeled.group(1));
+            else if (afterEm.find()) merchant = cleanMerchant(afterEm.group(1));
             String id = hash(pkg + "|" + keyId + "|" + timestamp + "|" + cents);
             JSONObject state = compact(read(context), System.currentTimeMillis());
             JSONArray seen = state.getJSONArray("seen");
@@ -176,9 +208,12 @@ final class WalletBankNotificationStore {
                 if (id.equals(seen.optJSONObject(i).optString("id"))) return false;
             }
             JSONArray queue = state.getJSONArray("queue");
-            queue.put(new JSONObject().put("id", id).put("packageName", pkg)
+            JSONObject notice = new JSONObject().put("id", id).put("packageName", pkg)
                 .put("institution", label(pkg)).put("cents", cents).put("mode", mode)
-                .put("at", timestamp));
+                .put("at", timestamp);
+            if (cardLastFour != null) notice.put("cardLastFour", cardLastFour);
+            if (merchant != null) notice.put("merchant", merchant);
+            queue.put(notice);
             seen.put(new JSONObject().put("id", id).put("at", timestamp));
             state = compact(state, System.currentTimeMillis());
             write(context, state);

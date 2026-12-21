@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BellRing, CheckCircle2, ShieldAlert, Trash2, X } from 'lucide-react';
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
@@ -12,6 +12,9 @@ import {
   setBankNoticeEnabled, setBankNoticePackages,
   type BankNoticeStatus, type CapturedBankNotice,
 } from '../bankNotificationsBridge';
+import {
+  bankNoticeOriginNote, collectExistingWalletEntries, findBankNoticeDuplicate,
+} from '../domain/bankNoticeDuplicates';
 
 const notificationRequestId = (id: string) => {
   const hex = id.slice(0, 32);
@@ -42,9 +45,11 @@ const ReviewNotification: React.FC<{
     initialMode={item.mode} requireExplicitDestination
     notificationPrefill={{
       amountCents: item.cents,
-      description: 'Despesa identificada por notificação do ' + item.institution,
+      description: item.merchant
+        || 'Despesa identificada por notificação do ' + item.institution,
       date: localIsoDate(item.at),
       requestId: notificationRequestId(item.id),
+      originNote: bankNoticeOriginNote(item.institution),
     }}
     onClose={onClose}
     onSaved={async () => {
@@ -66,11 +71,27 @@ export const WalletBankNotificationsPage: React.FC<{
   const [error, setError] = useState('');
   const [review, setReview] = useState<CapturedBankNotice | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  // Fonte comum (Supabase): lançamento confirmado no SimpleCapital aparece
+  // aqui e marca a sugestão como já lançada. Se a leitura falhar, as
+  // sugestões seguem sem selo (nunca bloqueia conferir/lançar).
+  const { data: snapshot, refresh: refreshSnapshot } = useWalletSnapshot();
+  const existingEntries = useMemo(
+    () => (snapshot ? collectExistingWalletEntries(snapshot) : []), [snapshot]);
+  const duplicates = useMemo(() => new Map(items.map(item => [
+    item.id, findBankNoticeDuplicate(item, existingEntries),
+  ])), [items, existingEntries]);
+  const lastSnapshotRefresh = useRef(0);
   const refresh = useCallback(async () => {
     if (!supported || !userId) return;
     const [current, pending] = await Promise.all([getBankNoticeStatus(), listBankNotices()]);
     setStatus(current); setItems(pending); setError('');
-  }, [supported, userId]);
+    // Frescor para enxergar lançamento do outro app, sem recarregar a
+    // carteira inteira a cada foco da janela.
+    if (Date.now() - lastSnapshotRefresh.current > 15_000) {
+      lastSnapshotRefresh.current = Date.now();
+      void refreshSnapshot().catch(() => undefined);
+    }
+  }, [supported, userId, refreshSnapshot]);
 
   useEffect(() => {
     if (!supported || !userId) { setLoading(false); return; }
@@ -106,7 +127,7 @@ export const WalletBankNotificationsPage: React.FC<{
   }).format(new Date(timestamp));
 
   return <WalletPageFrame title="Notificações bancárias"
-    description="Sugestões locais de despesas. Nenhuma compra é registrada sem sua confirmação."
+    description="Sugestões locais de despesas. Nenhuma compra é registrada sem sua confirmação; se já foi lançada (inclusive pelo SimpleCapital), a sugestão aparece como já lançada."
     loading={loading} error={error}
     actions={<button type="button" onClick={() => onNavigate('visao-geral')}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-700 px-3 text-xs text-white">
@@ -171,28 +192,58 @@ export const WalletBankNotificationsPage: React.FC<{
         {!items.length && <p className="rounded-lg bg-slate-950/70 px-3 py-5 text-center text-sm text-slate-400">
           Nenhuma despesa identificada. Novas notificações elegíveis aparecerão aqui.
         </p>}
-        {items.map(item => <article key={item.id} className="rounded-xl border border-slate-700 bg-slate-950 p-3">
+        {items.map(item => {
+          const duplicate = duplicates.get(item.id);
+          return <article key={item.id} className="rounded-xl border border-slate-700 bg-slate-950 p-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">{item.institution}</p>
-              <p className="text-xs text-slate-400">{datetime(item.at)} · {item.mode === 'CARD' ? 'Possível compra no cartão' : 'Possível débito ou Pix'}</p>
+              <p className="truncate text-sm font-semibold text-white">
+                {item.merchant || item.institution}
+                {duplicate && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">Já lançado</span>}
+              </p>
+              <p className="text-xs text-slate-400">{item.institution} · {datetime(item.at)} · {item.mode === 'CARD' ? 'Possível compra no cartão' : 'Possível débito ou Pix'}{item.cardLastFour ? ` final ${item.cardLastFour}` : ''}</p>
             </div>
             <strong className="shrink-0 text-sm text-white"><PrivateMoney value={formatMoney(item.cents / 100)}/></strong>
           </div>
-          <p className="mt-2 text-[11px] text-amber-200">Confira no banco antes de registrar. A notificação não comprova uma compra.</p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => setReview(item)}
-              className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
-              Conferir lançamento
-            </button>
-            <button type="button" disabled={busy}
-              onClick={() => void operate(() => dismissBankNotice(item.id))}
-              className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300">Descartar</button>
-          </div>
-        </article>)}
+          {duplicate ? <>
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-emerald-200">
+              <CheckCircle2 size={14} className="mt-px shrink-0"/>
+              <span>
+                Parece já lançado: <strong>{duplicate.entry.description}</strong>
+                {' · '}<PrivateMoney value={formatMoney(duplicate.entry.amountCents / 100)}/>
+                {' · '}{duplicate.entry.dateIso.split('-').reverse().join('/')}
+                {' '}({duplicate.reasons.join(', ')}). Se foi outra compra igual, lance mesmo assim.
+              </span>
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" disabled={busy}
+                onClick={() => void operate(() => dismissBankNotice(item.id))}
+                className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
+                Descartar sugestão
+              </button>
+              <button type="button" onClick={() => setReview(item)}
+                className="min-h-11 flex-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-200">
+                Lançar mesmo assim
+              </button>
+            </div>
+          </> : <>
+            <p className="mt-2 text-[11px] text-amber-200">Confira no banco antes de registrar. A notificação não comprova uma compra.</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={() => setReview(item)}
+                className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
+                Conferir lançamento
+              </button>
+              <button type="button" disabled={busy}
+                onClick={() => void operate(() => dismissBankNotice(item.id))}
+                className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300">Descartar</button>
+            </div>
+          </>}
+        </article>;
+        })}
         <p className="text-[11px] leading-relaxed text-slate-400">
           O conteúdo completo das notificações não é enviado à IA nem ao servidor.
-          Sugestões ficam cifradas no aparelho por até 72 horas, com limite de 40.
+          Só valor, banco, horário e, quando a notificação traz, final do cartão e
+          estabelecimento ficam cifrados no aparelho por até 72 horas, com limite de 40.
         </p>
       </section>
       {review && <ReviewNotification key={review.id} item={review} onClose={() => setReview(null)}

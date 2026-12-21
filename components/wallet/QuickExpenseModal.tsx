@@ -38,6 +38,7 @@ import {
   stepInvoiceMonth,
 } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
+import { BANK_NOTICE_ACCOUNT_SUFFIX } from '../../features/wallet/domain/bankNoticeDuplicates';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
 import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
@@ -69,6 +70,8 @@ export interface QuickExpenseModalProps {
     description: string;
     date: string;
     requestId: string;
+    /** Marca de origem da notificação: observações no cartão, sufixo na conta. */
+    originNote?: string;
   };
   requireExplicitDestination?: boolean;
   onClose: () => void;
@@ -218,7 +221,10 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
   const [installmentCount, setInstallmentCount] = useState<string>('2');
   // A month chosen by the user overrides the cycle; an inherited closed month does not.
   const [firstInvoiceMonth, setFirstInvoiceMonth] = useState<string>('');
-  const [notes, setNotes] = useState<string>('');
+  const [notes, setNotes] = useState<string>(notificationPrefill?.originNote || '');
+  // A marca de origem vale só para o lançamento desta notificação; salvar e
+  // continuar um lançamento manual não herda a origem.
+  const [originPending, setOriginPending] = useState<boolean>(Boolean(notificationPrefill?.originNote));
   const [saveAndContinue, setSaveAndContinue] = useState<boolean>(false);
   const [batchFeedback, setBatchFeedback] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
@@ -367,7 +373,12 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
           fromAccountId: selectedAccountId,
           toAccountId: null,
           amount: amountValue,
-          description: cleanDescription,
+          // A operação em conta não tem campo de observação na RPC atual:
+          // a origem da notificação vai como sufixo visível na descrição,
+          // para o outro app reconhecer o lançamento como já feito.
+          description: originPending
+            && !cleanDescription.includes(BANK_NOTICE_ACCOUNT_SUFFIX)
+            ? `${cleanDescription} ${BANK_NOTICE_ACCOUNT_SUFFIX}` : cleanDescription,
           category: effectiveCategory,
           date: expenseDate || todayIso(),
           requestId: activeRequestId,
@@ -402,6 +413,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
         walletRepository.confirmOptimisticExpense(activeRequestId, optimisticHandle.sessionEpoch);
       }
       setPersisted(true);
+      setOriginPending(false);
       notifyFinancialDataChanged({ wallet: true, capital: paymentMode === 'ACCOUNT' });
       void Promise.resolve(onSaved()).catch(() => undefined);
       if (saveAndContinue) {

@@ -79,6 +79,54 @@ test('ponte nativa não envia conteúdo de notificações para servidor ou LLM',
   assert.doesNotMatch(bridge, /fetch\(|supabase|gemini|openrouter|Groq/);
 });
 
+test('duplicidade cruzada: já lançado com saída clara e marca de origem', () => {
+  const screen = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const domain = read('features/wallet/domain/bankNoticeDuplicates.ts');
+  const modal = read('components/wallet/QuickExpenseModal.tsx');
+  const bridge = read('features/wallet/bankNotificationsBridge.ts');
+  const store = read('native/android/WalletBankNotificationStore.java');
+  // Sugestão conferida contra a fonte comum e selada, sem bloquear lançar.
+  assert.match(screen, /findBankNoticeDuplicate\(item, existingEntries\)/);
+  assert.match(screen, /collectExistingWalletEntries\(snapshot\)/);
+  assert.match(screen, /Já lançado/);
+  assert.match(screen, /Lançar mesmo assim/);
+  assert.match(screen, /duplicate\.entry\.description/);
+  assert.match(screen, /bankNoticeOriginNote\(item\.institution\)/);
+  // Regra: valor exato, dia, final/banco divergentes excluem.
+  assert.match(domain, /entry\.amountCents !== notice\.cents/);
+  assert.match(domain, /noticeLastFour !== entry\.cardLastFour/);
+  assert.match(domain, /institution === 'mismatch'\) return null/);
+  assert.match(domain, /BANK_NOTICE_ORIGIN_TAG/);
+  // Marca gravada sem migration: observações no cartão, sufixo na conta.
+  assert.match(modal, /originNote\?: string/);
+  assert.match(modal, /BANK_NOTICE_ACCOUNT_SUFFIX/);
+  assert.match(modal, /originPending/);
+  // Final/estabelecimento estruturados na fila cifrada; texto bruto fora.
+  assert.match(store, /put\("cardLastFour", cardLastFour\)/);
+  assert.match(store, /put\("merchant", merchant\)/);
+  assert.doesNotMatch(store, /put\("raw"|put\("title"|put\("message"/);
+  assert.match(bridge, /cardLastFour\?: string/);
+  assert.match(bridge, /merchant\?: string/);
+});
+
+test('extrator de final e estabelecimento reconhece redação típica', () => {
+  const src = read('native/android/WalletBankNotificationStore.java');
+  const grab = name => {
+    const m = src.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    assert.ok(m, name);
+    return new RegExp(m[1].replace(/\\\\/g, '\\'), 'iu');
+  };
+  const lastFour = grab('CARD_LAST_FOUR');
+  const merchant = grab('MERCHANT_AFTER_EM');
+  const labeled = grab('MERCHANT_LABEL');
+  const text = 'Bradesco Compra aprovada no cartão final 0000 de R$ 52,50 em LOJA EXEMPLO';
+  assert.equal(text.match(lastFour)[1], '0000');
+  assert.equal(text.match(merchant)[1].trim(), 'LOJA EXEMPLO');
+  assert.equal('Compra de R$ 10,00 no cartão ****1234'.match(lastFour)[2], '1234');
+  assert.equal('Pagamento aprovado. Estabelecimento: Padaria Exemplo, valor R$ 9,00'
+    .match(labeled)[1].trim(), 'Padaria Exemplo');
+});
+
 test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo/receita', () => {
   const src = read('native/android/WalletBankNotificationStore.java');
   const grab = name => {

@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { SeasonalLogoBadge, useSeasonalTheme } from '../icons/seasonal';
 
 interface LogoCFProps {
   className?: string;
@@ -9,6 +10,9 @@ export const LogoCF: React.FC<LogoCFProps> = ({
 }) => {
   // Instance-local gradient identifiers prevent collisions between mounted logos.
   const id = useId();
+  // Tema sazonal só aqui (logo interno) e no ícone de lançamento — nunca nos
+  // ícones de categoria/gerais. Mesmas datas do alias nativo (Manaus).
+  const seasonalTheme = useSeasonalTheme();
   const base = id + '-cfLeafBase';
   const highlight = id + '-cfLeafHighlight';
   return (
@@ -30,6 +34,7 @@ export const LogoCF: React.FC<LogoCFProps> = ({
       <path d="M116.8 183.36 L116.8 136.96 C116.8 120.96 129.28 108.16 145.92 108.16 L187.52 108.16 C187.52 120.32 178.24 129.92 166.08 129.92 L146.88 129.92 C142.72 129.92 139.52 133.12 139.52 137.28 L139.52 160 C139.52 172.8 129.28 183.36 116.8 183.36 Z" fill="#FFFFFF" />
       <path d="M116.8 116.16 C117.12 90.56 134.08 71.36 156.48 71.36 L203.2 71.36 C199.36 86.08 189.76 95.04 176.96 95.04 L154.24 95.04 C135.36 95.04 123.52 102.72 116.8 116.16 Z" fill={`url(#${base})`} />
       <path d="M116.8 116.16 C121.92 96.64 136 83.52 156.48 83.52 L177.28 83.52 C188.8 83.52 197.44 78.4 203.2 71.36 L156.48 71.36 C134.4 71.36 117.12 91.84 116.8 116.16 Z" fill={`url(#${highlight})`} />
+      <SeasonalLogoBadge theme={seasonalTheme} />
     </svg>
   );
 };

@@ -1,5 +1,4 @@
 import React from 'react';
-import { SeasonalBadge, useSeasonalTheme } from './seasonal';
 
 /**
  * Ícones de categoria do CapitalFlow: silhuetas cheias próprias, grade 24,
@@ -9,18 +8,11 @@ import { SeasonalBadge, useSeasonalTheme } from './seasonal';
 export type CategoryIconProps = { size?: number; color?: string; strokeWidth?: number; className?: string };
 export type CategoryIconComponent = React.FC<CategoryIconProps>;
 
-const make = (d: string): CategoryIconComponent => {
-  const Icon: CategoryIconComponent = ({ size = 24, color = 'currentColor', className }) => {
-    const theme = useSeasonalTheme();
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
-        <path fill={color} fillRule="evenodd" d={d} />
-        <SeasonalBadge theme={theme} />
-      </svg>
-    );
-  };
-  return Icon;
-};
+const make = (d: string): CategoryIconComponent => ({ size = 24, color = 'currentColor', className }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path fill={color} fillRule="evenodd" d={d} />
+  </svg>
+);
 
 export const CatCart = make('M2.6 3.2h2.9l.9 3.1h14.2a1.7 1.7 0 0 1 1.6 2.1l-1.7 6.4a2.6 2.6 0 0 1-2.5 1.9H9.4a2.6 2.6 0 0 1-2.5-1.9L4.6 5.9H2.6a1.35 1.35 0 0 1 0-2.7Zm7.2 11.1 1-5.6h2.2l-.7 5.6Zm5.4 0 .9-5.6h2.3l-1.2 5.6ZM9.2 18.6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm8.6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z');
 export const CatRestaurant = make('M4.4 2.8h2.2v5h1.5v-5h2.2v5h1.5v-5H14v6.2c0 1.9-1.2 3.2-2.9 3.6v7.1a1.5 1.5 0 0 1-3 0v-7.1C6.4 12.2 5.2 10.9 5.2 9V7.8h-.8Zm12.3 0c2 1.6 3 4.3 3 7.4 0 2.3-.8 3.9-2.2 4.6v4.9a1.5 1.5 0 0 1-3 0V2.8Z');

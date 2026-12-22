@@ -2,6 +2,8 @@ package com.socrateslever.capitalflow;
 
 import android.os.Bundle;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
@@ -17,6 +19,16 @@ import com.getcapacitor.BridgeActivity;
  * The JS app decides between nested route, tab history and exit confirmation.
  */
 public class MainActivity extends BridgeActivity {
+    // Verificação periódica do ícone sazonal com o app aberto (a virada de
+    // 26/12 12h / 28/12 / 02/01 12h de Manaus troca o launcher sem reabrir).
+    private final Handler seasonalIconHandler = new Handler(Looper.getMainLooper());
+    private final Runnable seasonalIconCheck = new Runnable() {
+        @Override public void run() {
+            SeasonalLauncherIcon.apply(getApplicationContext());
+            seasonalIconHandler.postDelayed(this, 15 * 60 * 1000L);
+        }
+    };
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WalletFileInboxPlugin.class);
@@ -27,6 +39,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SystemCalendarPlugin.class);
         super.onCreate(savedInstanceState);
         CapitalFlowUpdateJob.schedule(getApplicationContext());
+        SeasonalLauncherIcon.apply(getApplicationContext());
+        seasonalIconHandler.postDelayed(seasonalIconCheck, 15 * 60 * 1000L);
 
         configureSystemBarInsets();
 
@@ -39,6 +53,18 @@ public class MainActivity extends BridgeActivity {
             }
         });
     }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        SeasonalLauncherIcon.apply(getApplicationContext());
+    }
+
+    @Override
+    protected void onDestroy() {
+        seasonalIconHandler.removeCallbacks(seasonalIconCheck);
+        super.onDestroy();
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

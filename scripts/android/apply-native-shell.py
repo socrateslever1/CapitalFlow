@@ -128,6 +128,69 @@ def apply() -> None:
     shutil.copyfile(root / "native/android/WalletBankNotificationsPlugin.java", target.with_name("WalletBankNotificationsPlugin.java"))
     shutil.copyfile(root / "native/android/WalletQuickAccessPlugin.java", target.with_name("WalletQuickAccessPlugin.java"))
     shutil.copyfile(root / "native/android/SystemCalendarPlugin.java", target.with_name("SystemCalendarPlugin.java"))
+    shutil.copyfile(root / "native/android/SeasonalLauncherIcon.java", target.with_name("SeasonalLauncherIcon.java"))
+
+    # Ícone de lançamento sazonal: a MainActivity perde o filtro MAIN/LAUNCHER
+    # e três activity-alias (normal padrão enabled, Natal/Ano Novo disabled)
+    # apontam para ela. A troca por data (America/Manaus) é feita em runtime
+    # por SeasonalLauncherIcon com DONT_KILL_APP; instalação/atualização por
+    # cima sempre nascem no alias normal, sem quebrar atalho/assinatura.
+    if 'android:name=".MainActivityNormal"' not in text:
+        launcher_filters = [
+            match for match in re.finditer(r"<intent-filter\b.*?</intent-filter>", text, re.DOTALL)
+            if "android.intent.action.MAIN" in match.group(0)
+            and "android.intent.category.LAUNCHER" in match.group(0)
+        ]
+        if len(launcher_filters) != 1:
+            raise SystemExit("Expected exactly one MAIN/LAUNCHER intent-filter to move to aliases")
+        match = launcher_filters[0]
+        text = text[:match.start()] + text[match.end():]
+        alias_block = """
+        <activity-alias
+            android:name=".MainActivityNormal"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@mipmap/cf_launcher"
+            android:roundIcon="@mipmap/cf_launcher_round"
+            android:label="CapitalFlow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityNatal"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/cf_launcher_natal"
+            android:roundIcon="@mipmap/cf_launcher_natal_round"
+            android:label="CapitalFlow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityAnoNovo"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/cf_launcher_ano_novo"
+            android:roundIcon="@mipmap/cf_launcher_ano_novo_round"
+            android:label="CapitalFlow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+"""
+        end = text.find("</activity>")
+        if end < 0:
+            raise SystemExit("Missing closing activity tag for seasonal aliases")
+        text = text[:end + len("</activity>")] + alias_block + text[end + len("</activity>"):]
+        manifest.write_text(text, encoding="utf-8")
 
     # Retain the old constrained FileProvider for compatibility with previous
     # native shells. The updater now stages through PackageInstaller.Session.

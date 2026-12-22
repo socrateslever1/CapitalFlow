@@ -28,6 +28,9 @@ public final class CapitalFlowUpdateJob extends JobService {
 
     @Override public boolean onStartJob(JobParameters params) {
         if (worker != null) return false;
+        // Mesma cadência periódica do job de atualização: garante a volta
+        // do ícone sazonal mesmo sem abrir o app na virada da janela.
+        SeasonalLauncherIcon.apply(getApplicationContext());
         Thread current = new Thread(() -> {
             boolean complete = CapitalFlowApkInstallerPlugin.checkPublishedUpdate(getApplicationContext());
             if (worker == Thread.currentThread()) {

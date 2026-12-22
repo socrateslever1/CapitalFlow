@@ -54,13 +54,13 @@ public class MainActivity extends BridgeActivity {
         });
     }
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         SeasonalLauncherIcon.apply(getApplicationContext());
     }
 
     @Override
-    protected void onDestroy() {
+    public void onDestroy() {
         seasonalIconHandler.removeCallbacks(seasonalIconCheck);
         super.onDestroy();
     }

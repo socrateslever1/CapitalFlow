@@ -30,6 +30,15 @@ test('preserva alerta de registro financeiro parcialmente concluído', () => {
 });
 
 
+test('emissão barrada por saldo/limite mostra a mensagem do servidor como está', () => {
+  const fonte = 'Saldo insuficiente na fonte de capital para emitir este contrato. Saldo disponível: R$ 0,00. Principal: R$ 100,00. Aporte saldo na fonte ou escolha outra origem.';
+  assert.equal(formatContractSaveError(new Error(fonte)), fonte);
+  const conta = 'Saldo insuficiente na conta para emitir este contrato. Saldo disponível: R$ 50,00. Principal: R$ 100,00. Escolha outra conta ou outra origem.';
+  assert.equal(formatContractSaveError(new Error(conta)), conta);
+  const cartao = 'Limite disponível do cartão insuficiente para emitir este contrato. Limite disponível: R$ 90,00. Total no cartão: R$ 110,00. Escolha outro cartão ou outra origem.';
+  assert.equal(formatContractSaveError(new Error(cartao)), cartao);
+});
+
 test('diferencia erro de ajuste e saldo negativo de erro de emissão', () => {
   assert.match(formatContractSaveError(new Error('Saldo insuficiente na fonte de capital.'), true), /saldo negativo/i);
   assert.match(formatContractSaveError(new Error('Confirme o saldo negativo da fonte antes de continuar.'), true), /confirme/i);

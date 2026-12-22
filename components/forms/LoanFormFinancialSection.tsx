@@ -556,7 +556,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
           </div>
           {walletOriginState === 'loading' && <p role="status" className="text-xs text-slate-400">Consultando contas e cartões da Carteira…</p>}
           {walletOriginState === 'error' && <p role="alert" className="text-xs text-rose-300">Não foi possível consultar os recursos da Carteira.</p>}
-          {walletOriginState === 'ready' && walletOrigins.some(origin => origin.kind !== 'SOURCE') && <p className="text-xs text-slate-400">Contas e cartões da Minha Carteira financiam o contrato diretamente, sem fonte intermediária. Saldo ou disponibilidade negativos são aceitos, com aviso na confirmação.</p>}
+          {walletOriginState === 'ready' && walletOrigins.some(origin => origin.kind !== 'SOURCE') && <p className="text-xs text-slate-400">Contas e cartões da Minha Carteira financiam o contrato diretamente, sem fonte intermediária. A emissão só acontece com saldo ou limite suficiente na origem escolhida.</p>}
           {!hasMultipleSources && isCardSource && <div className="rounded-lg border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100" role="status">
             <strong className="block">
               {selectedCardCredit?.amount != null
@@ -570,7 +570,7 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
             </strong>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
               {chargesLinkedCard
-                ? (isDirectCard ? 'O total financiado será lançado no cartão escolhido e consumirá a disponibilidade; se ela ficar negativa, a operação é registrada com aviso.' : 'O total financiado será lançado no cartão vinculado e consumirá o crédito disponível após a confirmação.')
+                ? (isDirectCard ? 'O total financiado será lançado no cartão escolhido e consumirá a disponibilidade; sem limite suficiente, a emissão é barrada.' : 'O total financiado será lançado no cartão vinculado e consumirá o crédito disponível após a confirmação.')
                 : `Saldo operacional da fonte: ${formatMoney(selectedSource?.balance)}. O método selecionado usa o saldo da fonte; o crédito do cartão vinculado não financia este contrato.`}
             </p>
           </div>}

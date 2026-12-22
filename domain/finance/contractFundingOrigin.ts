@@ -59,7 +59,7 @@ export function walletOriginSubtitle(origin: CapitalAdvanceOrigin, selectable: b
   return selectable ? 'Crédito disponível' : (origin.detail || 'Cartão indisponível');
 }
 
-/** Disponibilidade depois da emissão; negativa é permitida (aviso contábil, nunca bloqueio). */
+/** Disponibilidade depois da emissão; negativa barra a emissão (conferência final é do servidor). */
 export function projectedAvailability(available: number | null | undefined, outflow: number): number | null {
   if (available == null || !Number.isFinite(Number(available)) || !Number.isFinite(outflow)) return null;
   return Math.round((Number(available) - outflow) * 100) / 100;

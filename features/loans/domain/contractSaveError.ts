@@ -11,6 +11,11 @@ export function formatContractSaveError(error: unknown, isEditing = false): stri
       ? object.message
       : typeof error === 'string' ? error : '';
   const normalized = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/saldo insuficiente na (fonte de capital|conta) para emitir|limite disponivel do cartao insuficiente para emitir/.test(normalized)) {
+    // Emissão barrada por saldo/limite (decisão de 22/12/2026): a mensagem do
+    // servidor já traz disponível x necessário em português; mostrar como está.
+    return message;
+  }
   if (/saldo insuficiente na fonte de capital|confirme o saldo negativo/.test(normalized)) {
     return 'A fonte de capital não possui saldo suficiente. Confirme o saldo negativo ou atualize o saldo antes de continuar.';
   }

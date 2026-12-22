@@ -90,7 +90,7 @@ test('contracts.service suporta composição explícita de fontes via RPC atômi
   assert.match(contractsSource, /usesSingleCardSource/);
 });
 
-test('aviso de caixa não se aplica ao financiamento integral por cartão', () => {
+test('barreira de saldo não se aplica ao financiamento integral por cartão', () => {
   assert.equal(usesSingleCardSource('CARD', 'CREDIT_CARD', 1), true);
   assert.equal(usesSingleCardSource('CARD', undefined, 1), true);
   assert.equal(usesSingleCardSource('MISTO', 'CREDIT_CARD', 1), true);
@@ -98,7 +98,9 @@ test('aviso de caixa não se aplica ao financiamento integral por cartão', () =
   assert.equal(usesSingleCardSource('BANK', 'CREDIT_CARD', 1), false);
   assert.equal(usesSingleCardSource('CARD', 'CREDIT_CARD', 2), false);
   const formSource = readFileSync('features/loans/hooks/useLoanForm.ts', 'utf8');
-  assert.match(formSource, /!cardFunded && !isTestSource\(selectedSource\)/);
+  // Saldo insuficiente barra a emissão (sem exceção para fonte de teste).
+  assert.match(formSource, /!cardFunded && requestedPrincipal > selectedSource\.balance/);
+  assert.match(formSource, /Saldo insuficiente na fonte de capital para emitir/);
 });
 
 test('fonte somente cartão não aceita débito em conta', () => {

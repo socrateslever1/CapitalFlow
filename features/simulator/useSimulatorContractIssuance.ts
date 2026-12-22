@@ -46,7 +46,7 @@ export function useSimulatorContractIssuance(input: SimulatorIssuanceInput) {
       // Source-based issuance retains the existing legacy-safe path. Direct wallet resources use V2.
       const available = selectedWallet?.available ?? (selectedSource && Number.isFinite(Number(selectedSource.balance)) ? Number(selectedSource.balance) : null);
       const projected = projectedAvailability(available,cardOrigin ? actualFundingTotal : calculation.principal);
-      if (projected != null && projected < 0 && !window.confirm('A disponibilidade da origem ficará negativa. O registro é contábil e não autoriza crédito bancário. Deseja continuar?')) return;
+      if (projected != null && projected < 0) return showToast('Saldo ou limite insuficiente na origem para emitir este contrato. Aporte saldo, escolha outra origem ou reduza o valor.', 'error');
       const client = clients.find((item) => item.id === selectedClientId);
       const { candidate, fingerprint } = prepareSimulatorContract({
         calculation, selectedClientId, selectedSourceId, selectedWallet, selectedSource, originChoice, profileId, selectedModality, interestFreeInstallment, customerMarginPercent, finePercent, dailyInterestPercent, interestRate, startDateStr, cardOrigin, cashOrigin, actualCardCount, fundingInstallmentValue, operatorAbsorbsInterest, fundingCalculationMode, actualFundingTotal, fundingInstallmentsCount, fundingMonthlyRate, supportsManualDate, manualDueDate, client, pixKey: activeUser?.pixKey,

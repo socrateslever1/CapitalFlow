@@ -7,7 +7,6 @@ import { safeFileFirst } from '../utils/formHelpers';
 import { pickPhoneContact } from '../../../utils/contactPicker';
 import { useContactSelectionScope } from '../../../hooks/useContactSelectionScope';
 import { toStorageReference } from '../../../utils/storageUrl';
-import { isTestSource } from '../../../utils/testSource';
 import { validateLoanForm } from '../domain/loanForm.validators';
 import { mapFormToLoan } from '../domain/loanForm.mapper';
 import { normalizeOptionalCardFunding } from '../domain/optionalCardFunding';
@@ -341,14 +340,17 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
     }
 
     if (!initialData && (formData.fundingOrigin?.kind === 'ACCOUNT' || formData.fundingOrigin?.kind === 'CARD')) {
-        // Aviso contábil, nunca bloqueio: o CapitalFlow registra a operação informada; saldos e limites podem ficar negativos.
+        // Saldo/limite insuficiente barra a emissão (o servidor confere de novo na RPC).
         const available = Number(formData.fundingOrigin.available);
         const outflow = formData.fundingOrigin.kind === 'CARD'
             ? (parseCurrency(String(formData.fundingTotalPayable || '')) || requestedPrincipal) : requestedPrincipal;
         const projected = projectedAvailability(Number.isFinite(available) ? available : null, outflow);
         if (projected != null && projected < 0) {
             const money = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            if (!window.confirm(`AVISO CONTÁBIL:\n\nApós esta emissão, ${formData.fundingOrigin.kind === 'CARD' ? 'a disponibilidade do cartão' : 'o saldo da conta'} ficará em R$ ${money(projected)}.\n\nO CapitalFlow registra a operação informada; nada será compensado por outra origem.\n\nDeseja continuar?`)) return;
+            setFormNotice({ type: 'error', message: formData.fundingOrigin.kind === 'CARD'
+                ? `Limite disponível do cartão insuficiente para emitir este contrato. Limite disponível: R$ ${money(available)}. Total no cartão: R$ ${money(outflow)}. Escolha outro cartão ou outra origem.`
+                : `Saldo insuficiente na conta para emitir este contrato. Saldo disponível: R$ ${money(available)}. Principal: R$ ${money(outflow)}. Escolha outra conta ou outra origem.` });
+            return;
         }
     }
 
@@ -359,10 +361,10 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
             formData.fundingPaymentMethod,
             formData.fundingAllocations?.length || 0,
         );
-        if (selectedSource && !cardFunded && !isTestSource(selectedSource) && requestedPrincipal > selectedSource.balance) {
+        if (selectedSource && !cardFunded && requestedPrincipal > selectedSource.balance) {
             const money = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            const deficit = requestedPrincipal - selectedSource.balance;
-            if (!window.confirm(`AVISO CONTÁBIL:\n\nO valor do empréstimo (R$ ${money(requestedPrincipal)}) é maior que o saldo na fonte ${selectedSource.name} (R$ ${money(selectedSource.balance)}).\n\nIsso deixará a fonte com saldo negativo de R$ -${money(deficit)}.\n\nDeseja confirmar esta saída de caixa?`)) return;
+            setFormNotice({ type: 'error', message: `Saldo insuficiente na fonte de capital para emitir este contrato. Saldo disponível: R$ ${money(selectedSource.balance)}. Principal: R$ ${money(requestedPrincipal)}. Aporte saldo na fonte ou escolha outra origem.` });
+            return;
         }
     }
 

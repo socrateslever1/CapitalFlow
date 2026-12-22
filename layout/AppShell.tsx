@@ -91,9 +91,20 @@ export const AppShell: React.FC<AppShellProps> = ({
   const location = useLocation();
   // Keep native notification suggestions bound to the signed-in profile.
   // Logout/replacement disables capture and destroys the previous user's pending queue.
+  const bankNoticeProfileRef = useRef<string | null>(null);
   useEffect(() => {
-    void bindBankNotificationsProfile(activeUser?.id || null).catch(() => {});
-    return () => { void bindBankNotificationsProfile(null).catch(() => {}); };
+    const next = activeUser?.id || null;
+    // Restaurar a sessão (null -> usuário) não pode desligar a captura:
+    // só vincula quando há usuário, e só desvincula num logout real
+    // (usuário -> null). Sem cleanup: ele rodava a cada troca e o
+    // bind(null) intermediário apagava fila e opt-in.
+    if (next) {
+      bankNoticeProfileRef.current = next;
+      void bindBankNotificationsProfile(next).catch(() => {});
+    } else if (bankNoticeProfileRef.current) {
+      bankNoticeProfileRef.current = null;
+      void bindBankNotificationsProfile(null).catch(() => {});
+    }
   }, [activeUser?.id]);
   const walletModuleRoute = activeTab === 'MY_WALLET' || location.pathname === '/carteira' || location.pathname.startsWith('/carteira/');
   const isProfile = activeTab === 'PROFILE';

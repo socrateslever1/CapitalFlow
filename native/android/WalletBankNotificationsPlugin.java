@@ -95,6 +95,7 @@ public final class WalletBankNotificationsPlugin extends Plugin {
             Boolean enabled = call.getBoolean("enabled");
             if (enabled == null) { call.reject("Informe a opção de ativação."); return; }
             WalletBankNotificationStore.setEnabled(getContext(), enabled);
+            if (enabled) WalletBankNotificationListenerService.scanActive();
             call.resolve(new JSObject().put("enabled", WalletBankNotificationStore.enabled(getContext())));
         } catch (Exception error) { call.reject("Não foi possível alterar a captura."); }
     }
@@ -114,6 +115,7 @@ public final class WalletBankNotificationsPlugin extends Plugin {
                 packages.add(pkg);
             }
             WalletBankNotificationStore.setPackages(getContext(), packages);
+            WalletBankNotificationListenerService.scanActive();
             call.resolve();
         } catch (Exception error) { call.reject("Não foi possível configurar os bancos."); }
     }

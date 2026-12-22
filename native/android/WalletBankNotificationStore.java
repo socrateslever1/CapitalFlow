@@ -39,9 +39,9 @@ final class WalletBankNotificationStore {
     private static final long RETENTION = 72L * 60L * 60L * 1000L;
     private static final long MAX_AMOUNT_CENTS = 1_000_000_000_00L;
     private static final int MAX_PENDING = 40;
-    private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*(?:,[0-9]{2})?|[0-9]+(?:,[0-9]{2})?)(?![0-9])", Pattern.CASE_INSENSITIVE);
     private static final Pattern PURCHASE = Pattern.compile(
-        "compra|comprou|transa[çc][aã]o aprovada|pagamento (efetuado|realizado|aprovado)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado)|voc[eê] pagou",
+        "compra|comprou|transa[çc][aã]o aprovada|pagamento (efetuado|realizado|aprovado|via pix|no d[eé]bito|no cr[eé]dito)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado|de|no cart[aã]o)|voc[eê] pagou|pagou|transferiu",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BLOCKED = Pattern.compile(
         "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|recebid[oa]|estorno|reembolso|devolu|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em",
@@ -92,11 +92,19 @@ final class WalletBankNotificationStore {
     static synchronized void setProfile(Context context, String profile) throws Exception {
         String next = profile == null || profile.isEmpty() ? "" : hash(profile);
         SharedPreferences settings = prefs(context);
-        if (!next.equals(settings.getString("profile", ""))) {
-            // No notifications may cross authenticated users or a logout.
-            settings.edit().putString("profile", next).putBoolean("enabled", false)
-                .remove(FIELD_QUEUE).apply();
+        String current = settings.getString("profile", "");
+        if (next.equals(current)) return;
+        SharedPreferences.Editor editor = settings.edit().putString("profile", next)
+            .remove(FIELD_QUEUE);
+        if (next.isEmpty()) {
+            // Logout: fila destruída, mas o opt-in fica guardado para o
+            // mesmo perfil voltar sem precisar reativar na mão.
+            if (!current.isEmpty()) editor.putString("last_profile", current);
+        } else if (!next.equals(settings.getString("last_profile", ""))) {
+            // Outro usuário: nada atravessa, captura nasce desligada.
+            editor.putBoolean("enabled", false).putString("last_profile", next);
         }
+        editor.apply();
     }
 
     static synchronized boolean enabled(Context context) {
@@ -182,15 +190,17 @@ final class WalletBankNotificationStore {
                                         long timestamp, String title, String message) {
         try {
             if (!enabled(context) || label(pkg) == null || !packages(context).contains(pkg)) return false;
-            if (timestamp <= 0 || Math.abs(System.currentTimeMillis() - timestamp) > 10 * 60_000L) return false;
+            if (timestamp <= 0 || System.currentTimeMillis() - timestamp > RETENTION || timestamp - System.currentTimeMillis() > 60_000L) return false;
             if (title == null && message == null) return false;
             String raw = ((title == null ? "" : title) + " " + (message == null ? "" : message));
             if (raw.length() > 800) raw = raw.substring(0, 800);
             if (BLOCKED.matcher(raw).find() || !PURCHASE.matcher(raw).find()) return false;
             Matcher match = AMOUNT.matcher(raw);
             if (!match.find()) return false;
-            String digits = match.group(1).replace(".", "").replace(",", "");
-            long cents = Long.parseLong(digits);
+            String amount = match.group(1);
+            long cents = amount.contains(",")
+                ? Long.parseLong(amount.replace(".", "").replace(",", ""))
+                : Long.parseLong(amount.replace(".", "")) * 100L;
             if (cents <= 0 || cents > MAX_AMOUNT_CENTS) return false;
             String mode = raw.toLowerCase(Locale.ROOT).matches(".*(pix|transfer[eê]ncia|d[eé]bito).*") ? "ACCOUNT" : "CARD";
             String cardLastFour = null;

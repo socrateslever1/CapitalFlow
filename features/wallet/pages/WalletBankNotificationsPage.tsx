@@ -170,6 +170,9 @@ export const WalletBankNotificationsPage: React.FC<{
             {bank.label}
           </label>)}
         </fieldset>
+        {status?.permissionGranted && selected.size > 0 && !status.enabled && <p className="text-xs font-semibold text-amber-200">
+          Bancos marcados, mas a captura está desligada — ative “Capturar sugestões de despesas” acima para detectar.
+        </p>}
         {!status?.permissionGranted && <p className="text-xs text-amber-200">
           O leitor só poderá funcionar após a autorização manual nas configurações do Android.
         </p>}

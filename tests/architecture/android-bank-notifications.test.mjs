@@ -66,8 +66,10 @@ test('tela de revisão exige confirmação e usa escrita financeira existente', 
   assert.match(modal, /requireExplicitDestination/);
   assert.match(modal, /if \(!selectedAccountId\)/);
   assert.match(modal, /if \(!selectedCardId\)/);
-  assert.match(shell, /bindBankNotificationsProfile\(activeUser\?\.id \|\| null\)/);
-  assert.match(shell, /bindBankNotificationsProfile\(null\)/);
+  assert.match(shell, /bindBankNotificationsProfile\(next\)/);
+  // Logout real desvincula; restaurar sessão não pode desligar a captura.
+  assert.match(shell, /bankNoticeProfileRef/);
+  assert.doesNotMatch(shell, /return \(\) => \{ void bindBankNotificationsProfile\(null\)/);
   assert.doesNotMatch(screen, /supabase\.from\(|supabase\.rpc\(/);
   assert.doesNotMatch(screen, /createExpense\(|recordAccountOperation\(/);
 });
@@ -150,4 +152,27 @@ test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo/receita'
   assert.ok(!accepts('Seu saldo é R$ 1.000,00'));
   assert.ok(!accepts('Limite disponível de R$ 1.000,00'));
   assert.ok(!accepts('Oferta: compra com desconto de R$ 50,00'));
+});
+
+test('captura sobrevive à restauração de sessão e varre a bandeja', () => {
+  const store = read('native/android/WalletBankNotificationStore.java');
+  const service = read('native/android/WalletBankNotificationListenerService.java');
+  const plugin = read('native/android/WalletBankNotificationsPlugin.java');
+  const screen = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  // Mesmo perfil voltando mantém o opt-in; outro usuário nasce desligado.
+  assert.match(store, /last_profile/);
+  assert.match(service, /onListenerConnected/);
+  assert.match(service, /getActiveNotifications/);
+  assert.match(service, /EXTRA_TEXT_LINES/);
+  assert.match(plugin, /scanActive\(\)/);
+  assert.match(screen, /captura está desligada/);
+  // Valor sem centavos também é despesa; receita/OTP seguem fora.
+  const grab = name => {
+    const m = store.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    assert.ok(m, name);
+    return new RegExp(m[1].replace(/\\\\/g, '\\'), 'iu');
+  };
+  const amount = grab('AMOUNT');
+  assert.equal('Compra aprovada de R$ 35 em LOJA'.match(amount)[1], '35');
+  assert.equal('Compra de R$ 1.234,56'.match(amount)[1], '1.234,56');
 });

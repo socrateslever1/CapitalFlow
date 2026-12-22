@@ -1,4 +1,5 @@
 import React from 'react';
+import { SeasonalBadge, useSeasonalTheme } from './seasonal';
 
 /**
  * Ícones próprios do CapitalFlow: desenho em duas ou três cores, com identidade por área,
@@ -453,9 +454,13 @@ export const AppIcon: React.FC<{
   className?: string;
 }> = ({
   name, size = 20, muted = false, onColor = false, className = '',
-}) => (
-  <svg key={name} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false"
-    className={`shrink-0 transition-opacity ${muted ? 'opacity-80' : 'opacity-100'} ${onColor ? 'drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.35)]' : ''} ${className}`}>
-    {onColor && onColorPaths[name] ? onColorPaths[name] : paths[name]}
-  </svg>
-);
+}) => {
+  const theme = useSeasonalTheme();
+  return (
+    <svg key={name} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false"
+      className={`shrink-0 transition-opacity ${muted ? 'opacity-80' : 'opacity-100'} ${onColor ? 'drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.35)]' : ''} ${className}`}>
+      {onColor && onColorPaths[name] ? onColorPaths[name] : paths[name]}
+      <SeasonalBadge theme={theme} />
+    </svg>
+  );
+};

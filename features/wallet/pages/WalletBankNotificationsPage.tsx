@@ -3,6 +3,8 @@ import { ArrowLeft, BellRing, CheckCircle2, ShieldAlert, Trash2, X } from 'lucid
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
 import QuickExpenseModal from '../components/QuickExpenseModal';
+import { QuickIncomeModal } from '../components/QuickIncomeModal';
+import { BANK_NOTICE_ACCOUNT_SUFFIX } from '../domain/bankNoticeDuplicates';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -40,6 +42,18 @@ const ReviewNotification: React.FC<{
       </div>
     </div>
   </div>;
+  if (item.direction === 'IN') return <QuickIncomeModal
+    key={item.id}
+    notificationPrefill={{
+      amountCents: item.cents,
+      description: (item.merchant || 'Recebimento identificado por notificação do ' + item.institution)
+        + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
+      date: localIsoDate(item.at),
+      requestId: notificationRequestId(item.id),
+    }}
+    onClose={onClose}
+    onSaved={async () => { await dismissBankNotice(item.id); await onRecorded(); }}
+  />;
   return <QuickExpenseModal
     key={item.id} accounts={data.accounts} cards={data.cards}
     initialMode={item.mode} requireExplicitDestination
@@ -127,7 +141,7 @@ export const WalletBankNotificationsPage: React.FC<{
   }).format(new Date(timestamp));
 
   return <WalletPageFrame title="Notificações bancárias"
-    description="Sugestões locais de despesas. Nenhuma compra é registrada sem sua confirmação; se já foi lançada (inclusive pelo SimpleCapital), a sugestão aparece como já lançada."
+    description="Sugestões locais de gastos e recebimentos. Nada é registrado sem sua confirmação; se já foi lançada (inclusive pelo SimpleCapital), a sugestão aparece como já lançada."
     loading={loading} error={error}
     actions={<button type="button" onClick={() => onNavigate('visao-geral')}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-700 px-3 text-xs text-white">
@@ -137,6 +151,27 @@ export const WalletBankNotificationsPage: React.FC<{
     {!supported ? <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
       A leitura de notificações de outros aplicativos está disponível somente no APK Android atualizado.
     </section> : <>
+      {status && !status.permissionGranted && <section role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-4">
+        <p className="text-sm font-bold text-amber-100">⚠ Falta autorizar no Android</p>
+        <p className="mt-1 text-xs leading-relaxed text-amber-200">Sem o acesso às notificações, o CapitalFlow não lê gasto nem recebimento. Toque no botão, escolha <strong>CapitalFlow</strong> na lista e ative <strong>Permitir acesso às notificações</strong>.</p>
+        <button type="button" onClick={() => void operate(openBankNoticeSettings)}
+          className="mt-3 min-h-12 w-full rounded-lg bg-amber-400 px-4 text-sm font-bold text-slate-950">
+          Autorizar no Android agora
+        </button>
+      </section>}
+      {status?.permissionGranted && !status.enabled && <section role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-4">
+        <p className="text-sm font-bold text-amber-100">⚠ Captura desligada</p>
+        <p className="mt-1 text-xs leading-relaxed text-amber-200">O acesso está autorizado, mas a captura está desligada — por isso nada é detectado. Ligue aqui:</p>
+        <button type="button" disabled={busy || !selected.size}
+          onClick={() => void operate(() => setBankNoticeEnabled(true))}
+          className="mt-3 min-h-12 w-full rounded-lg bg-amber-400 px-4 text-sm font-bold text-slate-950 disabled:opacity-50">
+          Ligar captura de gastos e recebimentos
+        </button>
+        {!selected.size && <p className="mt-2 text-xs text-amber-200">Antes, marque pelo menos um banco abaixo.</p>}
+      </section>}
+      {status?.enabled && status.availableBanks.some(bank => !selected.has(bank.id)) && <section className="rounded-xl border border-blue-500/60 bg-blue-950/40 p-4">
+        <p className="text-xs leading-relaxed text-blue-100">Bancos ainda <strong>não marcados</strong> não são lidos: {status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label).join(', ')}. Marque abaixo os que você usa (ex.: RecargaPay).</p>
+      </section>}
       <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <h3 className="flex items-center gap-2 font-semibold text-white"><ShieldAlert size={18} className="text-blue-400"/> Controle de acesso</h3>
         <p className="text-xs leading-relaxed text-slate-300">
@@ -157,7 +192,7 @@ export const WalletBankNotificationsPage: React.FC<{
           <input type="checkbox" checked={status?.enabled || false} disabled={busy || !status || !selected.size}
             onChange={e => void operate(() => setBankNoticeEnabled(e.target.checked))}
             className="size-5 accent-blue-500"/>
-          <span>Capturar sugestões de despesas</span>
+          <span>Capturar gastos e recebimentos</span>
         </label>
         <fieldset className="space-y-2">
           <legend className="mb-2 text-xs font-semibold text-slate-300">Bancos autorizados</legend>
@@ -171,7 +206,7 @@ export const WalletBankNotificationsPage: React.FC<{
           </label>)}
         </fieldset>
         {status?.permissionGranted && selected.size > 0 && !status.enabled && <p className="text-xs font-semibold text-amber-200">
-          Bancos marcados, mas a captura está desligada — ative “Capturar sugestões de despesas” acima para detectar.
+          Bancos marcados, mas a captura está desligada — ative “Capturar gastos e recebimentos” acima para detectar.
         </p>}
         {!status?.permissionGranted && <p className="text-xs text-amber-200">
           O leitor só poderá funcionar após a autorização manual nas configurações do Android.
@@ -193,7 +228,7 @@ export const WalletBankNotificationsPage: React.FC<{
           </button>
         </div>
         {!items.length && <p className="rounded-lg bg-slate-950/70 px-3 py-5 text-center text-sm text-slate-400">
-          Nenhuma despesa identificada. Novas notificações elegíveis aparecerão aqui.
+          Nenhum gasto ou recebimento identificado ainda. Novas notificações dos bancos marcados aparecerão aqui.
         </p>}
         {items.map(item => {
           const duplicate = duplicates.get(item.id);
@@ -204,7 +239,7 @@ export const WalletBankNotificationsPage: React.FC<{
                 {item.merchant || item.institution}
                 {duplicate && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">Já lançado</span>}
               </p>
-              <p className="text-xs text-slate-400">{item.institution} · {datetime(item.at)} · {item.mode === 'CARD' ? 'Possível compra no cartão' : 'Possível débito ou Pix'}{item.cardLastFour ? ` final ${item.cardLastFour}` : ''}</p>
+              <p className="text-xs text-slate-400">{item.institution} · {datetime(item.at)} · {item.direction === 'IN' ? 'Possível recebimento' : item.mode === 'CARD' ? 'Possível compra no cartão' : 'Possível débito ou Pix'}{item.cardLastFour ? ` final ${item.cardLastFour}` : ''}</p>
             </div>
             <strong className="shrink-0 text-sm text-white"><PrivateMoney value={formatMoney(item.cents / 100)}/></strong>
           </div>
@@ -230,7 +265,7 @@ export const WalletBankNotificationsPage: React.FC<{
               </button>
             </div>
           </> : <>
-            <p className="mt-2 text-[11px] text-amber-200">Confira no banco antes de registrar. A notificação não comprova uma compra.</p>
+            <p className="mt-2 text-[11px] text-amber-200">Confira no banco antes de registrar. A notificação não comprova o lançamento.</p>
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={() => setReview(item)}
                 className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">

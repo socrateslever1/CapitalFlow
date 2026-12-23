@@ -27,11 +27,11 @@ final class WalletBankNotificationStore {
     static final String[] PACKAGE_IDS = {
         "com.bradesco", "com.nu.production", "com.c6bank.app", "br.com.intermedium",
         "com.picpay", "com.mercadopago.wallet", "com.pay99.wallet",
-        "io.cloudwalk.infinitepaydash"
+        "io.cloudwalk.infinitepaydash", "com.recarga.recarga", "br.com.bradesco.cartoes"
     };
     static final String[] PACKAGE_LABELS = {
         "Bradesco", "Nubank", "C6 Bank", "Inter", "PicPay", "Mercado Pago",
-        "99Pay", "InfinitePay"
+        "99Pay", "InfinitePay", "RecargaPay", "Bradesco Cartões"
     };
     private static final String PREFS = "cf_bank_notification_settings";
     private static final String KEY_ALIAS = "capitalflow_bank_notice_v1";
@@ -43,8 +43,11 @@ final class WalletBankNotificationStore {
     private static final Pattern PURCHASE = Pattern.compile(
         "compra|comprou|transa[çc][aã]o aprovada|pagamento (efetuado|realizado|aprovado|via pix|no d[eé]bito|no cr[eé]dito)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado|de|no cart[aã]o)|voc[eê] pagou|pagou|transferiu",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern INCOME = Pattern.compile(
+        "pix recebido|transfer[eê]ncia recebida|voc[eê] recebeu|recebimento (de|via|pix)|dep[oó]sito recebido|venda (aprovada|realizada)|pagamento recebido|recebeu (um )?(pix|pagamento|transfer[eê]ncia)|cr[eé]dito recebido|entrou (um )?pix",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BLOCKED = Pattern.compile(
-        "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|recebid[oa]|estorno|reembolso|devolu|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em",
+        "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|estorno|reembolso|devolu|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     // Structured hints for cross-app duplicate detection. Only the card's
     // last four digits and a short merchant label are kept (encrypted queue);
@@ -194,7 +197,8 @@ final class WalletBankNotificationStore {
             if (title == null && message == null) return false;
             String raw = ((title == null ? "" : title) + " " + (message == null ? "" : message));
             if (raw.length() > 800) raw = raw.substring(0, 800);
-            if (BLOCKED.matcher(raw).find() || !PURCHASE.matcher(raw).find()) return false;
+            boolean income = INCOME.matcher(raw).find();
+            if (BLOCKED.matcher(raw).find() || (!income && !PURCHASE.matcher(raw).find())) return false;
             Matcher match = AMOUNT.matcher(raw);
             if (!match.find()) return false;
             String amount = match.group(1);
@@ -202,7 +206,7 @@ final class WalletBankNotificationStore {
                 ? Long.parseLong(amount.replace(".", "").replace(",", ""))
                 : Long.parseLong(amount.replace(".", "")) * 100L;
             if (cents <= 0 || cents > MAX_AMOUNT_CENTS) return false;
-            String mode = raw.toLowerCase(Locale.ROOT).matches(".*(pix|transfer[eê]ncia|d[eé]bito).*") ? "ACCOUNT" : "CARD";
+            String mode = income || raw.toLowerCase(Locale.ROOT).matches(".*(pix|transfer[eê]ncia|d[eé]bito).*") ? "ACCOUNT" : "CARD";
             String cardLastFour = null;
             Matcher lastFour = CARD_LAST_FOUR.matcher(raw);
             if (lastFour.find()) cardLastFour = lastFour.group(1) != null ? lastFour.group(1) : lastFour.group(2);
@@ -220,6 +224,7 @@ final class WalletBankNotificationStore {
             JSONArray queue = state.getJSONArray("queue");
             JSONObject notice = new JSONObject().put("id", id).put("packageName", pkg)
                 .put("institution", label(pkg)).put("cents", cents).put("mode", mode)
+                .put("direction", income ? "IN" : "OUT")
                 .put("at", timestamp);
             if (cardLastFour != null) notice.put("cardLastFour", cardLastFour);
             if (merchant != null) notice.put("merchant", merchant);

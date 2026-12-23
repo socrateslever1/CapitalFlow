@@ -1,6 +1,8 @@
 package com.socrateslever.capitalflow;
 
+import android.content.ComponentName;
 import android.content.Intent;
+import android.service.notification.NotificationListenerService;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSArray;
@@ -32,6 +34,16 @@ public final class WalletBankNotificationsPlugin extends Plugin {
         WalletBankNotificationsPlugin current = active;
         if (current != null && current.getActivity() != null) current.getActivity().runOnUiThread(
             () -> current.notifyListeners("pendingChanged", new JSObject()));
+    }
+
+    // Após atualizar o APK o Android pode deixar o listener desconectado
+    // mesmo com a permissão concedida; pedir rebind reconecta sem o usuário
+    // precisar desligar/ligar o acesso nas configurações.
+    private void requestListenerRebind() {
+        try {
+            if (listenerGranted()) NotificationListenerService.requestRebind(
+                new ComponentName(getContext(), WalletBankNotificationListenerService.class));
+        } catch (Exception ignored) { }
     }
 
     private boolean listenerGranted() {
@@ -95,7 +107,7 @@ public final class WalletBankNotificationsPlugin extends Plugin {
             Boolean enabled = call.getBoolean("enabled");
             if (enabled == null) { call.reject("Informe a opção de ativação."); return; }
             WalletBankNotificationStore.setEnabled(getContext(), enabled);
-            if (enabled) WalletBankNotificationListenerService.scanActive();
+            if (enabled) { requestListenerRebind(); WalletBankNotificationListenerService.scanActive(); }
             call.resolve(new JSObject().put("enabled", WalletBankNotificationStore.enabled(getContext())));
         } catch (Exception error) { call.reject("Não foi possível alterar a captura."); }
     }
@@ -124,6 +136,8 @@ public final class WalletBankNotificationsPlugin extends Plugin {
     public void listPending(PluginCall call) {
         try {
             requireProfile(call);
+            requestListenerRebind();
+            WalletBankNotificationListenerService.scanActive();
             call.resolve(new JSObject().put("items", WalletBankNotificationStore.pending(getContext(), profileId)));
         } catch (Exception error) { call.reject("Não foi possível recuperar as notificações."); }
     }

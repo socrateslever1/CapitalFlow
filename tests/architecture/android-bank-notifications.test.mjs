@@ -41,8 +41,8 @@ test('somente bancos permitidos, sem tokens, e sugestões cifradas e limitadas',
   assert.match(src, /"seen"/);
   for (const pkg of ['com.bradesco', 'com.pay99.wallet', 'io.cloudwalk.infinitepaydash',
     'com.nu.production', 'com.c6bank.app', 'br.com.intermedium', 'com.picpay',
-    'com.mercadopago.wallet']) assert.ok(src.includes(`"${pkg}"`), pkg);
-  for (const label of ['Bradesco', '99Pay', 'InfinitePay']) assert.ok(src.includes(`"${label}"`), label);
+    'com.mercadopago.wallet', 'com.recarga.recarga', 'br.com.bradesco.cartoes']) assert.ok(src.includes(`"${pkg}"`), pkg);
+  for (const label of ['Bradesco', '99Pay', 'InfinitePay', 'RecargaPay']) assert.ok(src.includes(`"${label}"`), label);
   assert.doesNotMatch(src, /com\.taxis99/);
 });
 
@@ -129,7 +129,7 @@ test('extrator de final e estabelecimento reconhece redação típica', () => {
     .match(labeled)[1].trim(), 'Padaria Exemplo');
 });
 
-test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo/receita', () => {
+test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo', () => {
   const src = read('native/android/WalletBankNotificationStore.java');
   const grab = name => {
     const m = src.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
@@ -145,9 +145,8 @@ test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo/receita'
   assert.ok(accepts('Compra aprovada R$ 21,00. Limite disponível R$ 1.000,00'));
   assert.ok(accepts('Transação aprovada no débito de R$ 15,75'));
   assert.ok(accepts('Você pagou R$ 13,70 via Pix'));
-  // Continuam fora: OTP, login, receita, estorno, saldo/limite sem despesa, oferta.
+  // Continuam fora: OTP, login, estorno, saldo/limite sem despesa, oferta.
   assert.ok(!accepts('Seu código de autenticação é 123456. Compra de R$ 52,50'));
-  assert.ok(!accepts('Pix recebido de R$ 100,00'));
   assert.ok(!accepts('Estorno de compra R$ 52,50 realizado'));
   assert.ok(!accepts('Seu saldo é R$ 1.000,00'));
   assert.ok(!accepts('Limite disponível de R$ 1.000,00'));
@@ -166,7 +165,7 @@ test('captura sobrevive à restauração de sessão e varre a bandeja', () => {
   assert.match(service, /EXTRA_TEXT_LINES/);
   assert.match(plugin, /scanActive\(\)/);
   assert.match(screen, /captura está desligada/);
-  // Valor sem centavos também é despesa; receita/OTP seguem fora.
+  // Valor sem centavos também é despesa; OTP segue fora.
   const grab = name => {
     const m = store.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
     assert.ok(m, name);
@@ -175,4 +174,38 @@ test('captura sobrevive à restauração de sessão e varre a bandeja', () => {
   const amount = grab('AMOUNT');
   assert.equal('Compra aprovada de R$ 35 em LOJA'.match(amount)[1], '35');
   assert.equal('Compra de R$ 1.234,56'.match(amount)[1], '1.234,56');
+});
+
+test('recebimento vira sugestão de receita, gasto segue despesa', () => {
+  const src = read('native/android/WalletBankNotificationStore.java');
+  const bridge = read('features/wallet/bankNotificationsBridge.ts');
+  const screen = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const income = read('features/wallet/components/QuickIncomeModal.tsx');
+  const plugin = read('native/android/WalletBankNotificationsPlugin.java');
+  const grab = name => {
+    const m = src.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    assert.ok(m, name);
+    return new RegExp(m[1].replace(/\\\\/g, '\\'), 'iu');
+  };
+  const incomePattern = grab('INCOME');
+  const blocked = grab('BLOCKED');
+  const amount = grab('AMOUNT');
+  const acceptsIn = text => incomePattern.test(text) && !blocked.test(text) && amount.test(text);
+  assert.ok(acceptsIn('Pix recebido de R$ 100,00'));
+  assert.ok(acceptsIn('Você recebeu um Pix de R$ 250,50'));
+  assert.ok(acceptsIn('Transferência recebida: R$ 80,00'));
+  assert.ok(acceptsIn('Venda aprovada de R$ 59,90 na InfinitePay'));
+  assert.ok(!acceptsIn('Seu código é 123456. Pix recebido de R$ 100,00'));
+  assert.ok(!acceptsIn('Estorno de R$ 52,50 recebido'));
+  assert.match(src, /put\("direction", income \? "IN" : "OUT"\)/);
+  assert.match(bridge, /direction\?: 'IN' \| 'OUT'/);
+  assert.match(screen, /item\.direction === 'IN'/);
+  assert.match(screen, /<QuickIncomeModal/);
+  assert.match(income, /notificationPrefill/);
+  // Listener reconecta após atualização do APK sem mexer na permissão.
+  assert.match(plugin, /requestRebind/);
+  // Passo dele no aparelho impossível de perder.
+  assert.match(screen, /Autorizar no Android agora/);
+  assert.match(screen, /Ligar captura de gastos e recebimentos/);
+  assert.match(screen, /não marcados/);
 });

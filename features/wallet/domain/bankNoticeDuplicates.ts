@@ -78,6 +78,8 @@ const INSTITUTION_ALIASES: Record<string, string[]> = {
   'mercado pago': ['mercado pago', 'mercadopago'],
   '99pay': ['99pay', '99 pay', '99'],
   infinitepay: ['infinitepay', 'infinite pay', 'cloudwalk'],
+  recargapay: ['recargapay', 'recarga pay'],
+  'bradesco cartões': ['bradesco'],
 };
 
 function institutionVerdict(notice: BankNoticeForMatch, entry: ExistingWalletEntry): 'match' | 'mismatch' | 'unknown' {

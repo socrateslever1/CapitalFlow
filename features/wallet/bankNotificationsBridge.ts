@@ -6,6 +6,8 @@ export type CapturedBankNotice = {
   institution: string;
   cents: number;
   mode: 'CARD' | 'ACCOUNT';
+  /** IN = recebimento (Pix recebido etc.); OUT = gasto. Ausente = OUT (fila antiga). */
+  direction?: 'IN' | 'OUT';
   at: number;
   /** Final do cartão quando a notificação o traz (só 4 dígitos). */
   cardLastFour?: string;
@@ -68,7 +70,8 @@ export async function listBankNotices(): Promise<CapturedBankNotice[]> {
     /^[a-f0-9]{64}$/.test(item.id) &&
     Number.isSafeInteger(item.cents) && item.cents > 0 && item.cents <= 100_000_000_000 &&
     Number.isFinite(item.at) && (item.mode === 'CARD' || item.mode === 'ACCOUNT') &&
-    typeof item.institution === 'string')
+    typeof item.institution === 'string' &&
+    (item.direction === undefined || item.direction === 'IN' || item.direction === 'OUT'))
     .map(item => ({
       ...item,
       cardLastFour: /^\d{4}$/.test(String(item.cardLastFour || '')) ? String(item.cardLastFour) : undefined,

@@ -19,18 +19,25 @@ import { businessDateInManaus } from '../../../utils/businessDate';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
 
 type ReceiveMode = 'COMMON' | 'CLIENT';
-type Props = { onClose: () => void };
+export type QuickIncomeNotificationPrefill = {
+  amountCents: number; description: string; date: string; requestId: string;
+};
+type Props = {
+  onClose: () => void;
+  notificationPrefill?: QuickIncomeNotificationPrefill;
+  onSaved?: () => Promise<void>;
+};
 const inputClass = 'mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 const labelClass = 'block min-w-0 text-xs font-semibold text-slate-300';
 const today = () => businessDateInManaus();
 
-const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSaved }) => {
   const privacyHidden = useFinancialPrivacy();
   const { data, loading, error: loadError, refresh } = useWalletSnapshot();
   const [accountId, setAccountId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(today);
-  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState(notificationPrefill ? (notificationPrefill.amountCents / 100).toFixed(2).replace('.', ',') : '');
+  const [date, setDate] = useState(notificationPrefill?.date || today);
+  const [description, setDescription] = useState(notificationPrefill?.description || '');
   const [category, setCategory] = useState('Outras receitas');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +45,7 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const fieldId=useFieldErrorId();
   const message=(field:ManualIncomeValidationError['field'])=>fieldError?.field===field?fieldError.message:undefined;
   const clear=(field:ManualIncomeValidationError['field'])=>setFieldError(prev=>prev?.field===field?null:prev);
-  const requestId = useRef(generateUUID());
+  const requestId = useRef(notificationPrefill?.requestId || generateUUID());
   const accounts = data?.accounts ?? [];
   const selectedAccount = accounts.find(account => account.id === (accountId || accounts[0]?.id));
   const submit = async (event: React.FormEvent) => {
@@ -57,7 +64,7 @@ const OrdinaryReceipt: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       await personalWalletService.recordAccountOperation(operation);
       notifyFinancialDataChanged({ wallet: true, capital: Boolean(selectedAccount?.capital_source_id) });
       try { await refresh(); } catch { /* The operation already committed; avoid retrying it. */ }
-      onClose();
+      if (onSaved) await onSaved(); else onClose();
     } catch (cause) {
       if(cause instanceof ManualIncomeValidationError){setFieldError(cause);return;}
       localDiagnostics.record('interface', cause);
@@ -224,7 +231,7 @@ const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment 
   </div>;
 };
 
-export const QuickIncomeModal: React.FC<Props> = ({ onClose }) => {
+export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill, onSaved }) => {
   const [mode, setMode] = useState<ReceiveMode>('COMMON');
   return <Modal onClose={onClose} guardUnsavedChanges title="Receber valor" subtitle="Entrada na conta ou pagamento de cliente"
     icon={<HandCoins size={18}/>} size="md">
@@ -239,7 +246,7 @@ export const QuickIncomeModal: React.FC<Props> = ({ onClose }) => {
       </button>
     </div>
     {/* As duas abas ficam montadas: trocar de aba não descarta o preenchido. */}
-    <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt onClose={onClose}/></div>
+    <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
     <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt onOpenPayment={onClose}/></div>
   </Modal>;
 };

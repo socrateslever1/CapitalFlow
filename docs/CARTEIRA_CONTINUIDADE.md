@@ -1,5 +1,5 @@
 # Continuidade Técnica — CapitalFlow (Arquivo Ativo)
-- **23/12/2026 — Destino obrigatório em Receber valor.** Entrada comum manual e via radar começam sem conta. Confirmar sem destino abre o seletor suspenso de contas ativas. Escolher volta à conferência sem salvar. Bandeja móvel usa Modal da Carteira. Revisão independente sem bloqueio, prioridade da conta sobre campos vazios ajustada. 50 testes de domínio e arquitetura via Node 24 com resolução TS local. Suítes npm completas dependem de tsx ausente localmente. Pendentes CI, publicação e aparelho. Sem mudanças no histórico, RPCs ou contratos. Reverter o commit restaura pré-seleção e folha anterior.
+- **23/12/2026 — Destino obrigatório em Receber valor (3d5e6fb).** Entrada comum manual e via radar começam sem conta. Confirmar sem destino abre o seletor suspenso de contas ativas. Escolher volta à conferência sem salvar. Bandeja móvel usa Modal da Carteira. Revisão independente sem bloqueio, prioridade da conta sobre campos vazios ajustada. 72 testes de domínio e arquitetura via Node 24 com resolução TS local. Suítes npm completas dependem de tsx ausente localmente. CI inicial bloqueado por 401 linhas neste documento, compactado na sequência. Pendentes nova validação, publicação e aparelho. Sem mudanças no histórico, RPCs ou contratos. Reverter o commit restaura pré-seleção e folha anterior.
 - **23/12/2026 — Folha automática de sugestões do radar no mobile (pedido 08:43 Manaus, print Conferir saldos do SimpleCapital):** ao abrir logado, sugestões novas pendentes sobem em folha suspensa estilo Conferir saldos com veredito (já existe/provável duplicidade incl. entre fontes/novo), conferir-e-confirmar pré-preenchido, vincular, ignorar por item e Ignorar tudo (confirmação em 2 toques). Só mobile: largura <lg + bridge nativa + `lg:hidden`, montada lazy no `AppShell` com `blocked` = activeModal/suporte, termos, lembretes, menu/saída (`overlayOpen` vindo do `App.tsx`); suprimida na página do radar (marca mostrado). Não-repetir-no-dia: ids mostrados por usuário em localStorage, dia America/Manaus (`features/wallet/domain/bankNoticeAutoSheet.ts`, domínio puro testado); item novo reabre, virada de dia reapresenta pendente. Cartão/veredito/conferência extraídos p/ `BankNoticeSuggestion.tsx` compartilhado com a página (sem duplicar regra; página igual + Ignorar no caso já-existe). Nada lança sozinho; sem RPC/migration. Testes novos no `test:bank-notifications` (unitários de gating/ignorar-tudo + arquitetura). Aparelho físico pendente; rollback por revert.
 - **23/12/2026 — Receber valor: todas as contas + pré-seleção pelo banco (print 08:42 Manaus, Nubank caindo na 99Pay):** causa — `QuickIncomeModal` pré-selecionava `accounts[0]` (ordem de cadastro) e a sugestão não carregava a instituição. Correção: `receiptAccountOptions.ts` lista todas as ativas (arquivada fora) maior saldo primeiro com saldo/banco visíveis; pré-seleção casa instituição/chave/apelido (final da conta desempata), sem casamento vai a de maior saldo; `ReceiptDestinationSelector` (contas/fontes de cliente e acordo) ordena maior saldo primeiro. Sem RPC/migration; teste `receipt-account-options` no `test:wallet-receipts`; aparelho físico pendente; rollback por revert.
 - **22/12/2026 — Samsung Pay/Uber/99 nas notificações (pedidos 22:03–22:04 Manaus):** allowlist + `com.samsung.android.spay`/`com.samsung.android.spayfw` (verificados Play/Samsung Developers/Knox), caixa única na tela marcando os dois; notificação curta da carteira (valor sem verbo) vira sugestão CARD, pontos/rewards/cashback/adicionado/oferta/OTP bloqueados; "pagamento/transação concluído(a)/confirmado(a)" no classificador. Correção gasto+recebimento só saiu no APK 2446fb8e no fim da noite — sem atualizar pelo sino o aparelho não a tem. Sem RPC/migration; aparelho físico pendente; rollback por revert.
@@ -99,13 +99,11 @@
 ## 08/12/2026 — Datas Manaus, segurança npm e Compromissos compactos
 - Datas: 7 arquivos migrados para `businessDateInManaus`; auditoria com 23/23 e 0 TODOs. Edge Functions `ai-assistant` e `capitalflow-n8n-tools` ainda exigem deploy Supabase. Dependências transitivas atualizadas via overrides; `npm audit --omit=dev` zerado e planilhas 8/8.
 - UX Compromissos: faixa móvel compacta + trava `99% pago` com saldo aberto em `WalletMonthlyDueList.tsx`; botões explícitos `+ Nova dívida` e `+ Nova recorrência`. Gates: `test:quality` exit 0, `test:wallet-visual-next` 77/77, `npm audit --omit=dev` 0 vulnerabilidades. Sem validação física nem alteração de RPC/migration. Rollback: `git revert`.
-
 ## 08/12/2026 — Store de módulos na Administração
 
 - `pages/PlatformAdminPage.tsx` ganhou a Store CapitalFlow, lista `MULTI_SOURCE_FUNDING` e `PERSONAL_WALLET`, calcula perfis ativos e mantém ativação via `platform_admin_set_feature`; Jurídico, Simulador, Chat e Nova ferramenta seguem como planejamento sem chave, RPC, rota ou botão falso.
 - Nenhuma migration, RPC, RLS, ledger, saldo ou regra de carteira foi alterada. Rollback: reverter `pages/PlatformAdminPage.tsx` e as entradas dos dois changelogs.
 - Evidências: `npm run lint`; `npm run test:quality` (concluído sem falhas); `npm run test:wallet-visual-next` (77/77); `npm run test:architecture`; `npm run test:ui-copy`. Revisão independente: aprovada, sem P0/P1; P2 tratado no atalho com módulo em foco. Validação visual em dispositivo físico não realizada.
-
 ## 08/12/2026 — Central financeira no Perfil
 - A seção Financeiro & Metas ganhou indicadores read-only, gráfico e metas a partir de `sources`, `loans.installments` e `loans.ledger`, com aviso sobre projeções e atalhos `DASHBOARD`, `DOSSIER`, `REPORTS` e `MY_WALLET`; sem mudança de RPC/migration/RLS/ledger/saldos.
 - Evidências: `npm run lint`; `npm run test:financial`; `npm run test:quality` (concluído sem falhas); `npm run test:wallet-visual-next` (77/77). Revisão independente final: aprovada quanto aos critérios funcionais e de segurança, sem bloqueador funcional identificado. `git diff --check` ainda acusa trailing whitespace em linhas novas do `ProfileContainer.tsx` por finais de linha mistos; não foi normalizado para evitar alteração ampla de formatação. Validação visual em dispositivo físico não realizada.
@@ -128,9 +126,7 @@
 > Histórico anterior a 29/11/2026 arquivado em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_ATE_2026_11_28.md).
 > Histórico de 29/11/2026 (dois blocos mais antigos) arquivado em 08/12/2026 em [`docs/archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md`](./archive/CARTEIRA_CONTINUIDADE_HISTORICO_2026_11_29.md).
 > **Regra:** manter este arquivo enxuto (< 400 linhas) para que qualquer agente (Antigravity, Codex, Claude) leia 100% do estado atual.
-
 ## 07/12/2026 — Redefinição administrativa de senha
-
 ## 07/12/2026 — Mínimo de senha administrativa ajustado
 
 - Escopo: alinhar painel e RPC para aceitar senha administrativa a partir de 6 caracteres, mantendo confirmação, máscara, limite máximo de 72 bytes e autorização por `is_platform_super_admin()`.
@@ -140,62 +136,50 @@
 - Alterações: o painel `PlatformAdminPage` e `hooks/controllers/useAdminController.ts` chamam `platformAdminService.resetUserPassword`; o formulário confirma a nova senha; migration `20261207120000_fix_admin_auth_password_reset.sql` grava bcrypt em `auth.users` com autorização `is_platform_super_admin()`.
 - Segurança: nenhum saldo, ledger, RPC financeiro ou perfil de terceiros foi alterado; senha não é armazenada em texto claro.
 - Evidência: migration aplicada no projeto CapitalFlow; função verificada como `SECURITY DEFINER`, sem execução para `anon`, com execução para `authenticated`; `npx tsc --noEmit`, `npm run test:architecture`, `npm run test:wallet-visual-next` e `npm run test:quality` concluídos com sucesso. `git diff --check` bruto reporta apenas CRLF preexistente nos arquivos Windows; com a política `cr-at-eol`, não há erro semântico de whitespace. Rollback: reverter a migration e o commit correspondente.
-
 ## 07/12/2026 — Navegação da Carteira no conceito A (aba Pagar / Compromissos)
 
 - Branch `fix/wallet-nav-conceito-a-20261207`, base `origin/main` (`e9f15f59`). Escopo restrito a layout/navegação de `/carteira/dividas`, sem alterar regras financeiras, cálculos, RPCs, migrations, RLS ou saldos.
 - Mudanças: (1) `WalletPayablesPage` trocou a grade 2x2 por uma linha horizontal de pílulas (`Vencimentos`, `Dívidas`, `Recorrentes`, ativa em `bg-blue-600 text-white`, rolagem horizontal sem quebra) com botão-ícone `Clock3` ao fim abrindo `timeline` (`?aba=timeline`), preservando `walletPayablesNavigation.ts` e deep links (`?aba=`, `?divida=`, `?mes=`, `?acao=novo-compromisso`); (2) removidos título "Compromissos", descrição e botão superior "Novo compromisso" do `WalletPageFrame` (criação mantida via FAB global `?acao=novo-compromisso`, com `pb-10` extra no conteúdo); (3) resumos de Vencimentos, Dívidas e Recorrentes convertidos em faixa fina de uma linha, sem parágrafos explicativos longos nem cabeçalho "Contas a pagar"; (4) novo componente compartilhado `components/wallet/CommitmentCard.tsx` adotado em `WalletPayablesPanel` e `RecurringObligationsPanel` no layout do conceito A (logo `sm`, valor à direita com vencimento/status no detalhe, selo clicável `Recorrente · dia` preservado, editar/excluir `min-h-11 min-w-11` e botão verde `Pagar` / `Gerenciar`); (5) geração manual de recorrências movida para botão-ícone `CalendarDays` na faixa de resumo, preservando a geração automática na montagem/criação; (6) testes atualizados e novo `tests/architecture/commitment-card-parity.test.ts` ligado ao `test:architecture`.
 - Gates: `npx tsc --noEmit` (0 erros), suítes direcionadas `payables-domain` + `payable-revisions` + `payables-edit-parity` (15/15), `commitment-card-parity.test.ts` (2/2), `npm run test:wallet-pages` (15/15), `npm run test:wallet-visual-next` (77/77), `npm run test:quality` (código 0, 1.403 passagens, 10 TODOs preexistentes, 0 falhas, build web aprovado) e `git diff --check` (0 ocorrências).
 - Limitações e rollback: sem validação visual em aparelho físico; revisão independente pendente. Rollback por `git revert` do commit, sem reversão de dados ou migration.
-
 ## 07/12/2026 — Correção: selo de recorrência em Dívidas
 
 - Commit desta entrada na branch `fix/wallet-recurring-badge-20261207`, base `e01491da`. Os dois P1s da revisão da #154 foram corrigidos. O snapshot lê as emissões recorrentes em uma consulta paginada com a RLS existente. Dívidas identifica o pagável pelo vínculo da emissão e mostra o dia do modelo. O selo abre Recorrentes, preservando os parâmetros das abas e removendo o destaque de dívida conforme a navegação existente. O botão Pagar permanece no card. O histórico da #154 registra os pareceres e o estado da revisão.
 - Gates: `npx tsc --noEmit` (0 erros), `npm run test:wallet-visual-next` (77/77), `npm run test:wallet-pages` (15/15), `npx tsx --test tests/wallet/payables-domain.test.ts tests/wallet/payable-revisions.test.ts tests/wallet/recurring-obligation-management.test.ts` (12/12), `npx tsx --test tests/wallet/payables-edit-parity.test.tsx` (7/7), `npm run test:wallet-overview` (9/9), `npm run test:wallet-invoice-cycle` (10/10), `npm run test:quality` (código 0, 1.401 passagens, 10 TODOs preexistentes de auditoria de datas e 0 falhas, com build web aprovado) e `git diff --check` (0 ocorrências).
 - O clique foi exercitado em DOM simulado com dados fictícios. A política WebGL do ambiente bloqueou a inicialização do Chromium. Não houve validação visual em aparelho físico. A revisão independente deste commit está pendente. Rollback por revert do commit, sem reversão de dados ou migrações.
-
 ## 07/12/2026 — Paridade de edição em Compromissos
 
 - Branch `fix/wallet-payables-edit-parity-20261207`, base `883239f7`. O commit desta entrada expõe Editar, Excluir e Gerenciar no rodapé da recorrência. Excluir abre a confirmação existente. A edição da dívida usa grid responsivo e preserva os cinco campos editáveis. A RPC da dívida não aceita Origem. Editar e Excluir na aba Dívidas continuam visíveis com ajuda e desabilitados em produção até a aplicação da migration `20261207043000` e a confirmação de disponibilidade da RPC. A edição do modelo usa a RPC de recorrência existente.
 - Gates: `npx tsc --noEmit` PASS (0 erros), `test:wallet-visual-next` PASS (77/77), `test:wallet-pages` PASS (14/14), quatro suítes direcionadas PASS (16/16), `git diff --check` PASS (0 ocorrências). `npm run test:quality` completo PASS (código 0, 1.397 passagens, 10 TODOs preexistentes de auditoria de datas e 0 falhas nos resumos do Node, build web aprovado).
 - Chromium local bloqueado na inicialização pela política WebGL do ambiente. A validação visual em aparelho físico fica para Sócrates no APK novo. Revisão independente pendente. Rollback por revert do commit de interface, sem reversão de dados ou migration.
-
 ## 07/12/2026 — Abas de Compromissos e modelos recorrentes
 
 - Branch `feat/wallet-compromissos-menus-20261207` sobre `a1e0f594`. Abas por `aba`, com Vencimentos por padrão, `divida` prioritário para destaque, `mes` para seleção mensal e `acao=novo-compromisso` para abrir o seletor. O cadastro pontual abre a dívida criada. Editar e Excluir têm ajuda quando falta suporte confirmado, callback ou versão do registro. O pagável pontual é inserido diretamente. A geração usa trava por perfil e vínculo único por modelo/mês, gravando o pagável e seu vínculo em uma transação. O snapshot traz os modelos e pagáveis sem o vínculo de origem. A interface explica a relação no texto da tela. Pausar ou arquivar mantém os lançamentos já gerados. Encerrar remove vencimentos posteriores sem pagamento registrado, e excluir o modelo remove seus lançamentos quando elegível. A edição do modelo alcança vencimentos elegíveis a partir do mês atual. Editar o pagável só afeta aquele registro. Corrigido o resumo visual que incluía modelos encerrados em meses anteriores com `active=true`. Os tipos Despesa e Dívida continuam somados. A divergência específica observada na tela não é verificável por inspeção de código. Houve revisão independente do Codex antes da entrega, com ajustes em resposta ao parecer conforme o registro do coordenador anterior. Em 07/12/2026, a revisão independente do Antigravity identificou dois P1s, o vínculo recorrente ausente no card e esta afirmação sobre a revisão, ambos corrigidos neste commit. A nova revisão independente deste commit estava pendente no momento da escrita. PASS em `npx tsc --noEmit`, seis suítes direcionadas (31/31), `npm run test:wallet-visual-next` (77/77), `git diff --check` e `npm run test:quality` (código 0, 1.393 passagens, 10 TODOs de auditoria preexistentes e zero falhas nos resumos do Node, com build web aprovado). Nenhuma alteração em RPCs, migrations, RLS, saldos ou regras financeiras. Rollback por revert do commit de entrega, sem reversão de dados. Pendente homologar web/Android, APK assinado e aparelho físico. A edição e a exclusão continuam dependentes da capacidade de revisão no banco.
-
 ## 07/12/2026 — Compromissos compactos e revisão
 
 - Cards menores com ações em linha, edição do credor, descrição, categoria, valor e vencimento e exclusão por cancelamento, preservando histórico. RPC nova com autorização explícita, trava por proprietário e linha, versão otimista, idempotência e snapshots privados antes/depois. Total deve permanecer maior que pagamentos ativos; divergência de saldo recusa revisão, exclusão exige estorno prévio. Preserva origem, recorrência, pagamentos e saldos. Ambas as páginas usam o componente. Teste SQL versionado para banco isolado; migration não aplicada, CI/revisão pendentes. CI anterior falhou em TS2551 (payablePaymentSources ausente na tipagem legada); corrigido. Controles novos consultam capacidade de revisão em RPC somente leitura, permanecendo ocultos em bancos anteriores ou indisponíveis. Publicar RPC antes de habilitar as ações. Rollback frontend por revert, manter auditoria e estados cancelados.
 - Rebase sobre 7d4076d preserva as mudanças de Integrações e validação contextual. CI e revisão do SHA e8c33b1 aprovados; conjunto rebaseado requer novos gates. A compactação é independente da RPC; edição e exclusão permanecem condicionadas à capacidade do banco. Nenhuma migration aplicada. Criado workflow PostgreSQL 16 descartável específico (fixture de colunas e constraints inspecionadas, autorização e pagamento canônico copiados do banco; nenhuma informação real). Testa migration exata, RLS de leitura representativa, pagamento parcial, cancelamento, replay, versão e módulo desativado. Não equivale a homologação completa do esquema Supabase; resultado pendente.
-
 ## 07/12/2026 — Consolidação segura
 
 - Reúne PR #152 e transporte MCP #149 (aprovado em 57254b5 sobre base anterior) sem substituir mudanças Smart Reveal da main. Validação de campos compartilhada (PIX, transferência, despesa, receita manual e pagamento de fatura): borda vermelha, aria-invalid e aria-describedby; erros de rede/operação permanecem gerais. Corrigido registro obrigatório do checkout nos dois changelogs. Os PRs de revisão de passivos e aprovações MCP no banco exigem homologação SQL isolada; não incluídos nesta publicação para não habilitar RPCs indisponíveis. Laboratório #147 permanece bloqueado por baseline. CI e revisão do conjunto pendentes; sem alteração de dados, migrations ou saldos. Publicar Edge Functions após gates e antes de frontend que dependa da desconexão. Não confundir CI anterior com aprovação do conjunto.
-
 ## 07/12/2026 — Integrações da conta
 
 - Aba PAYMENTS renomeada para Integrações; layout compacto, configurações em modal e navegação preservada, sem nova seção bancária. WhatsApp/CRM em revisão visual; não apagar credenciais nem mudar automações. Desconexão persiste tag vazia, sem deletar registros; Edge Function deve tratar vazio como bloqueio e não recorrer ao handle global. Revisão independente encontrou rota Express alternativa e instrução antiga. Rota passa a delegar ao mesmo checkout autoritativo, com credenciais e sem handle fornecido pelo cliente; cliente não tenta outro backend após falha ambígua, evitando cobranças repetidas. Rótulo antigo removido integralmente; teste de arquitetura incluído no gate de qualidade. Configuração Express ausente falha fechado. Não modificar webhook, pagamentos existentes, RPC ou schema. Publicar Edge Function compatível antes do frontend; testes, revisão e deploy pendentes. Rollback da interface por revert; não reverter o bloqueio no servidor enquanto houver tags vazias, para evitar reativação indevida.
-
 ## 06/12/2026 — Proteção do transporte MCP
 
 - Causa: `tools/call` aceitava mensagem sem ID e disparava RPC; `req.text()` carregava todo o corpo antes de medir caracteres UTF-16, não bytes. Correção: validar envelope/ID/argumentos, ignorar notificações antes do dispatch, limitar bytes UTF-8 durante leitura e processar lotes legados limitados em sequência. Sem alterar as 11 ferramentas, escopos, RPCs, RLS ou saldos. Testes adversos em `tests/integrations/chat-connector.test.ts`. CI run 47610927766: wallet-functional-regression, build-finance-architecture e load-smoke PASS; testes novos 12/13 do MCP e suite visual aprovados. Codex independente aprovou c8889bd sem apontamentos. Gate documental FAIL por falta de identificação textual do revisor no corpo original do PR; descrição corrigida com evidência. Nova execução obrigatória para o SHA atualizado; publicação da Edge Function ainda pendente. Rollback: reverter commit e republicar versão anterior da função após verificar compatibilidade. Não se afirma homologação física ou ausência total de regressões.
-
 ## 06/12/2026 — Smart Reveal e importação da conta
 
 - Ações antes da categoria; sexto botão Importar; saldo inicial e exportação preservados. SmartReveal reutilizável em cabeçalhos com ajuda opcional, fechado por padrão, sem ocultar valores, alertas, consentimento ou decisões. Respeita redução de movimento, teclado e acessibilidade. Imagens apenas para ACCOUNT e após consentimento explícito por arquivo via proxy Gemini autenticado; direção conhecida e coerente com sinal, data válida e centavos exatos; linhas não selecionadas inicialmente. PDF nativo, OFX, QFX, CSV e XLSX mantidos; XLS antigo requer conversão, não é anunciado como aceito. A assinatura binária da imagem é verificada antes do envio e linhas omitidas são sinalizadas. O fluxo existente grava linhas do extrato, não movimenta saldo bancário automaticamente; sem alterações de RPC/schema. Testes de regressão adicionados; CI inicial 47700261990 detectou TS2367 no ramo de imagem restrito a ACCOUNT, corrigido em 895effc. Rótulo do extrato tornou-se neutro para todos os formatos, mantendo as asserções de origem e sinal. CI final, revisão, Android e análise de imagem no provedor real pendentes. Rollback por revert, sem migration.
-
 ## 06/12/2026 — Aprovações e permissões MCP
 
 - Defeito reproduzido em produção com dados fictícios e ROLLBACK: duas chamadas idênticas de transferência geraram dois pedidos. A função existente também não consultava a autorização da Carteira nas leituras. Não havia grupos duplicados nem pedidos pendentes reais na consulta inicial. Candidato SQL replica a assinatura e o corpo vigente, serializa por token antes das contagens, valida acesso ao módulo e reutiliza a solicitação anterior pelo request ID ou janela móvel de 120 segundos. O índice único recusa duplicatas históricas, sem apagá-las. Teste em pg_temp com ROLLBACK PASS: dois perfis fictícios, escopos, despesa repetida, aprovação idêntica/entre janelas/distinta, negativa de outro perfil, saldos e bloqueio das cinco leituras com Carteira desativada. Teste versionado em `tests/db/integration/mcp_approval_safety.sql`. Sem aplicação da migration, sem alterações em registros reais. Revisão Codex identificou inversão de locks entre aprovação (wallet lock → FK KEY SHARE no token) e chamada (token FOR UPDATE → wallet lock). Substituído por FOR NO KEY UPDATE, que serializa chamadas sem conflitar com FK KEY SHARE. Concorrência multissessão, índice e revisão do SHA final ainda pendentes. Rollback: migration corretiva preservando trilha de aprovações; nunca apagar registros para satisfazer índice.
-
 ## 05/12/2026 — Extrato e estornos vinculados
 
 - Migration `20261205205237_wallet_statement_linked_reversals` registrada e aplicada no banco. RPCs `personal_wallet_reverse_statement_operation` e `personal_wallet_reverse_payable_payment` usam auth.uid, autorização da Carteira, trava por titular, compensação idempotente e rollback integral. Sem exclusão física dos pagamentos ou das operações originais. Não estornar compras com parcelas liquidadas nem registros cuja origem não possa ser comprovada. A edição de contrato e a reabertura de fatura continuam usando os fluxos canônicos.
 - Vínculo de fonte dividida persistido por `account_operation_id`; um vínculo legado foi recuperado por xid e timestamp transacional iguais, proprietário, conta, valor e correspondência recíproca. Não houve mudança em saldo histórico.
 - Verificação em produção: `tests/db/integration/wallet_statement_linked_reversals.sql` PASS com dados fictícios, papel authenticated, estorno de transferência após consumo do saldo, dívida simples, dívida dividida conta+cartão, idempotência, negação de outro perfil e ROLLBACK. Conferido zero usuários QA residuais; anon não executa RPC, authenticated não executa helper privado. Testes de UI e CI do último commit ainda exigem confirmação.
 - Rollback do frontend via revert; não remover a migration/colunas após estornos reais, pois contêm a auditoria. Se necessário, desabilitar somente o acesso às novas RPCs em migration corretiva após avaliar efeitos. Nenhum estorno real foi solicitado ou executado nesta entrega.
-
 ## 03/12/2026 — Resumos financeiros em cinco escopos
 
 - 11/12: Integração com IA: modal "Link criado" tem o botão que copia instruções prontas (`buildAssistantPrompt`) com endereço+chave+regras; só frontend. Lembrete: chave colada em conversa pública deve ser revogada.
@@ -211,66 +195,52 @@
 - 03/12: Correção em produção: pagar conta a pagar com saldo de uma conta falhava com "permission denied for table personal_wallet_account_operations" porque `personal_wallet_pay_payable` rodava com os direitos de quem chama (sem INSERT nessa tabela). Migration `20261203000200` (aplicada e registrada) a torna security definer, como `pay_payable_from_card` e `pay_payable_split`, mantendo o filtro pelo dono e passando a respeitar a Carteira desativada. Regressão: `tests/db/integration/test_pay_payable_definer.py` (como papel `authenticated` real) e `tests/wallet/pay-payable-definer.test.ts`. Pagamento com cartão não era afetado.
 - Um painel lazy, acionado nas três páginas da Carteira; escopos individual/consolidado, data final e 1/3/6/12 meses. Histórico mensal selecionável, fluxo de contas, categorias com anel e drilldown, logos e recorrências ativas cadastradas. Saldos/limites atuais reutilizam fonte canônica; faturas a pagar do mês final usam ciclo efetivo; previsão de 30 dias usa buildWalletMonthProjection. Consumo de cartão por parcela do ciclo e conta por EXPENSE; não conta pagamento de fatura, transferência, créditos, overrides e estornos como consumo. Categorias financeiras segregadas; dados sem vínculo ou conciliação podem ficar de fora. Sem gravações/migrations. Modo privacidade oculta gráficos e detalhes. Modal compartilhado preserva voltar.
 - Oito verificações do motor em V8 (conteúdo final blob 8e8406a4) aprovadas; testes em tests/wallet/wallet-insights.test.mjs. Clone bloqueado por DNS; npm test:quality/test:wallet-visual-next, revisão independente e render no APK não executados localmente. CI e publicação precisam ser confirmados. Análise determinística, não integração nova com Flux; recorrências cadastradas, não inferência. Rollback: reverter commit, APK monotônico.
-
 ## 02/12/2026 — Retorno dos cartões expandidos
 
 - Causa: o guard de saída considerava modais, menu, rota e aba, mas não a expansão local dos contratos. O painel permanece montado quando oculto. Registro local com prioridade de painel de ação > contrato interno > grupo; rejeita elementos desconectados e sem retângulos visíveis. O guard consulta o registro depois de modal/menu e antes de rota/aba/saída. Reutiliza a ação de recolher com âncora de scroll. Sem mudanças no banco, dados ou regras financeiras.
 - 4/4 testes locais Node do registro (blob 478a8398, compilado com tsc --strict), regressões em native-back-and-insets.test.ts. Clone falhou por DNS, logo gates locais completos e revisão independente não executados; confirmar CI, assinatura e APK. Teste autenticado de card em aparelho físico pendente. Rollback: reverter commit; APK com versionCode monotônico.
-
 ## 02/12/2026 — Integração nativa Android
 
 - Agenda serializada por perfil, descarte por evento e marcos D-2/D0/D+1/D+15 a partir do acordo vigente. Reconexão, proteção contra resposta de outro perfil e limpeza local da Carteira no logout. Consulta compartilhada de versão, endpoint próprio com fallback, importação em blocos, diagnóstico do build e teste em emulador do APK assinado. Sem alteração de regra ou registro financeiro.
 - Seis testes locais do endpoint aprovados (blob 14e7fc74). Auditoria do catálogo e das RPCs de notificações realizada. A migration de notificação falhou no conector; reconsulta confirmou que não foi aplicada. Não revogar RPCs públicas sem revisar portal/assinaturas. FCM, criptografia de cache, validação E2E autenticada e revisão independente continuam pendentes. CI integral e APK novo não confirmados. Detalhes e rollback em docs/ANDROID_INTEGRATION_AUDIT.md.
-
 ## 02/12/2026 — Persistência indevida de notificações lidas
 
 - Diagnóstico: fila sem checagem de leitura, hidratação concorrente de lidas/não lidas e persistência do ID após o clique. RPC de fatura pode recriar evento sem linha não lida. Recibo por perfil e chave do evento, gravação síncrona local e atualização exata do read_at; carrega recibos antes da varredura. Fatura/marco datado: retenção de 7 dias; demais tipos mantêm 48h. Outros marcos/ciclos seguem independentes. Nada de marcar todos apenas ao abrir o sino.
 - Testes em notification-lifecycle.test.ts. Sem migration, sem alterações financeiras. O servidor ainda pode recriar linha, cliente reconhece e confirma leitura; não há garantia de supressão de alertas nativos já agendados ou de duplicatas em cliente antigo. Suíte completa local/revisão independente não realizadas; verificar CI e APK. Rollback: reverter commit.
-
 ## 02/12/2026 — Marca e recuperação da compilação Android
 
 - Refeito monograma em grade 512, sem recorte. SVG independente de splash, PNGs PWA e variantes claro/mono/loader. Script Android gera ícone de splash por densidade e configura apenas tema de lançamento; mantém assinatura, pacote e versionCode do pipeline existente. O footer usa o identificador de build do Vite.
 - Logs confirmados: Quality Gates run 46865772353/job 143406622581, falha única na suíte de 506 testes por rótulo antigo Cartões disponíveis em wallet-payable-split.test.ts; alteração aprovada anteriormente para Crédito disponível consta em changelog. Corrigida expectativa sem remover as outras asserções. Run Android 46865772350 bloqueada pelo gate; release assinada 100759/50bb71ed. Nova execução depende de CI. Não houve alteração de dados, segurança ou regras financeiras.
 - Revisão independente e execução integral local indisponíveis (DNS do GitHub); confirmação de nova release e teste físico pendentes. Rollback: reverter este commit.
-
 ## 02/12/2026 — Destino de notificações Android e Web Push
 
 - Causa: agenda Android enviava somente source no extra, sem listener de clique; alertas imediatos descartavam callback no fallback nativo/SW. Edge Function de faturas usava rota genérica. Corrigidos payloads, listener, URL do SW, seleção de mês e destaque de compromisso. A função wallet-invoice-reminders v3 foi publicada e relida: ACTIVE, verify_jwt=true, destino inclui card. Sem alterar schema ou registros financeiros.
 - Commits de código até `de4ff6f2`; teste em `tests/notifications/native-reminder-plan.test.ts`. Build, gates, revisão independente, publicação web e APK não comprovados. Limitações: aviso antigo sem extra não redireciona; aviso agrupado não identifica contrato único; fechamento web direciona ao cartão sem inferir mês de vencimento. Rollback: reverter commits e republicar função v2 se necessário.
-
 ## 02/12/2026 — Pipeline de publicação Android
 
 - Isolada a concorrência de Quality Gates por execução na main; APK mantém serialização de publicação e exige aprovação do SHA exato antes da compilação. Uma suíte completa obrigatória no job de regressão, auditoria e smoke independentes preservados. Espera limitada de 30 min, com retentativas de consultas ao GitHub; adicionados filtros de disparo de domínio/configuração/migrations/gates.
 - Commits `4dc11e81`, `fc6a56a4`, `675f9d67`, `426ae989`. Conferidas 14 condições estruturais dos arquivos remotos e as asserções de integração da emissão direta do contrato. O clone local falhou por DNS; npm test:quality, test:wallet-visual-next, revisão independente e logs de execução de push não verificados. Nenhum teste financeiro removido, nenhum dado alterado. O APK depende da conclusão do Actions; assinatura e identidade anteriores preservadas no código.
-
 ## 01/12/2026 - Lembretes concentrados no sino
 
 - Removido o painel duplicado de lembretes da `WalletOverviewPage`; a notificação permanece no sino. No balanço, Recursos usa azul, Compromissos rosa/vermelho e Sobra verde, em três colunas no desktop. Sem mudança de cálculo. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Ícones do saldo ampliados
 
 - Ícone `bank` passou para 25px e `wallet` para 23px, com escala adicional no desktop (`lg:scale-110`) e tamanho mais contido em telas menores. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Ícones e títulos do saldo alinhados
 
 - `WalletBalanceDock` usa grade de duas colunas, títulos iguais, ícone `bank` maior para contas e `wallet` maior para crédito. A entrada dos ícones é animada por rota e respeita `prefers-reduced-motion`. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Rótulo de crédito simplificado
 
 - `WalletBalanceDock` removeu “(banco/estimado)”, usa `Crédito disponível`, igualou a tipografia dos títulos e trocou o valor violeta por azul. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Rótulo de cartões mais legível
 
 - O rótulo `Cartões disponíveis` no `WalletBalanceDock` usa tamanho menor (`text-[8px]`) e contraste maior (`text-slate-400`); a observação banco/estimado permanece discreta. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Tratamento visual pareado do saldo
 
 - `WalletBalanceDock` usa a mesma estrutura para contas e cartões: ícone, rótulo, valor e linha animada. Contas usam verde/ciano; cartões usam violeta, com peso secundário. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Dock de saldo simplificado
 
 - `WalletBalanceDock` foi reduzido a uma composição horizontal limpa: saldo principal à esquerda, divisor e cartão auxiliar à direita. A animação ficou em um acento fino sob o saldo e permanece restrita ao desktop. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Correções de runtime, links públicos e auditoria do APK Android
 
 - Pedido: analisar o APK publicado (`versionCode 100757`, commit `6a9c32b0`) e corrigir erros observados e problemas de comportamento do APK com o restante do sistema.
@@ -285,37 +255,29 @@
 - Evidências: `npm audit --omit=dev --audit-level=high` (0 vulnerabilities); `npx tsc --noEmit` (0 erros); `npm run test:android-workflow` (15/15); `npm run test:public-app-links` (3/3); demais testes Android (46/46); `npm run test:wallet-visual-next` (76/76); `npm run build` aprovado dentro de `test:quality`; `git diff --check` limpo nos arquivos editados. `npm run test:quality` falhou apenas em teste preexistente de `services/contracts.service.ts` (`create_contract_atomic_v2`), fora deste escopo.
 - Revisão independente: subagente revisor independente aprovou o código funcional/Java e apontou a falta de vínculo de `android-runtime-safety.test.mjs` ao `package.json`, corrigida e revalidada.
 - Limitações e estado: sem validação em celular Android físico (único dispositivo ADB conectado é um Galaxy Watch `SM_L315F`). Estado local, sem commit/push nem publicação de novo APK assinado. Rollback: reverter apenas os arquivos listados acima.
-
 ## 01/12/2026 - Pulso visual do saldo web
 
 - `WalletBalanceDock` usa `cf-wallet-balance-pulse` somente a partir de `1024px`; a animação respeita `prefers-reduced-motion` e não muda o mobile. Sem alteração de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Hierarquia visual do saldo
 
 - `WalletBalanceDock` destaca o saldo efetivo das contas com maior peso e usa o cartão disponível como bloco secundário discreto. Ícones `bank` e `wallet` distinguem as naturezas. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Cartão preferido na primeira posição
 
 - `BankStack` agora reordena a fileira para colocar a preferência (ou o cartão mais usado, na ausência dela) na primeira posição e exibe o selo `Padrão`. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Cartão padrão e controles mais claros
 
 - `BankStack` salva a seleção por usuário em `localStorage`; na ausência de preferência, ordena o cartão inicial pelo maior `used_limit`/uso atual. Link direto (`?card=`) tem prioridade.
 - Controles de cópia/verso/detalhes ficam agrupados; o pagamento de fatura usa destaque verde. Nenhuma operação financeira foi alterada. Evidências: TypeScript e 36 testes de arquitetura/layout aprovados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Simetria do resumo da Visão geral
 
 - `WalletOverviewSummary` usa altura compartilhada e rodapé alinhado a partir de `xl`; fora do desktop largo, cada painel mantém sua altura natural. Sem mudança de dados. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Ícone padrão e destaque no saldo
 
 - `WalletBalanceDock` passou a usar `AppIcon name="wallet"`, com halo discreto na superfície e no ícone. Sem mudança de dados ou regras. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Saldo também visível na Visão geral
 
 - O `WalletBalanceDock` agora aceita renderização inline na Visão geral, somente no desktop (`lg`). O mobile mantém a Visão geral sem esse resumo extra.
 - Nenhum valor, consulta ou regra financeira foi alterado. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Saldo integrado à navegação da Carteira
 - `WalletModule` posiciona o `WalletBalanceDock` dentro do espaço livre à direita das abas em telas largas (`lg`). Em telas menores, mantém o dock abaixo da navegação para preservar o mobile.
 - A alteração é visual e não muda consultas, valores, regras financeiras ou permissões. Evidências: TypeScript e testes arquiteturais da Carteira aprovados. Estado local, sem commit/publicação.
@@ -330,7 +292,6 @@
 ## 01/12/2026 - Texto auxiliar removido do resumo de Contas
 - Removido o parágrafo explicativo abaixo de “Saldo atual” e “Previsto” em `features/wallet/pages/WalletAccountsPage.tsx`. Os cálculos, projeções e dados exibidos permanecem inalterados.
 - Validação estrutural: TypeScript deve ser executado após a alteração. Estado local, sem commit/publicação.
-
 ## 01/12/2026 - Separação do dashboard por dispositivo
 
 - Pedido: a troca "Contratos / Balanço" é exclusiva do celular; tablet e PC devem mostrar as duas áreas no mesmo painel.
@@ -338,7 +299,6 @@
 - Correção: `cf-dashboard-mobile-switch` mantém o seletor visível abaixo de 768px e o oculta a partir de 48rem. A mesma proteção foi aplicada ao componente compartilhado `DashboardLayout`.
 - Impacto esperado: celular mantém a navegação por contexto; tablet exibe lista e balanço empilhados no mesmo painel; PC os exibe lado a lado. Nenhuma regra financeira, API ou dado foi alterado.
 - Evidências: `tests/architecture/tablet-card-focus-icon.test.mjs` passou 11/11; `npm run test:wallet-visual-next` passou 74/74; `npm run build` passou com os avisos existentes de chunks grandes; `git diff --check` passou. Sem validação em aparelho físico; rollback removendo a classe/regra CSS.
-
 ## 01/12/2026 - Logo atual na abertura
 
 - Pedido: atualizar a logo antiga da inicialização com a marca atual. Aceite: mesmos traçados do app-icon, sem fundo quadrado; preservar animação e URL do precache.
@@ -346,7 +306,6 @@
 - Evidências: build aprovado (aviso de chunks grandes); arquitetura aprovada; wallet-visual-next 74/74; teste da marca 1/1; diff --check limpo. O gate `npm run test:quality` terminou vermelho por falhas preexistentes do inventário de datas (`utils/loanFilterResolver.ts`, `features/portal/mappers/portalDebtRules.ts`, `components/cards/components/InstallmentGrid.tsx`, `components/cards/hooks/useLoanCardComputed.ts`, `ai/tools/read/tools.ts` e funções Supabase), sem relação com a marca. A primeira execução também teve uma falha de precache causada por dois builds concorrentes; a execução sequencial confirmou o bloqueio real no teste de datas.
 - Revisão independente: McClintock encontrou acentos corrompidos e risco de cache com query; ambos corrigidos e reconferidos.
 - Estado: alteração local, sem commit/push/deploy/APK nesta entrega. Sem validação visual em navegador ou aparelho. Rollback: restaurar o SVG anterior; não há efeito financeiro.
-
 ## 30/11/2026 — Sincronização da Carteira e confirmação de reajustes
 - 03/12: Integração com Claude e ChatGPT (código pronto, DESLIGADO por `CHAT_INTEGRATION_ENABLED = false`): migration `20261203000100` (links pessoais com hash, auditoria, aprovações, ferramentas da Carteira; limites de 60/min e 200 lançamentos/dia), função de borda `capitalflow-mcp` (MCP e OpenAPI) e tela Carteira → Integrações (entrada em Perfil → Interface). Dinheiro (pagar fatura, transferir, pagar conta) só após aprovação no app. Testes: 9 de protocolo/contrato e 17 cenários em PostgreSQL local. Migration aplicada e registrada em produção em 03/12; a função `capitalflow-mcp` ainda não foi publicada (publicação negada pelo sistema de permissões). Regra travada em teste: o chat só age sobre o usuário dono do link. Ver `docs/INTEGRACAO_CHAT.md`.
 - 01/12: Vistoria de ícones com dados reais (somente leitura): lista "Próximos compromissos" da visão geral passou a usar o ícone do serviço/credor (antes mostrava a inicial, ex.: I e M para I_mais e Microsoft); categorias "Movimentação interna de Capital", "Auditoria", "Outras receitas", "Despesas" e "Recebimento" ganharam ícone próprio; "UberRides" passa a ser reconhecido; ícones genéricos dos cabeçalhos de Nova despesa recorrente, Receita fixa, Novo compromisso, Nova conta a pagar, Novo cartão e Recebimento trocados pelos do app. Verificação: build, tsc, lint, test:quality/wallet/architecture/wallet-visual-next/financial/i18n/ui-copy e carga do app compilado em navegador de teste sem erros. Pendências conhecidas: diálogos nativos (confirm/alert) no formulário de contrato; restos do vínculo conta↔fonte (WalletCapitalLinks, aviso em QuickIncomeModal, selo em AccountDetailsPage); ícones genéricos em ModalGroups, convite de pagamento, LoanForm e checkout; descrições de compras de cartão sem ícone de serviço.

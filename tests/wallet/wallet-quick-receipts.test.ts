@@ -19,6 +19,12 @@ test('ordinary receipt preserves BR cents, destination, audit id and does not de
   });
   assert.deepEqual(prepareManualIncome(base,'2026-10-30'),op);
 });
+test('sem conta escolhida o recebimento não assume nem o único destino permitido', () => {
+  assert.throws(() => prepareManualIncome({ ...base, accountId: '' }, base.date), /conta/);
+  const options = ['account-2', 'account-1'];
+  assert.throws(() => prepareManualIncome({ ...base, permittedAccountIds: options, accountId: '' }, base.date), /conta/);
+  assert.equal(prepareManualIncome({ ...base, permittedAccountIds: options }, base.date).toAccountId, base.accountId);
+});
 test('reject unknown account, zero, negative, excessive decimals, future or invalid dates and bogus ids',()=>{
   const bad: Array<[Partial<typeof base>, RegExp]> = [
     [{accountId:'other'},/conta/],

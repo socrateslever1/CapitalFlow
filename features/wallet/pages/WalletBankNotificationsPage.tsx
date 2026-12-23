@@ -15,7 +15,7 @@ import {
   type BankNoticeStatus, type CapturedBankNotice,
 } from '../bankNotificationsBridge';
 import {
-  bankNoticeOriginNote, collectExistingWalletEntries, findBankNoticeDuplicate,
+  bankNoticeOriginNote, collectExistingWalletEntries, findBankNoticeDuplicate, findCrossSourceDuplicate,
 } from '../domain/bankNoticeDuplicates';
 
 const notificationRequestId = (id: string) => {
@@ -64,6 +64,7 @@ const ReviewNotification: React.FC<{
       date: localIsoDate(item.at),
       requestId: notificationRequestId(item.id),
       originNote: bankNoticeOriginNote(item.institution),
+      category: ['Uber', '99 (corridas)'].includes(item.institution) ? 'Transporte' : undefined,
     }}
     onClose={onClose}
     onSaved={async () => {
@@ -94,6 +95,10 @@ export const WalletBankNotificationsPage: React.FC<{
   const duplicates = useMemo(() => new Map(items.map(item => [
     item.id, findBankNoticeDuplicate(item, existingEntries),
   ])), [items, existingEntries]);
+  // Mesma compra notificada por duas fontes (ex.: Bradesco + Samsung Pay).
+  const crossDuplicates = useMemo(() => new Map(items.map(item => [
+    item.id, findCrossSourceDuplicate(item, items),
+  ])), [items]);
   const lastSnapshotRefresh = useRef(0);
   const refresh = useCallback(async () => {
     if (!supported || !userId) return;
@@ -141,7 +146,7 @@ export const WalletBankNotificationsPage: React.FC<{
   }).format(new Date(timestamp));
 
   return <WalletPageFrame title="Notificações bancárias"
-    description="Sugestões locais de gastos e recebimentos. Nada é registrado sem sua confirmação; se já foi lançada (inclusive pelo SimpleCapital), a sugestão aparece como já lançada."
+    description="Tudo que as fontes marcadas notificam cai neste radar como sugestão — nada lança sozinho. Na conferência, cada sugestão mostra se já existe lançamento igual, se é provável duplicidade de outra fonte ou se é nova."
     loading={loading} error={error}
     actions={<button type="button" onClick={() => onNavigate('visao-geral')}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-700 px-3 text-xs text-white">
@@ -170,7 +175,7 @@ export const WalletBankNotificationsPage: React.FC<{
         {!selected.size && <p className="mt-2 text-xs text-amber-200">Antes, marque pelo menos um banco abaixo.</p>}
       </section>}
       {status?.enabled && status.availableBanks.some(bank => !selected.has(bank.id)) && <section className="rounded-xl border border-blue-500/60 bg-blue-950/40 p-4">
-        <p className="text-xs leading-relaxed text-blue-100">Bancos ainda <strong>não marcados</strong> não são lidos: {status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label).join(', ')}. Marque abaixo os que você usa (ex.: RecargaPay).</p>
+        <p className="text-xs leading-relaxed text-blue-100">Bancos ainda <strong>não marcados</strong> não são lidos: {[...new Set(status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label))].join(', ')}. Marque abaixo os que você usa (ex.: Samsung Pay, RecargaPay).</p>
       </section>}
       <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <h3 className="flex items-center gap-2 font-semibold text-white"><ShieldAlert size={18} className="text-blue-400"/> Controle de acesso</h3>
@@ -196,13 +201,15 @@ export const WalletBankNotificationsPage: React.FC<{
         </label>
         <fieldset className="space-y-2">
           <legend className="mb-2 text-xs font-semibold text-slate-300">Bancos autorizados</legend>
-          {status?.availableBanks.map(bank => <label key={bank.id}
+          {[...new Map((status?.availableBanks || []).map(bank => [bank.label,
+            (status?.availableBanks || []).filter(item => item.label === bank.label).map(item => item.id)])).entries()]
+            .map(([label, ids]) => <label key={label}
             className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-800 px-3 text-sm text-white">
-            <input type="checkbox" checked={selected.has(bank.id)} disabled={busy}
+            <input type="checkbox" checked={ids.some(id => selected.has(id))} disabled={busy}
               onChange={event => void operate(() => setBankNoticePackages(event.target.checked
-                ? [...selected, bank.id] : [...selected].filter(pkg => pkg !== bank.id)))}
+                ? [...new Set([...selected, ...ids])] : [...selected].filter(pkg => !ids.includes(pkg))))}
               className="size-5 accent-blue-500"/>
-            {bank.label}
+            {label}
           </label>)}
         </fieldset>
         {status?.permissionGranted && selected.size > 0 && !status.enabled && <p className="text-xs font-semibold text-amber-200">
@@ -216,7 +223,7 @@ export const WalletBankNotificationsPage: React.FC<{
       <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-white">
-            <BellRing size={18} className="text-blue-400"/> Para conferir ({items.length})
+            <BellRing size={18} className="text-blue-400"/> No radar — para conferir ({items.length})
           </h3>
           <button type="button" disabled={!items.length || busy}
             onClick={() => {
@@ -232,12 +239,15 @@ export const WalletBankNotificationsPage: React.FC<{
         </p>}
         {items.map(item => {
           const duplicate = duplicates.get(item.id);
+          const cross = !duplicate ? crossDuplicates.get(item.id) : null;
           return <article key={item.id} className="rounded-xl border border-slate-700 bg-slate-950 p-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">
                 {item.merchant || item.institution}
-                {duplicate && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">Já lançado</span>}
+                {duplicate && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">Já existe lançamento igual</span>}
+                {cross && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">Provável duplicidade</span>}
+                {!duplicate && !cross && <span className="ml-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-300">Novo</span>}
               </p>
               <p className="text-xs text-slate-400">{item.institution} · {datetime(item.at)} · {item.direction === 'IN' ? 'Possível recebimento' : item.mode === 'CARD' ? 'Possível compra no cartão' : 'Possível débito ou Pix'}{item.cardLastFour ? ` final ${item.cardLastFour}` : ''}</p>
             </div>
@@ -257,7 +267,7 @@ export const WalletBankNotificationsPage: React.FC<{
               <button type="button" disabled={busy}
                 onClick={() => void operate(() => dismissBankNotice(item.id))}
                 className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
-                Descartar sugestão
+                Vincular ao existente
               </button>
               <button type="button" onClick={() => setReview(item)}
                 className="min-h-11 flex-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-200">
@@ -265,15 +275,24 @@ export const WalletBankNotificationsPage: React.FC<{
               </button>
             </div>
           </> : <>
-            <p className="mt-2 text-[11px] text-amber-200">Confira no banco antes de registrar. A notificação não comprova o lançamento.</p>
-            <div className="mt-3 flex gap-2">
+            {cross
+              ? <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
+                  Provável duplicidade: a mesma compra também foi notificada pelo <strong>{cross.institution}</strong> e está no radar. Confirme uma só — vincule esta à outra sugestão para não lançar duas vezes.
+                </p>
+              : <p className="mt-2 text-[11px] text-slate-300">Novo: nenhum lançamento igual encontrado. Confira no banco antes de registrar — a notificação não comprova o lançamento.</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => setReview(item)}
                 className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
-                Conferir lançamento
+                Conferir e confirmar lançamento
               </button>
+              {cross && <button type="button" disabled={busy}
+                onClick={() => void operate(() => dismissBankNotice(item.id))}
+                className="min-h-11 flex-1 rounded-lg border border-amber-500/60 px-3 text-xs font-semibold text-amber-200">
+                Vincular à sugestão do {cross.institution}
+              </button>}
               <button type="button" disabled={busy}
                 onClick={() => void operate(() => dismissBankNotice(item.id))}
-                className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300">Descartar</button>
+                className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300">Ignorar</button>
             </div>
           </>}
         </article>;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  bankNoticeOriginNote, collectExistingWalletEntries, findBankNoticeDuplicate,
+  bankNoticeOriginNote, collectExistingWalletEntries, findBankNoticeDuplicate, findCrossSourceDuplicate,
   hasBankNoticeOrigin, type BankNoticeForMatch, type ExistingWalletEntry,
 } from '../../features/wallet/domain/bankNoticeDuplicates';
 
@@ -116,4 +116,21 @@ test('coleta da fonte comum ignora crédito de fatura, abertura, cancelado e est
   assert.deepEqual(entries.map(e => e.id).sort(), ['ok', 'op-ok']);
   assert.equal(entries.find(e => e.id === 'ok')?.amountCents, 5250);
   assert.equal(entries.find(e => e.id === 'ok')?.cardLastFour, '0000');
+});
+
+test('mesma compra de duas fontes: uma sugestão marcada duplicada, não dois lançamentos', () => {
+  const bradesco = notice({ id: 'a', packageName: 'com.bradesco', institution: 'Bradesco' });
+  const samsung = notice({
+    id: 'b', packageName: 'com.samsung.android.spay', institution: 'Samsung Pay',
+    at: AT + 60_000, cardLastFour: null, merchant: null,
+  });
+  const cross = findCrossSourceDuplicate(samsung, [bradesco, samsung]);
+  assert.ok(cross);
+  assert.equal(cross.id, 'a');
+  // Valor diferente ou mesma fonte não é duplicidade cruzada.
+  assert.equal(findCrossSourceDuplicate(samsung, [notice({ id: 'c', packageName: 'com.bradesco', cents: 5251 })]), null);
+  assert.equal(findCrossSourceDuplicate(samsung, [notice({ id: 'd', packageName: 'com.samsung.android.spay', institution: 'Samsung Pay' })]), null);
+  // Corrida Uber x cartão: mesmo valor perto no tempo também cruza.
+  const uber = notice({ id: 'e', packageName: 'com.ubercab', institution: 'Uber', merchant: null, cardLastFour: null });
+  assert.equal(findCrossSourceDuplicate(uber, [bradesco])?.id, 'a');
 });

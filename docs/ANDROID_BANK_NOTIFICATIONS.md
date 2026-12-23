@@ -10,8 +10,15 @@ Mesmo nesses apps, só considera textos com indicação de despesa e quantia mon
 Bancos suportados: Bradesco (`com.bradesco`), Nubank (`com.nu.production`), C6
 (`com.c6bank.app`), Inter (`br.com.intermedium`), PicPay (`com.picpay`), Mercado Pago
 (`com.mercadopago.wallet`), 99Pay (`com.pay99.wallet`, app próprio da conta — o app de
-corridas `com.taxis99` fica fora para não capturar aviso de corrida) e InfinitePay
-(`io.cloudwalk.infinitepaydash`). Os nomes de pacotes foram verificados em listagens da
+corridas entra separado abaixo), InfinitePay
+(`io.cloudwalk.infinitepaydash`), RecargaPay (`com.recarga.recarga`), Bradesco
+Cartões (`br.com.bradesco.cartoes`) e Samsung Pay/Wallet
+(`com.samsung.android.spay` + framework `com.samsung.android.spayfw`; a
+notificação curta da carteira, com valor e sem verbo de compra, vira sugestão
+de cartão — pontos/rewards/cashback/oferta ficam fora), Uber (`com.ubercab`) e
+99 corridas (`com.taxis99`, pedido do proprietário: recibo/corrida paga com
+valor vira sugestão já na categoria Transporte; motorista a caminho, avaliação
+e estimativa ficam fora). Os nomes de pacotes foram verificados em listagens da
 Play Store, mas a redação das notificações muda sem aviso; compra aprovada sem notificação
 do banco, ou com texto fora dos filtros conservadores, não vira sugestão.
 

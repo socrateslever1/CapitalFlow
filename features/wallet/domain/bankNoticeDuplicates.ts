@@ -34,6 +34,9 @@ export function hasBankNoticeOrigin(text: string | null | undefined): boolean {
 }
 
 export type BankNoticeForMatch = {
+  id?: string;
+  packageName?: string;
+  direction?: 'IN' | 'OUT';
   cents: number;
   /** Epoch ms da notificação. */
   at: number;
@@ -80,6 +83,10 @@ const INSTITUTION_ALIASES: Record<string, string[]> = {
   infinitepay: ['infinitepay', 'infinite pay', 'cloudwalk'],
   recargapay: ['recargapay', 'recarga pay'],
   'bradesco cartões': ['bradesco'],
+  uber: ['uber'],
+  '99 (corridas)': ['99'],
+  // Samsung Pay é carteira, não emissor: sem apelido, instituição fica
+  // 'unknown' e nunca exclui o casamento com o cartão do banco.
 };
 
 function institutionVerdict(notice: BankNoticeForMatch, entry: ExistingWalletEntry): 'match' | 'mismatch' | 'unknown' {
@@ -245,4 +252,35 @@ export function collectExistingWalletEntries(snapshot: {
   }
 
   return entries;
+}
+
+/**
+ * Mesma compra notificada por duas fontes (ex.: Bradesco E Samsung Pay,
+ * Uber E cartão): outra sugestão no radar com mesmo valor, mesma direção,
+ * fonte diferente e horário próximo (até 2h; ou mesmo dia com final do
+ * cartão/estabelecimento corroborando). Só sinaliza — a tela oferece
+ * vincular à outra sugestão em vez de lançar de novo.
+ */
+export function findCrossSourceDuplicate<T extends BankNoticeForMatch>(
+  notice: T,
+  others: readonly T[],
+): T | null {
+  if (!Number.isSafeInteger(notice.cents) || notice.cents <= 0) return null;
+  for (const other of others) {
+    if (other === notice || (notice.id && other.id === notice.id)) continue;
+    if (other.cents !== notice.cents) continue;
+    if ((other.direction || 'OUT') !== (notice.direction || 'OUT')) continue;
+    const sameSource = notice.packageName && other.packageName
+      ? notice.packageName === other.packageName
+      : normalize(other.institution) === normalize(notice.institution);
+    if (sameSource) continue;
+    const deltaMs = Math.abs(other.at - notice.at);
+    if (deltaMs <= 2 * 3_600_000) return other;
+    const sameDay = businessDateInManaus(new Date(other.at)) === businessDateInManaus(new Date(notice.at));
+    const sameLastFour = notice.cardLastFour && other.cardLastFour
+      && notice.cardLastFour === other.cardLastFour;
+    const similarity = merchantSimilarity(notice.merchant, other.merchant || '');
+    if (sameDay && (sameLastFour || (similarity !== null && similarity >= 0.5))) return other;
+  }
+  return null;
 }

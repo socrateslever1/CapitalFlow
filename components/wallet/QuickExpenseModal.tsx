@@ -72,6 +72,7 @@ export interface QuickExpenseModalProps {
     requestId: string;
     /** Marca de origem da notificação: observações no cartão, sufixo na conta. */
     originNote?: string;
+    category?: string;
   };
   requireExplicitDestination?: boolean;
   onClose: () => void;
@@ -173,7 +174,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
   const [amountMode, setAmountMode] = useState<CardExpenseAmountMode>('INSTALLMENT');
   const [description, setDescription] = useState<string>(notificationPrefill?.description || '');
   const [expenseDate, setExpenseDate] = useState<string>(notificationPrefill?.date || todayIso);
-  const [category, setCategory] = useState<string>('Outros');
+  const [category, setCategory] = useState<string>(notificationPrefill?.category || 'Outros');
   const [categoryManuallySelected, setCategoryManuallySelected] = useState<boolean>(false);
   const suggestedCategory = useMemo(
     () => suggestWalletAccountCategory(description, categoryManuallySelected),

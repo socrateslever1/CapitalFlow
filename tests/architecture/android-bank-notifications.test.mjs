@@ -41,9 +41,9 @@ test('somente bancos permitidos, sem tokens, e sugestões cifradas e limitadas',
   assert.match(src, /"seen"/);
   for (const pkg of ['com.bradesco', 'com.pay99.wallet', 'io.cloudwalk.infinitepaydash',
     'com.nu.production', 'com.c6bank.app', 'br.com.intermedium', 'com.picpay',
-    'com.mercadopago.wallet', 'com.recarga.recarga', 'br.com.bradesco.cartoes']) assert.ok(src.includes(`"${pkg}"`), pkg);
-  for (const label of ['Bradesco', '99Pay', 'InfinitePay', 'RecargaPay']) assert.ok(src.includes(`"${label}"`), label);
-  assert.doesNotMatch(src, /com\.taxis99/);
+    'com.mercadopago.wallet', 'com.recarga.recarga', 'br.com.bradesco.cartoes',
+    'com.samsung.android.spay', 'com.samsung.android.spayfw', 'com.ubercab', 'com.taxis99']) assert.ok(src.includes(`"${pkg}"`), pkg);
+  for (const label of ['Bradesco', '99Pay', 'InfinitePay', 'RecargaPay', 'Samsung Pay', 'Uber', '99 (corridas)']) assert.ok(src.includes(`"${label}"`), label);
 });
 
 test('tela de revisão exige confirmação e usa escrita financeira existente', () => {
@@ -90,7 +90,11 @@ test('duplicidade cruzada: já lançado com saída clara e marca de origem', () 
   // Sugestão conferida contra a fonte comum e selada, sem bloquear lançar.
   assert.match(screen, /findBankNoticeDuplicate\(item, existingEntries\)/);
   assert.match(screen, /collectExistingWalletEntries\(snapshot\)/);
-  assert.match(screen, /Já lançado/);
+  assert.match(screen, /Já existe lançamento igual/);
+  assert.match(screen, /Provável duplicidade/);
+  assert.match(screen, /findCrossSourceDuplicate\(item, items\)/);
+  assert.match(screen, /Vincular ao existente/);
+  assert.match(screen, /No radar/);
   assert.match(screen, /Lançar mesmo assim/);
   assert.match(screen, /duplicate\.entry\.description/);
   assert.match(screen, /bankNoticeOriginNote\(item\.institution\)/);

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, Trash2, X } from 'lucide-react';
+import { Modal, modalPrimaryActionClass, modalSecondaryActionClass } from '../../../components/ui/Modal';
+import { BellRing, Trash2 } from 'lucide-react';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import {
   bankNotificationsSupported, bindBankNotificationsProfile, dismissBankNotice,
@@ -58,46 +59,26 @@ const SheetBody: React.FC<{
   // Snapshot só é lido com a folha aberta (veredito de duplicidade).
   const { data: snapshot } = useWalletSnapshot();
   const verdicts = useBankNoticeVerdicts(items, snapshot);
-  return <div className="fixed inset-0 z-[300] lg:hidden" role="dialog" aria-modal="true"
-    aria-label="Conferir possíveis gastos e ganhos">
-    <button type="button" aria-label="Fechar" onClick={onClose}
-      className="absolute inset-0 h-full w-full bg-slate-950/70"/>
-    <section className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-3xl border-t border-slate-700 bg-slate-900 pb-[env(safe-area-inset-bottom)] shadow-2xl">
-      <div className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-slate-600" aria-hidden="true"/>
-      <header className="flex items-start justify-between gap-3 px-4 pb-2 pt-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <BellRing size={18} className="shrink-0 text-blue-400"/>
-            Conferir possíveis gastos e ganhos ({items.length})
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            Sugestões das notificações dos bancos marcados — nada lança sozinho.
-            Confira, vincule ao que já existe ou ignore.
-          </p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Fechar sem tratar"
-          className="grid size-11 shrink-0 place-items-center rounded-lg border border-slate-700 text-slate-300">
-          <X size={18}/>
-        </button>
-      </header>
-      {error && <p role="alert" className="mx-4 mb-2 rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">{error}</p>}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-2">
-        {items.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
-          verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
-          busy={busy} onReview={onReview} onDismiss={onDismissItem}/>)}
-      </div>
-      <footer className="flex shrink-0 gap-2 border-t border-slate-800 px-4 py-3">
-        <button type="button" disabled={busy || !items.length} onClick={onIgnoreAll}
-          className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 disabled:opacity-50">
-          <Trash2 size={14}/>{confirmIgnoreAll ? 'Confirmar ignorar tudo' : 'Ignorar tudo'}
-        </button>
-        <button type="button" onClick={onClose}
-          className="min-h-12 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
-          Agora não
-        </button>
-      </footer>
-    </section>
-  </div>;
+  return <Modal variant="wallet" compact size="md" panelClassName="lg:hidden"
+    onClose={onClose} busy={busy} title="Conferir notificações"
+    subtitle={items.length === 1 ? '1 sugestão pendente' : `${items.length} sugestões pendentes`}
+    icon={<BellRing size={18}/>} footerMode="custom"
+    footer={<div className="grid min-w-0 grid-cols-2 gap-2">
+      <button type="button" disabled={busy || !items.length} onClick={onIgnoreAll}
+        className={modalSecondaryActionClass + ' min-w-0 px-2'}>
+        <Trash2 size={14} className="shrink-0"/>{confirmIgnoreAll ? 'Confirmar ignorar tudo' : 'Ignorar tudo'}
+      </button>
+      <button type="button" disabled={busy} onClick={onClose} className={modalPrimaryActionClass}>
+        Agora não
+      </button>
+    </div>}>
+    <div className="space-y-3">
+      {error && <p role="alert" className="rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">{error}</p>}
+      {items.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
+        verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
+        busy={busy} onReview={onReview} onDismiss={onDismissItem}/>)}
+    </div>
+  </Modal>;
 };
 
 export const BankNoticeAutoSheet: React.FC<{

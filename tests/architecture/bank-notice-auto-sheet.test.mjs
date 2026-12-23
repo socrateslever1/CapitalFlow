@@ -62,3 +62,15 @@ test('página do radar e folha compartilham cartão, veredito e conferência', (
   assert.doesNotMatch(page, /findBankNoticeDuplicate|findCrossSourceDuplicate/);
   assert.doesNotMatch(sheet, /findBankNoticeDuplicate|findCrossSourceDuplicate/);
 });
+
+test('bandeja e escolha de conta usam o modal comum e escolher não grava', () => {
+  const income = read('features/wallet/components/QuickIncomeModal.tsx');
+  assert.match(sheet, /<Modal[^>]*variant="wallet"/);
+  assert.match(sheet, /footerMode="custom"/);
+  assert.doesNotMatch(sheet, /fixed inset-0|overflow-y-auto/);
+  assert.match(income, /noValidate=\{!selectedAccount\}/);
+  assert.match(income, /if \(!selectedAccount\) \{\s*setChoosingAccount\(true\);\s*return;\s*\}\s*try \{\s*const operation = prepareManualIncome/);
+  assert.match(income, /<ReceiptAccountDestinationList requiredSelection/);
+  assert.match(income, /onChange=\{next => \{ setAccountId\(next\); clear\('account'\); setChoosingAccount\(false\); \}\}/);
+  assert.match(income, /<Modal onClose=\{\(\) => setChoosingAccount\(false\)\}/);
+});

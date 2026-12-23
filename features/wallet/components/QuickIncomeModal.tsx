@@ -1,12 +1,12 @@
 import { FieldError, invalidFieldClass, useFieldErrorId } from '../../../components/forms/FieldError';
 import React, { useMemo, useRef, useState } from 'react';
 import { localDiagnostics } from '../../../services/localDiagnostics';
-import { ArrowDownToLine, Building2, HandCoins, Landmark, ShieldCheck } from 'lucide-react';
+import { ArrowDownToLine, Building2, ChevronDown, HandCoins, Landmark, ShieldCheck } from 'lucide-react';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { personalWalletService } from '../../../services/personalWallet.service';
 import { openContractInstallments, prepareManualIncome, resolveClientReceipt, ManualIncomeValidationError } from '../domain/quickReceipt';
-import { preferredReceiptAccountId, receiptAccountOptions } from '../domain/receiptAccountOptions';
+import { selectedReceiptAccount, receiptAccountOptions } from '../domain/receiptAccountOptions';
 import { generateUUID } from '../../../utils/generators';
 import { calculateTotalDue } from '../../../domain/finance/calculations';
 import { formatMoney } from '../../../utils/formatters';
@@ -14,6 +14,7 @@ import { useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { useModal } from '../../../contexts/ModalContext';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { ReceiptAccountDestinationList } from '../../../components/wallet/ReceiptDestinationSelector';
 import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -22,7 +23,6 @@ import { isLoanArchived } from '../../../utils/loanFilterResolver';
 type ReceiveMode = 'COMMON' | 'CLIENT';
 export type QuickIncomeNotificationPrefill = {
   amountCents: number; description: string; date: string; requestId: string;
-  /** Banco da notificação: pré-seleciona a conta dele, nunca outra. */
   institution?: string;
   cardLastFour?: string;
 };
@@ -50,22 +50,20 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
   const message=(field:ManualIncomeValidationError['field'])=>fieldError?.field===field?fieldError.message:undefined;
   const clear=(field:ManualIncomeValidationError['field'])=>setFieldError(prev=>prev?.field===field?null:prev);
   const requestId = useRef(notificationPrefill?.requestId || generateUUID());
-  // Todas as contas ativas para escolher, maior saldo primeiro; a sugestão
-  // de notificação pré-seleciona a conta do banco dela (ex.: Nubank), não a
-  // primeira cadastrada. Escolha manual do usuário sempre prevalece.
+  const [choosingAccount, setChoosingAccount] = useState(false);
   const accounts = useMemo(() => receiptAccountOptions(data?.accounts ?? []), [data]);
-  const preferredAccountId = useMemo(
-    () => preferredReceiptAccountId(accounts, notificationPrefill),
-    [accounts, notificationPrefill],
-  );
-  const selectedAccount = accounts.find(account => account.id === (accountId || preferredAccountId));
+  const selectedAccount = selectedReceiptAccount(accounts, accountId);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
     setError('');setFieldError(null);
+    if (!selectedAccount) {
+      setChoosingAccount(true);
+      return;
+    }
     try {
       const operation = prepareManualIncome({
-        accountId: selectedAccount?.id || '',
+        accountId: selectedAccount.id,
         permittedAccountIds: accounts.map(account => account.id),
         amount, date, description, category,
         requestId: requestId.current,
@@ -90,28 +88,28 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
   if (!accounts.length) return <p role="status" className="rounded-xl border border-amber-800/40 p-4 text-sm text-amber-200">
     Cadastre uma conta ou carteira física antes de registrar uma entrada.
   </p>;
-  return <form id="wallet-quick-income-form" onSubmit={submit} className="space-y-4">
+  return <form id="wallet-quick-income-form" noValidate={!selectedAccount} onSubmit={submit} className="space-y-4">
     <p className="text-xs leading-relaxed text-slate-300">Registre dinheiro que já entrou em uma conta. Esta operação não cobra clientes nem movimenta o banco de verdade.</p>
     <div className={labelClass}>
       <span className="block">Conta que recebeu o valor</span>
-      <SelectOptionList
-        ariaLabel="Conta que recebeu o valor"
-        value={selectedAccount?.id || ''}
-        placeholder="Selecione a conta"
-        disabled={saving}
-        options={accounts.map((account) => ({
-          value: account.id,
-          label: account.nickname,
-          subtitle: account.bank_name && account.bank_name !== account.nickname
-            ? account.bank_name : undefined,
-          rightValue: formatMoney(Number(account.balance || 0), privacyHidden),
-          icon: <WalletAccountLogo account={account} />,
-        }))}
-        onChange={next=>{setAccountId(next);clear('account');}}
-      />
-      {accounts.length > 1 && <span className="mt-1 block text-[11px] font-normal text-slate-400">
-        Todas as contas ativas, maior saldo primeiro — toque para trocar.
-      </span>}
+      <button type="button" aria-haspopup="dialog" disabled={saving}
+        data-dirty-key="select:Conta que recebeu o valor" data-dirty-value={selectedAccount?.id || ''}
+        onClick={() => setChoosingAccount(true)}
+        className={inputClass + ' flex min-h-12 items-center gap-2 text-left'}>
+        {selectedAccount ? <WalletAccountLogo account={selectedAccount}/> : <Landmark size={18}/>}
+        <span className="min-w-0 flex-1 truncate">{selectedAccount?.nickname || 'Selecione a conta'}</span>
+        {selectedAccount && <span className="shrink-0 text-xs text-emerald-300">
+          {formatMoney(Number(selectedAccount.balance || 0), privacyHidden)}
+        </span>}
+        <ChevronDown size={16} className="shrink-0 text-slate-400"/>
+      </button>
+      {choosingAccount && <Modal onClose={() => setChoosingAccount(false)}
+        title="Escolha a conta de destino" icon={<Landmark size={18}/>} compact size="sm">
+        <ReceiptAccountDestinationList requiredSelection
+          label="Todas as contas ativas, maior saldo primeiro"
+          accounts={accounts} value={selectedAccount?.id || ''} isStealthMode={privacyHidden}
+          onChange={next => { setAccountId(next); clear('account'); setChoosingAccount(false); }}/>
+      </Modal>}
       <FieldError id={fieldId+'-account'} message={message('account')}/>
     </div>
     <div className="grid grid-cols-2 gap-3">
@@ -262,7 +260,7 @@ export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill
       </button>
     </div>
     {/* As duas abas ficam montadas: trocar de aba não descarta o preenchido. */}
-    <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
+    <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt key={notificationPrefill?.requestId || 'manual'} onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
     <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt onOpenPayment={onClose}/></div>
   </Modal>;
 };

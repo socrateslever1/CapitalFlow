@@ -1,8 +1,10 @@
+import { collectBankIcons } from './scripts/bankIconCatalog';
+import { BANK_CATALOG } from './utils/bankLogoRegistry';
 import { resolveServerConfig } from './lib/serverConfig';
 import path from 'path';
 import fs from 'fs';
 import { randomUUID } from 'node:crypto';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -116,7 +118,16 @@ function spaFallbackPlugin() {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
+  const icons = command === 'build' ? await collectBankIcons(BANK_CATALOG) : [];
+  const bankAssets: Plugin = {
+    name: 'capitalflow-bank-icons',
+    buildStart() {
+      for (const icon of icons) {
+        this.emitFile({ type: 'asset', fileName: icon.url.slice(1), source: icon.bytes });
+      }
+    },
+  };
   if (mode === 'homedroid') {
     resolveServerConfig(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY);
   }
@@ -128,8 +139,9 @@ export default defineConfig(({ mode }) => {
     // Explicitly permit public settings only; provider secrets are never exposed.
     envPrefix: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_SUPPORT_PHONE', 'VITE_WEB_PUSH_PUBLIC_KEY', 'VITE_PUBLIC_APP_ORIGIN'],
     server: { port: 3005, host: '0.0.0.0', allowedHosts: true },
-    plugins: [react(), tailwindcss(), publishedVersionPlugin(buildId), walletAssetsManifestPlugin(buildId), spaFallbackPlugin()],
+    plugins: [bankAssets, react(), tailwindcss(), publishedVersionPlugin(buildId), walletAssetsManifestPlugin(buildId), spaFallbackPlugin()],
     define: {
+      '__BANK_ICONS__': JSON.stringify(icons.map(({ names, url }) => ({ names, url }))),
       'process.env.NODE_ENV': JSON.stringify(mode),
       '__CAPITALFLOW_BUILD_ID__': JSON.stringify(buildId),
     },

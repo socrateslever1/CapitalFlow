@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Ícones dos bancos', summary: 'A carteira e as notificações reconhecem o 99Pay e mais instituições.', items: [
+    { kind: 'CORRECAO', text: 'O 99Pay ganhou seu ícone na carteira e na bandeja de notificações.' },
+    { kind: 'MELHORIA', text: 'A busca de ícones consulta uma lista ampliada no próprio aplicativo.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Escolha da conta de entrada', summary: 'Você escolhe a conta antes de confirmar cada entrada comum.', items: [
     { kind: 'CORRECAO', text: 'Se faltar a conta, a lista de destinos abre sem salvar o lançamento.' },
     { kind: 'MELHORIA', text: 'A bandeja de notificações bancárias usa a mesma janela das demais ações da carteira.' },

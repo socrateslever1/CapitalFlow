@@ -1,17 +1,11 @@
-# Banco de logos local — CapitalFlow
+# Ícones bancários no CapitalFlow
 
-21 logos SVG de instituições brasileiras incorporados ao bundle Vite, sem solicitar imagens de servidores externos ao abrir a carteira.
+As imagens personalizadas têm prioridade. O registro local trata as marcas conhecidas e o 99Pay, inclusive offline. A imagem do 99Pay foi reduzida a 144 × 144 a partir do PNG incorporado ao SVG 24313102 do Open Finance. A marca da carteira digital não é atribuída ao serviço de corridas.
 
-Fonte de referência: [rzmt/logos-bancos-br](https://github.com/rzmt/logos-bancos-br), instituição associada ao seu ISPB. Conferir `assets/BANK_LOGOS_LICENSE.txt`. As marcas continuam pertencendo aos respectivos titulares.
+## Catálogo complementar
 
-## Fluxo
-- Biblioteca: `assets/bankLogoAssetsA.ts` / `assets/bankLogoAssetsB.ts`.
-- Registro: `utils/bankLogoRegistry.ts`, correspondência explícita (sem fuzzy perigoso).
-- Componente: `components/wallet/BankLogo.tsx`.
-- Contas e cartões: resolução automática pelo banco/emissor, com imagem personalizada prioritária.
-- Bancos desconhecidos: iniciais genéricas, sem logo inventado.
-- Cadastro/edição: sugestões locais pelo catálogo, sem chamadas HTTP.
-- Nenhum SQL, pagamento, contrato, recebimento, estorno ou migration foi alterado.
+Em cada compilação de produção o Vite chama `scripts/bankIconCatalog.ts`. A rotina consulta o [catálogo versionado](https://github.com/rzmt/logos-bancos-br/tree/34fdb006dbd7c66aa1fbd195005579e37e7c3d60) e busca somente PNGs de instituições ausentes, sem credenciais ou dados do cliente. Os ícones aceitos são emitidos em `assets/banks` e entram na lista de recursos offline. O prazo total é de 18 segundos e há seis leituras simultâneas no máximo. Na indisponibilidade da fonte, o build mantém a base interna.
 
-## Atualização
-Logos não são atualizados silenciosamente por terceiros. Para atualizar, conferir o ISPB e a marca, verificar o novo SVG quanto a scripts/referências externas e versionar o conteúdo.
+O índice compara nomes normalizados, razões sociais e ISPB por igualdade. Homônimos ficam sem correspondência automática. O componente BankLogo preserva as iniciais quando faltar imagem. Essa busca é visual e não define identidade, destino ou titularidade.
+
+Para incluir dados de uma revisão posterior, conferir procedência, licença e estrutura dos arquivos, atualizar a revisão no script e executar os testes de ícones e o build. A contagem obtida fica no log da compilação. Marcas pertencem a seus titulares. Licença em `assets/BANK_LOGOS_LICENSE.txt`.

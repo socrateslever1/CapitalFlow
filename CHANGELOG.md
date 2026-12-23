@@ -1,5 +1,10 @@
 # Changelog
 
+## 23/12/2026 — Ícones bancários na carteira e no radar
+- 99Pay incorporado ao registro local. O radar usa BankLogo para identificar a origem da sugestão.
+- Vite consulta um catálogo complementar de PNGs na compilação, com tempo e tamanho limitados. Nenhuma consulta por conta no dispositivo.
+- Testes de correspondência, ambiguidade, falha da fonte e exibição da bandeja. Sem alteração financeira.
+
 ## 23/12/2026 — Escolha explícita da conta de entrada
 - Correção em QuickIncomeModal e receiptAccountOptions. Nem o banco da notificação nem o saldo selecionam a conta. O seletor não efetua lançamentos.
 - BankNoticeAutoSheet usa a janela padrão da Carteira com cabeçalho e rodapé comuns. Testes locais de contas e notificações aprovados, validação Android pendente.

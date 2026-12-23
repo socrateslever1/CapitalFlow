@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { BankLogo } from '../../../components/wallet/BankLogo';
 import { CheckCircle2 } from 'lucide-react';
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
@@ -121,7 +122,8 @@ export const BankNoticeSuggestionCard: React.FC<{
   const { duplicate, cross } = verdict;
   return <article className="rounded-xl border border-slate-700 bg-slate-950 p-3">
     <div className="flex min-w-0 items-center justify-between gap-2">
-      <div className="min-w-0">
+      <BankLogo name={item.institution} size="sm" />
+      <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-white">
           {item.merchant || item.institution}
           {duplicate && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">Já existe lançamento igual</span>}

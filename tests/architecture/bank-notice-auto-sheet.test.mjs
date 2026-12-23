@@ -74,3 +74,9 @@ test('bandeja e escolha de conta usam o modal comum e escolher não grava', () =
   assert.match(income, /onChange=\{next => \{ setAccountId\(next\); clear\('account'\); setChoosingAccount\(false\); \}\}/);
   assert.match(income, /<Modal onClose=\{\(\) => setChoosingAccount\(false\)\}/);
 });
+
+test('radar mostra a instituição pelo componente da carteira, sem consultar a rede no aparelho', () => {
+  assert.match(shared, /<BankLogo name=\{item\.institution\} size="sm"/);
+  assert.doesNotMatch(read('utils/bankLogoRegistry.ts'), /fetch\(|https?:\/\//);
+  assert.match(read('vite.config.ts'), /collectBankIcons\(BANK_CATALOG\)/);
+});

@@ -1,3 +1,4 @@
+import { logo99Pay } from '../assets/bankLogo99Pay';
 import { bankLogoAssetsA } from '../assets/bankLogoAssetsA';
 import { bankLogoAssetsB } from '../assets/bankLogoAssetsB';
 import { bankLogoAssetsC } from '../assets/bankLogoAssetsC';
@@ -234,7 +235,12 @@ export const BANK_CATALOG: BankBrand[] = [
       "bmg",
       "banco bmg"
     ]
-  }
+  },
+  {
+    id: '99pay', name: '99Pay', ispb: '24313102',
+    aliases: ['99pay', '99 pay', '99pay ip', '99pay ip s a', '99 pay ip s a',
+      '99pay instituicao de pagamento s a', '99 pay instituicao de pagamento s a', '24313102'],
+  },
 ];
 const svgs: Record<string,string> = { ...bankLogoAssetsA, ...bankLogoAssetsB, ...bankLogoAssetsC };
 const cache = new Map<string,string>();
@@ -242,6 +248,22 @@ export function normalizeBankName(value: string | null | undefined): string {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
+type ExtraLogo = { names: string[]; url: string };
+declare const __BANK_ICONS__: ExtraLogo[] | undefined;
+
+// Somente imagens incluídas no build. A busca nunca altera a identidade bancária.
+export function indexBankIcons(entries: readonly ExtraLogo[]) {
+  const index = new Map<string, string | null>();
+  for (const { names, url } of entries) {
+    for (const name of names) {
+      const key = normalizeBankName(name);
+      if (!key) continue;
+      index.set(key, index.has(key) && index.get(key) !== url ? null : url);
+    }
+  }
+  return index;
+}
+const extraIcons = indexBankIcons(typeof __BANK_ICONS__ === 'undefined' ? [] : __BANK_ICONS__);
 export function findBankBrand(value: string | null | undefined): BankBrand | null {
   const normalized = normalizeBankName(value);
   if (!normalized) return null;
@@ -255,7 +277,12 @@ export function findBankBrand(value: string | null | undefined): BankBrand | nul
 export function resolveBankLogo(...names: (string | null | undefined)[]): string | null {
   for (const name of names) {
     const brand = findBankBrand(name);
-    if (!brand || !svgs[brand.id]) continue;
+    if (brand?.id === '99pay') return logo99Pay;
+    if (!brand || !svgs[brand.id]) {
+      const url = extraIcons.get(normalizeBankName(name));
+      if (url) return url;
+      continue;
+    }
     if (!cache.has(brand.id)) cache.set(brand.id,'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgs[brand.id]));
     return cache.get(brand.id)!;
   }
@@ -282,7 +309,12 @@ function croppedSvg(svg: string, box: [number, number, number, number], tile: bo
 export function resolveBankLogoDisplay(...names: (string | null | undefined)[]): { url: string; tile: boolean; bg?: string } | null {
   for (const name of names) {
     const brand = findBankBrand(name);
-    if (!brand || !svgs[brand.id]) continue;
+    if (brand?.id === '99pay') return { url: logo99Pay, tile: true, bg: '#ffdc00' };
+    if (!brand || !svgs[brand.id]) {
+      const url = extraIcons.get(normalizeBankName(name));
+      if (url) return { url, tile: false };
+      continue;
+    }
     if (!displayCache.has(brand.id)) {
       const bounds = bankLogoBounds[brand.id];
       const svg = bounds ? croppedSvg(svgs[brand.id], bounds.box, bounds.tile) : svgs[brand.id];

@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const sheet = read('features/wallet/components/BankNoticeAutoSheet.tsx');
+const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
+const page = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+const shell = read('layout/AppShell.tsx');
+const app = read('App.tsx');
+
+test('folha automática é mobile-only: bridge, matchMedia <lg e lg:hidden', () => {
+  assert.match(sheet, /bankNotificationsSupported\(\)/);
+  assert.match(sheet, /matchMedia\(`\(max-width: \$\{BANK_NOTICE_MOBILE_MAX_WIDTH\}px\)`\)/);
+  assert.match(sheet, /window\.innerWidth > BANK_NOTICE_MOBILE_MAX_WIDTH/);
+  assert.match(sheet, /lg:hidden/);
+  assert.match(sheet, /shouldOpenBankNoticeSheet\(/);
+});
+
+test('não abre sobre modal: AppShell bloqueia activeModal, termos, lembretes e overlay', () => {
+  assert.match(shell, /<BankNoticeAutoSheet/);
+  assert.match(shell, /blocked=\{!!activeModal \|\| termsPending \|\| remindersState\.isManagerOpen/);
+  assert.match(shell, /remindersState\.isFormOpen \|\| !!remindersState\.activeAlertReminder \|\| !!overlayOpen\}/);
+  assert.match(app, /overlayOpen=\{ui\.showAppMenu \|\| showExitConfirm\}/);
+  // Com modal aberto a folha nem renderiza; na página do radar é suprimida.
+  assert.match(sheet, /open && !blocked && !review/);
+  assert.match(shell, /suppressed=\{location\.pathname === '\/carteira\/notificacoes'\}/);
+});
+
+test('não repete no dia: ids mostrados persistidos por usuário em localStorage', () => {
+  assert.match(sheet, /bankNoticeShownStorageKey\(userId\)/);
+  assert.match(sheet, /localStorage\.setItem/);
+  assert.match(sheet, /businessDateInManaus\(\)/);
+  assert.match(sheet, /markBankNoticesShown\(record, pending\.map/);
+});
+
+test('ignorar tudo e ignorar/vincular usam o dismiss existente; nada lança sozinho', () => {
+  assert.match(sheet, /Ignorar tudo/);
+  assert.match(sheet, /ignoreAllBankNotices\(items\.map\(i => i\.id\), dismissBankNotice\)/);
+  assert.match(sheet, /await dismissBankNotice\(item\.id\)/);
+  assert.match(sheet, /nada lança sozinho/);
+  // A folha não escreve lançamento: só a conferência compartilhada confirma.
+  assert.doesNotMatch(sheet, /QuickExpenseModal|QuickIncomeModal/);
+  assert.match(sheet, /<BankNoticeReview/);
+});
+
+test('página do radar e folha compartilham cartão, veredito e conferência', () => {
+  for (const source of [page, sheet]) {
+    assert.match(source, /BankNoticeSuggestionCard/);
+    assert.match(source, /BankNoticeReview/);
+  }
+  assert.match(page, /useBankNoticeVerdicts\(items, snapshot\)/);
+  assert.match(shared, /useBankNoticeVerdicts/);
+  assert.match(shared, /findBankNoticeDuplicate/);
+  assert.match(shared, /findCrossSourceDuplicate/);
+  assert.match(shared, /Já existe lançamento igual/);
+  assert.match(shared, /Provável duplicidade/);
+  assert.match(shared, /Conferir e confirmar lançamento/);
+  assert.match(shared, /Vincular ao existente/);
+  assert.match(shared, />Ignorar</);
+  // Regra de veredito não duplicada na página nem na folha.
+  assert.doesNotMatch(page, /findBankNoticeDuplicate|findCrossSourceDuplicate/);
+  assert.doesNotMatch(sheet, /findBankNoticeDuplicate|findCrossSourceDuplicate/);
+});

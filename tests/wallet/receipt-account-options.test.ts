@@ -62,7 +62,7 @@ test('tela Receber valor usa todas as opções ordenadas e a pré-seleção pelo
   assert.match(modal, /preferredReceiptAccountId\(accounts, notificationPrefill\)/);
   assert.match(modal, /Todas as contas ativas, maior saldo primeiro/);
   assert.doesNotMatch(modal, /accounts\[0\]\?\.id/, 'não pré-seleciona a primeira cadastrada');
-  const page = readFileSync('features/wallet/pages/WalletBankNotificationsPage.tsx', 'utf8');
+  const page = readFileSync('features/wallet/components/BankNoticeSuggestion.tsx', 'utf8'); // conferência compartilhada página/folha
   assert.match(page, /institution: item\.institution/);
   const selector = readFileSync('components/wallet/ReceiptDestinationSelector.tsx', 'utf8');
   assert.match(selector, /byBalanceDesc\(accounts/);

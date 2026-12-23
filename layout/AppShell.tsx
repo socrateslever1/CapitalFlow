@@ -1,5 +1,5 @@
 
-import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
+import React, { useRef, useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AlertCircle, AlertTriangle, CheckCircle2, MessageSquare, Plus, ArrowLeft, LayoutDashboard, Users, Briefcase, Wallet, PiggyBank, Calendar, Calculator, ArrowRightLeft, Megaphone, User, Menu, ShieldCheck, FileText, X } from 'lucide-react';
 import { HeaderBar } from './HeaderBar';
@@ -12,6 +12,8 @@ import { BottomNav } from './BottomNav';
 import { MasterMascot } from '../components/ai/MasterMascot';
 import { FLUX_ASSISTANT_ENABLED } from '../src/constants/featureFlags';
 import { bindBankNotificationsProfile } from '../features/wallet/bankNotificationsBridge';
+// Folha do radar fora do bundle inicial: só mobile/APK a usa.
+const BankNoticeAutoSheet = lazy(() => import('../features/wallet/components/BankNoticeAutoSheet').then(m => ({ default: m.BankNoticeAutoSheet })));
 import { UserProfile, Client, AppTab } from '../types';
 import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notification.service';
@@ -58,13 +60,15 @@ interface AppShellProps {
   onNavigate?: (path: string) => void;
   addNotification?: (notif: Omit<InAppNotification, 'id' | 'createdAt'>) => void;
   activeModal?: any;
+  /** Menu do app / confirmação de saída abertos: a folha do radar não abre por cima. */
+  overlayOpen?: boolean;
   onCloseSupport?: () => void;
   clients?: Client[];
   onRefresh?: () => Promise<void> | void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
-  children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, availableMobileTabs, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, addNotification, onCloseSupport, clients, onRefresh
+  children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, availableMobileTabs, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, overlayOpen, addNotification, onCloseSupport, clients, onRefresh
 }) => {
   const remindersState = useReminders(activeUser?.id);
   const [fabCollapsed, setFabCollapsed] = useState(false);
@@ -360,6 +364,17 @@ export const AppShell: React.FC<AppShellProps> = ({
           isStaff={!!activeUser?.supervisor_id}
           onGoBack={isInHub ? onGoBack : undefined}
         />
+
+      {/* Folha automática do radar: só mobile com bridge nativa, nunca sobre
+          outro modal (activeModal/suporte, termos, lembretes, menu/saída). */}
+      <Suspense fallback={null}>
+      <BankNoticeAutoSheet
+        userId={activeUser?.id}
+        blocked={!!activeModal || termsPending || remindersState.isManagerOpen
+          || remindersState.isFormOpen || !!remindersState.activeAlertReminder || !!overlayOpen}
+        suppressed={location.pathname === '/carteira/notificacoes'}
+      />
+      </Suspense>
 
       <TermsAcceptanceModal
         isOpen={termsPending}

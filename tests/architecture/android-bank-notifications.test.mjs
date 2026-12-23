@@ -48,6 +48,8 @@ test('somente bancos permitidos, sem tokens, e sugestões cifradas e limitadas',
 
 test('tela de revisão exige confirmação e usa escrita financeira existente', () => {
   const screen = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  // Cartão/veredito/conferência vivem no componente compartilhado com a folha automática.
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
   const modal = read('components/wallet/QuickExpenseModal.tsx');
   const routes = read('features/wallet/routes.tsx');
   const menu = read('features/wallet/components/WalletExpenseFab.tsx');
@@ -56,12 +58,12 @@ test('tela de revisão exige confirmação e usa escrita financeira existente', 
   assert.match(routes, /segment === 'notificacoes'/);
   assert.doesNotMatch(read('features/wallet/WalletModule.tsx'), /notificacoes'.*WALLET_ROUTES/);
   assert.match(menu, /Notificações bancárias/);
-  assert.match(screen, /<ReviewNotification/);
-  assert.match(screen, /<QuickExpenseModal/);
-  assert.match(screen, /requireExplicitDestination/);
+  assert.match(screen, /<BankNoticeReview/);
+  assert.match(shared, /<QuickExpenseModal/);
+  assert.match(shared, /requireExplicitDestination/);
   assert.match(screen, /setBankNoticePackages/);
   assert.match(screen, /openBankNoticeSettings/);
-  assert.match(screen, /dismissBankNotice\(item\.id\)/);
+  assert.match(shared, /dismissBankNotice\(item\.id\)/);
   assert.match(modal, /notificationPrefill\?/);
   assert.match(modal, /requireExplicitDestination/);
   assert.match(modal, /if \(!selectedAccountId\)/);
@@ -83,21 +85,22 @@ test('ponte nativa não envia conteúdo de notificações para servidor ou LLM',
 
 test('duplicidade cruzada: já lançado com saída clara e marca de origem', () => {
   const screen = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
   const domain = read('features/wallet/domain/bankNoticeDuplicates.ts');
   const modal = read('components/wallet/QuickExpenseModal.tsx');
   const bridge = read('features/wallet/bankNotificationsBridge.ts');
   const store = read('native/android/WalletBankNotificationStore.java');
   // Sugestão conferida contra a fonte comum e selada, sem bloquear lançar.
-  assert.match(screen, /findBankNoticeDuplicate\(item, existingEntries\)/);
-  assert.match(screen, /collectExistingWalletEntries\(snapshot\)/);
-  assert.match(screen, /Já existe lançamento igual/);
-  assert.match(screen, /Provável duplicidade/);
-  assert.match(screen, /findCrossSourceDuplicate\(item, items\)/);
-  assert.match(screen, /Vincular ao existente/);
+  assert.match(shared, /findBankNoticeDuplicate\(item, existingEntries\)/);
+  assert.match(shared, /collectExistingWalletEntries\(snapshot\)/);
+  assert.match(shared, /Já existe lançamento igual/);
+  assert.match(shared, /Provável duplicidade/);
+  assert.match(shared, /findCrossSourceDuplicate\(item, items\)/);
+  assert.match(shared, /Vincular ao existente/);
   assert.match(screen, /No radar/);
-  assert.match(screen, /Lançar mesmo assim/);
-  assert.match(screen, /duplicate\.entry\.description/);
-  assert.match(screen, /bankNoticeOriginNote\(item\.institution\)/);
+  assert.match(shared, /Lançar mesmo assim/);
+  assert.match(shared, /duplicate\.entry\.description/);
+  assert.match(shared, /bankNoticeOriginNote\(item\.institution\)/);
   // Regra: valor exato, dia, final/banco divergentes excluem.
   assert.match(domain, /entry\.amountCents !== notice\.cents/);
   assert.match(domain, /noticeLastFour !== entry\.cardLastFour/);
@@ -184,6 +187,7 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   const src = read('native/android/WalletBankNotificationStore.java');
   const bridge = read('features/wallet/bankNotificationsBridge.ts');
   const screen = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
   const income = read('features/wallet/components/QuickIncomeModal.tsx');
   const plugin = read('native/android/WalletBankNotificationsPlugin.java');
   const grab = name => {
@@ -203,8 +207,8 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   assert.ok(!acceptsIn('Estorno de R$ 52,50 recebido'));
   assert.match(src, /put\("direction", income \? "IN" : "OUT"\)/);
   assert.match(bridge, /direction\?: 'IN' \| 'OUT'/);
-  assert.match(screen, /item\.direction === 'IN'/);
-  assert.match(screen, /<QuickIncomeModal/);
+  assert.match(shared, /item\.direction === 'IN'/);
+  assert.match(shared, /<QuickIncomeModal/);
   assert.match(income, /notificationPrefill/);
   // Listener reconecta após atualização do APK sem mexer na permissão.
   assert.match(plugin, /requestRebind/);

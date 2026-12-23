@@ -577,6 +577,7 @@ return (
             addNotification={addNotification}
             onNavigate={navigate}
             activeModal={ui.activeModal}
+            overlayOpen={ui.showAppMenu || showExitConfirm}
             onCloseSupport={ui.closeModal}
             clients={clients}
             onRefresh={handlePullRefresh}

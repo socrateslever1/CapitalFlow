@@ -6,6 +6,7 @@ import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import { personalWalletService } from '../../../services/personalWallet.service';
 import { openContractInstallments, prepareManualIncome, resolveClientReceipt, ManualIncomeValidationError } from '../domain/quickReceipt';
+import { preferredReceiptAccountId, receiptAccountOptions } from '../domain/receiptAccountOptions';
 import { generateUUID } from '../../../utils/generators';
 import { calculateTotalDue } from '../../../domain/finance/calculations';
 import { formatMoney } from '../../../utils/formatters';
@@ -21,6 +22,9 @@ import { isLoanArchived } from '../../../utils/loanFilterResolver';
 type ReceiveMode = 'COMMON' | 'CLIENT';
 export type QuickIncomeNotificationPrefill = {
   amountCents: number; description: string; date: string; requestId: string;
+  /** Banco da notificação: pré-seleciona a conta dele, nunca outra. */
+  institution?: string;
+  cardLastFour?: string;
 };
 type Props = {
   onClose: () => void;
@@ -46,8 +50,15 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
   const message=(field:ManualIncomeValidationError['field'])=>fieldError?.field===field?fieldError.message:undefined;
   const clear=(field:ManualIncomeValidationError['field'])=>setFieldError(prev=>prev?.field===field?null:prev);
   const requestId = useRef(notificationPrefill?.requestId || generateUUID());
-  const accounts = data?.accounts ?? [];
-  const selectedAccount = accounts.find(account => account.id === (accountId || accounts[0]?.id));
+  // Todas as contas ativas para escolher, maior saldo primeiro; a sugestão
+  // de notificação pré-seleciona a conta do banco dela (ex.: Nubank), não a
+  // primeira cadastrada. Escolha manual do usuário sempre prevalece.
+  const accounts = useMemo(() => receiptAccountOptions(data?.accounts ?? []), [data]);
+  const preferredAccountId = useMemo(
+    () => preferredReceiptAccountId(accounts, notificationPrefill),
+    [accounts, notificationPrefill],
+  );
+  const selectedAccount = accounts.find(account => account.id === (accountId || preferredAccountId));
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
@@ -91,11 +102,16 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
         options={accounts.map((account) => ({
           value: account.id,
           label: account.nickname,
+          subtitle: account.bank_name && account.bank_name !== account.nickname
+            ? account.bank_name : undefined,
           rightValue: formatMoney(Number(account.balance || 0), privacyHidden),
           icon: <WalletAccountLogo account={account} />,
         }))}
         onChange={next=>{setAccountId(next);clear('account');}}
       />
+      {accounts.length > 1 && <span className="mt-1 block text-[11px] font-normal text-slate-400">
+        Todas as contas ativas, maior saldo primeiro — toque para trocar.
+      </span>}
       <FieldError id={fieldId+'-account'} message={message('account')}/>
     </div>
     <div className="grid grid-cols-2 gap-3">

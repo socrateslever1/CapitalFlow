@@ -89,18 +89,33 @@ const INSTITUTION_ALIASES: Record<string, string[]> = {
   // 'unknown' e nunca exclui o casamento com o cartão do banco.
 };
 
+const textMatchesAlias = (text: string, alias: string): boolean =>
+  text === alias || text.startsWith(`${alias} `) || text.endsWith(` ${alias}`) || text.includes(` ${alias} `);
+
+/**
+ * A instituição da notificação corresponde a algum texto da conta/cartão
+ * (banco, chave da instituição, apelido)? Usado para pré-selecionar a conta
+ * certa no recebimento — notificação do Nubank nunca cai na 99Pay.
+ */
+export function institutionMatchesTexts(
+  institution: string | null | undefined,
+  texts: readonly (string | null | undefined)[],
+): boolean {
+  const aliases = INSTITUTION_ALIASES[normalize(institution)];
+  if (!aliases) return false;
+  return texts.map(normalize).filter(Boolean)
+    .some(text => aliases.some(alias => textMatchesAlias(text, alias)));
+}
+
 function institutionVerdict(notice: BankNoticeForMatch, entry: ExistingWalletEntry): 'match' | 'mismatch' | 'unknown' {
   const aliases = INSTITUTION_ALIASES[normalize(notice.institution)];
   if (!aliases) return 'unknown';
   const texts = entry.institutionTexts.map(normalize).filter(Boolean);
   if (!texts.length) return 'unknown';
-  const hit = texts.some(text => aliases.some(alias =>
-    text === alias || text.startsWith(`${alias} `) || text.endsWith(` ${alias}`) || text.includes(` ${alias} `)));
-  if (hit) return 'match';
+  if (institutionMatchesTexts(notice.institution, entry.institutionTexts)) return 'match';
   // Só é divergência se algum texto reconhece outra instituição conhecida.
   const known = Object.values(INSTITUTION_ALIASES).flat();
-  const otherKnown = texts.some(text => known.some(alias =>
-    text === alias || text.startsWith(`${alias} `) || text.endsWith(` ${alias}`) || text.includes(` ${alias} `)));
+  const otherKnown = texts.some(text => known.some(alias => textMatchesAlias(text, alias)));
   return otherKnown ? 'mismatch' : 'unknown';
 }
 

@@ -50,6 +50,8 @@ const ReviewNotification: React.FC<{
         + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
       date: localIsoDate(item.at),
       requestId: notificationRequestId(item.id),
+      institution: item.institution,
+      cardLastFour: item.cardLastFour,
     }}
     onClose={onClose}
     onSaved={async () => { await dismissBankNotice(item.id); await onRecorded(); }}

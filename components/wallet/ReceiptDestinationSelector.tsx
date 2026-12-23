@@ -18,6 +18,14 @@ export interface ReceiptDestinationAccountOption {
   capital_source_id?: string | null;
 }
 
+/** Destinos de recebimento: todos visíveis, maior saldo primeiro. */
+const byBalanceDesc = <T extends { id: string; balance?: number }>(
+  items: readonly T[], name: (item: T) => string,
+): T[] => [...items].sort((a, b) =>
+  Math.round(Number(b.balance || 0) * 100) - Math.round(Number(a.balance || 0) * 100)
+  || name(a).localeCompare(name(b), 'pt-BR')
+  || String(a.id).localeCompare(String(b.id)));
+
 interface SourceSelectorProps {
   label: string;
   value: string;
@@ -52,7 +60,7 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
       </div>
       {!value && !requiredSelection && <p className="text-[11px] text-slate-400">Sem seleção: mantém as fontes originais.</p>}
       <div role="radiogroup" aria-label={label} className="grid gap-1.5">
-        {sources.map(source => {
+        {byBalanceDesc(sources, source => source.name).map(source => {
           const selected = value === source.id;
           return (
             <button
@@ -120,7 +128,7 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
     </div>
     {!value && !requiredSelection && <p className="text-[11px] text-slate-400">Sem seleção: nenhuma conta adicional.</p>}
     <div role="radiogroup" aria-label={label} className="grid gap-1.5">
-      {accounts.map(account => {
+      {byBalanceDesc(accounts, account => account.nickname).map(account => {
         const selected = value === account.id;
         const isCash = account.account_type === 'CASH';
         return (

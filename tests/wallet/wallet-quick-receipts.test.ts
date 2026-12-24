@@ -85,11 +85,11 @@ test('FAB and receipt screen reuse the established payment manager and a single 
   assert(routes.includes('<WalletExpenseFab />'));
   assert(quick.includes('prepareManualIncome('));
   assert(quick.includes('personalWalletService.recordAccountOperation(operation)'));
-  assert(quick.includes("ui.setPaymentModal({ loan: selected.loan, inst: selected.inst, calculations })"));
+  assert(quick.includes("ui.setPaymentModal({ loan: selected.loan, inst: selected.inst, calculations, paymentDate: receiptDate })"));
   assert(quick.includes("openModal('PAYMENT')"));
   // Manual abre FULL; valor de notificação menor que o total abre parcial.
   assert(quick.includes("noticeAmount !== null && noticeAmount < calculations.total ? 'CUSTOM' : 'FULL'"));
-  assert(quick.includes('confirmAgreementReceipt(agreement, installment, amount, false, destination)'));
+  assert(quick.includes('confirmAgreementReceipt(agreement, installment, amount, false, destination, receiptDate)'));
   assert(quick.includes('resolveClientReceipt('));
   assert(!quick.includes('paymentsService.processPayment('));
   assert(!quick.includes("recordAccountOperation({type:'RECEIPT'"));

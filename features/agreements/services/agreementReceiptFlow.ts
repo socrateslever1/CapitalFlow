@@ -13,6 +13,7 @@ export async function confirmAgreementReceipt(
   amount: number,
   forgiveLateFee = false,
   selectedDestination?: AgreementReceiptDestination,
+  paymentDate?: string,
 ): Promise<boolean> {
   const agreementId = safeUUID(agreement.id);
   const installmentId = safeUUID(installment.id);
@@ -25,7 +26,7 @@ export async function confirmAgreementReceipt(
     if (error || !data.user?.id) throw new Error('Sessão expirada. Entre novamente.');
     const destination = selectedDestination ?? await chooseAgreementReceiptDestination(agreementId);
     if (!destination) return false;
-    await agreementService.processPayment(agreement, installment, amount, destination, data.user.id, forgiveLateFee);
+    await agreementService.processPayment(agreement, installment, amount, destination, data.user.id, forgiveLateFee, paymentDate);
     return true;
   } finally { activeReceipts.delete(key); }
 }

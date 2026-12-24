@@ -266,7 +266,7 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.match(store, /put\("payer", payer\)/);
   assert.match(domain, /suggestClientByPayer/);
   assert.match(income, /suggestClientByPayer\(notificationPrefill\?\.payer/);
-  assert.match(income, /confirmAgreementReceipt\(agreement, installment, amount, false, destination\)/);
+  assert.match(income, /confirmAgreementReceipt\(agreement, installment, amount, false, destination, receiptDate\)/);
   assert.match(income, /AgreementReceiptDestinationField/);
   assert.match(shared, /capitalflow:payment-recorded/);
   // 6. Histórico com estados; descartar não falsifica; fonte desmarcada fica.

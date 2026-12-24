@@ -8,7 +8,7 @@ import { generateUUID } from '../../utils/generators';
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { stepInvoiceMonth } from '../../features/wallet/utils/minhasFinancasWalletTools';
-import { businessMonthInManaus } from '../../utils/businessDate';
+import { businessDateInManaus, businessMonthInManaus } from '../../utils/businessDate';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import { WalletAccountLogo, WalletOptionGlyph } from './WalletAccountLogo';
@@ -37,8 +37,10 @@ export interface PayInvoiceModalProps {
   initialAmountCents?: number;
   /** Idempotência externa (ex.: id da notificação): reabrir não baixa de novo. */
   initialRequestId?: string;
+  /** Data do pagamento pré-preenchida (ex.: data da notificação); padrão hoje em America/Manaus. */
+  initialDate?: string;
   onClose: () => void;
-  onPay: (cardId: string, dueMonth: string, accountId: string | null, amount: number, requestId: string) => Promise<void>;
+  onPay: (cardId: string, dueMonth: string, accountId: string | null, amount: number, requestId: string, paymentDate: string) => Promise<void>;
   onHandleRemainder?: (action: InvoiceRemainderAction, requestId: string) => Promise<void>;
 }
 
@@ -51,6 +53,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   dueDate,
   initialAmountCents,
   initialRequestId,
+  initialDate,
   onClose,
   onPay,
   onHandleRemainder,
@@ -60,6 +63,8 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   const [paymentText, setPaymentText] = useState(
     initialAmountCents && initialAmountCents > 0
       ? (initialAmountCents / 100).toFixed(2).replace('.', ',') : '');
+  const [paymentDate, setPaymentDate] = useState(initialDate || businessDateInManaus());
+  const [dateError, setDateError] = useState('');
   const [remainderMode, setRemainderMode] = useState<'KEEP_IN_CURRENT' | 'ROLL_TO_NEXT' | 'INSTALLMENT_PLAN'>('KEEP_IN_CURRENT');
   const [planInstallments, setPlanInstallments] = useState<string>('3');
   const [planInstallmentValue, setPlanInstallmentValue] = useState<string>('');
@@ -101,7 +106,11 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (loading) return;
-    setError('');setAmountError('');setPlanError('');
+    setError('');setAmountError('');setPlanError('');setDateError('');
+    if (!paymentDate || paymentDate > businessDateInManaus()) {
+      setDateError('Informe a data do pagamento (hoje ou uma data passada).');
+      return;
+    }
     if (!isValid) {
       setAmountError('Informe um valor maior que zero e menor ou igual ao saldo da fatura.');
       return;
@@ -111,14 +120,14 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
       return;
     }
     const account = accountId === 'MANUAL' ? null : accountId;
-    const signature = [card.id, activeMonth, account || 'MANUAL', amount.toFixed(2), remainderMode, parsedPlanCount, totalFinancedAmount.toFixed(2)].join(':');
+    const signature = [card.id, activeMonth, account || 'MANUAL', amount.toFixed(2), paymentDate, remainderMode, parsedPlanCount, totalFinancedAmount.toFixed(2)].join(':');
     if (operation.current.signature !== signature) {
       operation.current = { signature, id: initialRequestId || generateUUID() };
     }
     setError('');
     setLoading(true);
     try {
-      await onPay(card.id, activeMonth, account, amount, operation.current.id);
+      await onPay(card.id, activeMonth, account, amount, operation.current.id, paymentDate);
       if (isPartialPayment && onHandleRemainder && remainderMode !== 'KEEP_IN_CURRENT') {
         if (remainderMode === 'ROLL_TO_NEXT') {
           await onHandleRemainder(
@@ -208,6 +217,15 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
                 className="cf-motion-press rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:bg-slate-800">Total</button>
             </div>
             <FieldError id={fieldId+'-amount'} message={amountError}/>
+          </label>
+          <label className="block space-y-1.5">
+            <span className="block text-[11px] font-bold uppercase text-slate-300">Data do pagamento</span>
+            <input required type="date" max={businessDateInManaus()} value={paymentDate}
+              aria-label="Data do pagamento"
+              aria-invalid={Boolean(dateError)} aria-describedby={dateError?fieldId+'-date':undefined}
+              onChange={event => { setPaymentDate(event.target.value); setDateError(''); setError(''); }}
+              className={invalidFieldClass("w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-3 text-base text-white outline-none focus:border-emerald-500 [color-scheme:dark]",Boolean(dateError))} />
+            <FieldError id={fieldId+'-date'} message={dateError}/>
           </label>
           <div className="block space-y-1.5">
             <span className="block text-[11px] font-bold uppercase text-slate-300">Origem do pagamento</span>

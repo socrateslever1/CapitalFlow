@@ -837,9 +837,9 @@ export const PersonalWalletPage: React.FC<PersonalWalletPageProps> = ({ activeUs
             && (!selectedInvoiceDueMonth || inv.dueMonth === selectedInvoiceDueMonth))?.amount || 0}
           dueMonth={selectedInvoiceDueMonth || invoices.find((inv) => inv.cardId === selectedCardForInvoice.id)?.dueMonth}
           onClose={() => { setSelectedCardForInvoice(null); setSelectedInvoiceDueMonth(null); }}
-          onPay={async (cardId, dueMonth, accountId, amount, requestId) => {
+          onPay={async (cardId, dueMonth, accountId, amount, requestId, paymentDate) => {
             // Do not use runAction here: it swallows errors and would close the modal after a failed RPC.
-            await personalWalletService.payInvoicePartial(cardId, dueMonth, accountId, amount, requestId);
+            await personalWalletService.payInvoicePartial(cardId, dueMonth, accountId, amount, requestId, paymentDate);
             await refresh();
             setSuccess(`Pagamento de ${formatMoney(amount)} registrado. Saldo da fatura atualizado.`);
           }}

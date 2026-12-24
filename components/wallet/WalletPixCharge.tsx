@@ -13,6 +13,7 @@ import { BankLogo } from './BankLogo';
 import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import { buildPersistedPixCharge, PersistedWalletChargePreview } from './walletChargeDomain';
 import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { businessDateInManaus } from '../../utils/businessDate';
 
 type Props = {
   accounts: PersonalWalletAccount[];
@@ -40,6 +41,7 @@ export const WalletPixCharge: React.FC<Props> = ({
   const [settling, setSettling] = useState(false);
   const [confirmingSettlement, setConfirmingSettlement] = useState(false);
   const [settled, setSettled] = useState(false);
+  const [receiptDate, setReceiptDate] = useState(() => businessDateInManaus());
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{amount?:string;description?:string;account?:string}>({});
   const fieldId = useFieldErrorId();
@@ -120,9 +122,15 @@ export const WalletPixCharge: React.FC<Props> = ({
   const settle = async () => {
     if (!preview || settling || settled) return;
     if (!confirmingSettlement) { setConfirmingSettlement(true); setError(''); return; }
-    const signature = [preview.chargeId, preview.accountId, preview.amount.toFixed(2)].join(':');
+    if (!receiptDate || receiptDate > businessDateInManaus()) {
+      setError('Informe a data do recebimento (hoje ou uma data passada).'); return;
+    }
+    const signature = [preview.chargeId, preview.accountId, preview.amount.toFixed(2), receiptDate].join(':');
     if (settleRequest.current.signature !== signature) {
-      settleRequest.current = { signature, id: generateUUID(), occurredAt: new Date().toISOString() };
+      // Hoje: instante real; retroativo: meio-dia de Manaus do dia escolhido.
+      const occurredAt = receiptDate === businessDateInManaus()
+        ? new Date().toISOString() : new Date(`${receiptDate}T12:00:00-04:00`).toISOString();
+      settleRequest.current = { signature, id: generateUUID(), occurredAt };
     }
     setSettling(true); setError('');
     try {
@@ -206,6 +214,11 @@ export const WalletPixCharge: React.FC<Props> = ({
         <div className={`rounded-xl border p-3 ${settled ? 'border-emerald-700/50 bg-emerald-950/20' : 'border-amber-700/50 bg-amber-950/20'}`}>
           {settled ? <p role="status" className="flex items-center gap-2 text-xs font-semibold text-emerald-200"><CheckCircle2 size={17}/>Cobrança baixada e saldo da conta atualizado.</p> : <>
             <p className="text-xs text-amber-200"><strong>Baixa manual:</strong> o CapitalFlow não consulta o banco. Confirme somente depois de conferir o crédito na instituição financeira.</p>
+            <label className="mt-3 block text-xs font-semibold text-slate-300">Data do recebimento
+              <input required type="date" max={businessDateInManaus()} aria-label="Data do recebimento" value={receiptDate}
+                onChange={event => { setReceiptDate(event.target.value); setConfirmingSettlement(false); setError(''); }}
+                className={inputClass + ' [color-scheme:dark]'} />
+            </label>
             {confirmingSettlement && <p role="alert" className="mt-2 text-xs font-bold text-amber-100">Confirma que {formatMoney(preview.amount)} já entrou em {account?.nickname}?</p>}
             <button type="button" onClick={() => { void settle(); }} disabled={settling}
               className={`mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold text-white disabled:opacity-50 ${confirmingSettlement ? 'bg-rose-600 hover:bg-rose-500' : 'bg-amber-600 hover:bg-amber-500'}`}>

@@ -12,6 +12,7 @@ import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo'
 import { BankLogo } from '../../../components/wallet/BankLogo';
 import { canMoveCapitalSource, getMovableCapitalTotal, validateCapitalMovement } from '../domain/capitalSourceTransfer';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
+import { businessDateInManaus } from '../../../utils/businessDate';
 
 type Props = {
   profileId: string;
@@ -33,6 +34,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
   const [sourceId, setSourceId] = useState(initialSourceId || '');
   const [accountId, setAccountId] = useState(initialAccountId || '');
   const [amountText, setAmountText] = useState('');
+  const [operationDate, setOperationDate] = useState(() => businessDateInManaus());
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [confirmingAmount, setConfirmingAmount] = useState<number | null>(null);
@@ -102,7 +104,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
     busyRef.current = true; setWorking(true); setError('');
     try {
       await personalWalletService.transferCapitalSourceToAccount({
-        profileId, sourceId, accountId, amount, requestId: requestId.current,
+        profileId, sourceId, accountId, amount, requestId: requestId.current, operationDate,
       });
       notifyFinancialDataChanged({ wallet: true, capital: true, sourceOrigins: true });
       await onSaved();
@@ -117,7 +119,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
     footer={confirmingAmount !== null && source && account ? (
       <div role="alertdialog" aria-label="Confirmar transferência contábil" className="w-full space-y-2.5 rounded-xl border border-blue-500/40 bg-slate-950 p-3 text-xs text-slate-200">
         <p className="leading-relaxed">
-          Mover <strong>{formatMoney(confirmingAmount)}</strong> de <strong>{source.name}</strong> para <strong>{account.nickname}</strong> no CapitalFlow? Esta operação registra somente a movimentação contábil, não envia Pix nem transfere dinheiro no banco.
+          Mover <strong>{formatMoney(confirmingAmount)}</strong> de <strong>{source.name}</strong> para <strong>{account.nickname}</strong> com data de {operationDate.split('-').reverse().join('/')} no CapitalFlow? Esta operação registra somente a movimentação contábil, não envia Pix nem transfere dinheiro no banco.
         </p>
         <div className="flex items-center justify-end gap-2">
           <button type="button" disabled={working} onClick={() => setConfirmingAmount(null)} className="min-h-10 rounded-lg border border-slate-700 px-3 py-2 font-semibold text-slate-300 hover:bg-slate-800">
@@ -228,6 +230,13 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
             )}
           </div>
         )}
+        <div className="space-y-1.5">
+          <label htmlFor="capital-transfer-date" className="text-sm font-medium text-slate-200">Data da movimentação</label>
+          <input id="capital-transfer-date" type="date" required max={businessDateInManaus()} value={operationDate}
+            aria-label="Data da movimentação"
+            onChange={event => { setOperationDate(event.target.value); clearRequest(); }}
+            className="min-h-12 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-base text-white focus:border-blue-400 [color-scheme:dark]" />
+        </div>
         <p className="text-xs leading-relaxed text-slate-400">A fonte será debitada e a conta creditada, com registro no extrato e auditoria. Não altera contratos, faturas nem movimenta dinheiro na instituição bancária.</p>
       </>}
     </div>

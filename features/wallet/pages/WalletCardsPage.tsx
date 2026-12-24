@@ -1461,8 +1461,8 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
         invoiceAmount={paying.id === selected?.id ? selectedCycle?.amount || 0 : 0}
         minimumPayment={savedInvoiceFacts?.minimum_payment ?? null}
         dueMonth={statementMonth || undefined} dueDate={statementMonth && selected ? getInvoiceCycleDates(statementMonth, selected.closing_day, selected.due_day, savedInvoiceFacts?.due_date, selected).dueDate : null} onClose={() => setPaying(null)}
-        onPay={async (cardId, month, accountId, amount, requestId) => {
-          await personalWalletService.payInvoicePartial(cardId, month, accountId, amount, requestId);
+        onPay={async (cardId, month, accountId, amount, requestId, paymentDate) => {
+          await personalWalletService.payInvoicePartial(cardId, month, accountId, amount, requestId, paymentDate);
           await refresh();
         }}
         onHandleRemainder={handleInvoiceRemainder} />}

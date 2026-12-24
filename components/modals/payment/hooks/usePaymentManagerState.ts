@@ -6,9 +6,10 @@ import { paymentModalityDispatcher } from '../../../../features/payments/modalit
 import { modalityRegistry } from '../../../../domain/finance/modalities/registry';
 import { formatMoney } from '../../../../utils/formatters';
 import { calculateTotalDue } from '../../../../domain/finance/calculations';
+import { businessDateInManaus } from '../../../../utils/businessDate';
 
 interface UsePaymentManagerProps {
-    data: {loan: Loan, inst: Installment, calculations: any} | null;
+    data: {loan: Loan, inst: Installment, calculations: any, paymentDate?: string} | null;
     paymentType: string;
     setPaymentType: (t: any) => void;
     avAmount: string;
@@ -33,7 +34,12 @@ export const usePaymentManagerState = ({ data, paymentType, setPaymentType, avAm
     const [manualDateStr, setSuggestedManualDateStr] = useState('');
     const [manualDateEdited, setManualDateEdited] = useState(false);
     const setManualDateStr = (value: string) => { setManualDateEdited(Boolean(value)); setSuggestedManualDateStr(value); };
-    const [realPaymentDateStr, setRealPaymentDateStr] = useState(toISODateOnlyUTC(new Date()));
+    // Hoje é o dia civil de Manaus (não UTC); data vinda da conferência
+    // (notificação) pré-preenche e continua editável na folha.
+    const [realPaymentDateStr, setRealPaymentDateStr] = useState(data?.paymentDate || businessDateInManaus());
+    useEffect(() => {
+        setRealPaymentDateStr(data?.paymentDate || businessDateInManaus());
+    }, [data?.loan?.id, data?.inst?.id, data?.paymentDate]);
     const [subMode, setSubMode] = useState<'DAYS' | 'AMORTIZE'>('DAYS');
     const [forgivenessMode, setForgivenessMode] = useState<ForgivenessMode>('NONE');
     const [interestHandling, setInterestHandling] = useState<InterestHandling>('KEEP_PENDING');

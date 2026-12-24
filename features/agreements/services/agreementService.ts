@@ -27,13 +27,14 @@ function getRequestSignature(
   installmentId: string,
   amount: number,
   forgiveLateFee: boolean,
+  paymentDate?: string,
 ): string {
-  return `${agreementId}:${installmentId}:${amount.toFixed(2)}:${forgiveLateFee ? "1" : "0"}`;
+  return `${agreementId}:${installmentId}:${amount.toFixed(2)}:${forgiveLateFee ? "1" : "0"}:${paymentDate || ""}`;
 }
 
 type PendingRequest = { idempotencyKey: string; paymentDate: string };
 const pendingRequests = new Map<string, PendingRequest>();
-function getStoredRequestKey(signature: string): PendingRequest & { storageKey: string } {
+function getStoredRequestKey(signature: string, preferredPaymentDate?: string): PendingRequest & { storageKey: string } {
   const storageKey = STORAGE_PREFIX + "v2:" + signature;
   let stored = pendingRequests.get(storageKey);
   if (!stored) {
@@ -42,7 +43,7 @@ function getStoredRequestKey(signature: string): PendingRequest & { storageKey: 
       if (parsed && safeUUID(parsed.idempotencyKey) && /^\d{4}-\d{2}-\d{2}$/.test(parsed.paymentDate)) stored = parsed as PendingRequest;
     } catch { /* Use the in-memory request journal when storage is inaccessible. */ }
   }
-  if (!stored) stored = { idempotencyKey: generateUUID(), paymentDate: agreementPaymentDate() };
+  if (!stored) stored = { idempotencyKey: generateUUID(), paymentDate: preferredPaymentDate || agreementPaymentDate() };
   pendingRequests.set(storageKey, stored);
   try { window.localStorage.setItem(storageKey, JSON.stringify(stored)); } catch { /* in-memory fallback */ }
   return { ...stored, storageKey };
@@ -81,6 +82,7 @@ async function processPaymentAtomic(
   destination: AgreementReceiptDestination,
   expectedUserId: string,
   forgiveLateFee = false,
+  paymentDate?: string,
 ): Promise<void> {
   const agreementId = safeUUID(getAgreementId(agreement));
   const installmentId = safeUUID(getInstallmentId(installment));
@@ -94,11 +96,16 @@ async function processPaymentAtomic(
   if (!installmentId) throw new Error("Parcela do acordo inválida.");
   if (paymentAmount <= 0) throw new Error("O valor do pagamento deve ser maior que zero.");
 
-  const signature = expectedUserId + ":" + getRequestSignature(agreementId, installmentId, paymentAmount, forgiveLateFee);
+  // Hoje mantém a assinatura antiga (chave guardada de tentativa anterior
+  // continua valendo); só data retroativa entra na assinatura.
+  const validPaymentDate = paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(paymentDate) && paymentDate < agreementPaymentDate()
+    ? paymentDate : undefined;
+  if (paymentDate && paymentDate !== agreementPaymentDate() && !validPaymentDate) throw new Error("Informe a data do recebimento (hoje ou uma data passada).");
+  const signature = expectedUserId + ":" + getRequestSignature(agreementId, installmentId, paymentAmount, forgiveLateFee, validPaymentDate);
   const existing = agreementPaymentInFlight.get(signature);
   if (existing) return existing;
 
-  const { idempotencyKey, storageKey, paymentDate } = getStoredRequestKey(signature);
+  const { idempotencyKey, storageKey, paymentDate: storedPaymentDate } = getStoredRequestKey(signature, validPaymentDate);
 
   const request = (async () => {
     const { error } = await supabase.rpc("process_agreement_payment_routed", {
@@ -109,7 +116,7 @@ async function processPaymentAtomic(
       p_destination_account_id: destination.kind === "account" ? destinationId : null,
       p_destination_source_id: destination.kind === "source" ? destinationId : null,
       p_forgive_late_fee: !!forgiveLateFee,
-      p_payment_date: paymentDate,
+      p_payment_date: storedPaymentDate,
     });
 
     if (error) {

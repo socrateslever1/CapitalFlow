@@ -8,6 +8,8 @@ interface PaymentState {
   loan: Loan;
   inst: Installment | AgreementInstallment;
   calculations: any;
+  /** Data do recebimento pré-preenchida (ex.: notificação do radar). */
+  paymentDate?: string;
 }
 
 const DEFAULT_CLIENT_FORM = {

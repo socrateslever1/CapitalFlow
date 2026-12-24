@@ -178,6 +178,9 @@ const ClientReceipt: React.FC<{
   const [agreementAmount, setAgreementAmount] = useState(
     notificationPrefill ? (notificationPrefill.amountCents / 100).toFixed(2).replace('.', ',') : '');
   const [payingAgreement, setPayingAgreement] = useState(false);
+  // Data do recebimento: da notificação quando veio do radar, senão hoje
+  // (America/Manaus); vale para parcela do contrato e do acordo.
+  const [receiptDate, setReceiptDate] = useState(notificationPrefill?.date || today());
   const [error, setError] = useState('');
   useEffect(() => {
     if (suggestedClientId && !clientId) setClientId(suggestedClientId);
@@ -219,7 +222,7 @@ const ClientReceipt: React.FC<{
     const noticeAmount = notificationPrefill ? notificationPrefill.amountCents / 100 : null;
     ui.setPaymentType(noticeAmount !== null && noticeAmount < calculations.total ? 'CUSTOM' : 'FULL');
     ui.setAvAmount((noticeAmount ?? calculations.total).toFixed(2));
-    ui.setPaymentModal({ loan: selected.loan, inst: selected.inst, calculations });
+    ui.setPaymentModal({ loan: selected.loan, inst: selected.inst, calculations, paymentDate: receiptDate });
     onOpenPayment();
     openModal('PAYMENT');
   };
@@ -228,12 +231,13 @@ const ClientReceipt: React.FC<{
     const installment = agreementInstallments.find(inst => inst.id === agreementInstallmentId);
     if (!installment) { setError('Escolha uma parcela do acordo em aberto.'); return; }
     if (!destination) { setError('Escolha a conta ou fonte de destino do recebimento.'); return; }
+    if (!receiptDate || receiptDate > today()) { setError('Informe a data do recebimento (hoje ou uma data passada).'); return; }
     const amount = Number(agreementAmount.replace(/\./g, '').replace(',', '.'));
     if (!Number.isFinite(amount) || amount <= 0) { setError('Informe o valor recebido do acordo.'); return; }
     setError(''); setPayingAgreement(true);
     try {
       // Baixa oficial do acordo (RPC roteada e idempotente), destino escolhido.
-      const done = await confirmAgreementReceipt(agreement, installment, amount, false, destination);
+      const done = await confirmAgreementReceipt(agreement, installment, amount, false, destination, receiptDate);
       if (!done) { setError('Recebimento do acordo não confirmado. Confira e tente de novo.'); return; }
       if (onSaved) await onSaved();
     } catch (cause) {
@@ -242,6 +246,10 @@ const ClientReceipt: React.FC<{
   };
   return <div className="space-y-4">
     <p className="text-xs leading-relaxed text-slate-300">O pagamento do contrato ou do acordo será processado pelo motor financeiro do CapitalFlow, com as opções originais de pagamento integral, parcial e encargos.</p>
+    <label className={labelClass}>Data do recebimento
+      <input required type="date" max={today()} aria-label="Data do recebimento" className={inputClass} value={receiptDate}
+        onChange={e => { setReceiptDate(e.target.value); setError(''); }} disabled={payingAgreement}/>
+    </label>
     {suggestedClientId && clientId === suggestedClientId && <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
       Cliente pré-sugerido pelo nome do pagador da notificação — confira antes de confirmar.
     </p>}

@@ -255,7 +255,7 @@ export const BankNoticeReview: React.FC<{
         }
         await personalWalletService.payInvoicePartial(
           invoiceCardId, selectedCycle.dueMonth,
-          invoiceAccountId === 'MANUAL' ? null : invoiceAccountId, amount, requestId);
+          invoiceAccountId === 'MANUAL' ? null : invoiceAccountId, amount, requestId, date);
       } else if (paymentMode === 'ACCOUNT') {
         if (!expenseAccountId) { setFormError('Escolha a conta de onde saiu o valor.'); return; }
         const clean = description.trim() || 'Despesa identificada por notificação do ' + item.institution;
@@ -408,8 +408,8 @@ export const BankNoticeReview: React.FC<{
               placeholder="0,00" disabled={saving}
               onCommit={next => { setAmountText(next); setFormError(''); }} />
           </label>
-          <label className={labelClass}>Data
-            <input required type="date" aria-label="Data do lançamento"
+          <label className={labelClass}>{classification === 'INVOICE' ? 'Data do pagamento' : 'Data'}
+            <input required type="date" max={businessDateInManaus()} aria-label={classification === 'INVOICE' ? 'Data do pagamento' : 'Data do lançamento'}
               className={inputClass} value={date} disabled={saving}
               onChange={event => { setDate(event.target.value); setFormError(''); }} />
           </label>

@@ -129,9 +129,9 @@ export const AccountMovementModal: React.FC<Props> = ({
         setSuccess('Saída externa registrada contabilmente.');
       } else {
         if (!sourceId || !selectedInvoice) throw new Error('Selecione a conta e a fatura em aberto.');
-        const signature = [tab, sourceId, selectedInvoice.cardId, selectedInvoice.dueMonth, numericAmount.toFixed(2)].join(':');
+        const signature = [tab, sourceId, selectedInvoice.cardId, selectedInvoice.dueMonth, numericAmount.toFixed(2), date].join(':');
         await personalWalletService.payInvoicePartial(
-          selectedInvoice.cardId, selectedInvoice.dueMonth, sourceId, numericAmount, requestIdFor(signature),
+          selectedInvoice.cardId, selectedInvoice.dueMonth, sourceId, numericAmount, requestIdFor(signature), date,
         );
         setSuccess('Pagamento da fatura registrado e limite atualizado.');
       }
@@ -274,8 +274,11 @@ export const AccountMovementModal: React.FC<Props> = ({
               onChange={setInvoiceKey}
             />
           </div>
-          <label className={`${labelClass} sm:col-span-2`}>Valor a abater
+          <label className={labelClass}>Valor a abater
             <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da fatura" placeholder="0,00"/>
+          </label>
+          <label className={labelClass}>Data do pagamento
+            <input required type="date" max={today()} aria-label="Data do pagamento" className={inputClass} value={date} onChange={event => setDate(event.target.value)}/>
           </label>
         </div>
         {!invoiceOptions.length && <p role="status" className="text-xs text-slate-400">Nenhuma fatura pendente foi encontrada.</p>}

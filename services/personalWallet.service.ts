@@ -416,6 +416,8 @@ const personalWalletServiceImpl = {
   async transferCapitalSourceToAccount(input: {
     profileId: string; sourceId: string; accountId: string;
     amount: number; requestId: string;
+    /** Data da movimentação (YYYY-MM-DD, America/Manaus); hoje/ausente omite o parâmetro. */
+    operationDate?: string;
   }): Promise<{ operation_id: string; amount: number; idempotent_replay: boolean }> {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuid.test(input.profileId) || !uuid.test(input.sourceId)
@@ -427,6 +429,7 @@ const personalWalletServiceImpl = {
       || Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > 0.000001) {
       throw new Error('Informe uma quantia válida em reais e centavos.');
     }
+    const retroactiveDate = resolveRetroactivePaymentDate(input.operationDate);
     assertWalletOnlineForWrite();
     const { data, error } = await supabase.rpc('capital_source_transfer_to_wallet', {
       p_profile_id: input.profileId,
@@ -434,8 +437,11 @@ const personalWalletServiceImpl = {
       p_account_id: input.accountId,
       p_amount: input.amount,
       p_request_id: input.requestId,
+      ...(retroactiveDate ? { p_operation_date: retroactiveDate } : {}),
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.code === 'PGRST202' && retroactiveDate
+      ? 'Movimentação com data retroativa aguarda atualização do banco de dados.'
+      : error.message);
     if (!data || typeof data !== 'object' || typeof (data as any).operation_id !== 'string') {
       throw new Error('Movimentação não confirmada pelo banco de dados.');
     }
@@ -1420,11 +1426,15 @@ const personalWalletServiceImpl = {
     });
     if (error) throw new Error(error.message);
   },
-  async postRecurringIncome(id: string, month: string, requestId: string) {
+  async postRecurringIncome(id: string, month: string, requestId: string, paymentDate?: string) {
+    const retroactiveDate = resolveRetroactivePaymentDate(paymentDate);
     const { error } = await supabase.rpc('personal_wallet_post_recurring_income', {
-      p_income_id: id, p_month: month, p_request_id: requestId
+      p_income_id: id, p_month: month, p_request_id: requestId,
+      ...(retroactiveDate ? { p_payment_date: retroactiveDate } : {}),
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.code === 'PGRST202' && retroactiveDate
+      ? 'Recebimento com data retroativa aguarda atualização do banco de dados.'
+      : error.message);
   },
   async deactivateRecurringIncome(id: string) {
     const owner_user_id = await this.ownerId();
@@ -1964,18 +1974,25 @@ const personalWalletServiceImpl = {
     return data as { canceled_count: number; replayed: boolean };
   },
 
-  async payInvoicePartial(cardId: string, dueMonth: string, accountId: string | null, amount: number, requestId: string) {
+  async payInvoicePartial(cardId: string, dueMonth: string, accountId: string | null, amount: number, requestId: string, paymentDate?: string) {
     if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
       throw new Error('Informe um valor positivo com até duas casas decimais.');
     }
+    // Data do pagamento (America/Manaus): hoje/ausente omite o parâmetro
+    // (compatível com a RPC atual); retroativa vai como p_payment_date e
+    // vira a data do lançamento no extrato, nunca data futura.
+    const retroactiveDate = resolveRetroactivePaymentDate(paymentDate);
     const { data, error } = await supabase.rpc('personal_wallet_pay_invoice_partial', {
       p_card_id: cardId,
       p_due_month: dueMonth,
       p_account_id: accountId || null,
       p_amount: amount,
       p_request_id: requestId,
+      ...(retroactiveDate ? { p_payment_date: retroactiveDate } : {}),
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.code === 'PGRST202' && retroactiveDate
+      ? 'Pagamento de fatura com data retroativa aguarda atualização do banco de dados.'
+      : error.message);
     return Number(data || 0);
   },
 };

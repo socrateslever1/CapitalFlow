@@ -21,6 +21,11 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '24/12/2026', title: 'Data em toda folha de pagamento e recebimento', summary: 'Pagamento de fatura e as outras folhas mostram a data, já preenchida, e ela vale no lançamento.', items: [
+    { kind: 'CORRECAO', text: 'A folha Pagamento de fatura ganhou o campo Data do pagamento, visível e editável, já preenchido com hoje (ou com a data da notificação, quando você confere pelo radar). A data escolhida é a que fica registrada no extrato.' },
+    { kind: 'CORRECAO', text: 'Na conferência de notificação, a data mostrada agora também vale para a baixa de fatura — antes ela era ignorada. A aba Pagar fatura da movimentação de conta ganhou o mesmo campo.' },
+    { kind: 'CORRECAO', text: 'Recebimento de cliente, transferência de capital, receita fixa e baixa de cobrança Pix também mostram a data do recebimento/movimentação, pré-preenchida e editável, e registram nessa data.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Conferência em uma janela só', summary: 'Notificação se confere numa folha suspensa única, com valor preenchido e categorias do lado certo.', items: [
     { kind: 'CORRECAO', text: 'Conferir uma notificação não tem mais dois passos: direção, classificação, conta ou cartão, categoria, valor, data e descrição ficam na mesma janela suspensa, e você confirma direto. O valor da notificação já vem preenchido.' },
     { kind: 'CORRECAO', text: 'Categoria agora respeita o tipo da operação: recebimento só mostra categoria de receita (nada de contas da casa) e despesa só de despesa — empréstimo concedido é saída, recebimento de cliente é entrada. Sem categoria repetida e sem rótulo cortado.' },

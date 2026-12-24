@@ -8,7 +8,8 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   'Compras',
   'Educação',
   'Assinaturas',
-  'Empréstimos',
+  // Conceder empréstimo é saída de dinheiro: categoria de despesa.
+  'Empréstimo concedido',
   'Supermercado',
   'Combustível',
   'Farmácia',
@@ -31,6 +32,7 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   'Móveis',
   'Doações',
   'Trabalho',
+  'Contas da casa',
   'Outros',
 ];
 

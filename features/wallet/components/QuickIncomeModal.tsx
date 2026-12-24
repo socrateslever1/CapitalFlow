@@ -15,6 +15,7 @@ import { useModal } from '../../../contexts/ModalContext';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
 import { ReceiptAccountDestinationList } from '../../../components/wallet/ReceiptDestinationSelector';
+import { CategoryPickerField } from '../../../components/wallet/CategoryIconPicker';
 import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -133,17 +134,8 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
       </label>
     </div>
     <div className={labelClass}>
-      <span className="block">Origem da receita</span>
-      <SelectOptionList
-        ariaLabel="Origem da receita"
-        value={category}
-        disabled={saving}
-        options={['Outras receitas', 'Salário', 'Venda', 'Serviços', 'Presente', 'Reembolso', 'Rendimentos'].map((item) => ({
-          value: item,
-          label: item,
-        }))}
-        onChange={next=>{setCategory(next);clear('category');}}
-      />
+      <CategoryPickerField income value={category}
+        onChange={next=>{setCategory(next);clear('category');}} />
       <FieldError id={fieldId+'-category'} message={message('category')}/>
     </div>
     <label className={labelClass}>Descrição
@@ -339,15 +331,18 @@ const ClientReceipt: React.FC<{
   </div>;
 };
 
-export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill, onSaved, onClientPaymentOpened }) => {
+/**
+ * Formulário de recebimento sem janela própria: a conferência do radar
+ * o embute na mesma folha suspensa; a janela normal o envolve no Modal.
+ */
+export const QuickIncomeForm: React.FC<Props> = ({ onClose, notificationPrefill, onSaved, onClientPaymentOpened }) => {
   const { clients, loans } = useModal();
   const payerSuggestsClient = useMemo(() => Boolean(suggestClientByPayer(
     notificationPrefill?.payer,
     clients.filter(client => loans.some(loan => loan.clientId === client.id && !isLoanArchived(loan))),
   ).clientId), [notificationPrefill?.payer, clients, loans]);
   const [mode, setMode] = useState<ReceiveMode>(payerSuggestsClient ? 'CLIENT' : 'COMMON');
-  return <Modal onClose={onClose} guardUnsavedChanges title="Receber valor" subtitle="Entrada na conta ou pagamento de cliente"
-    icon={<HandCoins size={18}/>} size="md">
+  return <>
     <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Origem do recebimento">
       <button type="button" role="tab" aria-selected={mode==='COMMON'} onClick={() => setMode('COMMON')}
         className={'min-h-11 rounded-lg px-2 text-xs font-semibold ' + (mode==='COMMON'?'bg-blue-600 text-white':'text-slate-300 hover:bg-slate-800')}>
@@ -363,5 +358,13 @@ export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill
     <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt
       onOpenPayment={() => { onClose(); onClientPaymentOpened?.(); }}
       notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
-  </Modal>;
+  </>;
 };
+
+export const QuickIncomeModal: React.FC<Props> = (props) => (
+  <Modal onClose={props.onClose} guardUnsavedChanges title="Receber valor"
+    subtitle="Entrada na conta ou pagamento de cliente"
+    icon={<HandCoins size={18}/>} size="md">
+    <QuickIncomeForm {...props}/>
+  </Modal>
+);

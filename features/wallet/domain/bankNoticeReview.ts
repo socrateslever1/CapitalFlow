@@ -203,3 +203,47 @@ export const bankNoticeAutoSheetEnabledKey = (userId: string): string =>
 export function parseBankNoticeAutoSheetEnabled(raw: string | null | undefined): boolean {
   return raw !== '0' && raw !== 'false';
 }
+
+/**
+ * Valor da notificação já formatado para o campo da folha única:
+ * a conferência abre com o valor preenchido (nunca 0,00), editável.
+ */
+export const bankNoticePrefillAmountText = (cents: number): string =>
+  (Math.max(0, Math.round(cents)) / 100)
+    .toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export type NoticeAccountLike = {
+  id: string;
+  nickname: string;
+  bank_name?: string | null;
+  institution_key?: string | null;
+  archived_at?: string | null;
+};
+
+/**
+ * Conta do mesmo banco da notificação, só quando o casamento é único —
+ * ambíguo ou carteira intermediária (Samsung Pay) não pré-seleciona:
+ * a escolha fica visível na mesma folha, sem passo escondido.
+ */
+export function matchBankNoticeAccount<T extends NoticeAccountLike>(
+  notice: BankNoticeForMatch, accounts: readonly T[],
+): T | null {
+  const matches = accounts.filter(account => !account.archived_at
+    && institutionMatchesTexts(notice.institution,
+      [account.bank_name, account.institution_key, account.nickname]));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/** Cartão pelo final da notificação ou, sem final, pelo banco único. */
+export function matchBankNoticeCard<T extends InvoiceCardLike>(
+  notice: BankNoticeForMatch, cards: readonly T[],
+): T | null {
+  const active = cards.filter(card => String(card.status || '').toUpperCase() !== 'ARCHIVED');
+  if (notice.cardLastFour) {
+    const byLastFour = active.filter(card => card.last_four === notice.cardLastFour);
+    if (byLastFour.length === 1) return byLastFour[0];
+    if (byLastFour.length > 1) return null;
+  }
+  const matches = active.filter(card => cardIsSameBank(notice, card));
+  return matches.length === 1 ? matches[0] : null;
+}

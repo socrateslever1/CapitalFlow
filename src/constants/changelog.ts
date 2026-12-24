@@ -21,6 +21,11 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Conferência em uma janela só', summary: 'Notificação se confere numa folha suspensa única, com valor preenchido e categorias do lado certo.', items: [
+    { kind: 'CORRECAO', text: 'Conferir uma notificação não tem mais dois passos: direção, classificação, conta ou cartão, categoria, valor, data e descrição ficam na mesma janela suspensa, e você confirma direto. O valor da notificação já vem preenchido.' },
+    { kind: 'CORRECAO', text: 'Categoria agora respeita o tipo da operação: recebimento só mostra categoria de receita (nada de contas da casa) e despesa só de despesa — empréstimo concedido é saída, recebimento de cliente é entrada. Sem categoria repetida e sem rótulo cortado.' },
+    { kind: 'MELHORIA', text: 'Ícones de categoria redesenhados pelo tema: Outros virou caixa organizadora com etiqueta e empréstimo virou contrato com a moeda saindo ou entrando. A janela de despesa também ficou suspensa sobre a tela.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Radar de notificações completo', summary: 'Fatura, cliente, histórico e direção trocável na conferência das notificações.', items: [
     { kind: 'NOVIDADE', text: 'Pagamento que casa com fatura do mesmo banco classifica como pagamento de fatura, com cartão e fatura pré-selecionados e trocáveis; a baixa é parcial quando o valor é menor e nunca acontece sozinha.' },
     { kind: 'NOVIDADE', text: 'Na conferência dá para inverter recebimento e pagamento, e o recebimento de cliente pré-sugere o cliente pelo nome do pagador, inclusive parcela de acordo com destino escolhido.' },

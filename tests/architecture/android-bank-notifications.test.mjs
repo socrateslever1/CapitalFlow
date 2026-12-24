@@ -59,8 +59,19 @@ test('tela de revisão exige confirmação e usa escrita financeira existente', 
   assert.doesNotMatch(read('features/wallet/WalletModule.tsx'), /notificacoes'.*WALLET_ROUTES/);
   assert.match(menu, /Notificações bancárias/);
   assert.match(screen, /<BankNoticeReview/);
-  assert.match(shared, /<QuickExpenseModal/);
-  assert.match(shared, /requireExplicitDestination/);
+  // Conferência em uma janela suspensa só: sem passo "Continuar" para
+  // outra janela; direção, classificação, conta/cartão, categoria,
+  // valor pré-preenchido, data e descrição na mesma folha.
+  assert.doesNotMatch(shared, /<QuickExpenseModal|<PayInvoiceModal/);
+  assert.doesNotMatch(shared, />\s*Continuar\s*</);
+  assert.match(shared, /<QuickIncomeForm/);
+  assert.match(shared, /<CategoryPickerField value=\{category\}/);
+  assert.match(shared, /bankNoticePrefillAmountText\(item\.cents\)/);
+  assert.match(shared, /Confirmar lançamento/);
+  assert.match(shared, /personalWalletService\.recordAccountOperation\(/);
+  assert.match(shared, /personalWalletService\.createExpense\(/);
+  assert.match(shared, /personalWalletService\.payInvoicePartial\(/);
+  assert.doesNotMatch(shared, /variant="fullscreen"/);
   assert.match(screen, /setBankNoticePackages/);
   assert.match(screen, /openBankNoticeSettings/);
   assert.match(shared, /resolveBankNotice\(item\.id, 'CONFIRMED'\)/);
@@ -208,7 +219,7 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   assert.match(src, /put\("direction", income \? "IN" : "OUT"\)/);
   assert.match(bridge, /direction\?: 'IN' \| 'OUT'/);
   assert.match(shared, /direction === 'IN'/);
-  assert.match(shared, /<QuickIncomeModal/);
+  assert.match(shared, /<QuickIncomeForm/);
   assert.match(income, /notificationPrefill/);
   // Listener reconecta após atualização do APK sem mexer na permissão.
   assert.match(plugin, /requestRebind/);
@@ -231,14 +242,16 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.match(store, /put\("invoiceHint", true\)/);
   assert.match(domain, /suggestInvoicePayment/);
   assert.match(shared, /Pagamento de fatura/);
-  assert.match(shared, /payInvoicePartial\(payCardId, month, accountId, amount, requestId\)/);
-  assert.match(shared, /initialRequestId=\{notificationRequestId\(item\.id\)\}/);
+  // Folha única: baixa de fatura na mesma janela, RPC oficial e
+  // request_id idempotente derivado da notificação.
+  assert.match(shared, /payInvoicePartial\(\s*invoiceCardId, selectedCycle\.dueMonth,/);
+  assert.match(shared, /const requestId = useMemo\(\(\) => notificationRequestId\(item\.id\)/);
   assert.match(shared, /maior que o saldo desta fatura/);
-  assert.doesNotMatch(shared, /createExpense\(/);
+  assert.match(shared, /classification === 'INVOICE'/);
   // 2. Direção trocável com veredito recalculado sobre a direção efetiva.
   assert.match(domain, /flipBankNoticeDirection/);
   assert.match(shared, /useBankNoticeVerdicts\(\[effective\], data\)/);
-  assert.match(shared, /aria-label="Direção da notificação"/);
+  assert.match(shared, /label="Direção"/);
   // 3. Persistência: sair não apaga, outro usuário apaga; notificações
   // primeiro e checkboxes na configuração da seção.
   assert.match(store, /Sair do app\/logout não apaga a fila/);

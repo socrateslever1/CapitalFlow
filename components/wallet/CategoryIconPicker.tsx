@@ -1,12 +1,12 @@
 import React from 'react';
 import { Tag } from 'lucide-react';
 import { CategoryGaugeIcon } from './CategoryGaugeIcon';
-import { MarqueeText } from '../ui/MarqueeText';
 import { normalizeCategoryKey } from '../../features/wallet/domain/walletCategoryVisual';
-import { DEFAULT_EXPENSE_CATEGORIES } from '../../features/wallet/utils/walletCustomCategories';
+import { categoriesForDirection } from '../../features/wallet/domain/walletCategories';
 
 const isFallbackCategory = (category: string): boolean =>
-  ['outros', 'sem categoria'].includes(normalizeCategoryKey(category));
+  ['outros', 'sem categoria'].includes(normalizeCategoryKey(category))
+  || normalizeCategoryKey(category) === 'outras receitas';
 
 type Props = {
   categories: readonly string[];
@@ -16,26 +16,29 @@ type Props = {
 };
 
 /**
- * Escolha de categoria por ícones, em duas linhas roláveis na horizontal (cabe no celular).
- * A grade enche linha por linha, então a ordem de leitura é a mesma da lista.
+ * Escolha de categoria por ícones temáticos, em grade responsiva que
+ * quebra de linha: nenhum rótulo cortado nem categoria escondida atrás
+ * de rolagem horizontal (correção de 23/12/2026). Quem chama entrega a
+ * lista já filtrada pela direção (receita × despesa) e sem repetição —
+ * ver `categoriesForDirection`.
  */
 export const CategoryIconPicker: React.FC<Props> = ({ categories, value, onChange, ariaLabel = 'Categoria' }) => {
   // "Outros" (e "Sem categoria") sempre por último: é a opção de reserva.
   const ordered = [...categories.filter(category => !isFallbackCategory(category)), ...categories.filter(isFallbackCategory)];
-  const columns = Math.max(1, Math.ceil(ordered.length / 2));
   return (
     <div role="radiogroup" aria-label={ariaLabel}
-      className="grid gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]"
-      style={{ gridTemplateColumns: `repeat(${columns}, 76px)` }}>
+      className="grid grid-cols-4 gap-1.5 min-[430px]:grid-cols-5">
       {ordered.map(category => {
-        const selected = category === value;
+        const selected = normalizeCategoryKey(category) === normalizeCategoryKey(value);
         return (
           <button key={category} type="button" role="radio" aria-checked={selected}
             onClick={() => onChange(category)}
-            className={`flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5 text-center transition ${
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition ${
               selected ? 'border-blue-500/80 bg-blue-500/10' : 'border-transparent hover:bg-slate-800/60'}`}>
             <CategoryGaugeIcon category={category} size={38} />
-            <MarqueeText text={category} className={`w-full text-[10px] font-semibold ${selected ? 'text-white' : 'text-slate-300'}`} />
+            <span className={`w-full break-words text-[10px] font-semibold leading-[1.2] [overflow-wrap:anywhere] ${selected ? 'text-white' : 'text-slate-300'}`}>
+              {category}
+            </span>
           </button>
         );
       })}
@@ -43,8 +46,13 @@ export const CategoryIconPicker: React.FC<Props> = ({ categories, value, onChang
   );
 };
 
-const incomeCategories = ['Salário', 'Pensão', 'Aluguel recebido', 'Serviços', 'Investimentos', 'Outros'];
-
+/**
+ * Campo de categoria completo. A grade é sempre a da direção da
+ * operação (`income` = receita): categorias do histórico/próprias
+ * passadas em `categories` só entram se couberem no lado certo, sem
+ * repetir — receita nunca mostra "Contas da casa" e despesa nunca
+ * mostra "Salário".
+ */
 export function CategoryPickerField({ value, onChange, categories, income = false, className = '' }: {
   value: string;
   onChange: (category: string) => void;
@@ -55,10 +63,12 @@ export function CategoryPickerField({ value, onChange, categories, income = fals
   const [creating, setCreating] = React.useState(false);
   const [draft, setDraft] = React.useState('');
   const [previous, setPrevious] = React.useState('');
-  const base = income ? [...incomeCategories, ...(categories ?? [])] : categories ?? DEFAULT_EXPENSE_CATEGORIES;
-  const options = [...new Set([...base, creating ? previous : value].filter(Boolean))];
+  const options = categoriesForDirection(
+    income ? 'IN' : 'OUT',
+    [...(categories ?? []), creating ? previous : value],
+  );
   const canonical = (name: string) =>
-    base.find(option => normalizeCategoryKey(option) === normalizeCategoryKey(name)) ?? name;
+    options.find(option => normalizeCategoryKey(option) === normalizeCategoryKey(name)) ?? name;
   const confirm = () => {
     const name = draft.trim();
     if (!name) return;

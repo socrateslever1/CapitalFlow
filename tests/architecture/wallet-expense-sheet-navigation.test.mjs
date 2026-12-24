@@ -9,8 +9,10 @@ test('card expense sheet is detached from clipped wallet panels and keeps its ow
   assert.match(sheet, /import \{ createPortal \} from 'react-dom'/);
   assert.match(sheet, /return createPortal\(/);
   assert.match(sheet, /document\.body/);
-  assert.match(sheet, /h-\[100dvh\]/);
-  assert.match(sheet, /sm:max-h-\[94dvh\]/);
+  // Janela suspensa sobre a tela (não tela cheia no celular).
+  assert.doesNotMatch(sheet, /h-\[100dvh\]/);
+  assert.match(sheet, /items-center justify-center/);
+  assert.match(sheet, /max-h-\[94dvh\][^\"]*rounded-3xl/);
   assert.match(sheet, /flex-1 min-h-0 space-y-4 overflow-y-auto/);
   assert.match(sheet, /<FinancialCalculatorInput required centsEntry autoComplete="off"/);
   assert.doesNotMatch(sheet, /<FinancialCalculatorInput required autoFocus/);

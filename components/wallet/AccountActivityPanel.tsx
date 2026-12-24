@@ -22,6 +22,7 @@ import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { accountCategoryReducer, initialAccountCategorySelection } from './accountCategorySelection';
 import { createFinancialSearchMatcher } from '../../features/wallet/utils/financialSearch';
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
+import { categoriesForDirection, categoryFitsDirection, categoryForDirection } from '../../features/wallet/domain/walletCategories';
 import { withWalletOperationDeadline, WalletOperationTimeoutError } from '../../features/wallet/utils/operationConfirmation';
 
 type Props = {
@@ -46,7 +47,6 @@ const labels: Record<Action,string> = {
 const fmtDate=(date:string)=>new Date(date.slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR');
 const localToday=()=>{const value=new Date();value.setMinutes(value.getMinutes()-value.getTimezoneOffset());return value.toISOString().slice(0,10);};
 const input='w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none focus:border-emerald-500';
-const commonCategories = ['Outros', 'Alimentação', 'Transporte', 'Moradia', 'Serviços', 'Compras', 'Saúde', 'Educação', 'Lazer', 'Recebimento', 'Salário'];
 const tagClass = (tag: string, amount = 0) => {
   if (tag === 'Empréstimo concedido') return 'border-rose-700/50 bg-rose-950/30 text-rose-200';
   if (tag === 'Parcela recebida') return 'border-emerald-700/50 bg-emerald-950/30 text-emerald-200';
@@ -88,7 +88,8 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
   const [description,setDescription]=useState('');
   const [categoryState,dispatchCategory]=useReducer(accountCategoryReducer,initialAccountCategorySelection);
   const [categoryManuallySelected,setCategoryManuallySelected]=useState(false);
-  const suggestedCategory=suggestWalletAccountCategory(description,categoryManuallySelected);
+  const rawSuggestedCategory=suggestWalletAccountCategory(description,categoryManuallySelected);
+  const suggestedCategory=rawSuggestedCategory && categoryFitsDirection(rawSuggestedCategory,(action==='INCOME'||action==='RECEIPT')?'IN':'OUT') ? rawSuggestedCategory : null;
   const category=suggestedCategory??categoryState.value;
   const [destination,setDestination]=useState('');
   const [date,setDate]=useState(localToday());
@@ -134,7 +135,9 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
   }));
   const statementTotal=filtered.reduce((total, entry)=>total+Number(entry.amount||0),0);
   const others=accounts.filter(a=>a.id!==account.id);
-  const categoryOptions=[...new Set([...commonCategories,...operations.map(operation=>operation.category).filter(Boolean),category])];
+  const categoryOptions=categoriesForDirection(isCredit?'IN':'OUT',[...operations.map(operation=>operation.category).filter(Boolean),category]);
+  const editIsIncome=editTarget?.operation_type==='INCOME'||editTarget?.operation_type==='RECEIPT';
+  const editCategoryOptions=categoriesForDirection(editIsIncome?'IN':'OUT',[...operations.map(operation=>operation.category).filter(Boolean),editCategory]);
   const canInitializeOpening=Number(account.balance)===0&&!operations.some(op=>op.from_account_id===account.id||op.to_account_id===account.id);
 
   const clear=()=>{setAction(null);setAmount('');setOperationDraft(null);setDescription('');dispatchCategory({type:'reset'});setCategoryManuallySelected(false);setDestination('');setError('');};
@@ -360,7 +363,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
     setAmount('');
     setOperationDraft(null);
     setDescription(value === 'TRANSFER' ? 'Transferência entre contas' : '');
-    dispatchCategory({type:'reset'});
+    dispatchCategory({type:'select',value:categoryForDirection('Outros',(value==='INCOME'||value==='RECEIPT')?'IN':'OUT')});
     setCategoryManuallySelected(false);
     setDestination('');
     setError('');
@@ -724,7 +727,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
             <input required maxLength={240} className={input} value={editDescription}
               onChange={e=>setEditDescription(e.target.value)}/>
           </label>
-          <CategoryPickerField categories={categoryOptions} value={editCategory} onChange={setEditCategory} />
+          <CategoryPickerField categories={editCategoryOptions} income={editIsIncome} value={editCategory} onChange={setEditCategory} />
           <label className="block space-y-1 text-xs text-slate-300">Data
             <input required type="date" max={localToday()} className={input}
               value={editDate} onChange={e=>setEditDate(e.target.value)}/>

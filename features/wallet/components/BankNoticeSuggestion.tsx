@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BankLogo } from '../../../components/wallet/BankLogo';
-import { CheckCircle2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, CreditCard, Landmark } from 'lucide-react';
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import QuickExpenseModal from './QuickExpenseModal';
-import { QuickIncomeModal } from './QuickIncomeModal';
+import { QuickIncomeForm } from './QuickIncomeModal';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import {
   resolveBankNotice, type CapturedBankNotice,
@@ -16,14 +15,23 @@ import {
   type BankNoticeDuplicateMatch,
 } from '../domain/bankNoticeDuplicates';
 import {
-  BANK_NOTICE_STATUS_LABEL, flipBankNoticeDirection, normalizeBankNoticeStatus,
+  BANK_NOTICE_STATUS_LABEL, bankNoticePrefillAmountText, flipBankNoticeDirection,
+  matchBankNoticeAccount, matchBankNoticeCard, normalizeBankNoticeStatus,
   suggestInvoicePayment, type InvoiceCycleOption,
 } from '../domain/bankNoticeReview';
-import { getEffectiveInvoiceCycles } from '../../../components/wallet/invoiceStatementDomain';
-import { PayInvoiceModal } from '../../../components/wallet/PayInvoiceModal';
+import { categoryFitsDirection } from '../domain/walletCategories';
+import { suggestWalletAccountCategory } from '../domain/suggestWalletAccountCategory';
+import { parseWalletMoney } from '../utils/parseWalletMoney';
+import {
+  getEffectiveInvoiceCycles, resolvePurchaseInvoiceMonth,
+} from '../../../components/wallet/invoiceStatementDomain';
 import { personalWalletService } from '../../../services/personalWallet.service';
 import { Modal, modalPrimaryActionClass, modalSecondaryActionClass } from '../../../components/ui/Modal';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { CategoryPickerField } from '../../../components/wallet/CategoryIconPicker';
+import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
+import { WalletAccountLogo, WalletCardLogo, WalletOptionGlyph } from '../../../components/wallet/WalletAccountLogo';
+import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 
 /**
  * Peças compartilhadas do radar de notificações: o cartão de sugestão com
@@ -33,13 +41,20 @@ import { SelectOptionList } from '../../../components/ui/SelectOptionList';
  * duplicada e nada lança/baixa sozinho: só o formulário confirmado
  * escreve, pela RPC oficial de cada fluxo.
  *
- * Conferência (23/12/2026): direção trocável recebimento ↔ pagamento com
- * veredito recalculado; saída que casa com fatura do mesmo banco (ou texto
- * indica) classifica "Pagamento de fatura" com cartão/fatura
- * pré-selecionados e trocáveis, baixa parcial pela RPC oficial sem
- * despesa nova; recebimento oferece cliente/contrato/acordo com pagador
- * pré-sugerido. Desfecho vira estado no histórico persistido
- * (confirmada/ignorada/vinculada), nunca some nem reoferece confirmado.
+ * Conferência em UMA janela suspensa (23/12/2026, pedido do Sócrates):
+ * direção (Recebimento/Pagamento), classificação (Despesa/Pagamento de
+ * fatura), conta/cartão, categoria, valor, data e descrição na mesma
+ * folha, confirmar direto — sem passo "Continuar" para outra janela.
+ * O valor da notificação abre sempre pré-preenchido e editável.
+ * Categorias filtradas pela direção: receita só de receita, despesa só
+ * de despesa (empréstimo concedido é saída). Saída que casa com fatura
+ * do mesmo banco classifica "Pagamento de fatura" com cartão/fatura
+ * pré-selecionados, baixa parcial pela RPC oficial sem despesa nova;
+ * recebimento oferece entrada comum ou cliente/contrato/acordo com
+ * pagador pré-sugerido, na mesma folha. Desfecho vira estado no
+ * histórico persistido (confirmada/ignorada/vinculada), nunca some nem
+ * reoferece confirmado. Idempotência: o request_id deriva da
+ * notificação e não muda ao editar — confirmar de novo não duplica.
  */
 
 const notificationRequestId = (id: string) => {
@@ -76,18 +91,56 @@ export function useBankNoticeVerdicts(
   })), [items, existingEntries]);
 }
 
-type ReviewStep = 'choose' | 'expense' | 'income' | 'invoice' | 'awaiting-client-payment';
+const inputClass = 'mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
+const labelClass = 'block min-w-0 text-xs font-semibold text-slate-300';
+
+const Segmented = <T extends string,>({ label, value, options, onChange }: {
+  label: string; value: T;
+  options: readonly (readonly [T, string, React.ReactNode?])[];
+  onChange: (next: T) => void;
+}) => (
+  <div>
+    <span className="mb-1.5 block text-xs font-semibold text-slate-300">{label}</span>
+    <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label={label}>
+      {options.map(([optionValue, optionLabel, icon]) =>
+        <button key={optionValue} type="button" role="tab" aria-selected={value === optionValue}
+          onClick={() => onChange(optionValue)}
+          className={'flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold '
+            + (value === optionValue ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800')}>
+          {icon}{optionLabel}
+        </button>)}
+    </div>
+  </div>
+);
 
 export const BankNoticeReview: React.FC<{
   item: CapturedBankNotice; onClose: () => void; onRecorded: () => Promise<void>;
 }> = ({ item, onClose, onRecorded }) => {
   const { data, loading, error, refresh } = useWalletSnapshot();
   const [direction, setDirection] = useState<'IN' | 'OUT'>(item.direction || 'OUT');
-  const [step, setStep] = useState<ReviewStep>('choose');
-  const [classification, setClassification] = useState<'EXPENSE' | 'INVOICE' | null>(null);
-  const [cardId, setCardId] = useState('');
+  const [classification, setClassification] = useState<'EXPENSE' | 'INVOICE'>('EXPENSE');
+  const [paymentMode, setPaymentMode] = useState<'CARD' | 'ACCOUNT'>(item.mode || 'ACCOUNT');
+  const [awaitingClientPayment, setAwaitingClientPayment] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  // Valor, data e descrição da notificação já preenchidos ao abrir.
+  const [amountText, setAmountText] = useState(() => bankNoticePrefillAmountText(item.cents));
+  const [date, setDate] = useState(() => localIsoDate(item.at));
+  const [description, setDescription] = useState(
+    () => item.merchant || 'Despesa identificada por notificação do ' + item.institution);
+  const [category, setCategory] = useState(() => {
+    if (['Uber', '99 (corridas)'].includes(item.institution)) return 'Transporte';
+    const suggested = suggestWalletAccountCategory(item.merchant || '', false);
+    return suggested && categoryFitsDirection(suggested, 'OUT') ? suggested : 'Outros';
+  });
+  const [installmentCount, setInstallmentCount] = useState('1');
+  const [expenseAccountId, setExpenseAccountId] = useState('');
+  const [expenseCardId, setExpenseCardId] = useState('');
+  const [invoiceCardId, setInvoiceCardId] = useState('');
   const [dueMonth, setDueMonth] = useState('');
+  const [invoiceAccountId, setInvoiceAccountId] = useState('MANUAL');
   const recordedRef = useRef(false);
+  const requestId = useMemo(() => notificationRequestId(item.id), [item.id]);
 
   const effective = useMemo<CapturedBankNotice>(() => direction === (item.direction || 'OUT')
     ? item : flipBankNoticeDirection(item), [item, direction]);
@@ -111,10 +164,22 @@ export const BankNoticeReview: React.FC<{
   // até a direção mudar de novo.
   useEffect(() => {
     setClassification(invoiceSuggestion.classified ? 'INVOICE' : 'EXPENSE');
-    setCardId(invoiceSuggestion.cardId || '');
+    setInvoiceCardId(invoiceSuggestion.cardId || '');
     setDueMonth(invoiceSuggestion.dueMonth || '');
+    const suggestedCard = data?.cards.find(card => card.id === invoiceSuggestion.cardId);
+    setInvoiceAccountId(suggestedCard?.account_id
+      || (data ? matchBankNoticeAccount(item, data.accounts)?.id : undefined) || 'MANUAL');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [direction, invoiceSuggestion.classified]);
+
+  // Conta/cartão do mesmo banco pré-selecionados quando o casamento é
+  // único; carteira intermediária (Samsung Pay) deixa a escolha visível.
+  useEffect(() => {
+    if (!data) return;
+    setExpenseAccountId(current => current || matchBankNoticeAccount(item, data.accounts)?.id || '');
+    setExpenseCardId(current => current || matchBankNoticeCard(item, data.cards)?.id || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
 
   const verdicts = useBankNoticeVerdicts([effective], data);
   const verdict = verdicts.get(effective.id) || { duplicate: null, cross: null };
@@ -132,17 +197,18 @@ export const BankNoticeReview: React.FC<{
       throw cause;
     }
   };
+  const finishAndClose = async () => { await finishConfirmed(); onClose(); };
 
   // Baixa de parcela de contrato acontece no PaymentManagerModal oficial;
   // o evento de pagamento gravado conclui esta conferência como
   // confirmada (não reoferece). Cancelar lá mantém a sugestão pendente.
   useEffect(() => {
-    if (step !== 'awaiting-client-payment') return;
-    const onPaymentRecorded = () => { void finishConfirmed(); };
+    if (!awaitingClientPayment) return;
+    const onPaymentRecorded = () => { void finishAndClose(); };
     window.addEventListener('capitalflow:payment-recorded', onPaymentRecorded);
     return () => window.removeEventListener('capitalflow:payment-recorded', onPaymentRecorded);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [awaitingClientPayment]);
 
   if (loading && !data) return <div role="status" className="fixed inset-0 z-[2200] grid place-items-center bg-slate-950/85 text-white">
     Preparando conferência...
@@ -157,77 +223,117 @@ export const BankNoticeReview: React.FC<{
     </div>
   </div>;
 
-  if (step === 'income') return <QuickIncomeModal
-    key={item.id + direction}
-    notificationPrefill={{
-      amountCents: item.cents,
-      description: (item.payer || item.merchant
-        || 'Recebimento identificado por notificação do ' + item.institution)
-        + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
-      date: localIsoDate(item.at),
-      requestId: notificationRequestId(item.id),
-      institution: item.institution,
-      cardLastFour: item.cardLastFour,
-      payer: item.payer || item.merchant,
-    }}
-    onClose={() => setStep('choose')}
-    onSaved={finishConfirmed}
-    onClientPaymentOpened={() => setStep('awaiting-client-payment')}
-  />;
-
-  if (step === 'expense') return <QuickExpenseModal
-    key={item.id + direction} accounts={data.accounts} cards={data.cards}
-    initialMode={effective.mode} requireExplicitDestination
-    notificationPrefill={{
-      amountCents: item.cents,
-      description: item.merchant
-        || 'Despesa identificada por notificação do ' + item.institution,
-      date: localIsoDate(item.at),
-      requestId: notificationRequestId(item.id),
-      originNote: bankNoticeOriginNote(item.institution),
-      category: ['Uber', '99 (corridas)'].includes(item.institution) ? 'Transporte' : undefined,
-    }}
-    onClose={() => setStep('choose')}
-    onSaved={finishConfirmed}
-  />;
-
-  const selectedCard = data.cards.find(card => card.id === cardId) || null;
-  const cardCycles = cycles.filter(cycle => cycle.cardId === cardId)
+  const activeCards = data.cards.filter(card => String(card.status || '').toUpperCase() !== 'ARCHIVED');
+  const amount = (() => { try { return parseWalletMoney(amountText); } catch { return NaN; } })();
+  const amountCents = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : item.cents;
+  const cardCycles = cycles.filter(cycle => cycle.cardId === invoiceCardId)
     .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth));
   const selectedCycle = cardCycles.find(cycle => cycle.dueMonth === dueMonth) || null;
+  const aboveInvoice = Boolean(selectedCycle && amountCents > selectedCycle.amountCents);
+  const invoiceReady = classification !== 'INVOICE'
+    || Boolean(invoiceCardId && selectedCycle && !aboveInvoice);
 
-  if (step === 'invoice' && selectedCard && selectedCycle) return <PayInvoiceModal
-    card={selectedCard} accounts={data.accounts}
-    invoiceAmount={selectedCycle.amountCents / 100}
-    dueMonth={selectedCycle.dueMonth}
-    initialAmountCents={item.cents}
-    initialRequestId={notificationRequestId(item.id)}
-    onClose={() => setStep('choose')}
-    onPay={async (payCardId, month, accountId, amount, requestId) => {
-      await personalWalletService.payInvoicePartial(payCardId, month, accountId, amount, requestId);
-      await finishConfirmed();
-    }}
-  />;
-
-  const aboveInvoice = Boolean(selectedCycle && item.cents > selectedCycle.amountCents);
-  const continueReview = () => {
-    if (direction === 'IN') { setStep('income'); return; }
-    if (classification === 'INVOICE' && selectedCard && selectedCycle) { setStep('invoice'); return; }
-    setStep('expense');
+  const confirmOut = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    setFormError('');
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setFormError('Confira o valor: ele precisa ser maior que R$ 0,00.');
+      return;
+    }
+    if (!date) { setFormError('Informe a data do lançamento.'); return; }
+    setSaving(true);
+    try {
+      if (classification === 'INVOICE') {
+        if (!invoiceCardId || !selectedCycle) {
+          setFormError('Escolha o cartão e a fatura desta baixa.');
+          return;
+        }
+        if (aboveInvoice) {
+          setFormError('O valor é maior que o saldo desta fatura. Confira cartão e fatura.');
+          return;
+        }
+        await personalWalletService.payInvoicePartial(
+          invoiceCardId, selectedCycle.dueMonth,
+          invoiceAccountId === 'MANUAL' ? null : invoiceAccountId, amount, requestId);
+      } else if (paymentMode === 'ACCOUNT') {
+        if (!expenseAccountId) { setFormError('Escolha a conta de onde saiu o valor.'); return; }
+        const clean = description.trim() || 'Despesa identificada por notificação do ' + item.institution;
+        await personalWalletService.recordAccountOperation({
+          type: 'EXPENSE',
+          fromAccountId: expenseAccountId,
+          toAccountId: null,
+          amount,
+          // A operação em conta não tem campo de observação na RPC atual:
+          // a origem da notificação vai como sufixo visível na descrição,
+          // para o outro app reconhecer o lançamento como já feito.
+          description: clean.includes(BANK_NOTICE_ACCOUNT_SUFFIX)
+            ? clean : `${clean} ${BANK_NOTICE_ACCOUNT_SUFFIX}`,
+          category,
+          date,
+          requestId,
+        });
+      } else {
+        const card = activeCards.find(entry => entry.id === expenseCardId);
+        if (!card) { setFormError('Escolha o cartão da compra.'); return; }
+        const installments = Math.min(48, Math.max(1, Math.trunc(Number(installmentCount) || 1)));
+        await personalWalletService.createExpense({
+          description: description.trim() || 'Despesa identificada por notificação do ' + item.institution,
+          amount,
+          category,
+          expense_date: date,
+          due_date: resolvePurchaseInvoiceMonth({
+            purchaseDate: date, today: businessDateInManaus(),
+            closingDay: card.closing_day ?? null, dueDay: card.due_day ?? null, card,
+          }),
+          account_id: null,
+          card_id: card.id,
+          status: 'PENDING',
+          installment_count: installments,
+          notes: bankNoticeOriginNote(item.institution),
+          requestId,
+        });
+      }
+      notifyFinancialDataChanged({ wallet: true, capital: paymentMode === 'ACCOUNT' });
+      await finishAndClose();
+    } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : 'Não foi possível confirmar o lançamento.');
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const accountOptions = data.accounts.filter(account => !account.archived_at).map(account => ({
+    value: account.id,
+    label: account.nickname,
+    subtitle: 'Saldo disponível',
+    rightValue: formatMoney(Number(account.balance || 0)),
+    icon: <WalletAccountLogo account={account} />,
+  }));
+  const cardOptions = activeCards.map(card => ({
+    value: card.id,
+    label: `${card.nickname}${card.last_four ? ` •••• ${card.last_four}` : ''}`,
+    subtitle: card.issuer || undefined,
+    icon: <WalletCardLogo card={card} accounts={data.accounts} />,
+  }));
 
   return <Modal onClose={onClose} title="Conferir notificação"
     subtitle={`${item.institution} · ${localIsoDate(item.at).split('-').reverse().join('/')}`}
-    icon={<BankLogo name={item.institution} size="sm"/>} compact size="md" footerMode="custom"
+    icon={<BankLogo name={item.institution} size="sm"/>} size="lg" busy={saving}
+    guardUnsavedChanges footerMode="custom"
     footer={<div className="grid min-w-0 grid-cols-2 gap-2">
-      <button type="button" onClick={onClose} className={modalSecondaryActionClass + ' min-w-0 px-2'}>
+      <button type="button" onClick={onClose} disabled={saving}
+        className={modalSecondaryActionClass + ' min-w-0 px-2'}>
         Agora não
       </button>
-      <button type="button" onClick={continueReview}
-        disabled={direction === 'OUT' && classification === 'INVOICE' && (!selectedCard || !selectedCycle)}
-        className={modalPrimaryActionClass + ' min-w-0 px-2 disabled:opacity-50'}>
-        Continuar
-      </button>
+      {direction === 'OUT'
+        ? <button type="submit" form="bank-notice-review-form" disabled={saving || !invoiceReady}
+            className={modalPrimaryActionClass + ' min-w-0 px-2 disabled:opacity-50'}>
+            <ArrowUpFromLine size={16}/>{saving ? 'Confirmando...' : 'Confirmar lançamento'}
+          </button>
+        : <span className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-emerald-600/15 px-2 text-xs font-semibold text-emerald-200">
+            <ArrowDownToLine size={16}/>Confirme no formulário
+          </span>}
     </div>}>
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -245,66 +351,90 @@ export const BankNoticeReview: React.FC<{
             ? <>Veredito: <strong className="text-amber-300">provável duplicidade</strong> de outra fonte no radar.</>
             : <>Veredito: <strong className="text-blue-300">novo</strong> — nenhum lançamento igual encontrado.</>}
       </p>
-      <div>
-        <span className="mb-1.5 block text-xs font-semibold text-slate-300">Direção</span>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Direção da notificação">
-          {([['IN', 'Recebimento'], ['OUT', 'Pagamento']] as const).map(([value, label]) =>
-            <button key={value} type="button" role="tab" aria-selected={direction === value}
-              onClick={() => setDirection(value)}
-              className={'min-h-11 rounded-lg px-2 text-xs font-semibold '
-                + (direction === value ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800')}>
-              {label}
-            </button>)}
+      <Segmented label="Direção" value={direction}
+        options={[
+          ['IN', 'Recebimento', <ArrowDownToLine key="in" size={15}/>],
+          ['OUT', 'Pagamento', <ArrowUpFromLine key="out" size={15}/>],
+        ] as const}
+        onChange={next => {
+          setDirection(next); setFormError('');
+          // Pagamento invertido de recebimento é débito/Pix em conta.
+          if (next === 'OUT') setPaymentMode(next === (item.direction || 'OUT') ? item.mode : 'ACCOUNT');
+        }} />
+      <p className="-mt-2 text-[11px] text-slate-400">
+        Se a notificação abriu trocada, inverta aqui: veredito, categorias e contas recalculam na mesma janela.
+      </p>
+
+      {direction === 'IN' ? <>
+        <QuickIncomeForm
+          key={item.id + direction}
+          notificationPrefill={{
+            amountCents,
+            description: (item.payer || item.merchant
+              || 'Recebimento identificado por notificação do ' + item.institution)
+              + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
+            date,
+            requestId,
+            institution: item.institution,
+            cardLastFour: item.cardLastFour,
+            payer: item.payer || item.merchant,
+          }}
+          onClose={() => undefined}
+          onSaved={finishAndClose}
+          onClientPaymentOpened={() => setAwaitingClientPayment(true)}
+        />
+        {awaitingClientPayment && <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
+          Aguardando a baixa do contrato na tela oficial. Se cancelar lá, esta
+          sugestão continua pendente no radar.
+        </p>}
+      </> : <form id="bank-notice-review-form" onSubmit={confirmOut} className="space-y-4">
+        <Segmented label="Classificação" value={classification}
+          options={[
+            ['EXPENSE', 'Despesa', <ArrowUpFromLine key="expense" size={15}/>],
+            ['INVOICE', 'Pagamento de fatura', <CreditCard key="invoice" size={15}/>],
+          ] as const}
+          onChange={next => { setClassification(next); setFormError(''); }} />
+        {invoiceSuggestion.classified && classification === 'INVOICE' && <p className="-mt-2 text-[11px] text-blue-200">
+          {invoiceSuggestion.reason === 'exact-amount'
+            ? 'Valor igual ao de uma fatura do mesmo banco.'
+            : 'O texto da notificação indica pagamento de fatura.'}
+          {invoiceSuggestion.ambiguous ? ' Há mais de uma fatura com esse valor — confira a escolhida.' : ''}
+        </p>}
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className={labelClass}>Valor (R$)
+            <FinancialCalculatorInput required centsEntry autoComplete="off"
+              className={inputClass} value={amountText} fieldLabel="valor da notificação"
+              placeholder="0,00" disabled={saving}
+              onCommit={next => { setAmountText(next); setFormError(''); }} />
+          </label>
+          <label className={labelClass}>Data
+            <input required type="date" aria-label="Data do lançamento"
+              className={inputClass} value={date} disabled={saving}
+              onChange={event => { setDate(event.target.value); setFormError(''); }} />
+          </label>
         </div>
-        <p className="mt-1 text-[11px] text-slate-400">
-          Se a notificação abriu trocada, inverta aqui: veredito e contas recalculam.
-        </p>
-      </div>
-      {direction === 'OUT' && <div className="space-y-3">
-        <div>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-300">Classificação</span>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Classificação do pagamento">
-            {([['EXPENSE', 'Despesa'], ['INVOICE', 'Pagamento de fatura']] as const).map(([value, label]) =>
-              <button key={value} type="button" role="tab" aria-selected={classification === value}
-                onClick={() => setClassification(value)}
-                className={'min-h-11 rounded-lg px-2 text-xs font-semibold '
-                  + (classification === value ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800')}>
-                {label}
-              </button>)}
-          </div>
-          {invoiceSuggestion.classified && classification === 'INVOICE' && <p className="mt-1 text-[11px] text-blue-200">
-            {invoiceSuggestion.reason === 'exact-amount'
-              ? 'Valor igual ao de uma fatura do mesmo banco.'
-              : 'O texto da notificação indica pagamento de fatura.'}
-            {invoiceSuggestion.ambiguous ? ' Há mais de uma fatura com esse valor — confira a escolhida.' : ''}
-          </p>}
-        </div>
-        {classification === 'INVOICE' && <>
+
+        {classification === 'INVOICE' ? <>
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Cartão</span>
-            <SelectOptionList ariaLabel="Cartão da fatura" value={cardId}
-              placeholder="Selecione o cartão"
-              options={data.cards
-                .filter(card => String(card.status || '').toUpperCase() !== 'ARCHIVED')
-                .map(card => ({
-                  value: card.id,
-                  label: card.nickname,
-                  subtitle: [card.issuer, card.last_four ? `final ${card.last_four}` : null]
-                    .filter(Boolean).join(' · ') || undefined,
-                }))}
+            <SelectOptionList ariaLabel="Cartão da fatura" value={invoiceCardId}
+              placeholder="Selecione o cartão" options={cardOptions}
               onChange={next => {
-                setCardId(next);
+                setInvoiceCardId(next);
                 const nextCycles = cycles.filter(cycle => cycle.cardId === next)
                   .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth));
-                const exactCycle = nextCycles.find(cycle => cycle.amountCents === item.cents);
+                const exactCycle = nextCycles.find(cycle => cycle.amountCents === amountCents);
                 setDueMonth((exactCycle || nextCycles[0])?.dueMonth || '');
+                const card = activeCards.find(entry => entry.id === next);
+                if (card?.account_id) setInvoiceAccountId(card.account_id);
               }}/>
           </div>
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Fatura</span>
             <SelectOptionList ariaLabel="Fatura" value={dueMonth}
-              placeholder={cardId ? 'Selecione a fatura' : 'Escolha o cartão antes'}
-              disabled={!cardId || !cardCycles.length}
+              placeholder={invoiceCardId ? 'Selecione a fatura' : 'Escolha o cartão antes'}
+              disabled={!invoiceCardId || !cardCycles.length}
               options={cardCycles.map(cycle => ({
                 value: cycle.dueMonth,
                 label: `Vencimento ${cycle.dueMonth.slice(0, 7).split('-').reverse().join('/')}`,
@@ -312,24 +442,59 @@ export const BankNoticeReview: React.FC<{
               }))}
               onChange={setDueMonth}/>
           </div>
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-slate-300">Origem do pagamento</span>
+            <SelectOptionList ariaLabel="Origem do pagamento" value={invoiceAccountId}
+              placeholder="Selecione a origem"
+              options={[
+                { value: 'MANUAL', label: 'Pagamento já realizado (registro manual)', subtitle: 'Sem débito em conta', icon: <WalletOptionGlyph name="notes" /> },
+                ...accountOptions,
+              ]}
+              onChange={setInvoiceAccountId}/>
+          </div>
           {aboveInvoice && <p role="alert" className="rounded-lg border border-amber-500/50 bg-amber-950/40 px-3 py-2 text-xs text-amber-200">
-            O valor da notificação é maior que o saldo desta fatura. Confira cartão e fatura —
+            O valor é maior que o saldo desta fatura. Confira cartão e fatura —
             a baixa não passa do saldo em aberto.
           </p>}
           <p className="text-[11px] leading-relaxed text-slate-400">
             A baixa usa o pagamento de fatura oficial, libera limite e não cria despesa nova.
             Valor menor que a fatura é baixa parcial. Nada baixa sem você confirmar.
           </p>
+        </> : <>
+          <Segmented label="Saiu de" value={paymentMode}
+            options={[
+              ['CARD', 'Cartão de crédito', <CreditCard key="card" size={15}/>],
+              ['ACCOUNT', 'Conta / Pix', <Landmark key="account" size={15}/>],
+            ] as const}
+            onChange={next => { setPaymentMode(next); setFormError(''); }} />
+          {paymentMode === 'CARD' ? <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+            <div className="min-w-0">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-300">Cartão</span>
+              <SelectOptionList ariaLabel="Cartão da compra" value={expenseCardId}
+                placeholder="Selecione o cartão" options={cardOptions}
+                onChange={next => { setExpenseCardId(next); setFormError(''); }}/>
+            </div>
+            <label className={labelClass}>Parcelas
+              <input type="number" min={1} max={48} inputMode="numeric"
+                aria-label="Quantidade de parcelas" className={inputClass}
+                value={installmentCount} disabled={saving}
+                onChange={event => setInstallmentCount(event.target.value)} />
+            </label>
+          </div> : <div>
+            <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de origem</span>
+            <SelectOptionList ariaLabel="Conta de origem" value={expenseAccountId}
+              placeholder="Selecione a conta" options={accountOptions}
+              onChange={next => { setExpenseAccountId(next); setFormError(''); }}/>
+          </div>}
+          <label className={labelClass}>Descrição
+            <input required maxLength={240} className={inputClass} value={description}
+              disabled={saving} placeholder="Ex.: Compra identificada na notificação"
+              onChange={event => { setDescription(event.target.value); setFormError(''); }} />
+          </label>
+          <CategoryPickerField value={category} onChange={setCategory} />
         </>}
-      </div>}
-      {direction === 'IN' && <p className="text-[11px] leading-relaxed text-slate-400">
-        Na próxima tela: entrada comum na conta escolhida ou recebimento de
-        cliente/contrato/acordo, com cliente pré-sugerido pelo pagador quando casar.
-      </p>}
-      {step === 'awaiting-client-payment' && <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
-        Aguardando a baixa do contrato na tela oficial. Se cancelar lá, esta
-        sugestão continua pendente no radar.
-      </p>}
+        {formError && <p role="alert" className="rounded-lg border border-rose-800/40 bg-rose-950/30 p-3 text-xs text-rose-200">{formError}</p>}
+      </form>}
     </div>
   </Modal>;
 };

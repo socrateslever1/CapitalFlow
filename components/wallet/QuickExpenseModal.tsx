@@ -18,12 +18,11 @@ import { BankLogo } from './BankLogo';
 import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { useModal } from '../../contexts/ModalContext';
 import {
-  DEFAULT_EXPENSE_CATEGORIES,
   loadCustomExpenseCategories,
-  mergeCategories,
   normalizeCategoryName,
   saveCustomExpenseCategory,
 } from '../../features/wallet/utils/walletCustomCategories';
+import { categoriesForDirection, categoryFitsDirection } from '../../features/wallet/domain/walletCategories';
 import { CategoryIconPicker } from './CategoryIconPicker';
 import { getInvoiceCycleDates, getPurchaseInvoiceMonth, resolvePurchaseInvoiceMonth, type CardCycleSource } from './invoiceStatementDomain';
 import {
@@ -78,18 +77,6 @@ export interface QuickExpenseModalProps {
   onClose: () => void;
   onSaved: () => Promise<void>;
 }
-
-const EXPENSE_CATEGORIES = [
-  'Alimentação',
-  'Transporte',
-  'Moradia',
-  'Serviços',
-  'Compras',
-  'Saúde',
-  'Educação',
-  'Lazer',
-  'Outros',
-] as const;
 
 const todayIso = () => businessDateInManaus();
 
@@ -176,29 +163,35 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
   const [expenseDate, setExpenseDate] = useState<string>(notificationPrefill?.date || todayIso);
   const [category, setCategory] = useState<string>(notificationPrefill?.category || 'Outros');
   const [categoryManuallySelected, setCategoryManuallySelected] = useState<boolean>(false);
-  const suggestedCategory = useMemo(
-    () => suggestWalletAccountCategory(description, categoryManuallySelected),
-    [description, categoryManuallySelected],
-  );
+  const suggestedCategory = useMemo(() => {
+    const candidate = suggestWalletAccountCategory(description, categoryManuallySelected);
+    return candidate && categoryFitsDirection(candidate, 'OUT') ? candidate : null;
+  }, [description, categoryManuallySelected]);
   const effectiveCategory = suggestedCategory ?? category;
   const [customCategoryState, setCustomCategoryState] = useState(() => ({
     profileId, categories: loadCustomExpenseCategories(profileId),
   }));
   const customCategories = customCategoryState.profileId === profileId
     ? customCategoryState.categories : loadCustomExpenseCategories(profileId);
+  const profileSeenRef = useRef(profileId);
   useEffect(() => {
     setCustomCategoryState({ profileId, categories: loadCustomExpenseCategories(profileId) });
-    setCategory('Outros');
-    setCategoryManuallySelected(false);
+    // Só troca de perfil de verdade reinicia a categoria; a chegada do
+    // perfil após montar não pode apagar o pré-preenchimento da
+    // notificação (categoria/valor conferidos na folha única).
+    if (profileSeenRef.current && profileId && profileSeenRef.current !== profileId) {
+      setCategory(notificationPrefill?.category || 'Outros');
+      setCategoryManuallySelected(false);
+    }
+    if (profileId) profileSeenRef.current = profileId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [newCategoryDraft, setNewCategoryDraft] = useState('');
+  // Grade só de despesa, sem repetição: canônicas + próprias do usuário.
   const allCategories = useMemo(
-    () => mergeCategories(
-      [...EXPENSE_CATEGORIES, ...DEFAULT_EXPENSE_CATEGORIES, ...(suggestedCategory ? [suggestedCategory] : [])],
-      customCategories,
-    ),
-    [customCategories, suggestedCategory],
+    () => categoriesForDirection('OUT', [...customCategories, suggestedCategory, category]),
+    [customCategories, suggestedCategory, category],
   );
   const handleAddCustomCategory = () => {
     const clean = normalizeCategoryName(newCategoryDraft);
@@ -456,12 +449,12 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-expense-modal-title"
-      className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 backdrop-blur-sm sm:items-center sm:p-4 animate-in fade-in"
+      className="fixed inset-0 z-[2400] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in"
       {...backdropHandlers}
     >
       <form
         onSubmit={handleSubmit}
-        className="flex h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-none border border-slate-700 bg-slate-900 shadow-2xl sm:h-auto sm:max-h-[94dvh] sm:rounded-3xl"
+        className="flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl"
       >
         {/* Header */}
         <header className="flex shrink-0 items-center justify-between border-b border-slate-800 p-4 sm:px-5">

@@ -33,6 +33,10 @@ export interface PayInvoiceModalProps {
   minimumPayment?: number | null;
   dueMonth?: string;
   dueDate?: string | null;
+  /** Valor já pago identificado (ex.: notificação), pré-preenchido e editável. */
+  initialAmountCents?: number;
+  /** Idempotência externa (ex.: id da notificação): reabrir não baixa de novo. */
+  initialRequestId?: string;
   onClose: () => void;
   onPay: (cardId: string, dueMonth: string, accountId: string | null, amount: number, requestId: string) => Promise<void>;
   onHandleRemainder?: (action: InvoiceRemainderAction, requestId: string) => Promise<void>;
@@ -45,13 +49,17 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   minimumPayment = null,
   dueMonth,
   dueDate,
+  initialAmountCents,
+  initialRequestId,
   onClose,
   onPay,
   onHandleRemainder,
 }) => {
   const remaining = Math.max(0, Math.round(Number(invoiceAmount ?? card.current_bill ?? 0) * 100) / 100);
   const [accountId, setAccountId] = useState<string>(card.account_id || accounts[0]?.id || 'MANUAL');
-  const [paymentText, setPaymentText] = useState('');
+  const [paymentText, setPaymentText] = useState(
+    initialAmountCents && initialAmountCents > 0
+      ? (initialAmountCents / 100).toFixed(2).replace('.', ',') : '');
   const [remainderMode, setRemainderMode] = useState<'KEEP_IN_CURRENT' | 'ROLL_TO_NEXT' | 'INSTALLMENT_PLAN'>('KEEP_IN_CURRENT');
   const [planInstallments, setPlanInstallments] = useState<string>('3');
   const [planInstallmentValue, setPlanInstallmentValue] = useState<string>('');
@@ -61,7 +69,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
   const [planError,setPlanError]=useState('');
   const fieldId=useFieldErrorId();
   // Reuse request ID after a network failure; changing the payment creates a new operation.
-  const operation = useRef({ signature: '', id: generateUUID() });
+  const operation = useRef({ signature: '', id: initialRequestId || generateUUID() });
   const guard = useUnsavedCloseGuard({ enabled: true, busy: loading, resetKey: card.id });
   const requestClose = useGuardedSheetClose(guard, onClose);
   const backdropHandlers = useBackdropCloseHandlers(requestClose);
@@ -104,7 +112,9 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
     }
     const account = accountId === 'MANUAL' ? null : accountId;
     const signature = [card.id, activeMonth, account || 'MANUAL', amount.toFixed(2), remainderMode, parsedPlanCount, totalFinancedAmount.toFixed(2)].join(':');
-    if (operation.current.signature !== signature) operation.current = { signature, id: generateUUID() };
+    if (operation.current.signature !== signature) {
+      operation.current = { signature, id: initialRequestId || generateUUID() };
+    }
     setError('');
     setLoading(true);
     try {

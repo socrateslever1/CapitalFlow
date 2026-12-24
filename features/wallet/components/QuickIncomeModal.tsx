@@ -1,5 +1,5 @@
 import { FieldError, invalidFieldClass, useFieldErrorId } from '../../../components/forms/FieldError';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { localDiagnostics } from '../../../services/localDiagnostics';
 import { ArrowDownToLine, Building2, ChevronDown, HandCoins, Landmark, ShieldCheck } from 'lucide-react';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
@@ -19,17 +19,26 @@ import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo'
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
+import { suggestClientByPayer } from '../domain/bankNoticeReview';
+import { confirmAgreementReceipt } from '../../agreements/services/agreementReceiptFlow';
+import {
+  AgreementReceiptDestinationField, type AgreementReceiptDestination,
+} from '../../agreements/components/AgreementReceiptDestinationDialog';
 
 type ReceiveMode = 'COMMON' | 'CLIENT';
 export type QuickIncomeNotificationPrefill = {
   amountCents: number; description: string; date: string; requestId: string;
   institution?: string;
   cardLastFour?: string;
+  /** Nome do pagador: pré-sugere o cliente na aba Cliente CapitalFlow. */
+  payer?: string;
 };
 type Props = {
   onClose: () => void;
   notificationPrefill?: QuickIncomeNotificationPrefill;
   onSaved?: () => Promise<void>;
+  /** Pagamento de contrato aberto: quem chamou aguarda a baixa p/ concluir. */
+  onClientPaymentOpened?: () => void;
 };
 const inputClass = 'mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 const labelClass = 'block min-w-0 text-xs font-semibold text-slate-300';
@@ -154,22 +163,55 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
   </form>;
 };
 
-const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment }) => {
+const ClientReceipt: React.FC<{
+  onOpenPayment: () => void;
+  notificationPrefill?: QuickIncomeNotificationPrefill;
+  onSaved?: () => Promise<void>;
+}> = ({ onOpenPayment, notificationPrefill, onSaved }) => {
   const privacyHidden = useFinancialPrivacy();
   const { clients, loans, ui, openModal, isLoadingData } = useModal();
-  const [clientId, setClientId] = useState('');
-  const [loanId, setLoanId] = useState('');
-  const [installmentId, setInstallmentId] = useState('');
-  const [error, setError] = useState('');
   const availableClients = useMemo(() => clients
     .filter(client => loans.some(loan => loan.clientId === client.id && !isLoanArchived(loan)))
     .sort((a,b) => a.name.localeCompare(b.name,'pt-BR')), [clients,loans]);
+  // Pagador da notificação pré-sugere o cliente (único e sem ambiguidade);
+  // a escolha continua trocável e nada baixa sem confirmação.
+  const suggestedClientId = useMemo(
+    () => suggestClientByPayer(notificationPrefill?.payer, availableClients).clientId,
+    [notificationPrefill?.payer, availableClients]);
+  const [clientId, setClientId] = useState('');
+  const [loanId, setLoanId] = useState('');
+  const [installmentId, setInstallmentId] = useState('');
+  const [agreementInstallmentId, setAgreementInstallmentId] = useState('');
+  const [destination, setDestination] = useState<AgreementReceiptDestination | null>(null);
+  const [agreementAmount, setAgreementAmount] = useState(
+    notificationPrefill ? (notificationPrefill.amountCents / 100).toFixed(2).replace('.', ',') : '');
+  const [payingAgreement, setPayingAgreement] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (suggestedClientId && !clientId) setClientId(suggestedClientId);
+  }, [suggestedClientId, clientId]);
   const selectedLoans = useMemo(() => loans
     .filter(loan => loan.clientId === clientId && !isLoanArchived(loan)), [loans,clientId]);
+  useEffect(() => {
+    if (clientId && !loanId && selectedLoans.length === 1) setLoanId(selectedLoans[0].id);
+  }, [clientId, loanId, selectedLoans]);
   const selectedLoan = selectedLoans.find(loan => loan.id === loanId);
-  const hasAgreement = Boolean(selectedLoan?.activeAgreement &&
-    ['ACTIVE','ATIVO'].includes(String(selectedLoan.activeAgreement.status).toUpperCase()));
-  const installments = selectedLoan && !hasAgreement ? openContractInstallments(selectedLoan) : [];
+  const agreement = selectedLoan?.activeAgreement &&
+    ['ACTIVE','ATIVO'].includes(String(selectedLoan.activeAgreement.status).toUpperCase())
+    ? selectedLoan.activeAgreement : null;
+  const installments = selectedLoan && !agreement ? openContractInstallments(selectedLoan) : [];
+  useEffect(() => {
+    if (loanId && !installmentId && installments.length) setInstallmentId(installments[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loanId, installments.length]);
+  const agreementInstallments = useMemo(() => (agreement?.installments || [])
+    .filter(inst => !['PAID','PAGO','CANCELED','CANCELLED'].includes(String(inst.status).toUpperCase()))
+    .sort((a,b) => String(a.dueDate).localeCompare(String(b.dueDate))), [agreement]);
+  useEffect(() => {
+    if (agreement && !agreementInstallmentId && agreementInstallments.length) {
+      setAgreementInstallmentId(agreementInstallments[0].id);
+    }
+  }, [agreement, agreementInstallmentId, agreementInstallments]);
   const selected = resolveClientReceipt(clients, loans, clientId, loanId, installmentId);
   const open = () => {
     if (!selected) { setError('Escolha um cliente, um contrato e uma parcela pendente.'); return; }
@@ -181,14 +223,36 @@ const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment 
       setError('Não há saldo positivo a receber nesta parcela. Confira o contrato.'); return;
     }
     // Only the established PaymentManagerModal/PaymentEngine handles loan settlement.
-    ui.setPaymentType('FULL');
-    ui.setAvAmount(calculations.total.toFixed(2));
+    // Valor da notificação pré-preenche (parcial se menor que o total).
+    const noticeAmount = notificationPrefill ? notificationPrefill.amountCents / 100 : null;
+    ui.setPaymentType(noticeAmount !== null && noticeAmount < calculations.total ? 'CUSTOM' : 'FULL');
+    ui.setAvAmount((noticeAmount ?? calculations.total).toFixed(2));
     ui.setPaymentModal({ loan: selected.loan, inst: selected.inst, calculations });
     onOpenPayment();
     openModal('PAYMENT');
   };
+  const payAgreement = async () => {
+    if (!agreement || payingAgreement) return;
+    const installment = agreementInstallments.find(inst => inst.id === agreementInstallmentId);
+    if (!installment) { setError('Escolha uma parcela do acordo em aberto.'); return; }
+    if (!destination) { setError('Escolha a conta ou fonte de destino do recebimento.'); return; }
+    const amount = Number(agreementAmount.replace(/\./g, '').replace(',', '.'));
+    if (!Number.isFinite(amount) || amount <= 0) { setError('Informe o valor recebido do acordo.'); return; }
+    setError(''); setPayingAgreement(true);
+    try {
+      // Baixa oficial do acordo (RPC roteada e idempotente), destino escolhido.
+      const done = await confirmAgreementReceipt(agreement, installment, amount, false, destination);
+      if (!done) { setError('Recebimento do acordo não confirmado. Confira e tente de novo.'); return; }
+      if (onSaved) await onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível baixar a parcela do acordo.');
+    } finally { setPayingAgreement(false); }
+  };
   return <div className="space-y-4">
-    <p className="text-xs leading-relaxed text-slate-300">O pagamento do contrato será processado pelo motor financeiro do CapitalFlow, com as opções originais de pagamento integral, parcial e encargos.</p>
+    <p className="text-xs leading-relaxed text-slate-300">O pagamento do contrato ou do acordo será processado pelo motor financeiro do CapitalFlow, com as opções originais de pagamento integral, parcial e encargos.</p>
+    {suggestedClientId && clientId === suggestedClientId && <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
+      Cliente pré-sugerido pelo nome do pagador da notificação — confira antes de confirmar.
+    </p>}
     <div className={labelClass}>
       <span className="block">Cliente</span>
       <SelectOptionList
@@ -196,7 +260,7 @@ const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment 
         value={clientId}
         placeholder="Selecione um cliente"
         options={availableClients.map((client) => ({ value: client.id, label: client.name }))}
-        onChange={(next) => { setClientId(next); setLoanId(''); setInstallmentId(''); setError(''); }}
+        onChange={(next) => { setClientId(next); setLoanId(''); setInstallmentId(''); setAgreementInstallmentId(''); setDestination(null); setError(''); }}
       />
     </div>
     <div className={labelClass}>
@@ -212,41 +276,76 @@ const ClientReceipt: React.FC<{ onOpenPayment: () => void }> = ({ onOpenPayment 
           subtitle: `Principal · ${loan.billingCycle}`,
           rightValue: formatMoney(loan.principal, privacyHidden),
         }))}
-        onChange={(next) => { setLoanId(next); setInstallmentId(''); setError(''); }}
+        onChange={(next) => { setLoanId(next); setInstallmentId(''); setAgreementInstallmentId(''); setDestination(null); setError(''); }}
       />
     </div>
-    {hasAgreement ? <p role="status" className="rounded-lg border border-amber-800/60 bg-amber-950/20 p-3 text-xs leading-relaxed text-amber-200">
-      Contrato com acordo ativo. Registre o pagamento na tela do contrato, pelo procedimento próprio do acordo; este atalho não faz uma baixa genérica.
-    </p> : <div className={labelClass}>
-      <span className="block">Parcela em aberto</span>
-      <SelectOptionList
-        ariaLabel="Parcela em aberto"
-        value={installmentId}
-        disabled={!loanId || !installments.length}
-        placeholder="Selecione uma parcela"
-        options={installments.map((inst) => ({
-          value: inst.id,
-          label: inst.number ? `Parcela ${inst.number}` : 'Parcela em aberto',
-          subtitle: `Vencimento ${inst.dueDate}`,
-          rightValue: formatMoney(Number(inst.amount || 0), privacyHidden),
-        }))}
-        onChange={(next) => { setInstallmentId(next); setError(''); }}
-      />
-    </div>}
-    {!availableClients.length && !isLoadingData && <p role="status" className="text-sm text-slate-300">Nenhum cliente com contrato disponível.</p>}
-    {error && <p role="alert" className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
-    <button type="button" onClick={open} disabled={!selected || isLoadingData}
-      className={modalPrimaryActionClass}>
-      <ShieldCheck size={17}/>Abrir opções de recebimento do contrato
-    </button>
+    {agreement ? <>
+      <div className={labelClass}>
+        <span className="block">Parcela do acordo em aberto</span>
+        <SelectOptionList
+          ariaLabel="Parcela do acordo em aberto"
+          value={agreementInstallmentId}
+          disabled={!agreementInstallments.length}
+          placeholder="Selecione uma parcela do acordo"
+          options={agreementInstallments.map((inst) => ({
+            value: inst.id,
+            label: inst.number ? `Parcela ${inst.number} do acordo` : 'Parcela do acordo',
+            subtitle: `Vencimento ${inst.dueDate}`,
+            rightValue: formatMoney(Math.max(0, Number(inst.amount || 0) - Number(inst.paidAmount || 0)), privacyHidden),
+          }))}
+          onChange={(next) => { setAgreementInstallmentId(next); setError(''); }}
+        />
+      </div>
+      <label className={labelClass}>Valor recebido (R$)
+        <FinancialCalculatorInput required autoComplete="off" placeholder="Ex.: 250,50"
+          className={inputClass} value={agreementAmount} fieldLabel="valor recebido do acordo"
+          onCommit={next => { setAgreementAmount(next); setError(''); }} disabled={payingAgreement}/>
+      </label>
+      <AgreementReceiptDestinationField agreementId={agreement.id} value={destination}
+        onChange={setDestination} disabled={payingAgreement}/>
+      {error && <p role="alert" className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
+      <button type="button" onClick={() => void payAgreement()}
+        disabled={!agreementInstallmentId || !destination || payingAgreement || isLoadingData}
+        className={modalPrimaryActionClass}>
+        <ShieldCheck size={17}/>{payingAgreement ? 'Confirmando...' : 'Confirmar baixa do acordo'}
+      </button>
+    </> : <>
+      <div className={labelClass}>
+        <span className="block">Parcela em aberto</span>
+        <SelectOptionList
+          ariaLabel="Parcela em aberto"
+          value={installmentId}
+          disabled={!loanId || !installments.length}
+          placeholder="Selecione uma parcela"
+          options={installments.map((inst) => ({
+            value: inst.id,
+            label: inst.number ? `Parcela ${inst.number}` : 'Parcela em aberto',
+            subtitle: `Vencimento ${inst.dueDate}`,
+            rightValue: formatMoney(Number(inst.amount || 0), privacyHidden),
+          }))}
+          onChange={(next) => { setInstallmentId(next); setError(''); }}
+        />
+      </div>
+      {!availableClients.length && !isLoadingData && <p role="status" className="text-sm text-slate-300">Nenhum cliente com contrato disponível.</p>}
+      {error && <p role="alert" className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
+      <button type="button" onClick={open} disabled={!selected || isLoadingData}
+        className={modalPrimaryActionClass}>
+        <ShieldCheck size={17}/>Abrir opções de recebimento do contrato
+      </button>
+    </>}
     <p className="text-xs leading-relaxed text-slate-400">
       Não registra uma segunda entrada na Carteira. O vínculo entre Capital e conta segue a fonte de recursos autorizada no backend.
     </p>
   </div>;
 };
 
-export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill, onSaved }) => {
-  const [mode, setMode] = useState<ReceiveMode>('COMMON');
+export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill, onSaved, onClientPaymentOpened }) => {
+  const { clients, loans } = useModal();
+  const payerSuggestsClient = useMemo(() => Boolean(suggestClientByPayer(
+    notificationPrefill?.payer,
+    clients.filter(client => loans.some(loan => loan.clientId === client.id && !isLoanArchived(loan))),
+  ).clientId), [notificationPrefill?.payer, clients, loans]);
+  const [mode, setMode] = useState<ReceiveMode>(payerSuggestsClient ? 'CLIENT' : 'COMMON');
   return <Modal onClose={onClose} guardUnsavedChanges title="Receber valor" subtitle="Entrada na conta ou pagamento de cliente"
     icon={<HandCoins size={18}/>} size="md">
     <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Origem do recebimento">
@@ -261,6 +360,8 @@ export const QuickIncomeModal: React.FC<Props> = ({ onClose, notificationPrefill
     </div>
     {/* As duas abas ficam montadas: trocar de aba não descarta o preenchido. */}
     <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt key={notificationPrefill?.requestId || 'manual'} onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
-    <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt onOpenPayment={onClose}/></div>
+    <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt
+      onOpenPayment={() => { onClose(); onClientPaymentOpened?.(); }}
+      notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
   </Modal>;
 };

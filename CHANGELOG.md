@@ -1,5 +1,14 @@
 # Changelog
 
+## 23/12/2026 — Radar de notificações: seis ajustes (paridade SimpleCapital)
+- Pagamento de fatura na conferência: saída que casa com fatura de cartão do mesmo banco (valor exato) ou cujo texto indica fatura classifica "Pagamento de fatura", com cartão/fatura pré-selecionados e trocáveis, valor pré-preenchido, baixa parcial pela RPC oficial `personal_wallet_pay_invoice_partial` com request_id determinístico da notificação, sem despesa nova e aviso quando o valor passa do saldo da fatura. Nada baixa sozinho.
+- Direção trocável na conferência (recebimento ↔ pagamento), recalculando veredito e contas do fluxo escolhido.
+- Persistência: fila e histórico cifrados por usuário por 90 dias (até 300 itens); sair do app/logout não apaga, outro usuário apaga e nasce desligado. Notificações primeiro na tela; bancos/apps monitorados, captura e folha automática ficam na "Configuração da seção".
+- Folha automática "Possíveis gastos e ganhos" ligável nas configurações da seção (padrão ligada), só itens dos últimos 7 dias.
+- Recebimento de cliente: pagador da notificação pré-sugere o cliente (casamento único), valor pré-preenche a parcela (parcial se menor), acordo ativo baixa pela RPC oficial roteada com destino conta/fonte escolhível; baixa de contrato conclui a conferência como confirmada pelo evento de pagamento gravado, sem reoferecer.
+- Histórico consultável com estados pendente/confirmada/ignorada/vinculada: ignorada pode lançar/vincular depois, descartar remove só o registro sem falsificar estado, fonte desmarcada continua no histórico, confirmada/vinculada não reoferece.
+- Sem migration/RPC nova. Testes novos de domínio (`bank-notice-review`) e arquitetura no `test:bank-notifications`. Homologação em aparelho físico pendente; rollback por revert.
+
 ## 23/12/2026 — Ícones bancários na carteira e no radar
 - 99Pay incorporado ao registro local. O radar usa BankLogo para identificar a origem da sugestão.
 - Vite consulta um catálogo complementar de PNGs na compilação, com tempo e tamanho limitados. Nenhuma consulta por conta no dispositivo.

@@ -9,6 +9,7 @@ import {
   resolveCardCycleDates,
   type CardCycleSource,
 } from '../../components/wallet/invoiceStatementDomain';
+import { businessDateInManaus } from '../../utils/businessDate';
 
 // Mesmos casos rodados no banco (migration real em Postgres de memória) e na tela.
 const db = new PGlite();
@@ -178,7 +179,9 @@ test('o histórico novo começa na fatura aberta pela regra anterior', async () 
   await db.exec(`update public.personal_wallet_cards set closing_mode='FIXED_DAY', closing_day=24, due_day=5,
     closing_days_before_due=null, due_business_days=false where id='${card}'`);
   await db.exec(`delete from public.personal_wallet_card_cycle_settings`);
-  const open = await sqlMonthFor(new Date().toISOString().slice(0, 10));
+  // Dia civil de Manaus (o mesmo do gatilho), não UTC: na virada os dois
+  // divergem e a fatura aberta muda.
+  const open = await sqlMonthFor(businessDateInManaus());
   await db.exec(`update public.personal_wallet_cards set closing_day = 20 where id='${card}'`);
   const row = (await db.query<{ m: string }>(`select to_char(effective_month,'YYYY-MM-DD') as m from public.personal_wallet_card_cycle_settings`)).rows;
   assert.deepEqual(row.map(r => r.m), [open]);

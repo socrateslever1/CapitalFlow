@@ -21,6 +21,12 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Radar de notificações completo', summary: 'Fatura, cliente, histórico e direção trocável na conferência das notificações.', items: [
+    { kind: 'NOVIDADE', text: 'Pagamento que casa com fatura do mesmo banco classifica como pagamento de fatura, com cartão e fatura pré-selecionados e trocáveis; a baixa é parcial quando o valor é menor e nunca acontece sozinha.' },
+    { kind: 'NOVIDADE', text: 'Na conferência dá para inverter recebimento e pagamento, e o recebimento de cliente pré-sugere o cliente pelo nome do pagador, inclusive parcela de acordo com destino escolhido.' },
+    { kind: 'MELHORIA', text: 'As notificações não somem ao sair do app: ficam guardadas com histórico consultável (pendente, confirmada, ignorada ou vinculada) para lançar ou vincular depois.' },
+    { kind: 'MELHORIA', text: 'A folha automática de possíveis gastos e ganhos pode ser desligada na configuração da seção e só mostra itens dos últimos 7 dias; os bancos monitorados ficam nessa configuração, com as notificações primeiro na tela.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '23/12/2026', title: 'Ícones dos bancos', summary: 'A carteira e as notificações reconhecem o 99Pay e mais instituições.', items: [
     { kind: 'CORRECAO', text: 'O 99Pay ganhou seu ícone na carteira e na bandeja de notificações.' },
     { kind: 'MELHORIA', text: 'A busca de ícones consulta uma lista ampliada no próprio aplicativo.' },

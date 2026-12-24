@@ -143,6 +143,40 @@ public final class WalletBankNotificationsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void listHistory(PluginCall call) {
+        try {
+            requireProfile(call);
+            call.resolve(new JSObject().put("items", WalletBankNotificationStore.history(getContext(), profileId)));
+        } catch (Exception error) { call.reject("Não foi possível recuperar o histórico."); }
+    }
+
+    @PluginMethod
+    public void resolveNotice(PluginCall call) {
+        try {
+            requireProfile(call);
+            String id = call.getString("id");
+            String status = call.getString("status");
+            if (id == null || !id.matches("[a-f0-9]{64}")
+                || status == null || !status.matches("CONFIRMED|IGNORED|LINKED")) {
+                call.reject("Notificação inválida."); return;
+            }
+            WalletBankNotificationStore.resolve(getContext(), profileId, id, status);
+            call.resolve();
+        } catch (Exception error) { call.reject("Não foi possível registrar o desfecho."); }
+    }
+
+    @PluginMethod
+    public void discardNotice(PluginCall call) {
+        try {
+            requireProfile(call);
+            String id = call.getString("id");
+            if (id == null || !id.matches("[a-f0-9]{64}")) { call.reject("Notificação inválida."); return; }
+            WalletBankNotificationStore.discard(getContext(), profileId, id);
+            call.resolve();
+        } catch (Exception error) { call.reject("Não foi possível descartar a notificação."); }
+    }
+
+    @PluginMethod
     public void dismiss(PluginCall call) {
         try {
             requireProfile(call);

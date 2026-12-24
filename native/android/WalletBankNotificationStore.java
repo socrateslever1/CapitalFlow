@@ -37,9 +37,11 @@ final class WalletBankNotificationStore {
     private static final String PREFS = "cf_bank_notification_settings";
     private static final String KEY_ALIAS = "capitalflow_bank_notice_v1";
     private static final String FIELD_QUEUE = "encrypted_pending_v1";
-    private static final long RETENTION = 72L * 60L * 60L * 1000L;
+    // Histórico consultável por 90 dias (paridade SimpleCapital): ignorar
+    // não apaga; pendente/confirmada/ignorada/vinculada ficam no aparelho.
+    private static final long RETENTION = 90L * 24L * 60L * 60L * 1000L;
     private static final long MAX_AMOUNT_CENTS = 1_000_000_000_00L;
-    private static final int MAX_PENDING = 40;
+    private static final int MAX_ITEMS = 300;
     private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*(?:,[0-9]{2})?|[0-9]+(?:,[0-9]{2})?)(?![0-9])", Pattern.CASE_INSENSITIVE);
     private static final Pattern PURCHASE = Pattern.compile(
         "compra|comprou|transa[çc][aã]o (aprovada|conclu[ií]da|confirmada)|pagamento (efetuado|realizado|aprovado|conclu[ií]do|confirmado|via pix|no d[eé]bito|no cr[eé]dito)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado|de|no cart[aã]o)|voc[eê] pagou|pagou|transferiu|recibo (da|de) (viagem|corrida)|corrida (conclu[ií]da|finalizada|paga)|viagem (conclu[ií]da|finalizada)|total (da viagem|da corrida|pago)",
@@ -62,6 +64,18 @@ final class WalletBankNotificationStore {
     private static final Pattern MERCHANT_AFTER_EM = Pattern.compile(
         "\\bem\\s+([A-ZÀ-ÖØ-Þ0-9][A-ZÀ-ÖØ-Þ0-9 .&'\\-]{2,47}?)(?:\\.|,|;| no cart| pelo| via|$)",
         Pattern.UNICODE_CASE);
+
+    // Pagador curto do recebimento (pré-sugere cliente) e dica textual de
+    // pagamento de fatura. Só o nome curto/flag ficam; texto bruto nunca.
+    private static final Pattern PAYER_LABEL = Pattern.compile(
+        "(?:pagador|remetente|enviado por|transferido por)\\s*:?\\s+([^.,;0-9]{3,48})",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern PAYER_AFTER_DE = Pattern.compile(
+        "(?:recebeu|recebido|recebimento)[^.]{0,60}?\\bde\\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)(?:\\.|,|;| via| pelo| no |$)",
+        Pattern.UNICODE_CASE);
+    private static final Pattern INVOICE_HINT = Pattern.compile(
+        "pagamento de fatura|fatura (do cart[aã]o )?(paga|pago|quitada)|pagou a fatura|quitou a fatura|baixa de fatura",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private WalletBankNotificationStore() {}
 
@@ -98,15 +112,17 @@ final class WalletBankNotificationStore {
         SharedPreferences settings = prefs(context);
         String current = settings.getString("profile", "");
         if (next.equals(current)) return;
-        SharedPreferences.Editor editor = settings.edit().putString("profile", next)
-            .remove(FIELD_QUEUE);
+        SharedPreferences.Editor editor = settings.edit().putString("profile", next);
         if (next.isEmpty()) {
-            // Logout: fila destruída, mas o opt-in fica guardado para o
-            // mesmo perfil voltar sem precisar reativar na mão.
+            // Sair do app/logout não apaga a fila nem o histórico: ficam
+            // cifrados e só o mesmo perfil lê de volta (pending/history
+            // conferem o hash). Captura para sem perfil ativo.
             if (!current.isEmpty()) editor.putString("last_profile", current);
-        } else if (!next.equals(settings.getString("last_profile", ""))) {
+        } else if (!next.equals(current)
+            && !next.equals(settings.getString("last_profile", ""))) {
             // Outro usuário: nada atravessa, captura nasce desligada.
-            editor.putBoolean("enabled", false).putString("last_profile", next);
+            editor.remove(FIELD_QUEUE)
+                .putBoolean("enabled", false).putString("last_profile", next);
         }
         editor.apply();
     }
@@ -173,17 +189,42 @@ final class WalletBankNotificationStore {
         prefs(context).edit().putString(FIELD_QUEUE, Base64.encodeToString(all, Base64.NO_WRAP)).apply();
     }
 
+    static String statusOf(JSONObject event) {
+        String status = event == null ? "" : event.optString("status", "PENDING");
+        return "CONFIRMED".equals(status) || "IGNORED".equals(status) || "LINKED".equals(status)
+            ? status : "PENDING";
+    }
+
     private static JSONObject compact(JSONObject state, long now) throws Exception {
         JSONArray oldQueue = state.optJSONArray("queue");
         JSONArray oldSeen = state.optJSONArray("seen");
-        JSONArray queue = new JSONArray();
-        JSONArray seen = new JSONArray();
-        if (oldQueue != null) for (int i = Math.max(0, oldQueue.length() - MAX_PENDING); i < oldQueue.length(); i++) {
+        java.util.List<JSONObject> kept = new java.util.ArrayList<>();
+        if (oldQueue != null) for (int i = 0; i < oldQueue.length(); i++) {
             JSONObject event = oldQueue.optJSONObject(i);
-            if (event != null && now - event.optLong("at", 0) < RETENTION
-                && now >= event.optLong("at", 0) - 60_000) queue.put(event);
+            if (event == null) continue;
+            long at = event.optLong("at", 0);
+            long handledAt = event.optLong("handledAt", at);
+            // Pendente vale pela data da notificação; tratada, pela data
+            // em que foi tratada — histórico consultável por 90 dias.
+            long reference = "PENDING".equals(statusOf(event)) ? at : Math.max(at, handledAt);
+            if (now - reference < RETENTION && now >= at - 60_000) {
+                if (!event.has("status")) event.put("status", "PENDING");
+                kept.add(event);
+            }
         }
-        if (oldSeen != null) for (int i = Math.max(0, oldSeen.length() - 120); i < oldSeen.length(); i++) {
+        // Teto sem derrubar pendente por causa de histórico: tratadas
+        // antigas saem primeiro.
+        while (kept.size() > MAX_ITEMS) {
+            int drop = -1;
+            for (int i = 0; i < kept.size(); i++) {
+                if (!"PENDING".equals(statusOf(kept.get(i)))) { drop = i; break; }
+            }
+            kept.remove(drop >= 0 ? drop : 0);
+        }
+        JSONArray queue = new JSONArray();
+        for (JSONObject event : kept) queue.put(event);
+        JSONArray seen = new JSONArray();
+        if (oldSeen != null) for (int i = Math.max(0, oldSeen.length() - 600); i < oldSeen.length(); i++) {
             JSONObject item = oldSeen.optJSONObject(i);
             if (item != null && now - item.optLong("at", 0) < RETENTION) seen.put(item);
         }
@@ -204,7 +245,9 @@ final class WalletBankNotificationStore {
             // Com valor presente e nada bloqueado, vira sugestão de cartão.
             boolean wallet = "com.samsung.android.spay".equals(pkg)
                 || "com.samsung.android.spayfw".equals(pkg);
-            if (BLOCKED.matcher(raw).find() || (!income && !wallet && !PURCHASE.matcher(raw).find())) return false;
+            boolean invoiceHint = !income && INVOICE_HINT.matcher(raw).find();
+            if (BLOCKED.matcher(raw).find()
+                || (!income && !wallet && !invoiceHint && !PURCHASE.matcher(raw).find())) return false;
             Matcher match = AMOUNT.matcher(raw);
             if (!match.find()) return false;
             String amount = match.group(1);
@@ -221,6 +264,13 @@ final class WalletBankNotificationStore {
             Matcher afterEm = MERCHANT_AFTER_EM.matcher(raw);
             if (labeled.find()) merchant = cleanMerchant(labeled.group(1));
             else if (afterEm.find()) merchant = cleanMerchant(afterEm.group(1));
+            String payer = null;
+            if (income) {
+                Matcher payerLabeled = PAYER_LABEL.matcher(raw);
+                Matcher payerAfterDe = PAYER_AFTER_DE.matcher(raw);
+                if (payerLabeled.find()) payer = cleanMerchant(payerLabeled.group(1));
+                else if (payerAfterDe.find()) payer = cleanMerchant(payerAfterDe.group(1));
+            }
             String id = hash(pkg + "|" + keyId + "|" + timestamp + "|" + cents);
             JSONObject state = compact(read(context), System.currentTimeMillis());
             JSONArray seen = state.getJSONArray("seen");
@@ -228,12 +278,18 @@ final class WalletBankNotificationStore {
                 if (id.equals(seen.optJSONObject(i).optString("id"))) return false;
             }
             JSONArray queue = state.getJSONArray("queue");
+            for (int i = 0; i < queue.length(); i++) {
+                if (id.equals(queue.optJSONObject(i).optString("id"))) return false;
+            }
             JSONObject notice = new JSONObject().put("id", id).put("packageName", pkg)
                 .put("institution", label(pkg)).put("cents", cents).put("mode", mode)
                 .put("direction", income ? "IN" : "OUT")
+                .put("status", "PENDING")
                 .put("at", timestamp);
             if (cardLastFour != null) notice.put("cardLastFour", cardLastFour);
             if (merchant != null) notice.put("merchant", merchant);
+            if (payer != null) notice.put("payer", payer);
+            if (invoiceHint) notice.put("invoiceHint", true);
             queue.put(notice);
             seen.put(new JSONObject().put("id", id).put("at", timestamp));
             state = compact(state, System.currentTimeMillis());
@@ -242,17 +298,77 @@ final class WalletBankNotificationStore {
         } catch (Exception ignored) { return false; } // fail closed, never log bank content
     }
 
+    private static void requireProfile(Context context, String profile) throws Exception {
+        if (profile == null || profile.isEmpty() ||
+            !hash(profile).equals(prefs(context).getString("profile", ""))) {
+            throw new SecurityException("Profile mismatch");
+        }
+    }
+
+    /** Só pendentes, inclusive de fonte desmarcada depois da captura. */
     static synchronized JSONArray pending(Context context, String profile) throws Exception {
         if (profile == null || profile.isEmpty() ||
             !hash(profile).equals(prefs(context).getString("profile", ""))) return new JSONArray();
         JSONObject state = compact(read(context), System.currentTimeMillis());
         write(context, state);
-        return state.getJSONArray("queue");
+        JSONArray queue = state.getJSONArray("queue");
+        JSONArray result = new JSONArray();
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject row = queue.optJSONObject(i);
+            if (row != null && "PENDING".equals(statusOf(row))) result.put(row);
+        }
+        return result;
+    }
+
+    /** Histórico completo (todos os estados), mais recente primeiro. */
+    static synchronized JSONArray history(Context context, String profile) throws Exception {
+        if (profile == null || profile.isEmpty() ||
+            !hash(profile).equals(prefs(context).getString("profile", ""))) return new JSONArray();
+        JSONObject state = compact(read(context), System.currentTimeMillis());
+        write(context, state);
+        JSONArray queue = state.getJSONArray("queue");
+        JSONArray result = new JSONArray();
+        for (int i = queue.length() - 1; i >= 0; i--) result.put(queue.getJSONObject(i));
+        return result;
+    }
+
+    /**
+     * Registra o desfecho sem apagar: confirmada/ignorada/vinculada saem
+     * da fila de pendentes e ficam no histórico. Confirmada/vinculada
+     * nunca volta a pendente (idempotência); ignorada pode ser tratada
+     * depois e mudar de estado.
+     */
+    static synchronized void resolve(Context context, String profile, String id, String status)
+            throws Exception {
+        requireProfile(context, profile);
+        if (!"CONFIRMED".equals(status) && !"IGNORED".equals(status) && !"LINKED".equals(status)) {
+            throw new IllegalArgumentException("Invalid status");
+        }
+        JSONObject state = compact(read(context), System.currentTimeMillis());
+        JSONArray queue = state.getJSONArray("queue");
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject row = queue.optJSONObject(i);
+            if (row == null || !id.equals(row.optString("id"))) continue;
+            String current = statusOf(row);
+            if (("CONFIRMED".equals(current) || "LINKED".equals(current))
+                && !current.equals(status)) return;
+            row.put("status", status).put("handledAt", System.currentTimeMillis());
+            break;
+        }
+        write(context, state);
     }
 
     static synchronized void dismiss(Context context, String profile, String id) throws Exception {
-        if (profile == null || profile.isEmpty() ||
-            !hash(profile).equals(prefs(context).getString("profile", ""))) throw new SecurityException("Profile mismatch");
+        resolve(context, profile, id, "IGNORED");
+    }
+
+    /**
+     * Descartar remove só o registro do histórico; não falsifica o estado
+     * de nada (confirmada descartada não vira ignorada) e o "seen" fica,
+     * para a mesma notificação não ser recapturada.
+     */
+    static synchronized void discard(Context context, String profile, String id) throws Exception {
+        requireProfile(context, profile);
         JSONObject state = compact(read(context), System.currentTimeMillis());
         JSONArray old = state.getJSONArray("queue");
         JSONArray next = new JSONArray();
@@ -264,10 +380,18 @@ final class WalletBankNotificationStore {
         write(context, state);
     }
 
+    /** Limpar sugestões = ignorar todas as pendentes; histórico fica. */
     static synchronized void clear(Context context, String profile) throws Exception {
-        if (profile == null || !hash(profile).equals(prefs(context).getString("profile", ""))) {
-            throw new SecurityException("Profile mismatch");
+        requireProfile(context, profile);
+        JSONObject state = compact(read(context), System.currentTimeMillis());
+        JSONArray queue = state.getJSONArray("queue");
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject row = queue.optJSONObject(i);
+            if (row != null && "PENDING".equals(statusOf(row))) {
+                row.put("status", "IGNORED").put("handledAt", now);
+            }
         }
-        prefs(context).edit().remove(FIELD_QUEUE).apply();
+        write(context, state);
     }
 }

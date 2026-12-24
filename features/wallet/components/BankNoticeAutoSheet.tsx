@@ -4,8 +4,11 @@ import { BellRing, Trash2 } from 'lucide-react';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import {
   bankNotificationsSupported, bindBankNotificationsProfile, dismissBankNotice,
-  listBankNotices, listenBankNotices, type CapturedBankNotice,
+  listBankNotices, listenBankNotices, resolveBankNotice, type CapturedBankNotice,
 } from '../bankNotificationsBridge';
+import {
+  bankNoticeAutoSheetEnabledKey, parseBankNoticeAutoSheetEnabled, recentBankNotices,
+} from '../domain/bankNoticeReview';
 import {
   BANK_NOTICE_MOBILE_MAX_WIDTH, bankNoticeShownStorageKey, ignoreAllBankNotices,
   markBankNoticesShown, parseBankNoticeShownRecord, shouldOpenBankNoticeSheet,
@@ -26,7 +29,9 @@ import {
  * Dispensar sem tratar não importuna de novo no mesmo dia
  * (America/Manaus) para os mesmos itens: os ids mostrados ficam em
  * localStorage por usuário. Item novo depois pode aparecer. Ignorar /
- * vincular usa o dismiss existente: sai da fila e não reaparece.
+ * vincular registra o estado no histórico persistido (não apaga).
+ * Ligável nas configurações da seção (padrão ligada) e só itens dos
+ * últimos 7 dias sobem sozinhos.
  */
 
 const readShownRecord = (userId: string, today: string): BankNoticeShownRecord => {
@@ -52,15 +57,16 @@ const SheetBody: React.FC<{
   error: string;
   confirmIgnoreAll: boolean;
   onReview: (item: CapturedBankNotice) => void;
-  onDismissItem: (item: CapturedBankNotice) => void;
+  onIgnoreItem: (item: CapturedBankNotice) => void;
+  onLinkItem: (item: CapturedBankNotice) => void;
   onIgnoreAll: () => void;
   onClose: () => void;
-}> = ({ items, busy, error, confirmIgnoreAll, onReview, onDismissItem, onIgnoreAll, onClose }) => {
+}> = ({ items, busy, error, confirmIgnoreAll, onReview, onIgnoreItem, onLinkItem, onIgnoreAll, onClose }) => {
   // Snapshot só é lido com a folha aberta (veredito de duplicidade).
   const { data: snapshot } = useWalletSnapshot();
   const verdicts = useBankNoticeVerdicts(items, snapshot);
   return <Modal variant="wallet" compact size="md" panelClassName="lg:hidden"
-    onClose={onClose} busy={busy} title="Conferir notificações"
+    onClose={onClose} busy={busy} title="Possíveis gastos e ganhos"
     subtitle={items.length === 1 ? '1 sugestão pendente' : `${items.length} sugestões pendentes`}
     icon={<BellRing size={18}/>} footerMode="custom"
     footer={<div className="grid min-w-0 grid-cols-2 gap-2">
@@ -76,7 +82,7 @@ const SheetBody: React.FC<{
       {error && <p role="alert" className="rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">{error}</p>}
       {items.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
         verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
-        busy={busy} onReview={onReview} onDismiss={onDismissItem}/>)}
+        busy={busy} onReview={onReview} onIgnore={onIgnoreItem} onLink={onLinkItem}/>)}
     </div>
   </Modal>;
 };
@@ -119,8 +125,16 @@ export const BankNoticeAutoSheet: React.FC<{
   const check = useCallback(async () => {
     if (!supported || !userId) return;
     if (window.innerWidth > BANK_NOTICE_MOBILE_MAX_WIDTH) return;
+    // Ligável nas configurações da seção (padrão ligada).
+    let autoSheetEnabled = true;
+    try {
+      autoSheetEnabled = parseBankNoticeAutoSheetEnabled(
+        window.localStorage.getItem(bankNoticeAutoSheetEnabledKey(userId)));
+    } catch { autoSheetEnabled = true; }
+    if (!autoSheetEnabled) { setItems([]); setOpen(false); return; }
     await bindBankNotificationsProfile(userId);
-    const pending = await listBankNotices();
+    // Só itens recentes (7 dias) sobem sozinhos; antigos ficam no radar.
+    const pending = recentBankNotices(await listBankNotices());
     setItems(pending);
     if (!pending.length) { setOpen(false); return; }
     const today = businessDateInManaus();
@@ -180,11 +194,11 @@ export const BankNoticeAutoSheet: React.FC<{
     setConfirmIgnoreAll(false);
   }, [userId, isMobile]);
 
-  const dismissItem = useCallback(async (item: CapturedBankNotice) => {
+  const resolveItem = useCallback(async (item: CapturedBankNotice, status: 'IGNORED' | 'LINKED') => {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      await dismissBankNotice(item.id);
+      await resolveBankNotice(item.id, status);
       setItems(current => {
         const next = current.filter(entry => entry.id !== item.id);
         if (!next.length) setOpen(false);
@@ -217,7 +231,8 @@ export const BankNoticeAutoSheet: React.FC<{
     {open && !blocked && !review && items.length > 0 && <SheetBody
       items={items} busy={busy} error={error} confirmIgnoreAll={confirmIgnoreAll}
       onReview={setReview}
-      onDismissItem={item => void dismissItem(item)}
+      onIgnoreItem={item => void resolveItem(item, 'IGNORED')}
+      onLinkItem={item => void resolveItem(item, 'LINKED')}
       onIgnoreAll={() => void ignoreAll()}
       onClose={() => { setOpen(false); setConfirmIgnoreAll(false); }}/>}
     {review && <BankNoticeReview key={review.id} item={review}

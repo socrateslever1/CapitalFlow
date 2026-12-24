@@ -32,8 +32,8 @@ test('somente bancos permitidos, sem tokens, e sugestões cifradas e limitadas',
   assert.match(src, /AMOUNT\.matcher\(raw\)/);
   assert.match(src, /"AndroidKeyStore"/);
   assert.match(src, /"AES\/GCM\/NoPadding"/);
-  assert.match(src, /MAX_PENDING = 40/);
-  assert.match(src, /RETENTION = 72L/);
+  assert.match(src, /MAX_ITEMS = 300/);
+  assert.match(src, /RETENTION = 90L/);
   assert.match(src, /put\("cents", cents\)/);
   assert.doesNotMatch(src, /put\("raw"|put\("title"|put\("message"|Log\.d\(/);
   assert.match(src, /setProfile\(Context context, String profile\)/);
@@ -63,7 +63,7 @@ test('tela de revisão exige confirmação e usa escrita financeira existente', 
   assert.match(shared, /requireExplicitDestination/);
   assert.match(screen, /setBankNoticePackages/);
   assert.match(screen, /openBankNoticeSettings/);
-  assert.match(shared, /dismissBankNotice\(item\.id\)/);
+  assert.match(shared, /resolveBankNotice\(item\.id, 'CONFIRMED'\)/);
   assert.match(modal, /notificationPrefill\?/);
   assert.match(modal, /requireExplicitDestination/);
   assert.match(modal, /if \(!selectedAccountId\)/);
@@ -207,7 +207,7 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   assert.ok(!acceptsIn('Estorno de R$ 52,50 recebido'));
   assert.match(src, /put\("direction", income \? "IN" : "OUT"\)/);
   assert.match(bridge, /direction\?: 'IN' \| 'OUT'/);
-  assert.match(shared, /item\.direction === 'IN'/);
+  assert.match(shared, /direction === 'IN'/);
   assert.match(shared, /<QuickIncomeModal/);
   assert.match(income, /notificationPrefill/);
   // Listener reconecta após atualização do APK sem mexer na permissão.
@@ -216,4 +216,76 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   assert.match(screen, /Autorizar no Android agora/);
   assert.match(screen, /Ligar captura de gastos e recebimentos/);
   assert.match(screen, /não marcados/);
+});
+
+test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e histórico', () => {
+  const store = read('native/android/WalletBankNotificationStore.java');
+  const plugin = read('native/android/WalletBankNotificationsPlugin.java');
+  const bridge = read('features/wallet/bankNotificationsBridge.ts');
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
+  const page = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const income = read('features/wallet/components/QuickIncomeModal.tsx');
+  const domain = read('features/wallet/domain/bankNoticeReview.ts');
+  // 1. Pagamento de fatura: classificação, cartão/fatura trocáveis, RPC oficial.
+  assert.match(store, /INVOICE_HINT/);
+  assert.match(store, /put\("invoiceHint", true\)/);
+  assert.match(domain, /suggestInvoicePayment/);
+  assert.match(shared, /Pagamento de fatura/);
+  assert.match(shared, /payInvoicePartial\(payCardId, month, accountId, amount, requestId\)/);
+  assert.match(shared, /initialRequestId=\{notificationRequestId\(item\.id\)\}/);
+  assert.match(shared, /maior que o saldo desta fatura/);
+  assert.doesNotMatch(shared, /createExpense\(/);
+  // 2. Direção trocável com veredito recalculado sobre a direção efetiva.
+  assert.match(domain, /flipBankNoticeDirection/);
+  assert.match(shared, /useBankNoticeVerdicts\(\[effective\], data\)/);
+  assert.match(shared, /aria-label="Direção da notificação"/);
+  // 3. Persistência: sair não apaga, outro usuário apaga; notificações
+  // primeiro e checkboxes na configuração da seção.
+  assert.match(store, /Sair do app\/logout não apaga a fila/);
+  assert.match(store, /Outro usuário: nada atravessa/);
+  assert.ok(page.indexOf('No radar — para conferir') < page.indexOf('Configuração da seção'));
+  assert.ok(page.indexOf('Histórico de notificações') < page.indexOf('Configuração da seção'));
+  assert.match(page, /Bancos e aplicativos monitorados/);
+  // 4. Folha automática ligável nas configurações, padrão ligada.
+  assert.match(page, /Folha automática “Possíveis gastos e ganhos”/);
+  assert.match(domain, /parseBankNoticeAutoSheetEnabled/);
+  // 5. Cliente pelo pagador, parcela/acordo pela RPC oficial, destino.
+  assert.match(store, /put\("payer", payer\)/);
+  assert.match(domain, /suggestClientByPayer/);
+  assert.match(income, /suggestClientByPayer\(notificationPrefill\?\.payer/);
+  assert.match(income, /confirmAgreementReceipt\(agreement, installment, amount, false, destination\)/);
+  assert.match(income, /AgreementReceiptDestinationField/);
+  assert.match(shared, /capitalflow:payment-recorded/);
+  // 6. Histórico com estados; descartar não falsifica; fonte desmarcada fica.
+  assert.match(store, /static synchronized JSONArray history/);
+  assert.match(store, /Descartar remove só o registro do histórico/);
+  assert.match(store, /inclusive de fonte desmarcada depois da captura/);
+  assert.match(plugin, /listHistory/);
+  assert.match(plugin, /resolveNotice/);
+  assert.match(plugin, /discardNotice/);
+  assert.match(bridge, /listBankNoticeHistory/);
+  assert.match(page, /Histórico de notificações/);
+  assert.match(shared, /BANK_NOTICE_STATUS_LABEL\[status\]/);
+  // Confirmada/vinculada nunca reoferece para lançar.
+  assert.match(domain, /bankNoticeCanReview/);
+  assert.match(store, /Confirmada\/vinculada\\s+\\* nunca volta a pendente|nunca volta a pendente/);
+});
+
+test('extrator de pagador e dica de fatura reconhece redação típica', () => {
+  const src = read('native/android/WalletBankNotificationStore.java');
+  const grab = name => {
+    const m = src.match(new RegExp(`Pattern ${name} = Pattern\\.compile\\(\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    assert.ok(m, name);
+    return new RegExp(m[1].replace(/\\\\/g, '\\'), 'iu');
+  };
+  const payer = grab('PAYER_AFTER_DE');
+  const payerLabel = grab('PAYER_LABEL');
+  const invoice = grab('INVOICE_HINT');
+  assert.equal('Pix recebido de R$ 200,00 de CLIENTE EXEMPLO DA SILVA'.match(payer)[1].trim(),
+    'CLIENTE EXEMPLO DA SILVA');
+  assert.equal('Você recebeu R$ 50,00. Pagador: Pessoa Fictícia'.match(payerLabel)[1].trim(),
+    'Pessoa Fictícia');
+  assert.ok(invoice.test('Pagamento de fatura realizado de R$ 1.234,56'));
+  assert.ok(invoice.test('Fatura do cartão paga: R$ 100,00'));
+  assert.ok(!invoice.test('Compra aprovada de R$ 100,00'));
 });

@@ -1,0 +1,205 @@
+import { institutionMatchesTexts, type BankNoticeForMatch } from './bankNoticeDuplicates';
+
+/**
+ * Regras puras da conferência do radar de notificações (ajustes de
+ * 23/12/2026, paridade com o SimpleCapital): classificação de pagamento de
+ * fatura, inversão de direção, pré-sugestão de cliente pelo pagador,
+ * estados do histórico e folha automática ligável/só recentes.
+ *
+ * Nada aqui escreve: a tela só executa o que estas funções decidem, e a
+ * baixa continua sendo a RPC oficial de cada fluxo (fatura, parcela,
+ * acordo, lançamento comum), sempre após confirmação do usuário.
+ */
+
+export type BankNoticeStatus = 'PENDING' | 'CONFIRMED' | 'IGNORED' | 'LINKED';
+
+export const BANK_NOTICE_STATUS_LABEL: Record<BankNoticeStatus, string> = {
+  PENDING: 'Pendente',
+  CONFIRMED: 'Confirmada',
+  IGNORED: 'Ignorada',
+  LINKED: 'Vinculada',
+};
+
+export function normalizeBankNoticeStatus(value: unknown): BankNoticeStatus {
+  return value === 'CONFIRMED' || value === 'IGNORED' || value === 'LINKED'
+    ? value : 'PENDING';
+}
+
+/**
+ * Confirmada/vinculada nunca volta a ser oferecida para lançar (a baixa já
+ * aconteceu ou foi vinculada); pendente e ignorada podem ser conferidas e
+ * lançadas/vinculadas depois pelo histórico.
+ */
+export const bankNoticeCanReview = (status: BankNoticeStatus): boolean =>
+  status === 'PENDING' || status === 'IGNORED';
+
+/** Inversão recebimento ↔ pagamento: mesma sugestão, direção trocada. */
+export function flipBankNoticeDirection<T extends BankNoticeForMatch>(notice: T): T {
+  const direction = (notice.direction || 'OUT') === 'IN' ? 'OUT' : 'IN';
+  return {
+    ...notice,
+    direction,
+    // Pagamento invertido de um recebimento é débito/Pix em conta, nunca
+    // compra no cartão; recebimento ignora o modo.
+    mode: direction === 'OUT' ? 'ACCOUNT' : notice.mode,
+  };
+}
+
+export type InvoiceCycleOption = {
+  cardId: string;
+  dueMonth: string;
+  amountCents: number;
+};
+
+export type InvoiceCardLike = {
+  id: string;
+  nickname: string;
+  issuer: string | null;
+  institution_key?: string | null;
+  last_four: string | null;
+  status: string;
+};
+
+export type InvoicePaymentSuggestion = {
+  /** Classificação automática "Pagamento de fatura" na conferência. */
+  classified: boolean;
+  reason: 'exact-amount' | 'invoice-text' | null;
+  cardId: string | null;
+  dueMonth: string | null;
+  invoiceAmountCents: number | null;
+  /** Valor da notificação acima do saldo da fatura pré-selecionada. */
+  aboveInvoice: boolean;
+  /** Mais de uma fatura do mesmo banco com o mesmo valor exato. */
+  ambiguous: boolean;
+};
+
+const normalizeBankText = (value: string | null | undefined): string => String(value || '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+const cardIsSameBank = (notice: BankNoticeForMatch, card: InvoiceCardLike): boolean => {
+  if (notice.cardLastFour && card.last_four === notice.cardLastFour) return true;
+  if (institutionMatchesTexts(notice.institution, [card.issuer, card.institution_key, card.nickname])) {
+    return true;
+  }
+  // Emissor fora da tabela de apelidos: igualdade/contenção por palavra.
+  const institution = normalizeBankText(notice.institution);
+  if (!institution) return false;
+  return [card.issuer, card.institution_key].map(normalizeBankText).filter(Boolean)
+    .some(text => text === institution
+      || text.startsWith(`${institution} `) || institution.startsWith(`${text} `));
+};
+
+/**
+ * Sugestão de saída que casa com fatura de cartão do mesmo banco (valor
+ * exato em centavos) ou cujo texto indica pagamento de fatura classifica
+ * como "Pagamento de fatura", com cartão/fatura pré-selecionados e
+ * trocáveis na tela. Valor divergente com texto de fatura continua
+ * classificável (baixa parcial); acima da fatura gera aviso e a baixa
+ * nunca acontece sozinha.
+ */
+export function suggestInvoicePayment(
+  notice: BankNoticeForMatch & { invoiceHint?: boolean },
+  cards: readonly InvoiceCardLike[],
+  cycles: readonly InvoiceCycleOption[],
+): InvoicePaymentSuggestion {
+  const empty: InvoicePaymentSuggestion = {
+    classified: false, reason: null, cardId: null, dueMonth: null,
+    invoiceAmountCents: null, aboveInvoice: false, ambiguous: false,
+  };
+  if ((notice.direction || 'OUT') !== 'OUT') return empty;
+  const activeCards = cards.filter(card => String(card.status || '').toUpperCase() !== 'ARCHIVED');
+  const openCycles = cycles.filter(cycle => cycle.amountCents > 0
+    && activeCards.some(card => card.id === cycle.cardId));
+  const sameBankIds = new Set(activeCards.filter(card => cardIsSameBank(notice, card)).map(card => card.id));
+  const sameBankCycles = openCycles.filter(cycle => sameBankIds.has(cycle.cardId))
+    .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth));
+
+  const exact = sameBankCycles.filter(cycle => cycle.amountCents === notice.cents);
+  if (exact.length) {
+    const chosen = exact[0];
+    return {
+      classified: true, reason: 'exact-amount', cardId: chosen.cardId,
+      dueMonth: chosen.dueMonth, invoiceAmountCents: chosen.amountCents,
+      aboveInvoice: false, ambiguous: exact.length > 1,
+    };
+  }
+  if (!notice.invoiceHint) return empty;
+  // Texto indica fatura: pré-seleciona a fatura aberta do mesmo banco mais
+  // próxima do valor (parcial ou acima); sem cartão do banco, a tela deixa
+  // escolher qualquer cartão/fatura.
+  const pool = sameBankCycles.length ? sameBankCycles : [...openCycles]
+    .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth));
+  // Baixa parcial cabe na fatura mais antiga que comporta o valor; se
+  // nenhuma comporta, pré-seleciona a mais antiga e avisa o excedente.
+  const chosen = pool.find(cycle => cycle.amountCents >= notice.cents) || pool[0] || null;
+  return {
+    classified: true, reason: 'invoice-text',
+    cardId: chosen?.cardId ?? null, dueMonth: chosen?.dueMonth ?? null,
+    invoiceAmountCents: chosen?.amountCents ?? null,
+    aboveInvoice: Boolean(chosen && notice.cents > chosen.amountCents),
+    ambiguous: false,
+  };
+}
+
+const normalizeName = (value: string | null | undefined): string => String(value || '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+const NAME_STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+const nameTokens = (value: string | null | undefined): string[] =>
+  normalizeName(value).split(' ').filter(token => token.length >= 2 && !NAME_STOP.has(token));
+
+export type ClientSuggestion = {
+  clientId: string | null;
+  /** Clientes que casaram; mais de um = ambíguo, nenhum é pré-selecionado. */
+  candidateIds: string[];
+};
+
+/**
+ * Nome do pagador na notificação pré-sugere o cliente quando casa sem
+ * ambiguidade: nome completo igual/contido ou primeiro+último nome.
+ * Casamento parcial de um nome só nunca pré-seleciona.
+ */
+export function suggestClientByPayer(
+  payer: string | null | undefined,
+  clients: readonly { id: string; name: string }[],
+): ClientSuggestion {
+  const payerTokens = nameTokens(payer);
+  if (payerTokens.length < 2) return { clientId: null, candidateIds: [] };
+  const payerSet = new Set(payerTokens);
+  // Força do casamento: nome completo > primeiro+último > primeiro+segundo.
+  // Só o grupo mais forte conta; empate no topo é ambíguo.
+  const scored = clients.map(client => {
+    const tokens = nameTokens(client.name);
+    let score = 0;
+    if (tokens.length < 2) score = normalizeName(client.name) === normalizeName(payer) ? 3 : 0;
+    else if (tokens.every(token => payerSet.has(token))) score = 3;
+    else if (payerSet.has(tokens[0]) && payerSet.has(tokens[tokens.length - 1])) score = 2;
+    else if (payerSet.has(tokens[0]) && payerSet.has(tokens[1])) score = 1;
+    return { id: client.id, score };
+  }).filter(entry => entry.score > 0);
+  const best = scored.reduce((max, entry) => Math.max(max, entry.score), 0);
+  const candidates = scored.filter(entry => entry.score === best).map(entry => entry.id);
+  return {
+    clientId: candidates.length === 1 ? candidates[0] : null,
+    candidateIds: candidates,
+  };
+}
+
+/** Folha automática: só itens recentes (7 dias) sobem sozinhos. */
+export const BANK_NOTICE_AUTO_SHEET_RECENT_DAYS = 7;
+export function recentBankNotices<T extends { at: number }>(
+  items: readonly T[], now: number = Date.now(),
+): T[] {
+  const floor = now - BANK_NOTICE_AUTO_SHEET_RECENT_DAYS * 86_400_000;
+  return items.filter(item => item.at >= floor && item.at <= now + 60_000);
+}
+
+/** Folha automática ligável nas configurações; padrão ligada. */
+export const bankNoticeAutoSheetEnabledKey = (userId: string): string =>
+  `capitalflow:bank-notice-auto-sheet-enabled:${userId}`;
+
+export function parseBankNoticeAutoSheetEnabled(raw: string | null | undefined): boolean {
+  return raw !== '0' && raw !== 'false';
+}

@@ -34,10 +34,14 @@ test('não repete no dia: ids mostrados persistidos por usuário em localStorage
   assert.match(sheet, /markBankNoticesShown\(record, pending\.map/);
 });
 
-test('ignorar tudo e ignorar/vincular usam o dismiss existente; nada lança sozinho', () => {
+test('ignorar tudo e ignorar/vincular registram estado no histórico; nada lança sozinho', () => {
   assert.match(sheet, /Ignorar tudo/);
   assert.match(sheet, /ignoreAllBankNotices\(items\.map\(i => i\.id\), dismissBankNotice\)/);
-  assert.match(sheet, /await dismissBankNotice\(item\.id\)/);
+  assert.match(sheet, /await resolveBankNotice\(item\.id, status\)/);
+  assert.match(sheet, /Possíveis gastos e ganhos/);
+  // Ligável nas configurações (padrão ligada) e só itens recentes (7 dias).
+  assert.match(sheet, /parseBankNoticeAutoSheetEnabled/);
+  assert.match(sheet, /recentBankNotices\(await listBankNotices\(\)\)/);
   assert.match(sheet, /nada lança sozinho/);
   // A folha não escreve lançamento: só a conferência compartilhada confirma.
   assert.doesNotMatch(sheet, /QuickExpenseModal|QuickIncomeModal/);

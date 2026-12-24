@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
+export type BankNoticeResolution = 'CONFIRMED' | 'IGNORED' | 'LINKED';
 export type CapturedBankNotice = {
   id: string;
   packageName: string;
@@ -13,6 +14,13 @@ export type CapturedBankNotice = {
   cardLastFour?: string;
   /** Estabelecimento curto quando a notificação o traz. */
   merchant?: string;
+  /** Nome curto do pagador no recebimento, quando a notificação o traz. */
+  payer?: string;
+  /** Texto indica pagamento de fatura de cartão. */
+  invoiceHint?: boolean;
+  /** Estado no histórico persistido; ausente = pendente (fila antiga). */
+  status?: 'PENDING' | BankNoticeResolution;
+  handledAt?: number;
 };
 export type BankNoticeBank = { id: string; label: string };
 export type BankNoticeStatus = {
@@ -28,6 +36,9 @@ type NativeBankPlugin = {
   setEnabled(args: { enabled: boolean }): Promise<{ enabled: boolean }>;
   setAllowedBanks(args: { packages: string[] }): Promise<void>;
   listPending(): Promise<{ items: CapturedBankNotice[] }>;
+  listHistory(): Promise<{ items: CapturedBankNotice[] }>;
+  resolveNotice(args: { id: string; status: BankNoticeResolution }): Promise<void>;
+  discardNotice(args: { id: string }): Promise<void>;
   dismiss(args: { id: string }): Promise<void>;
   clearPending(): Promise<void>;
   addListener(name: 'pendingChanged', cb: () => void): Promise<PluginListenerHandle>;
@@ -62,11 +73,15 @@ export async function setBankNoticePackages(packages: string[]): Promise<void> {
   if (!bankNotificationsSupported()) return;
   await native.setAllowedBanks({ packages });
 }
-export async function listBankNotices(): Promise<CapturedBankNotice[]> {
-  if (!bankNotificationsSupported()) return [];
-  const result = await native.listPending();
-  if (!Array.isArray(result.items)) return [];
-  return result.items.filter(item =>
+const cleanShortLabel = (value: unknown): string | undefined =>
+  typeof value === 'string'
+  && value.trim().length >= 3 && value.trim().length <= 48
+  && !/[<>\u0000-\u001f]/.test(value)
+    ? value.trim() : undefined;
+
+function sanitizeBankNotices(items: CapturedBankNotice[] | undefined): CapturedBankNotice[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter(item =>
     /^[a-f0-9]{64}$/.test(item.id) &&
     Number.isSafeInteger(item.cents) && item.cents > 0 && item.cents <= 100_000_000_000 &&
     Number.isFinite(item.at) && (item.mode === 'CARD' || item.mode === 'ACCOUNT') &&
@@ -75,11 +90,39 @@ export async function listBankNotices(): Promise<CapturedBankNotice[]> {
     .map(item => ({
       ...item,
       cardLastFour: /^\d{4}$/.test(String(item.cardLastFour || '')) ? String(item.cardLastFour) : undefined,
-      merchant: typeof item.merchant === 'string'
-        && item.merchant.trim().length >= 3 && item.merchant.trim().length <= 48
-        && !/[<>\u0000-\u001f]/.test(item.merchant)
-        ? item.merchant.trim() : undefined,
+      merchant: cleanShortLabel(item.merchant),
+      payer: cleanShortLabel(item.payer),
+      invoiceHint: item.invoiceHint === true ? true : undefined,
+      status: item.status === 'CONFIRMED' || item.status === 'IGNORED' || item.status === 'LINKED'
+        ? item.status : 'PENDING',
+      handledAt: Number.isFinite(item.handledAt) ? item.handledAt : undefined,
     }));
+}
+
+export async function listBankNotices(): Promise<CapturedBankNotice[]> {
+  if (!bankNotificationsSupported()) return [];
+  const result = await native.listPending();
+  return sanitizeBankNotices(result.items)
+    .filter(item => item.status === 'PENDING');
+}
+
+/** Histórico completo persistido no aparelho (todos os estados). */
+export async function listBankNoticeHistory(): Promise<CapturedBankNotice[]> {
+  if (!bankNotificationsSupported()) return [];
+  const result = await native.listHistory();
+  return sanitizeBankNotices(result.items);
+}
+
+/** Registra o desfecho sem apagar: sai dos pendentes, fica no histórico. */
+export async function resolveBankNotice(id: string, status: BankNoticeResolution): Promise<void> {
+  if (!bankNotificationsSupported()) return;
+  await native.resolveNotice({ id, status });
+}
+
+/** Descartar remove só o registro do histórico, sem falsificar estado. */
+export async function discardBankNotice(id: string): Promise<void> {
+  if (!bankNotificationsSupported()) return;
+  await native.discardNotice({ id });
 }
 export async function dismissBankNotice(id: string): Promise<void> {
   if (!bankNotificationsSupported()) return;

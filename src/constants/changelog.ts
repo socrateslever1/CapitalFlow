@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '24/12/2026', title: 'Notificações bancárias compactas', summary: 'Radar mais baixo e direto: ícone de cada fonte, veredito curto e histórico sem repetir pendentes.', items: [
+    { kind: 'MELHORIA', text: 'A tela de notificações bancárias ficou compacta: sem texto cortado, sem selos repetidos e com botões proporcionais. Samsung Pay, Uber e 99 corridas ganharam ícone próprio reconhecível, no lugar das iniciais genéricas.' },
+    { kind: 'MELHORIA', text: 'O histórico agora fica recolhido e mostra só o que já foi tratado (confirmada, ignorada ou vinculada) — o que está pendente aparece uma vez só, no radar. O valor mostra o sinal: verde com + no recebimento, − no pagamento.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '24/12/2026', title: 'Data em toda folha de pagamento e recebimento', summary: 'Pagamento de fatura e as outras folhas mostram a data, já preenchida, e ela vale no lançamento.', items: [
     { kind: 'CORRECAO', text: 'A folha Pagamento de fatura ganhou o campo Data do pagamento, visível e editável, já preenchido com hoje (ou com a data da notificação, quando você confere pelo radar). A data escolhida é a que fica registrada no extrato.' },
     { kind: 'CORRECAO', text: 'Na conferência de notificação, a data mostrada agora também vale para a baixa de fatura — antes ela era ignorada. A aba Pagar fatura da movimentação de conta ganhou o mesmo campo.' },

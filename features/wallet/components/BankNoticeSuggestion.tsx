@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BankLogo } from '../../../components/wallet/BankLogo';
+import { BankNoticeSourceIcon } from '../../../components/wallet/BankNoticeSourceIcon';
 import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, CreditCard, Landmark } from 'lucide-react';
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
@@ -319,7 +319,7 @@ export const BankNoticeReview: React.FC<{
 
   return <Modal onClose={onClose} title="Conferir notificação"
     subtitle={`${item.institution} · ${localIsoDate(item.at).split('-').reverse().join('/')}`}
-    icon={<BankLogo name={item.institution} size="sm"/>} size="lg" busy={saving}
+    icon={<BankNoticeSourceIcon institution={item.institution} size="sm"/>} size="lg" busy={saving}
     guardUnsavedChanges footerMode="custom"
     footer={<div className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" onClick={onClose} disabled={saving}
@@ -503,11 +503,21 @@ const datetime = (timestamp: number) => new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 }).format(new Date(timestamp));
 
+/**
+ * Cartão compacto da sugestão (redesign 24/12/2026, print do proprietário):
+ * ícone temático da fonte, uma linha de título, uma de meta, valor com
+ * sinal da direção e veredito curto só quando há o que alertar (já existe
+ * lançamento igual / provável duplicidade). Sem selo NOVO/PENDENTE
+ * redundante — pendente é o próprio radar; estado só aparece no histórico
+ * tratado (confirmada/ignorada/vinculada). Ações proporcionais: principal
+ * curta e secundárias compactas, sem botão gigante repetido nem texto
+ * cortado em 360/393/412px (truncate + min-w-0 em toda a linha).
+ */
 export const BankNoticeSuggestionCard: React.FC<{
   item: CapturedBankNotice;
   verdict: BankNoticeVerdict;
   busy?: boolean;
-  /** Mostra o selo de estado (histórico). */
+  /** Mostra o selo de estado (histórico tratado). */
   showStatus?: boolean;
   onReview: (item: CapturedBankNotice) => void;
   /** Ignorar: sai dos pendentes e fica no histórico como ignorada. */
@@ -520,74 +530,61 @@ export const BankNoticeSuggestionCard: React.FC<{
   const { duplicate, cross } = verdict;
   const status = normalizeBankNoticeStatus(item.status);
   const canReview = status === 'PENDING' || status === 'IGNORED';
-  return <article className="rounded-xl border border-slate-700 bg-slate-950 p-3">
-    <div className="flex min-w-0 items-center justify-between gap-2">
-      <BankLogo name={item.institution} size="sm" />
+  const incoming = item.direction === 'IN';
+  const kind = incoming ? 'Recebimento'
+    : item.invoiceHint ? 'Pagamento de fatura?'
+      : item.mode === 'CARD' ? 'Compra no cartão' : 'Débito ou Pix';
+  const primaryClass = 'flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white disabled:opacity-50';
+  const secondaryClass = 'flex min-h-11 items-center justify-center rounded-lg border border-slate-700 px-3 text-xs font-medium text-slate-200 disabled:opacity-50';
+  return <article className="min-w-0 rounded-xl border border-slate-700/80 bg-slate-950 p-2.5">
+    <div className="flex min-w-0 items-center gap-2.5">
+      <BankNoticeSourceIcon institution={item.institution} size="md" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-white">
-          {item.payer || item.merchant || item.institution}
-          {showStatus && <span className="ml-2 rounded-full bg-slate-700/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-200">{BANK_NOTICE_STATUS_LABEL[status]}</span>}
-          {duplicate && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">Já existe lançamento igual</span>}
-          {cross && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">Provável duplicidade</span>}
-          {!duplicate && !cross && <span className="ml-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-300">Novo</span>}
+        <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-white">
+          <span className="min-w-0 truncate">{item.payer || item.merchant || item.institution}</span>
+          {showStatus && status !== 'PENDING' && <span className="shrink-0 rounded-full bg-slate-700/60 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-slate-200">{BANK_NOTICE_STATUS_LABEL[status]}</span>}
         </p>
-        <p className="text-xs text-slate-400">{item.institution} · {datetime(item.at)} · {item.direction === 'IN' ? 'Possível recebimento' : item.invoiceHint ? 'Possível pagamento de fatura' : item.mode === 'CARD' ? 'Possível compra no cartão' : 'Possível débito ou Pix'}{item.cardLastFour ? ` final ${item.cardLastFour}` : ''}</p>
+        <p className="break-words text-[11px] leading-snug text-slate-400">
+          {item.institution} · {datetime(item.at)} · {kind}{item.cardLastFour ? ` · final ${item.cardLastFour}` : ''}
+        </p>
       </div>
-      <strong className="shrink-0 text-sm text-white"><PrivateMoney value={formatMoney(item.cents / 100)}/></strong>
+      <strong className={`shrink-0 text-sm font-bold ${incoming ? 'text-emerald-300' : 'text-white'}`}>
+        {incoming ? '+ ' : '− '}<PrivateMoney value={formatMoney(item.cents / 100)}/>
+      </strong>
     </div>
-    {duplicate ? <>
-      <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-emerald-200">
-        <CheckCircle2 size={14} className="mt-px shrink-0"/>
-        <span>
-          Parece já lançado: <strong>{duplicate.entry.description}</strong>
-          {' · '}<PrivateMoney value={formatMoney(duplicate.entry.amountCents / 100)}/>
-          {' · '}{duplicate.entry.dateIso.split('-').reverse().join('/')}
-          {' '}({duplicate.reasons.join(', ')}). Se foi outra compra igual, lance mesmo assim.
-        </span>
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {canReview && <button type="button" disabled={busy}
-          onClick={() => onLink(item)}
-          className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50">
-          Vincular ao existente
-        </button>}
-        {canReview && <button type="button" onClick={() => onReview(item)}
-          className="min-h-11 flex-1 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-200">
-          Lançar mesmo assim
-        </button>}
-        {status === 'PENDING' && <button type="button" disabled={busy}
-          onClick={() => onIgnore(item)}
-          className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300 disabled:opacity-50">Ignorar</button>}
-        {onDiscard && <button type="button" disabled={busy}
-          onClick={() => onDiscard(item)}
-          className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300 disabled:opacity-50">Descartar</button>}
-      </div>
-    </> : <>
-      {cross
-        ? <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
-            Provável duplicidade: a mesma compra também foi notificada pelo <strong>{cross.institution}</strong> e está no radar. Confirme uma só — vincule esta à outra sugestão para não lançar duas vezes.
-          </p>
-        : <p className="mt-2 text-[11px] text-slate-300">Novo: nenhum lançamento igual encontrado. Confira no banco antes de registrar — a notificação não comprova o lançamento.</p>}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {canReview && <button type="button" onClick={() => onReview(item)}
-          className="min-h-11 flex-1 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white">
-          Conferir e confirmar lançamento
-        </button>}
-        {cross && canReview && <button type="button" disabled={busy}
-          onClick={() => onLink(item)}
-          className="min-h-11 flex-1 rounded-lg border border-amber-500/60 px-3 text-xs font-semibold text-amber-200 disabled:opacity-50">
-          Vincular à sugestão do {cross.institution}
-        </button>}
-        {status === 'IGNORED' && canReview && <button type="button" disabled={busy}
-          onClick={() => onLink(item)}
-          className="min-h-11 rounded-lg border border-slate-600 px-3 text-xs font-semibold text-slate-200 disabled:opacity-50">Vincular</button>}
-        {status === 'PENDING' && <button type="button" disabled={busy}
-          onClick={() => onIgnore(item)}
-          className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300 disabled:opacity-50">Ignorar</button>}
-        {onDiscard && <button type="button" disabled={busy}
-          onClick={() => onDiscard(item)}
-          className="min-h-11 rounded-lg border border-slate-700 px-3 text-xs text-slate-300 disabled:opacity-50">Descartar</button>}
-      </div>
-    </>}
+    {duplicate && <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-emerald-200">
+      <CheckCircle2 size={13} className="mt-px shrink-0"/>
+      <span className="min-w-0 break-words">
+        Já existe lançamento igual: <strong>{duplicate.entry.description}</strong>
+        {' · '}{duplicate.entry.dateIso.split('-').reverse().join('/')}
+        {' '}({duplicate.reasons.join(', ')}).
+      </span>
+    </p>}
+    {!duplicate && cross && <p className="mt-1.5 text-[11px] leading-snug text-amber-200">
+      Provável duplicidade: também avisado pelo <strong>{cross.institution}</strong> — confirme uma só.
+    </p>}
+    {(canReview || onDiscard) && <div className="mt-2 flex flex-wrap gap-1.5">
+      {duplicate && canReview && <button type="button" disabled={busy}
+        onClick={() => onLink(item)} className={primaryClass}>
+        Vincular ao existente
+      </button>}
+      {canReview && <button type="button" onClick={() => onReview(item)}
+        className={duplicate ? secondaryClass : primaryClass}>
+        {duplicate ? 'Lançar mesmo assim' : 'Conferir'}
+      </button>}
+      {!duplicate && cross && canReview && <button type="button" disabled={busy}
+        aria-label={`Vincular à sugestão do ${cross.institution}`}
+        onClick={() => onLink(item)}
+        className="flex min-h-11 items-center justify-center rounded-lg border border-amber-500/60 px-3 text-xs font-semibold text-amber-200 disabled:opacity-50">
+        Vincular
+      </button>}
+      {!duplicate && !cross && status === 'IGNORED' && canReview && <button type="button" disabled={busy}
+        onClick={() => onLink(item)} className={secondaryClass}>Vincular</button>}
+      {status === 'PENDING' && <button type="button" disabled={busy}
+        onClick={() => onIgnore(item)} className={secondaryClass}>Ignorar</button>}
+      {onDiscard && <button type="button" disabled={busy}
+        onClick={() => onDiscard(item)}
+        className="flex min-h-11 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-slate-400 disabled:opacity-50">Descartar</button>}
+    </div>}
   </article>;
 };

@@ -59,7 +59,7 @@ test('página do radar e folha compartilham cartão, veredito e conferência', (
   assert.match(shared, /findCrossSourceDuplicate/);
   assert.match(shared, /Já existe lançamento igual/);
   assert.match(shared, /Provável duplicidade/);
-  assert.match(shared, /Conferir e confirmar lançamento/);
+  assert.match(shared, /: 'Conferir'\}/);
   assert.match(shared, /Vincular ao existente/);
   assert.match(shared, />Ignorar</);
   // Regra de veredito não duplicada na página nem na folha.
@@ -79,8 +79,13 @@ test('bandeja e escolha de conta usam o modal comum e escolher não grava', () =
   assert.match(income, /<Modal onClose=\{\(\) => setChoosingAccount\(false\)\}/);
 });
 
-test('radar mostra a instituição pelo componente da carteira, sem consultar a rede no aparelho', () => {
-  assert.match(shared, /<BankLogo name=\{item\.institution\} size="sm"/);
+test('radar mostra a instituição pelo ícone temático da fonte, sem consultar a rede no aparelho', () => {
+  assert.match(shared, /<BankNoticeSourceIcon institution=\{item\.institution\}/);
+  const icon = read('components/wallet/BankNoticeSourceIcon.tsx');
+  // Samsung Pay/Uber/99 corridas têm desenho próprio, sem selo de iniciais.
+  for (const label of ['Samsung Pay', 'Uber', '99 (corridas)']) assert.ok(icon.includes(label), label);
+  assert.match(icon, /<BankLogo name=\{bankName\}/);
+  assert.doesNotMatch(icon, /fetch\(|https?:\/\//);
   assert.doesNotMatch(read('utils/bankLogoRegistry.ts'), /fetch\(|https?:\/\//);
   assert.match(read('vite.config.ts'), /collectBankIcons\(BANK_CATALOG\)/);
 });

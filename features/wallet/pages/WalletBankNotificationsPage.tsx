@@ -13,16 +13,17 @@ import {
   type BankNoticeStatus, type CapturedBankNotice,
 } from '../bankNotificationsBridge';
 import {
-  BANK_NOTICE_STATUS_LABEL, bankNoticeAutoSheetEnabledKey,
+  bankNoticeAutoSheetEnabledKey,
   normalizeBankNoticeStatus, parseBankNoticeAutoSheetEnabled,
   type BankNoticeStatus as NoticeState,
 } from '../domain/bankNoticeReview';
 
 /**
- * Radar de notificações: notificações primeiro (pendentes persistidas no
- * aparelho, não somem ao sair do app), histórico consultável com estado
- * (pendente/confirmada/ignorada/vinculada) e, por último, a configuração
- * da seção (bancos/apps monitorados, captura e folha automática).
+ * Radar de notificações (redesign compacto 24/12/2026): pendentes primeiro,
+ * em cartões baixos com ícone temático da fonte e veredito curto; histórico
+ * recolhido só com tratados (confirmada/ignorada/vinculada — pendente não
+ * se repete embaixo); configuração da seção por último (fontes monitoradas,
+ * captura e folha automática). Persistência e ações intactas.
  */
 export const WalletBankNotificationsPage: React.FC<{
   userId: string; onNavigate: (path: string) => void;
@@ -33,6 +34,7 @@ export const WalletBankNotificationsPage: React.FC<{
   const [history, setHistory] = useState<CapturedBankNotice[]>([]);
   const [historyFilter, setHistoryFilter] = useState<NoticeState | 'ALL'>('ALL');
   const [configOpen, setConfigOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [autoSheetEnabled, setAutoSheetEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(supported);
@@ -96,10 +98,14 @@ export const WalletBankNotificationsPage: React.FC<{
     finally { setBusy(false); }
   };
   const selected = useMemo(() => new Set(status?.packages || []), [status?.packages]);
+  // Histórico é só do que já foi tratado (confirmada/ignorada/vinculada):
+  // pendente já aparece no radar acima e não se repete aqui embaixo.
+  const treatedHistory = useMemo(() => history.filter(
+    item => normalizeBankNoticeStatus(item.status) !== 'PENDING'), [history]);
   const visibleHistory = useMemo(() => historyFilter === 'ALL'
-    ? history
-    : history.filter(item => normalizeBankNoticeStatus(item.status) === historyFilter),
-  [history, historyFilter]);
+    ? treatedHistory
+    : treatedHistory.filter(item => normalizeBankNoticeStatus(item.status) === historyFilter),
+  [treatedHistory, historyFilter]);
 
   const toggleAutoSheet = (enabled: boolean) => {
     setAutoSheetEnabled(enabled);
@@ -109,7 +115,7 @@ export const WalletBankNotificationsPage: React.FC<{
   };
 
   return <WalletPageFrame title="Notificações bancárias"
-    description="Tudo que as fontes marcadas notificam cai neste radar como sugestão — nada lança sozinho. Na conferência, cada sugestão mostra se já existe lançamento igual, se é provável duplicidade de outra fonte ou se é nova."
+    description="Sugestões das fontes marcadas — nada lança sozinho."
     loading={loading} error={error}
     actions={<button type="button" onClick={() => onNavigate('visao-geral')}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-700 px-3 text-xs text-white">
@@ -119,87 +125,86 @@ export const WalletBankNotificationsPage: React.FC<{
     {!supported ? <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
       A leitura de notificações de outros aplicativos está disponível somente no APK Android atualizado.
     </section> : <>
-      {status && !status.permissionGranted && <section role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-4">
+      {status && !status.permissionGranted && <section role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-3">
         <p className="text-sm font-bold text-amber-100">⚠ Falta autorizar no Android</p>
-        <p className="mt-1 text-xs leading-relaxed text-amber-200">Sem o acesso às notificações, o CapitalFlow não lê gasto nem recebimento. Toque no botão, escolha <strong>CapitalFlow</strong> na lista e ative <strong>Permitir acesso às notificações</strong>.</p>
+        <p className="mt-1 text-xs leading-relaxed text-amber-200">Escolha <strong>CapitalFlow</strong> na lista e ative <strong>Permitir acesso às notificações</strong>.</p>
         <button type="button" onClick={() => void operate(openBankNoticeSettings)}
-          className="mt-3 min-h-12 w-full rounded-lg bg-amber-400 px-4 text-sm font-bold text-slate-950">
-          Autorizar no Android agora
+          className="mt-2.5 min-h-11 w-full rounded-lg bg-amber-400 px-4 text-sm font-bold text-slate-950">
+          Autorizar no Android
         </button>
       </section>}
-      {status?.permissionGranted && !status.enabled && <section role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-4">
+      {status?.permissionGranted && !status.enabled && <section role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-3">
         <p className="text-sm font-bold text-amber-100">⚠ Captura desligada</p>
-        <p className="mt-1 text-xs leading-relaxed text-amber-200">O acesso está autorizado, mas a captura está desligada — por isso nada é detectado. Ligue aqui:</p>
+        <p className="mt-1 text-xs leading-relaxed text-amber-200">Autorizado no Android, mas a captura está desligada — nada é detectado.</p>
         <button type="button" disabled={busy || !selected.size}
           onClick={() => void operate(() => setBankNoticeEnabled(true))}
-          className="mt-3 min-h-12 w-full rounded-lg bg-amber-400 px-4 text-sm font-bold text-slate-950 disabled:opacity-50">
-          Ligar captura de gastos e recebimentos
+          className="mt-2.5 min-h-11 w-full rounded-lg bg-amber-400 px-4 text-sm font-bold text-slate-950 disabled:opacity-50">
+          Ligar captura
         </button>
         {!selected.size && <p className="mt-2 text-xs text-amber-200">Antes, marque pelo menos um banco na configuração da seção, no fim desta tela.</p>}
       </section>}
-      {status?.enabled && status.availableBanks.some(bank => !selected.has(bank.id)) && <section className="rounded-xl border border-blue-500/60 bg-blue-950/40 p-4">
-        <p className="text-xs leading-relaxed text-blue-100">Bancos ainda <strong>não marcados</strong> não são lidos: {[...new Set(status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label))].join(', ')}. Marque na configuração da seção, no fim desta tela, os que você usa (ex.: Samsung Pay, RecargaPay).</p>
+      {status?.enabled && status.availableBanks.some(bank => !selected.has(bank.id)) && <section className="rounded-xl border border-blue-500/60 bg-blue-950/40 px-3 py-2.5">
+        <p className="break-words text-xs leading-relaxed text-blue-100">Não lidas (não marcadas): {[...new Set(status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label))].join(', ')}. Marque na configuração abaixo.</p>
       </section>}
 
-      <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 font-semibold text-white">
-            <BellRing size={18} className="text-blue-400"/> No radar — para conferir ({items.length})
+      <section className="space-y-2 rounded-xl border border-slate-800 bg-slate-900 p-3">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <h3 className="flex min-w-0 items-center gap-2 font-semibold text-white">
+            <BellRing size={18} className="shrink-0 text-blue-400"/><span className="truncate">No radar — para conferir ({items.length})</span>
           </h3>
           <button type="button" disabled={!items.length || busy}
             onClick={() => {
               if (!confirmClear) { setConfirmClear(true); return; }
               void operate(clearBankNotices).then(() => setConfirmClear(false));
             }}
-            className="flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs text-slate-400 disabled:opacity-40">
+            className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-slate-400 disabled:opacity-40">
             <Trash2 size={14}/>{confirmClear ? 'Confirmar ignorar todas' : 'Ignorar todas'}
           </button>
         </div>
-        {!items.length && <p className="rounded-lg bg-slate-950/70 px-3 py-5 text-center text-sm text-slate-400">
-          Nenhum gasto ou recebimento identificado ainda. Novas notificações dos bancos marcados aparecerão aqui e ficam guardadas mesmo saindo do app.
+        {!items.length && <p className="rounded-lg bg-slate-950/70 px-3 py-4 text-center text-sm text-slate-400">
+          Nada para conferir. Novas notificações das fontes marcadas aparecem aqui e ficam guardadas mesmo saindo do app.
         </p>}
         {items.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
           verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
           busy={busy} onReview={setReview}
           onIgnore={entry => void operate(() => resolveBankNotice(entry.id, 'IGNORED'))}
           onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}/>)}
-        <p className="text-[11px] leading-relaxed text-slate-400">
-          O conteúdo completo das notificações não é enviado à IA nem ao servidor.
-          Só valor, banco, horário e, quando a notificação traz, final do cartão,
-          estabelecimento e pagador ficam cifrados no aparelho por até 90 dias.
-        </p>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
-        <h3 className="flex items-center gap-2 font-semibold text-white">
-          <History size={18} className="text-blue-400"/> Histórico de notificações ({history.length})
-        </h3>
-        <p className="text-[11px] leading-relaxed text-slate-400">
-          Ignorar não apaga: dá para lançar, vincular ou descartar depois.
-          Confirmada e vinculada não voltam a ser oferecidas. Fonte desmarcada
-          continua aparecendo aqui.
-        </p>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar histórico por estado">
-          {([['ALL', 'Todas'], ['PENDING', BANK_NOTICE_STATUS_LABEL.PENDING],
-            ['CONFIRMED', BANK_NOTICE_STATUS_LABEL.CONFIRMED],
-            ['IGNORED', BANK_NOTICE_STATUS_LABEL.IGNORED],
-            ['LINKED', BANK_NOTICE_STATUS_LABEL.LINKED]] as const).map(([value, label]) =>
-            <button key={value} type="button" role="tab" aria-selected={historyFilter === value}
-              onClick={() => setHistoryFilter(value)}
-              className={'min-h-10 rounded-lg px-3 text-xs font-semibold '
-                + (historyFilter === value ? 'bg-blue-600 text-white' : 'border border-slate-700 text-slate-300')}>
-              {label}
-            </button>)}
-        </div>
-        {!visibleHistory.length && <p className="rounded-lg bg-slate-950/70 px-3 py-5 text-center text-sm text-slate-400">
-          Nada neste estado ainda.
-        </p>}
-        {visibleHistory.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
-          verdict={historyVerdicts.get(item.id) || { duplicate: null, cross: null }}
-          busy={busy} showStatus onReview={setReview}
-          onIgnore={entry => void operate(() => resolveBankNotice(entry.id, 'IGNORED'))}
-          onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}
-          onDiscard={entry => void operate(() => discardBankNotice(entry.id))}/>)}
+      <section className="space-y-2 rounded-xl border border-slate-800 bg-slate-900 p-3">
+        <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}
+          className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 text-left">
+          <h3 className="flex min-w-0 items-center gap-2 font-semibold text-white">
+            <History size={18} className="shrink-0 text-blue-400"/>
+            <span className="truncate">Histórico de notificações ({treatedHistory.length})</span>
+          </h3>
+          <span className="shrink-0 text-xs text-slate-400">{historyOpen ? 'Fechar' : 'Abrir'}</span>
+        </button>
+        {historyOpen && <>
+          <p className="text-[11px] leading-relaxed text-slate-400">
+            Só o que já foi tratado — pendente fica no radar acima. Ignorada pode
+            lançar ou vincular depois; confirmada e vinculada não voltam a ser oferecidas.
+          </p>
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar histórico por estado">
+            {([['ALL', 'Todas'], ['CONFIRMED', 'Confirmadas'],
+              ['IGNORED', 'Ignoradas'], ['LINKED', 'Vinculadas']] as const).map(([value, label]) =>
+              <button key={value} type="button" role="tab" aria-selected={historyFilter === value}
+                onClick={() => setHistoryFilter(value)}
+                className={'min-h-10 rounded-lg px-2.5 text-xs font-semibold '
+                  + (historyFilter === value ? 'bg-blue-600 text-white' : 'border border-slate-700 text-slate-300')}>
+                {label}
+              </button>)}
+          </div>
+          {!visibleHistory.length && <p className="rounded-lg bg-slate-950/70 px-3 py-4 text-center text-sm text-slate-400">
+            Nada tratado ainda.
+          </p>}
+          {visibleHistory.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
+            verdict={historyVerdicts.get(item.id) || { duplicate: null, cross: null }}
+            busy={busy} showStatus onReview={setReview}
+            onIgnore={entry => void operate(() => resolveBankNotice(entry.id, 'IGNORED'))}
+            onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}
+            onDiscard={entry => void operate(() => discardBankNotice(entry.id))}/>)}
+        </>}
       </section>
 
       <section className="space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
@@ -214,9 +219,9 @@ export const WalletBankNotificationsPage: React.FC<{
           <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-300">
             <ShieldAlert size={16} className="mt-px shrink-0 text-blue-400"/>
             <span>
-              O Android solicita acesso às notificações do aparelho, mas o CapitalFlow processa somente
-              aplicativos autorizados abaixo. A captura fica desativada até você habilitar.
-              Mensagens de autenticação, senhas e notificações completas não são armazenadas.
+              Só os aplicativos marcados abaixo são processados. O conteúdo completo
+              não sai do aparelho: valor, fonte, horário, final do cartão,
+              estabelecimento e pagador ficam cifrados por até 90 dias.
             </span>
           </p>
           <div className="flex flex-wrap items-center justify-between gap-3">

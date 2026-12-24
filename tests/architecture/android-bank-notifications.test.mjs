@@ -224,9 +224,9 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   // Listener reconecta após atualização do APK sem mexer na permissão.
   assert.match(plugin, /requestRebind/);
   // Passo dele no aparelho impossível de perder.
-  assert.match(screen, /Autorizar no Android agora/);
-  assert.match(screen, /Ligar captura de gastos e recebimentos/);
-  assert.match(screen, /não marcados/);
+  assert.match(screen, /Autorizar no Android/);
+  assert.match(screen, /Ligar captura/);
+  assert.match(screen, /Não lidas \(não marcadas\)/);
 });
 
 test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e histórico', () => {
@@ -301,4 +301,29 @@ test('extrator de pagador e dica de fatura reconhece redação típica', () => {
   assert.ok(invoice.test('Pagamento de fatura realizado de R$ 1.234,56'));
   assert.ok(invoice.test('Fatura do cartão paga: R$ 100,00'));
   assert.ok(!invoice.test('Compra aprovada de R$ 100,00'));
+});
+
+test('redesign compacto 24/12: sem redundância, histórico só de tratados e recolhido', () => {
+  const page = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
+  // Descrição curta e sem os textões repetidos do print.
+  assert.match(page, /Sugestões das fontes marcadas — nada lança sozinho/);
+  assert.doesNotMatch(page, /Tudo que as fontes marcadas notificam/);
+  assert.doesNotMatch(shared, /nenhum lançamento igual encontrado\. Confira no banco/);
+  // Sem selo NOVO/PENDENTE redundante no cartão.
+  assert.doesNotMatch(shared, />Novo</);
+  assert.match(shared, /status !== 'PENDING'/);
+  // Histórico: só tratados (pendente não repete o radar), recolhido por padrão.
+  assert.match(page, /treatedHistory/);
+  assert.match(page, /normalizeBankNoticeStatus\(item\.status\) !== 'PENDING'/);
+  assert.match(page, /useState\(false\);\n  const \[autoSheetEnabled/);
+  assert.match(page, /historyOpen/);
+  assert.doesNotMatch(page, /\['PENDING', BANK_NOTICE_STATUS_LABEL/);
+  // Veredito curto preservado e ações proporcionais.
+  assert.match(shared, /Já existe lançamento igual:/);
+  assert.match(shared, /Provável duplicidade: também avisado pelo/);
+  assert.doesNotMatch(shared, /Conferir e confirmar lançamento/);
+  // Sem corte: linhas com truncate/min-w-0 e valor com sinal da direção.
+  assert.match(shared, /min-w-0 truncate/);
+  assert.match(shared, /incoming \? '\+ ' : '− '/);
 });

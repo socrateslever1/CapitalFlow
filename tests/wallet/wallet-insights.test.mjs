@@ -26,13 +26,14 @@ const fixture = () => ({
 });
 test('all five scopes preserve cent-level totals and do not duplicate invoice payments',()=>{
  const f=fixture(), run=scope=>collectSummary(f,scope,'2026-12',1);
- assert.equal(run({kind:'overview'}).total,190.35); // encargos dentro do total
+ assert.equal(run({kind:'overview'}).total,290.35); // encargos + PAYMENT sem categoria (consumo sinalizado) dentro do total
+ assert.equal(run({kind:'overview'}).unclassified,100);
  assert.equal(run({kind:'overview'}).finance,70);
  assert.equal(run({kind:'cards'}).total,170.12);
  assert.equal(run({kind:'card',cardId:'c'}).total,170.12);
  assert.equal(run({kind:'card',cardId:'d'}).total,0);
- assert.equal(run({kind:'accounts'}).total,20.23);
- assert.equal(run({kind:'account',accountId:'a'}).total,20.23);
+ assert.equal(run({kind:'accounts'}).total,120.23);
+ assert.equal(run({kind:'account',accountId:'a'}).total,120.23);
  assert.equal(run({kind:'account',accountId:'b'}).total,0);
  assert.equal(run({kind:'account',accountId:'missing'}).total,0);
 });
@@ -45,7 +46,7 @@ test('individual cash flow sees internal transfers, consolidated does not',()=>{
 });
 test('history is not fabricated and calendar boundaries are consistent',()=>{
  const f=fixture(), a=collectSummary(f,{kind:'overview'},'2026-12',3);
- assert.equal(a.total,230.35); assert.equal(a.prior,null);
+ assert.equal(a.total,330.35); assert.equal(a.prior,null);
  assert.equal(a.history[0].amount,null);
  assert.equal(monthShift('2026-01',-1),'2025-12');
  assert.throws(()=>collectSummary(f,{kind:'overview'},'2026-13',1),RangeError);
@@ -57,7 +58,7 @@ test('duplicate identities, reversed operations and card-funded accounting mirro
  f.cardFundedLoanIds=['contract'];
  f.accountOperations.push({id:'7',contract_id:'contract',operation_type:'LOAN_DISBURSEMENT',from_account_id:'a',amount:70,operation_date:'2026-12-03'});
  const a=collectSummary(f,{kind:'overview'},'2026-12',1);
- assert.equal(a.total,190.35); assert.equal(a.outgoing,120.23);assert.equal(a.finance,70);
+ assert.equal(a.total,290.35); assert.equal(a.outgoing,120.23);assert.equal(a.finance,70);
 });
 test('all five screens render the analytics inline after their operational content',()=>{
  const read=p=>readFileSync(p,'utf8');
@@ -87,7 +88,7 @@ test('regra canônica: dívida paga e PIX entram, empréstimo concedido e futuro
   {id:'22',operation_type:'LOAN_DISBURSEMENT',from_account_id:'a',amount:500,operation_date:'2026-12-06'},
   {id:'23',operation_type:'EXPENSE',from_account_id:'a',amount:999,operation_date:'2026-12-25'});
  const a=collectSummary(f,{kind:'overview'},'2026-12',1,'2026-12-20');
- assert.equal(a.total,230.35);
+ assert.equal(a.total,330.35);
  assert.equal(a.finance,70);
  assert.equal(a.prior,40); // mesmos dias do mês anterior (saúde 10/11)
 });

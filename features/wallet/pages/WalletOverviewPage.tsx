@@ -25,6 +25,8 @@ import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletT
 import { CreateAccountModal } from '../components/CreateAccountModal';
 import { WalletSpendingPeriodCard } from '../components/WalletSpendingPeriodCard';
 import { SavingsGoalsSection } from '../components/SavingsGoalsSection';
+import { computeReturnablePosition } from '../domain/walletSpendingPeriod';
+import { ReturnablePositionCard } from '../components/ReturnablePositionCard';
 
 type Props = {
   activeUser?: UserProfile | null;
@@ -84,7 +86,7 @@ const deriveOverview = (snapshot: WalletOverviewSnapshot, today: string, selecte
   const spending = getWalletSpendingOverview(snapshot.expenses, month, 4, snapshot.spendingOperations || [], {
     cards: Object.fromEntries(cards.map(card => [card.id, card.nickname])),
     accounts: Object.fromEntries(accounts.map(account => [account.id, account.nickname])),
-  }, today);
+  }, today, snapshot.cardFundedLoanIds || []);
   const invoiceCommitments = buildWalletInvoiceCommitments({
     cards, expenses: snapshot.expenses, installments: snapshot.installments,
     exactDueDates: snapshot.cardInvoiceDates || [],
@@ -317,10 +319,23 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
 
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch">
-      <WalletSpendingPeriodCard scope={{ kind: 'all' }} title="Gasto por período · tudo"
+      <WalletSpendingPeriodCard scope={{ kind: 'all' }} title="Consumo por período"
+        userId={activeUser?.id} showCap cardFundedLoanIds={snapshot?.cardFundedLoanIds || []}
+        returnableUnavailable={Boolean(snapshot?.returnableUnavailable)
+          || !Array.isArray(snapshot?.returnableOperations)}
         expenses={snapshot?.expenses || []} operations={snapshot?.spendingOperations || []} />
       <SavingsGoalsSection accounts={accounts} />
     </div>
+
+    <ReturnablePositionCard
+      unavailable={Boolean(snapshot?.returnableUnavailable)
+        || !Array.isArray(snapshot?.returnableOperations)}
+      position={computeReturnablePosition({
+        expenses: snapshot?.expenses || [],
+        // Cache antigo sem returnableOperations: indisponível, sem fallback parcial.
+        operations: snapshot?.returnableOperations || [],
+        cardFundedLoanIds: snapshot?.cardFundedLoanIds || [],
+      })} />
 
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch">
     {/* 1. SEÇÃO BALANÇO DO MÊS */}

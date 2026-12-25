@@ -34,6 +34,7 @@ import { signWalletImagePaths } from '../features/wallet/services/walletImageSig
 import { loadAllWalletRows } from '../features/wallet/services/walletCompleteRead';
 import { assertWalletOnlineForWrite, guardWalletWrites } from '../features/wallet/services/walletOfflineGuard';
 import { businessDateInManaus } from '../utils/businessDate';
+import { isReturnableOperation, RETURNABLE_OPERATION_TYPES, SPENDING_OPERATION_TYPES } from '../features/wallet/domain/walletSpendingCanonical.mjs';
 
 const ISO_DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -530,9 +531,12 @@ const personalWalletServiceImpl = {
         // the generic day configured for the card. No PAN or sensitive fields.
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_invoice_facts').select('card_id,due_month,due_date,closing_date,available_limit,updated_at')
           .order('due_month', { ascending: false }).order('card_id').range(from, to)),
+        // Naturezas (item 31): consumo + retornável + transferência/retorno
+        // na mesma janela, com contract_id p/ classificar pela origem.
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations')
-          .select('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id')
-          .in('operation_type', ['EXPENSE', 'PAYMENT', 'EXTERNAL_TRANSFER']).gte('operation_date', spendingSince)
+          .select('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id,contract_id')
+          .in('operation_type', [...SPENDING_OPERATION_TYPES])
+          .gte('operation_date', spendingSince)
           .order('operation_date', { ascending: false }).order('id').range(from, to)),
         loadAllWalletRows((from, to) => supabase.from('personal_wallet_card_cycle_settings')
           .select('card_id,effective_month,closing_mode,closing_day,closing_days_before_due,due_day,due_business_days')
@@ -541,6 +545,30 @@ const personalWalletServiceImpl = {
           .select('id,account_id,direction,description,category,amount,posted_amount,expected_date,status,created_at')
           .eq('status', 'PENDING').order('expected_date', { ascending: true }).order('id').range(from, to)),
       ]);
+    // Posição retornável: histórico completo (empréstimo, retorno, manual/
+    // radar vinculado ou categorizado) pelo filtro canônico de produção.
+    // Leitura separada e tolerante: se falhar, a visão geral carrega sem a
+    // posição (sinalizada indisponível) em vez de derrubar a tela. Colunas
+    // enxutas e tipos possíveis no banco, predicado canônico no cliente
+    // (paridade online×offline); agregação no servidor exigiria RPC nova.
+    const [returnableResult, cardFundingResult] = await Promise.allSettled([
+      loadAllWalletRows((from, to) => supabase.from('personal_wallet_account_operations')
+        .select('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id,contract_id')
+        .in('operation_type', [...RETURNABLE_OPERATION_TYPES])
+        .order('operation_date', { ascending: false }).order('id').range(from, to)),
+      loadAllWalletRows((from, to) => supabase.from('loan_card_wallet_charges')
+        .select('loan_id').order('loan_id').range(from, to)),
+    ]);
+    // Mesmo predicado do offline (paridade online×offline na posição).
+    const returnableOperations = returnableResult.status === 'fulfilled'
+      ? { data: (returnableResult.value.data || []).filter(op => isReturnableOperation(op)) }
+      : { data: [] };
+    const cardFunding = cardFundingResult.status === 'fulfilled'
+      ? cardFundingResult.value : { data: [] };
+    // Sem o vínculo de cartão financiado a linha retornável duplicaria em
+    // silêncio: qualquer falha das duas leituras marca indisponível.
+    const returnableUnavailable = returnableResult.status !== 'fulfilled'
+      || cardFundingResult.status !== 'fulfilled';
     const loadedExpenses = filterCurrentWalletRows((expenses.data || []) as PersonalWalletExpense[], walletReset, 'expenses');
     const loadedInstallments = filterCurrentWalletRows((installments.data || []) as PersonalWalletExpenseInstallment[], walletReset, 'installments');
     const calculatedCards = filterCurrentWalletRows((cards.data || []) as PersonalWalletCard[], walletReset, 'cards')
@@ -571,6 +599,9 @@ const personalWalletServiceImpl = {
       recurringIncomes: filterCurrentWalletRows((recurringIncomes.data || []) as WalletRecurringIncome[], walletReset, 'recurringIncomes'),
       recurringReceipts: filterCurrentWalletRows((recurringReceipts.data || []) as WalletRecurringReceipt[], walletReset, 'recurringReceipts'),
       spendingOperations: filterCurrentWalletRows((spendingOperations.data || []) as WalletAccountOperation[], walletReset, 'accountOperations'),
+      returnableOperations: filterCurrentWalletRows((returnableOperations.data || []) as WalletAccountOperation[], walletReset, 'accountOperations'),
+      cardFundedLoanIds: (cardFunding.data || []).map(row => String(row.loan_id)),
+      returnableUnavailable,
       pendingOperations: visiblePendingOperations(pendingOperations.data,
         filterCurrentWalletRows((accounts.data || []) as PersonalWalletAccount[], walletReset, 'accounts')),
       cardInvoiceDates: ((cardInvoiceDates.data || []) as Array<{ card_id: string; due_month: string; due_date: string | null }>).filter(fact => calculatedCards.some(card => card.id === fact.card_id)),
@@ -672,6 +703,7 @@ const personalWalletServiceImpl = {
       invoicePayments: filterCurrentWalletRows((invoicePayments.data || []) as PersonalWalletInvoicePayment[], walletReset, 'invoicePayments'),
       accountOperations: filterCurrentWalletRows((accountOperations.data || []) as WalletAccountOperation[], walletReset, 'accountOperations'),
       cardFundedLoanIds: (cardFunding.data || []).map(row => String(row.loan_id)),
+      returnableUnavailable: false,
       statementRows: filterCurrentWalletRows((statementRows.data || []) as WalletStatementRow[], walletReset, 'statementRows'),
       payables: filterCurrentWalletRows((payables.data || []) as PersonalWalletPayable[], walletReset, 'payables'),
       payablePayments: visiblePayablePayments,

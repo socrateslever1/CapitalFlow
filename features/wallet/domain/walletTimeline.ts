@@ -73,7 +73,8 @@ const finiteMoney = (value: unknown) => {
 
 const operationDirection = (operationType: string): WalletTimelineDirection => {
   if (operationType === 'TRANSFER') return 'NEUTRAL';
-  if (['INCOME', 'RECEIPT', 'LOAN_DISBURSEMENT'].includes(operationType)) return 'IN';
+  // Empréstimo concedido SAI da conta (retornável); parcela recebida ENTRA.
+  if (['INCOME', 'RECEIPT', 'LOAN_REPAYMENT', 'SAVINGS_WITHDRAW'].includes(operationType)) return 'IN';
   return 'OUT';
 };
 

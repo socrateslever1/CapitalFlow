@@ -6,7 +6,7 @@
 // sem lançamentos futuros quando `today` é informado); lá, dias corridos
 // até hoje. Encargos/tarifas são subconjunto do total (financeRows), não
 // exclusão. Fluxo (entradas/saídas) é outra leitura: movimentações da conta.
-import { collectSpendingEntries } from './walletSpendingCanonical.mjs';
+import { collectNatureEntries, collectSpendingEntries } from './walletSpendingCanonical.mjs';
 function monthShift(month,delta){const [y,m]=String(month).slice(0,7).split("-").map(Number);return new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,7)}
 function normalize(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim()}
 function cents(value){const n=Math.round(Number(value)*100);return Number.isSafeInteger(n)&&n>0?n:0}
@@ -28,6 +28,8 @@ export function collectSummary(data,scope,end,span,today){
  const rows=collectSpendingEntries(data.expenses||[],ops,entryScope)
    .filter(entry=>!today||entry.date<=today)
    .map(entry=>({id:entry.id,date:entry.date,month:entry.month,category:entry.category,description:entry.description,cents:entry.cents,source:SOURCE[entry.kind],finance:entry.finance}));
+ const natureRows=collectNatureEntries(data.expenses||[],ops,{...entryScope,cardFundedLoanIds:data.cardFundedLoanIds||[]})
+   .filter(entry=>!today||entry.date<=today);
  let incoming=0,outgoing=0,internal=0,payments=0;
  const flowByMonth=new Map();
  if(includeAccounts){
@@ -70,6 +72,11 @@ export function collectSummary(data,scope,end,span,today){
    const cap=`${capMonth}-${String(capDay).padStart(2,"0")}`;
    priorRows=priorAll.filter(r=>r.month!==capMonth||r.date<=cap);
  }
- return {months,rows:selected,financeRows,total:sum(selected)/100,finance:sum(financeRows)/100,incoming:incoming/100,outgoing:outgoing/100,internal:internal/100,payments:payments/100,prior:hasPrior?sum(priorRows)/100:null,flowHistory:history.map(month=>{const flow=flowByMonth.get(month);return {month,incoming:flow?flow.incoming/100:null,outgoing:flow?flow.outgoing/100:null}}),history:history.map(month=>{const list=rows.filter(r=>r.month===month);return {month,amount:list.length?sum(list)/100:null}})};
+ const returnableRows=natureRows.filter(r=>months.includes(r.month)&&r.direction==='out'&&r.nature==='returnable');
+ const returnedRows=natureRows.filter(r=>months.includes(r.month)&&r.direction==='in'&&r.nature==='returnable');
+ const transferRows=natureRows.filter(r=>months.includes(r.month)&&r.direction==='out'&&r.nature==='transfer');
+ const ambiguousRows=natureRows.filter(r=>months.includes(r.month)&&r.direction==='out'&&r.nature==='consumption'&&r.ambiguous&&!r.unclassified);
+ const unclassifiedRows=natureRows.filter(r=>months.includes(r.month)&&r.direction==='out'&&r.unclassified);
+ return {months,rows:selected,financeRows,total:sum(selected)/100,finance:sum(financeRows)/100,returnable:sum(returnableRows)/100,returned:sum(returnedRows)/100,transfer:sum(transferRows)/100,ambiguous:sum(ambiguousRows)/100,unclassified:sum(unclassifiedRows)/100,incoming:incoming/100,outgoing:outgoing/100,internal:internal/100,payments:payments/100,prior:hasPrior?sum(priorRows)/100:null,flowHistory:history.map(month=>{const flow=flowByMonth.get(month);return {month,incoming:flow?flow.incoming/100:null,outgoing:flow?flow.outgoing/100:null}}),history:history.map(month=>{const list=rows.filter(r=>r.month===month);return {month,amount:list.length?sum(list)/100:null}})};
 }
 export { monthShift };

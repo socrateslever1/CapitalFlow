@@ -42,6 +42,8 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [showFinance, setShowFinance] = useState(false);
   const summary = useMemo(() => data ? collectSummary(data, scope, end, span, today) : null, [data, scope, end, span, today]);
+  const returnableUnavailable = Boolean(data?.returnableUnavailable)
+    || !Array.isArray(data?.cardFundedLoanIds);
   const distribution = useMemo(() => buildCategoryBreakdown(summary?.rows.map(row => ({ category: row.category, cents: row.cents })) || []), [summary]);
   const cards = useMemo(() => (data?.cards || []).filter(c => c.status !== 'CANCELED' && (scope.kind !== 'card' || c.id === scope.cardId)), [data, scope]);
   const accounts = useMemo(() => (data?.accounts || []).filter(a => scope.kind !== 'account' || a.id === scope.accountId), [data, scope]);
@@ -129,6 +131,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
         : scope.kind === 'card' ? { kind: 'card', cardId: scope.cardId } : { kind: 'all' }}
       title={scope.kind === 'account' ? 'Gasto por período · esta conta'
         : scope.kind === 'card' ? 'Gasto por período · este cartão' : 'Gasto por período · tudo'}
+      cardFundedLoanIds={data.cardFundedLoanIds || []} returnableUnavailable={returnableUnavailable}
       expenses={data.expenses} operations={data.accountOperations || []} />}
     {!overviewMode && <section className={scope.kind === 'card' ? 'py-1' : 'overflow-hidden rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5'}>
       {scope.kind !== 'card' && <div className="flex items-start justify-between gap-3">
@@ -209,6 +212,25 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
         </>}
       </section>
     </div>
+    {!hidden && returnableUnavailable && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-200">Retornável indisponível agora — linha suprimida para não duplicar empréstimo financiado no cartão.</p>}
+    {!hidden && !returnableUnavailable && (summary.returnable > 0 || summary.returned > 0) && <section aria-label="Retornável no período" className={panelClass}>
+      <div className="flex min-w-0 items-center gap-3">
+        <HandCoins size={22} className="shrink-0 text-violet-300"/>
+        <span className="min-w-0 flex-1">
+          <strong className="block">Retornável · a receber de clientes</strong>
+          <span className="text-xs text-slate-400">Empréstimo/capital que volta com juros — fora do consumo acima{summary.returned > 0 ? ` · já voltou ${money(summary.returned)} (principal + juros)` : ''}</span>
+        </span>
+        <strong className="shrink-0 tabular-nums text-violet-200">{money(summary.returnable)}</strong>
+      </div>
+    </section>}
+    {!hidden && summary.ambiguous > 0 && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-200">
+      A conferir: {money(summary.ambiguous)} em categoria genérica de empréstimo dentro do
+      consumo do período — pode ser parcela sua ou valor a receber de cliente.
+    </p>}
+    {!hidden && summary.unclassified > 0 && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-200">
+      A conferir: {money(summary.unclassified)} em pagamento sem categoria, dentro do
+      consumo do período até classificar.
+    </p>}
     {!hidden && summary.financeRows.length > 0 && <button type="button" aria-expanded={showFinance} onClick={()=>{setShowFinance(v=>!v);setCategory(null);setExpandedRows(false);}} className={panelClass+' flex w-full items-center gap-3 text-left hover:border-slate-500 focus-visible:outline-2 focus-visible:outline-teal-300'}>
       <HandCoins size={22} className="shrink-0 text-violet-300"/><span className="min-w-0 flex-1"><strong className="block">Operações financeiras</strong><span className="text-xs text-slate-400">Tarifas e encargos identificados por categoria — já incluídos no total acima</span></span><strong className="tabular-nums">{money(summary.finance)}</strong><ChevronRight size={16}/>
     </button>}
@@ -263,7 +285,7 @@ export function WalletInsightsPanel({ scope, initialMonth, title }: { scope: Wal
     )}
     <details className="text-xs text-slate-400">
       <summary className="min-h-9 cursor-pointer py-2 font-medium hover:text-slate-200">Como este resumo é calculado</summary>
-      <p className="max-w-4xl pb-2 leading-relaxed">Somente consulta. Gasto é uma regra só em toda a Carteira: compra no cartão pelo valor total na data da compra (parcelada entra inteira), despesa paga da conta, dívida paga e PIX/TED. Aqui a janela é o mês-calendário selecionado, sem lançamentos futuros; no cartão “Gasto por período” são dias corridos até hoje — por isso os totais podem diferir sem se contradizer. Pagamentos de fatura, créditos, saldos iniciais, cofrinho e transferências internas não são gasto novo. Tarifas e encargos já estão dentro do total e aparecem separados só para conferência. {scope.kind === 'account' ? 'Transferências desta conta aparecem no fluxo.' : 'Transferências internas e movimentos de capital ficam fora do fluxo consolidado.'} Valores podem não incluir extratos ainda não conciliados ou registros legados sem vínculo.</p>
+      <p className="max-w-4xl pb-2 leading-relaxed">Somente consulta. Consumo (gasto de fato) é uma regra só em toda a Carteira: compra no cartão pelo valor total na data da compra (parcelada entra inteira), despesa paga da conta, dívida paga e PIX/TED. Aqui a janela é o mês-calendário selecionado, sem lançamentos futuros; no cartão “Gasto por período” são dias corridos até hoje — por isso os totais podem diferir sem se contradizer. Empréstimo a cliente (retornável, volta com juros), pagamentos de fatura, créditos, saldos iniciais, cofrinho e transferências internas não são gasto novo — retornável aparece em linha própria. Tarifas e encargos já estão dentro do total e aparecem separados só para conferência. {scope.kind === 'account' ? 'Transferências desta conta aparecem no fluxo.' : 'Transferências internas e movimentos de capital ficam fora do fluxo consolidado.'} Valores podem não incluir extratos ainda não conciliados ou registros legados sem vínculo.</p>
     </details>
   </div>;
 }

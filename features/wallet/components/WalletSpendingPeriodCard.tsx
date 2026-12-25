@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { TrendingDown, TrendingUp } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, HandCoins, TrendingDown, TrendingUp } from 'lucide-react';
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -8,11 +8,17 @@ import {
   type SpendingPeriodKey, type SpendingPeriodScope,
 } from '../domain/walletSpendingPeriod';
 import { computeSpendingReflection } from '../domain/walletSpendingReflection';
+import {
+  consumptionCapStorageKey, evaluateCap, parseConsumptionCap, sanitizeConsumptionCap,
+  type ConsumptionCapSettings,
+} from '../domain/walletConsumptionCap';
 import type { PersonalWalletExpense, WalletAccountOperation } from '../../../services/personalWallet.service';
 
 type OperationLike = Pick<WalletAccountOperation,
   'id' | 'operation_type' | 'from_account_id' | 'to_account_id' | 'amount' | 'category' |
-  'description' | 'operation_date' | 'voided_at' | 'voids_operation_id'>;
+  'description' | 'operation_date' | 'voided_at' | 'voids_operation_id'> & {
+  contract_id?: string | null;
+};
 
 const dayMonth = (date: string) => date.slice(8, 10) + '/' + date.slice(5, 7);
 
@@ -22,23 +28,51 @@ const dayMonth = (date: string) => date.slice(8, 10) + '/' + date.slice(5, 7);
  * próprio painel — Hoje/7/30 dias e Mês; 15 dias mostra só o total.
  * Ver walletSpendingPeriod/walletSpendingReflection (regra única de gasto).
  */
-export function WalletSpendingPeriodCard({ scope, expenses, operations, title }: {
+export function WalletSpendingPeriodCard({ scope, expenses, operations, title, userId, showCap, cardFundedLoanIds, returnableUnavailable }: {
   scope: SpendingPeriodScope;
   expenses: readonly PersonalWalletExpense[];
   operations: readonly OperationLike[];
   title?: string;
+  /** Teto de consumo persistido por usuário (só na visão geral). */
+  userId?: string | null;
+  showCap?: boolean;
+  cardFundedLoanIds?: readonly string[];
+  /** Sem vínculo de cartão financiado: linha retornável suprimida e sinalizada. */
+  returnableUnavailable?: boolean;
 }) {
   const [period, setPeriod] = useState<SpendingPeriodKey>('WEEK');
   const hidden = useFinancialPrivacy();
   const today = businessDateInManaus();
   const result = useMemo(
-    () => computeSpendingPeriod({ expenses, operations, scope, period, today }),
-    [expenses, operations, scope, period, today],
+    () => computeSpendingPeriod({ expenses, operations, scope, period, today, cardFundedLoanIds }),
+    [expenses, operations, scope, period, today, cardFundedLoanIds],
   );
   const reflection = useMemo(
     () => computeSpendingReflection({ expenses, operations, scope, period, today }),
     [expenses, operations, scope, period, today],
   );
+  // Teto de consumo: hoje e 7 dias corridos, só consumo de fato.
+  const [cap, setCap] = useState<ConsumptionCapSettings>(() => parseConsumptionCap(null));
+  useEffect(() => {
+    try {
+      setCap(parseConsumptionCap(window.localStorage.getItem(consumptionCapStorageKey(userId))));
+    } catch { /* padrão sensato */ }
+  }, [userId]);
+  const saveCap = (input: ConsumptionCapSettings) => {
+    const next = sanitizeConsumptionCap(input);
+    setCap(next);
+    try {
+      window.localStorage.setItem(consumptionCapStorageKey(userId), JSON.stringify(next));
+    } catch { /* continua valendo nesta sessão */ }
+  };
+  const capToday = useMemo(() => showCap
+    ? computeSpendingPeriod({ expenses, operations, scope, period: 'DAY', today, cardFundedLoanIds }).total : 0,
+  [showCap, expenses, operations, scope, today, cardFundedLoanIds]);
+  const capWeek = useMemo(() => showCap
+    ? computeSpendingPeriod({ expenses, operations, scope, period: 'WEEK', today, cardFundedLoanIds }).total : 0,
+  [showCap, expenses, operations, scope, today, cardFundedLoanIds]);
+  const dailyCap = evaluateCap(capToday, cap.dailyLimit, cap.enabled);
+  const weeklyCap = evaluateCap(capWeek, cap.weeklyLimit, cap.enabled);
   const parts = [
     { label: 'Cartão', value: result.cardAmount },
     { label: 'Conta', value: result.accountAmount },
@@ -69,7 +103,7 @@ export function WalletSpendingPeriodCard({ scope, expenses, operations, title }:
     </div>
     <p className="mt-2 truncate text-xs text-slate-400"
       title="Transferência entre suas contas e pagamento de fatura não contam como gasto novo.">
-      {result.count} {result.count === 1 ? 'despesa efetivada' : 'despesas efetivadas'}
+      Consumo de fato · {result.count} {result.count === 1 ? 'despesa' : 'despesas'}
       {period === 'DAY' ? ' hoje' : ` de ${result.from.split('-').reverse().join('/')} a hoje`}
     </p>
     {!hidden && parts.length > 1 && <dl className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 border-t border-slate-800 pt-1.5 text-[11px] text-slate-300">
@@ -78,6 +112,103 @@ export function WalletSpendingPeriodCard({ scope, expenses, operations, title }:
         <dd className="font-semibold tabular-nums"><PrivateMoney value={formatMoney(part.value)} /></dd>
       </div>)}
     </dl>}
+    {!hidden && (returnableUnavailable || result.returnableAmount > 0 || result.returnedAmount > 0
+      || result.transferAmount > 0 || result.ambiguousAmount > 0
+      || result.unclassifiedAmount > 0) && (
+      <dl aria-label="Retornável, transferências e itens a conferir"
+        className="mt-1.5 space-y-0.5 border-t border-slate-800 pt-1.5 text-[11px]">
+        {!returnableUnavailable && result.returnableAmount > 0 && <div className="flex items-baseline justify-between gap-2">
+          <dt className="flex min-w-0 items-center gap-1 text-violet-300">
+            <HandCoins size={12} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">Retornável (volta com juros)</span>
+          </dt>
+          <dd className="shrink-0 font-semibold tabular-nums text-violet-200">
+            <PrivateMoney value={formatMoney(result.returnableAmount)} />
+          </dd>
+        </div>}
+        {!returnableUnavailable && result.returnedAmount > 0 && <div className="flex items-baseline justify-between gap-2">
+          <dt className="min-w-0 truncate text-emerald-300">Já voltou de clientes (principal + juros)</dt>
+          <dd className="shrink-0 font-semibold tabular-nums text-emerald-200">
+            <PrivateMoney value={formatMoney(result.returnedAmount)} />
+          </dd>
+        </div>}
+        {returnableUnavailable && <div className="flex items-baseline justify-between gap-2">
+          <dt className="min-w-0 truncate text-amber-300">
+            Retornável indisponível agora (sem duplicar financiado no cartão)
+          </dt>
+        </div>}
+        {result.transferAmount > 0 && <div className="flex items-baseline justify-between gap-2">
+          <dt className="min-w-0 truncate text-slate-400">Transferências e fatura (não é gasto novo)</dt>
+          <dd className="shrink-0 tabular-nums text-slate-300">
+            <PrivateMoney value={formatMoney(result.transferAmount)} />
+          </dd>
+        </div>}
+        {result.ambiguousAmount > 0 && <div className="flex items-baseline justify-between gap-2">
+          <dt className="min-w-0 truncate text-amber-300">
+            A conferir: empréstimo genérico no consumo
+          </dt>
+          <dd className="shrink-0 font-semibold tabular-nums text-amber-200">
+            <PrivateMoney value={formatMoney(result.ambiguousAmount)} />
+          </dd>
+        </div>}
+        {result.unclassifiedAmount > 0 && <div className="flex items-baseline justify-between gap-2">
+          <dt className="min-w-0 truncate text-amber-300">
+            A conferir: pagamento sem categoria (no consumo)
+          </dt>
+          <dd className="shrink-0 font-semibold tabular-nums text-amber-200">
+            <PrivateMoney value={formatMoney(result.unclassifiedAmount)} />
+          </dd>
+        </div>}
+      </dl>
+    )}
+    {showCap && !hidden && (
+      <div aria-label="Teto de consumo" className="mt-2 border-t border-slate-800 pt-2">
+        {(dailyCap.status === 'near' || dailyCap.status === 'over'
+          || weeklyCap.status === 'near' || weeklyCap.status === 'over') && (
+          <p role="alert" className={'flex items-start gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold '
+            + ((dailyCap.status === 'over' || weeklyCap.status === 'over')
+              ? 'border-rose-500/50 bg-rose-950/40 text-rose-200'
+              : 'border-amber-500/50 bg-amber-950/40 text-amber-200')}>
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              {dailyCap.status === 'over'
+                ? <>Teto de consumo de hoje estourado: <PrivateMoney value={formatMoney(dailyCap.spent)} /> de <PrivateMoney value={formatMoney(dailyCap.limit)} />. Segura o gasto de fato — empréstimo retornável não entra nessa conta.</>
+                : weeklyCap.status === 'over'
+                  ? <>Teto de consumo da semana estourado: <PrivateMoney value={formatMoney(weeklyCap.spent)} /> de <PrivateMoney value={formatMoney(weeklyCap.limit)} /> nos últimos 7 dias.</>
+                  : dailyCap.status === 'near'
+                    ? <>Perto do teto de hoje: <PrivateMoney value={formatMoney(dailyCap.spent)} /> de <PrivateMoney value={formatMoney(dailyCap.limit)} /> ({Math.round(dailyCap.pct || 0)}%).</>
+                    : <>Perto do teto da semana: <PrivateMoney value={formatMoney(weeklyCap.spent)} /> de <PrivateMoney value={formatMoney(weeklyCap.limit)} /> ({Math.round(weeklyCap.pct || 0)}%).</>}
+            </span>
+          </p>
+        )}
+        <details className="mt-1">
+          <summary className="cursor-pointer text-[11px] font-semibold text-slate-400">
+            Teto de consumo {cap.enabled
+              ? `· hoje ${formatMoney(capToday)} / ${cap.dailyLimit > 0 ? formatMoney(cap.dailyLimit) : 'sem teto'} · 7 dias ${formatMoney(capWeek)} / ${cap.weeklyLimit > 0 ? formatMoney(cap.weeklyLimit) : 'sem teto'}`
+              : '· desligado'}
+          </summary>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-300">
+            <label className="min-w-0">Teto por dia (R$)
+              <input type="number" min={0} step="10" inputMode="decimal" aria-label="Teto de consumo por dia"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 text-white"
+                value={cap.dailyLimit || ''}
+                onChange={event => saveCap({ ...cap, dailyLimit: Math.max(0, Number(event.target.value) || 0) })} />
+            </label>
+            <label className="min-w-0">Teto por 7 dias (R$)
+              <input type="number" min={0} step="10" inputMode="decimal" aria-label="Teto de consumo por 7 dias"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 text-white"
+                value={cap.weeklyLimit || ''}
+                onChange={event => saveCap({ ...cap, weeklyLimit: Math.max(0, Number(event.target.value) || 0) })} />
+            </label>
+          </div>
+          <label className="mt-2 flex min-h-10 items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" className="size-4" checked={cap.enabled}
+              onChange={event => saveCap({ ...cap, enabled: event.target.checked })} />
+            Avisar perto (80%) e ao estourar — só consumo, sem bloquear lançamento
+          </label>
+        </details>
+      </div>
+    )}
     {reflection && (hidden
       ? <p className="mt-2 border-t border-slate-800 pt-2 text-xs text-slate-400">
           Reflexão do período oculta pelo modo privacidade.

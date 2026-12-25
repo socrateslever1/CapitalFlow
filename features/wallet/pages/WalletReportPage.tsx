@@ -124,7 +124,7 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
         </div>}
       </section>      <section aria-label="Despesas por categoria" className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-white">Despesas por categoria</h3>
+          <h3 className="text-sm font-bold text-white">Consumo por categoria (gasto de fato)</h3>
           <strong className="text-base font-bold tabular-nums text-white"><PrivateMoney value={formatMoney(report.spending.total)} /></strong>
         </div>
         <p className="mt-1 text-xs text-slate-400">
@@ -159,9 +159,28 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
           </li>;
           })}
         </ul> : <p className="mt-4 text-sm text-slate-400">Nenhuma despesa registrada neste mês.</p>}
+        {!snapshot?.returnableUnavailable && report.spending.returnableAmount > 0 && <p className="mt-3 flex items-baseline justify-between gap-2 border-t border-slate-800 pt-2 text-xs">
+          <span className="min-w-0 truncate text-violet-300">Retornável no mês · empréstimo a receber (fora do consumo)</span>
+          <strong className="shrink-0 tabular-nums text-violet-200">
+            <PrivateMoney value={formatMoney(report.spending.returnableAmount)} />
+          </strong>
+        </p>}
+        {snapshot?.returnableUnavailable && <p className="mt-3 border-t border-slate-800 pt-2 text-[11px] text-amber-300">
+          Retornável indisponível agora — linha suprimida para não duplicar
+          empréstimo financiado no cartão.
+        </p>}
+        {report.spending.ambiguousAmount > 0 && <p className="mt-2 text-[11px] text-amber-300">
+          A conferir: <PrivateMoney value={formatMoney(report.spending.ambiguousAmount)} /> em
+          categoria genérica de empréstimo dentro do consumo — pode ser parcela sua ou a receber.
+        </p>}
+        {report.spending.unclassifiedAmount > 0 && <p className="mt-2 text-[11px] text-amber-300">
+          A conferir: <PrivateMoney value={formatMoney(report.spending.unclassifiedAmount)} /> em
+          pagamento sem categoria, dentro do consumo até classificar.
+        </p>}
         <p className="mt-3 text-[11px] text-slate-400">
-          As despesas refletem o valor original das compras, inclusive parceladas.
-          Não devem ser somadas novamente às faturas do balanço.
+          O consumo reflete o valor original das compras, inclusive parceladas.
+          Empréstimo a cliente, transferência entre contas e pagamento de fatura
+          não entram aqui. Não some novamente às faturas do balanço.
         </p>
       </section>
       <section aria-label="Próximos vencimentos" className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">

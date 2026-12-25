@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { WalletSpendingGuide } from '../../features/wallet/components/WalletSpendingGuide';
 import { getWalletSpendingOverview } from '../../features/wallet/domain/walletSpendingInsights';
 
-test('overview fetches twelve lightweight sources including exact invoice dates, cycle rules and pending operations', () => {
+test('overview fetches fourteen lightweight sources including exact invoice dates, cycle rules, pending and returnable operations', () => {
   const service = readFileSync('services/personalWallet.service.ts','utf8');
   const repository = readFileSync('features/wallet/services/walletRepository.ts','utf8');
   const overview = readFileSync('features/wallet/pages/WalletOverviewPage.tsx','utf8');
@@ -21,13 +21,19 @@ test('overview fetches twelve lightweight sources including exact invoice dates,
     'personal_wallet_card_invoice_facts',
   ];
   for (const table of expected) assert(query.includes("from('" + table + "')"), table);
-  assert.equal((query.match(/supabase\.from\('/g) ?? []).length, 12);
+  assert.equal((query.match(/supabase\.from\('/g) ?? []).length, 14);
   // Lançamentos pendentes: só os ainda pendentes, para o saldo previsto.
   assert.match(query, /from\('personal_wallet_pending_operations'\)[\s\S]*?\.eq\('status', 'PENDING'\)/);
-  // Operações de conta só entram filtradas: saídas de gasto (despesa, dívida
-  // paga, PIX externo) na janela de 30 dias/mês anterior, poucas colunas.
+  // Operações de conta só entram filtradas por natureza (consumo, retornável,
+  // transferência e retorno) na janela de 30 dias/mês anterior, poucas
+  // colunas + contract_id p/ classificar pela origem (item 31).
   assert(query.includes("from('personal_wallet_account_operations')"));
-  assert.match(query, /\.select\('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id'\)\s*\.in\('operation_type', \['EXPENSE', 'PAYMENT', 'EXTERNAL_TRANSFER'\]\)\.gte\('operation_date', spendingSince\)/);
+  // Tipos canônicos (incl. INCOME/RECEIPT p/ retorno de cliente no período).
+  assert.match(query, /\.select\('id,operation_type,from_account_id,to_account_id,amount,category,description,operation_date,voided_at,voids_operation_id,contract_id'\)\s*\.in\('operation_type', \[\.\.\.SPENDING_OPERATION_TYPES\]\)\s*\.gte\('operation_date', spendingSince\)/);
+  // Posição retornável: histórico completo de empréstimo/retorno + vínculo
+  // de cartão financiado p/ não duplicar.
+  assert.match(query, /returnableOperations/);
+  assert.match(query, /from\('loan_card_wallet_charges'\)/);
   for (const excluded of [
     'personal_wallet_statement_rows',
     'personal_wallet_payable_payments','personal_wallet_recurring_obligations',

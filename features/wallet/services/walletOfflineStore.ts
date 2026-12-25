@@ -1,4 +1,5 @@
 import type { WalletOverviewSnapshot, WalletSnapshot } from './walletRepository';
+import { isReturnableOperation, SPENDING_OPERATION_TYPES } from '../domain/walletSpendingCanonical.mjs';
 
 const DB_NAME = 'capitalflow_wallet_offline';
 const DB_VERSION = 1;
@@ -84,7 +85,12 @@ export function deriveOverviewFromSnapshot(
     // Mesma regra canônica de gasto do online: dívida paga e PIX/TED também
     // contam; filtrar só EXPENSE fazia o total offline divergir do online.
     spendingOperations: full.accountOperations.filter(op =>
-      ['EXPENSE', 'PAYMENT', 'EXTERNAL_TRANSFER'].includes(op.operation_type)),
+      (SPENDING_OPERATION_TYPES as readonly string[]).includes(op.operation_type)),
+    returnableOperations: full.accountOperations.filter(op => isReturnableOperation(op)),
+    // Full antigo sem vínculo de cartão financiado: posição indisponível
+    // (sem dupla contagem silenciosa), resto da carteira normal.
+    returnableUnavailable: !Array.isArray(full.cardFundedLoanIds),
+    cardFundedLoanIds: full.cardFundedLoanIds || [],
     // Cópias offline antigas não têm pendentes.
     pendingOperations: full.pendingOperations || [],
     cardInvoiceDates: resolvedDates,
@@ -183,9 +189,24 @@ export async function loadWalletOfflineFull(userId: string): Promise<WalletSnaps
   return record?.fullSnapshot || null;
 }
 
+/** Cache antigo (sem posição retornável): indisponível, nunca parcial silencioso. */
+export function normalizeOverviewSnapshot(
+  snapshot: WalletOverviewSnapshot | null | undefined,
+): WalletOverviewSnapshot | null {
+  if (!snapshot) return null;
+  if (Array.isArray(snapshot.returnableOperations)
+    && Array.isArray(snapshot.cardFundedLoanIds)) return snapshot;
+  return {
+    ...snapshot,
+    returnableOperations: [],
+    cardFundedLoanIds: snapshot.cardFundedLoanIds || [],
+    returnableUnavailable: true,
+  };
+}
+
 export async function loadWalletOfflineOverview(userId: string): Promise<WalletOverviewSnapshot | null> {
   const record = await readSnapshotRecord(userId);
-  if (record?.overviewSnapshot) return record.overviewSnapshot;
+  if (record?.overviewSnapshot) return normalizeOverviewSnapshot(record.overviewSnapshot);
   if (record?.fullSnapshot) return deriveOverviewFromSnapshot(record.fullSnapshot);
   return null;
 }

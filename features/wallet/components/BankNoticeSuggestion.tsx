@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BankNoticeSourceIcon } from '../../../components/wallet/BankNoticeSourceIcon';
 import {
-  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, ChevronRight, CreditCard,
-  Landmark, Link2, Trash2, X,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, ChevronRight, CreditCard,
+  HandCoins, Landmark, Link2, Trash2, X,
 } from 'lucide-react';
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
@@ -109,7 +109,7 @@ const Segmented = <T extends string,>({ label, value, options, onChange }: {
       {options.map(([optionValue, optionLabel, icon]) =>
         <button key={optionValue} type="button" role="tab" aria-selected={value === optionValue}
           onClick={() => onChange(optionValue)}
-          className={'flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold '
+          className={'flex min-h-11 min-w-0 items-center justify-center gap-1 overflow-hidden rounded-lg px-1 text-[11px] font-semibold sm:gap-1.5 sm:px-2 sm:text-xs '
             + (value === optionValue ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800')}>
           {icon}{optionLabel}
         </button>)}
@@ -122,7 +122,7 @@ export const BankNoticeReview: React.FC<{
 }> = ({ item, onClose, onRecorded }) => {
   const { data, loading, error, refresh } = useWalletSnapshot();
   const [direction, setDirection] = useState<'IN' | 'OUT'>(item.direction || 'OUT');
-  const [classification, setClassification] = useState<'EXPENSE' | 'INVOICE'>('EXPENSE');
+  const [classification, setClassification] = useState<'EXPENSE' | 'RETURNABLE' | 'TRANSFER' | 'INVOICE'>('EXPENSE');
   const [paymentMode, setPaymentMode] = useState<'CARD' | 'ACCOUNT'>(item.mode || 'ACCOUNT');
   const [awaitingClientPayment, setAwaitingClientPayment] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -143,6 +143,7 @@ export const BankNoticeReview: React.FC<{
   const [invoiceCardId, setInvoiceCardId] = useState('');
   const [dueMonth, setDueMonth] = useState('');
   const [invoiceAccountId, setInvoiceAccountId] = useState('MANUAL');
+  const [transferToAccountId, setTransferToAccountId] = useState('');
   const recordedRef = useRef(false);
   const requestId = useMemo(() => notificationRequestId(item.id), [item.id]);
 
@@ -260,6 +261,23 @@ export const BankNoticeReview: React.FC<{
         await personalWalletService.payInvoicePartial(
           invoiceCardId, selectedCycle.dueMonth,
           invoiceAccountId === 'MANUAL' ? null : invoiceAccountId, amount, requestId, date);
+      } else if (classification === 'TRANSFER') {
+        if (!expenseAccountId || !transferToAccountId) {
+          setFormError('Escolha a conta de origem e a de destino da transferência.'); return;
+        }
+        if (expenseAccountId === transferToAccountId) {
+          setFormError('Origem e destino precisam ser contas diferentes.'); return;
+        }
+        await personalWalletService.recordAccountOperation({
+          type: 'TRANSFER',
+          fromAccountId: expenseAccountId,
+          toAccountId: transferToAccountId,
+          amount,
+          description: description.trim() || 'Transferência entre contas',
+          category: 'Transferência',
+          date,
+          requestId,
+        });
       } else if (paymentMode === 'ACCOUNT') {
         if (!expenseAccountId) { setFormError('Escolha a conta de onde saiu o valor.'); return; }
         const clean = description.trim() || 'Despesa identificada por notificação do ' + item.institution;
@@ -273,7 +291,9 @@ export const BankNoticeReview: React.FC<{
           // para o outro app reconhecer o lançamento como já feito.
           description: clean.includes(BANK_NOTICE_ACCOUNT_SUFFIX)
             ? clean : `${clean} ${BANK_NOTICE_ACCOUNT_SUFFIX}`,
-          category,
+          // Retornável: categoria explícita classifica fora do consumo
+          // (a RPC manual não aceita LOAN_DISBURSEMENT; a natureza é derivada).
+          category: classification === 'RETURNABLE' ? 'Empréstimo concedido' : category,
           date,
           requestId,
         });
@@ -284,7 +304,7 @@ export const BankNoticeReview: React.FC<{
         await personalWalletService.createExpense({
           description: description.trim() || 'Despesa identificada por notificação do ' + item.institution,
           amount,
-          category,
+          category: classification === 'RETURNABLE' ? 'Empréstimo concedido' : category,
           expense_date: date,
           due_date: resolvePurchaseInvoiceMonth({
             purchaseDate: date, today: businessDateInManaus(),
@@ -392,12 +412,23 @@ export const BankNoticeReview: React.FC<{
           sugestão continua pendente no radar.
         </p>}
       </> : <form id="bank-notice-review-form" onSubmit={confirmOut} className="space-y-4">
-        <Segmented label="Classificação" value={classification}
+        <Segmented label="Classificação (natureza da saída)" value={classification}
           options={[
-            ['EXPENSE', 'Despesa', <ArrowUpFromLine key="expense" size={15}/>],
-            ['INVOICE', 'Pagamento de fatura', <CreditCard key="invoice" size={15}/>],
+            ['EXPENSE', 'Consumo', <ArrowUpFromLine key="expense" size={15}/>],
+            ['RETURNABLE', 'Retornável', <HandCoins key="returnable" size={15}/>],
+            ['TRANSFER', 'Transferência', <ArrowLeftRight key="transfer" size={15}/>],
+            ['INVOICE', 'Fatura', <CreditCard key="invoice" size={15}/>],
           ] as const}
           onChange={next => { setClassification(next); setFormError(''); }} />
+        <p className="-mt-2 text-[11px] leading-relaxed text-slate-400">
+          {classification === 'RETURNABLE'
+            ? 'Empréstimo/capital a cliente: sai da carteira como a receber e volta com juros — não entra no seu gasto de consumo.'
+            : classification === 'TRANSFER'
+              ? 'Entre suas contas: não é gasto novo.'
+              : classification === 'INVOICE'
+                ? 'Pagamento de fatura: a compra já contou como consumo quando foi feita.'
+                : 'Gasto de fato: entra no consumo do período e no teto.'}
+        </p>
         {invoiceSuggestion.classified && classification === 'INVOICE' && <p className="-mt-2 text-[11px] text-blue-200">
           {invoiceSuggestion.reason === 'exact-amount'
             ? 'Valor igual ao de uma fatura do mesmo banco.'
@@ -464,6 +495,25 @@ export const BankNoticeReview: React.FC<{
             A baixa usa o pagamento de fatura oficial, libera limite e não cria despesa nova.
             Valor menor que a fatura é baixa parcial. Nada baixa sem você confirmar.
           </p>
+        </> : classification === 'TRANSFER' ? <>
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de origem</span>
+            <SelectOptionList ariaLabel="Conta de origem da transferência" value={expenseAccountId}
+              placeholder="Selecione a conta" options={accountOptions}
+              onChange={next => { setExpenseAccountId(next); setFormError(''); }}/>
+          </div>
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de destino</span>
+            <SelectOptionList ariaLabel="Conta de destino da transferência" value={transferToAccountId}
+              placeholder="Selecione a conta"
+              options={accountOptions.filter(option => option.value !== expenseAccountId)}
+              onChange={next => { setTransferToAccountId(next); setFormError(''); }}/>
+          </div>
+          <label className={labelClass}>Descrição
+            <input maxLength={240} className={inputClass} value={description}
+              disabled={saving} placeholder="Ex.: Transferência entre contas"
+              onChange={event => { setDescription(event.target.value); setFormError(''); }} />
+          </label>
         </> : <>
           <Segmented label="Saiu de" value={paymentMode}
             options={[
@@ -495,7 +545,12 @@ export const BankNoticeReview: React.FC<{
               disabled={saving} placeholder="Ex.: Compra identificada na notificação"
               onChange={event => { setDescription(event.target.value); setFormError(''); }} />
           </label>
-          <CategoryPickerField value={category} onChange={setCategory} />
+          {classification === 'RETURNABLE'
+            ? <p className="rounded-lg border border-violet-800/50 bg-violet-950/20 px-3 py-2 text-xs text-violet-200">
+                Categoria: Empréstimo concedido (retornável). Se houver contrato, vincule depois
+                no contrato — aqui o valor já fica fora do consumo.
+              </p>
+            : <CategoryPickerField value={category} onChange={setCategory} />}
         </>}
         {formError && <p role="alert" className="rounded-lg border border-rose-800/40 bg-rose-950/30 p-3 text-xs text-rose-200">{formError}</p>}
       </form>}

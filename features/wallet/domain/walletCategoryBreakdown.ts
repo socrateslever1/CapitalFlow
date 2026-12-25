@@ -2,6 +2,7 @@ import type {
   PersonalWalletExpense, PersonalWalletExpenseInstallment, WalletAccountOperation,
 } from '../../../services/personalWallet.service';
 import { normalizeCategoryKey } from './walletCategoryVisual';
+import { natureFromCategory } from './walletSpendingCanonical.mjs';
 
 /**
  * Participação de cada categoria no total gasto de uma fatura ou conta.
@@ -118,6 +119,10 @@ export function getAccountCategoryBreakdown(
   const voided = new Set(operations.filter(op => op.voids_operation_id).map(op => op.voids_operation_id));
   return buildCategoryBreakdown(operations
     .filter(op => op.operation_type === 'EXPENSE' && op.from_account_id === accountId
+      // Retornável/transferência não é consumo da conta (item 31), pela
+      // mesma classificação canônica das demais telas.
+      && !op.contract_id
+      && natureFromCategory(op.category).nature === 'consumption'
       && !op.voided_at && !op.voids_operation_id && !voided.has(op.id)
       && String(op.operation_date || '').slice(0, 7) === month.slice(0, 7))
     .map(op => ({

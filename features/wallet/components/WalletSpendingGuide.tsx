@@ -68,7 +68,7 @@ export const WalletSpendingGuide: React.FC<{
       <div className="order-2 min-w-0 lg:order-1 lg:col-span-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h4 className="text-sm font-semibold text-white">Despesas por categoria</h4>
+            <h4 className="text-sm font-semibold text-white">Consumo por categoria</h4>
             <p className="mt-0.5 text-xs text-slate-400">Mês atual · {spending.count} {spending.count === 1 ? 'lançamento' : 'lançamentos'}</p>
           </div>
           <strong className="break-words text-lg font-bold tabular-nums text-white">{formatMoney(spending.total)}</strong>

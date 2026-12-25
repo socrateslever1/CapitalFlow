@@ -20,7 +20,7 @@ const cards: PersonalWalletCard[] = [
     credit_limit:1500, used_limit:100, current_bill:0, closing_day:15, due_day:22, status:'ACTIVE' },
 ];
 const spending = {
-  total:108.34, count:2, previousTotal:53.21,
+  total:108.34, count:2, previousTotal:53.21, returnableAmount:0, returnableCount:0, ambiguousAmount:0, unclassifiedAmount:0,
   categories:[
     {name:'Despesas', amount:102.04, count:1, percentage:94, entries:[{id:'e1',description:'Mercado Segredo',date:'2026-11-03',amount:102.04,via:'Cartão X'}]},
     {name:'Alimentação', amount:6.30, count:1, percentage:6, entries:[]},

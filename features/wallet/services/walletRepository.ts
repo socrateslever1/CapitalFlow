@@ -6,6 +6,7 @@ import {
   loadWalletOfflineAccess,
   loadWalletOfflineFull,
   loadWalletOfflineOverview,
+  normalizeOverviewSnapshot,
   saveWalletOfflineAccess,
   saveWalletOfflineFull,
   saveWalletOfflineOverview,
@@ -196,7 +197,7 @@ export const walletRepository = {
     try {
       const userId = await resolveSessionUserId();
       const inMemory = overviewCache.peek(userId);
-      if (inMemory) return inMemory;
+      if (inMemory) return normalizeOverviewSnapshot(inMemory);
       const fullInMemory = snapshotCache.peek(userId);
       if (fullInMemory) return deriveOverviewFromSnapshot(fullInMemory);
       return await loadWalletOfflineOverview(userId);
@@ -275,7 +276,8 @@ export const walletRepository = {
     const startedAt = nowMs();
     const userId = await resolveSessionUserId();
     if (isBrowserOffline()) {
-      const offlineOverview = overviewCache.peek(userId) || await loadWalletOfflineOverview(userId);
+      const offlineOverview = normalizeOverviewSnapshot(overviewCache.peek(userId))
+        || await loadWalletOfflineOverview(userId);
       if (offlineOverview) {
         overviewCache.prime(userId, offlineOverview);
         recordWalletLoadSample({ target: 'overview', source: 'offline', durationMs: nowMs() - startedAt });

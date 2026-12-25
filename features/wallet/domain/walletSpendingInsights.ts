@@ -2,11 +2,11 @@ import type { CategoryEntry } from './walletCategoryBreakdown';
 import { sortEntries } from './walletCategoryBreakdown';
 import type { PersonalWalletExpense, WalletAccountOperation } from '../../../services/personalWallet.service';
 import { previousSpendingWindow } from './walletSpendingReflection';
-import { spendingEntries } from './walletSpendingPeriod';
+import { natureEntries, spendingEntries } from './walletSpendingPeriod';
 
 /** Despesa paga direto da conta (débito, PIX, boleto), sem passar pelo cartão. */
 export type SpendingAccountOperation = Pick<WalletAccountOperation,
-  'id' | 'operation_type' | 'from_account_id' | 'amount' | 'category' | 'description' | 'operation_date' | 'voided_at' | 'voids_operation_id'>;
+  'id' | 'operation_type' | 'from_account_id' | 'amount' | 'category' | 'description' | 'operation_date' | 'voided_at' | 'voids_operation_id'> & { contract_id?: string | null };
 
 export type SpendingCategory = { name: string; amount: number; percentage: number; count: number; entries: CategoryEntry[] };
 /** Nomes para mostrar por onde o dinheiro saiu (opcional). */
@@ -24,12 +24,19 @@ export type SpendingOverview = {
   total: number;
   count: number;
   previousTotal: number;
+  /** Empréstimo/capital que saiu no mês e volta com juros (fora do gasto). */
+  returnableAmount: number;
+  returnableCount: number;
+  /** Consumo ambíguo p/ conferência (categoria genérica de empréstimo). */
+  ambiguousAmount: number;
+  unclassifiedAmount: number;
   categories: SpendingCategory[];
   byMethod?: SpendingMethodSummary;
 };
 
 const emptyOverview = (): SpendingOverview => ({
   total: 0, previousTotal: 0, count: 0, categories: [],
+  returnableAmount: 0, returnableCount: 0, ambiguousAmount: 0, unclassifiedAmount: 0,
   byMethod: {
     cardAmount: 0, cardPercentage: 0, accountAmount: 0, accountPercentage: 0,
     singleAmount: 0, installmentAmount: 0, installmentCount: 0,
@@ -52,6 +59,7 @@ export function getWalletSpendingOverview(
   accountOperations: readonly SpendingAccountOperation[] = [],
   names: SpendingSourceNames = {},
   today?: string,
+  cardFundedLoanIds: readonly string[] = [],
 ): SpendingOverview {
   const [year, monthIndex] = month.split('-').map(Number);
   if (!year || !monthIndex || monthIndex < 1 || monthIndex > 12) return emptyOverview();
@@ -77,6 +85,22 @@ export function getWalletSpendingOverview(
     operations: accountOperations.map(op => ({ ...op, to_account_id: null })),
     scope: { kind: 'all' },
   });
+  let returnableCents = 0; let returnableCount = 0; let ambiguousCents = 0; let unclassifiedCents = 0;
+  for (const entry of natureEntries({
+    expenses,
+    operations: accountOperations.map(op => ({ ...op, to_account_id: null })),
+    scope: { kind: 'all' },
+    cardFundedLoanIds,
+  })) {
+    if (entry.date < currentWindow.from || entry.date > currentWindow.to) continue;
+    if (entry.direction === 'out' && entry.nature === 'returnable') {
+      returnableCents += entry.cents; returnableCount += 1;
+    }
+    if (entry.direction === 'out' && entry.unclassified) unclassifiedCents += entry.cents;
+    else if (entry.direction === 'out' && entry.nature === 'consumption' && entry.ambiguous) {
+      ambiguousCents += entry.cents;
+    }
+  }
   for (const entry of entries) {
     if (entry.date >= previousWindow.from && entry.date <= previousWindow.to) {
       previousCents += entry.cents;
@@ -128,6 +152,10 @@ export function getWalletSpendingOverview(
     total: totalCents / 100,
     count,
     previousTotal: previousCents / 100,
+    returnableAmount: returnableCents / 100,
+    returnableCount,
+    ambiguousAmount: ambiguousCents / 100,
+    unclassifiedAmount: unclassifiedCents / 100,
     categories: leading.map(item => ({
       name: item.name,
       amount: item.amountCents / 100,

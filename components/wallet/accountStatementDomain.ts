@@ -126,10 +126,10 @@ export function buildAccountStatementEntries(input: {
         tag = 'Parcela recebida';
         category = operation.category || 'Recebimento de contrato';
       } else if (operation.operation_type === 'LOAN_DISBURSEMENT') {
-        tag = 'Empréstimo concedido';
-        category = 'Valor emprestado';
+        tag = 'Empréstimo concedido · retornável';
+        category = 'A receber de cliente (volta com juros)';
       } else if (operation.operation_type === 'LOAN_REPAYMENT') {
-        tag = 'Parcela recebida';
+        tag = 'Parcela recebida · retorno';
         category = operation.category || 'Parcela recebida';
       } else if (operation.operation_type === 'SAVINGS_DEPOSIT') {
         tag = 'Guardado no cofrinho';

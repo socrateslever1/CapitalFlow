@@ -1,7 +1,10 @@
 /** Pure classification of historical incoming operations; none is a pending receivable.
  * Opening balances, balance corrections, refunds and internal transfers are not income.
  * Their original ledger rows remain available in account statements. */
+import { isReturnInCategory } from './walletSpendingCanonical.mjs';
+
 export type IncomeOperation = {
+  contract_id?: string | null;
   id: string;
   operation_type: string;
   operation_date: string;
@@ -17,6 +20,9 @@ export function isExternalIncome(op: IncomeOperation, operations: readonly Incom
   // mas nunca são receita válida no histórico operacional.
   if (op.voided_at || op.voids_operation_id) return false;
   if (op.operation_type !== 'INCOME') return false;
+  // Retorno de cliente (principal+juros) não é receita pessoal: vínculo com
+  // contrato ou categoria canônica de retorno excluem.
+  if (op.contract_id || isReturnInCategory(op.category)) return false;
   const category = normalized(op.category || '');
   const description = normalized(op.description || '');
   if (/(saldo inicial|ajuste de saldo|estorno de lancamento|reconciliacao)/.test(category) ||

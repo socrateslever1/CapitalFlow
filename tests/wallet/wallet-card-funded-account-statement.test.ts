@@ -25,12 +25,12 @@ test('financiamentos por cartão saem do extrato bancário junto ao estorno cont
  const rows=buildAccountStatementEntries({...input,cardFundedLoanIds:['credit-700','credit-200-a','credit-200-b']});
  assert.deepEqual(rows.map(r=>r.id).sort(),['cash-100','salary']);
  assert.equal(rows.find(r=>r.id==='cash-100')?.amount,-100);
- assert.equal(rows.find(r=>r.id==='cash-100')?.category,'Valor emprestado');
+ assert.equal(rows.find(r=>r.id==='cash-100')?.category,'A receber de cliente (volta com juros)');
 });
 test('empréstimos realmente pagos da conta continuam visíveis e sem exclusão por engano',()=>{
  const rows=buildAccountStatementEntries(input);
  assert.equal(rows.length,6);
- assert.equal(rows.find(r=>r.id==='cash-100')?.tag,'Empréstimo concedido');
+ assert.equal(rows.find(r=>r.id==='cash-100')?.tag,'Empréstimo concedido · retornável');
 });
 test('filtragem não altera dados originais nem saldos; conjunto de referência vazio preserva registros',()=>{
  const before=JSON.stringify(operations);

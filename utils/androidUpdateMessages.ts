@@ -8,6 +8,7 @@ const descriptions: Readonly<Record<string, string>> = Object.freeze({
   CONNECTION: 'Não foi possível baixar a atualização. Verifique sua conexão com a internet e tente novamente.',
   VALIDATION: 'Não foi possível verificar a segurança da atualização. Tente novamente mais tarde.',
   INSTALLATION: 'Não foi possível concluir a atualização. Tente novamente.',
+  STORAGE: 'Não há espaço suficiente no celular para baixar a atualização. Libere espaço e tente de novo.',
   PERMISSION: 'Permita a instalação pelo CapitalFlow nas configurações do celular e tente novamente.',
   INSTALLATION_CANCELLED: 'A atualização foi cancelada. Você pode tentar novamente quando quiser.',
   INSTALLATION_BLOCKED: 'O celular não permitiu a instalação. Confira as permissões e tente novamente.',

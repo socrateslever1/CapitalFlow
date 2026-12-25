@@ -617,7 +617,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <button
                   id="btn-notifications-desktop"
                   type="button"
-                  aria-label="Abrir ou fechar a Central de Alertas"
+                  aria-label={hasNativeApkUpdate
+                    ? 'Abrir ou fechar a Central de Alertas. Atualização disponível.'
+                    : 'Abrir ou fechar a Central de Alertas'}
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications((open) => !open)}
                   className={`p-3 rounded-lg border transition-colors relative ${
@@ -758,7 +760,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <button
                   id="btn-notifications-mobile"
                   type="button"
-                  aria-label="Abrir ou fechar a Central de Alertas"
+                  aria-label={hasNativeApkUpdate
+                    ? 'Abrir ou fechar a Central de Alertas. Atualização disponível.'
+                    : 'Abrir ou fechar a Central de Alertas'}
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications((open) => !open)}
                       className={`h-11 w-11 rounded-lg flex items-center justify-center border transition-colors relative ${

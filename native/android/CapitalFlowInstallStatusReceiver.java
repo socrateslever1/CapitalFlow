@@ -32,6 +32,8 @@ public final class CapitalFlowInstallStatusReceiver extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             record(context, "AWAITING_CONFIRMATION",
                 "O Android precisa da sua confirmação para concluir a atualização.");
+            CapitalFlowApkInstallerPlugin.recordInstallOutcome(
+                context, "AWAITING_CONFIRMATION", "");
             final Intent consent;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 consent = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
@@ -41,6 +43,8 @@ public final class CapitalFlowInstallStatusReceiver extends BroadcastReceiver {
             if (consent == null) {
                 record(context, "ERROR",
                     "INSTALLATION");
+                CapitalFlowApkInstallerPlugin.recordInstallOutcome(
+                    context, "ERROR", "INSTALLATION");
                 return;
             }
             try {
@@ -49,11 +53,14 @@ public final class CapitalFlowInstallStatusReceiver extends BroadcastReceiver {
             } catch (RuntimeException error) {
                 record(context, "ERROR",
                     "INSTALLATION");
+                CapitalFlowApkInstallerPlugin.recordInstallOutcome(
+                    context, "ERROR", "INSTALLATION");
             }
             return;
         }
         if (status == PackageInstaller.STATUS_SUCCESS) {
             record(context, "SUCCESS", "Atualização instalada pelo Android.");
+            CapitalFlowApkInstallerPlugin.recordInstallOutcome(context, "SUCCESS", "");
             return;
         }
         String reason;
@@ -86,5 +93,6 @@ public final class CapitalFlowInstallStatusReceiver extends BroadcastReceiver {
             android.util.Log.w("CapitalFlowApk", "Installation failed with status " + status + ": " + detail);
         }
         record(context, "ERROR", reason);
+        CapitalFlowApkInstallerPlugin.recordInstallOutcome(context, "ERROR", reason);
     }
 }

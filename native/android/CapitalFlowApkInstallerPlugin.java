@@ -70,6 +70,23 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         AssetNotFoundException() { super("Release asset not found"); }
     }
 
+    /** Falha com código público próprio (ex.: STORAGE), sem vazar detalhe. */
+    private static final class UpdateFailureException extends IOException {
+        final String code;
+        UpdateFailureException(String code, String message) { super(message); this.code = code; }
+    }
+
+    private static volatile CapitalFlowApkInstallerPlugin instance;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    interface ProgressListener {
+        void onProgress(long downloadedBytes, long totalBytes, boolean verifying);
+    }
+
     private static String versionedReleaseUrl(int versionCode) {
         if (versionCode <= 0) return RELEASE;
         return RELEASE_BASE + "CapitalFlow-Android-" + versionCode + ".apk";
@@ -96,6 +113,182 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
 
     private static SharedPreferences cachePrefs(Context context) {
         return context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Estado visível e persistido da atualização (sino antes do download).
+     * Detectar versão maior grava "detected" antes de baixar; progresso,
+     * pronta e erro mudam o estágio do mesmo registro. Erro nunca é
+     * apagado por uma nova checagem — só "Tentar de novo" ou versão
+     * ainda mais nova saem dele.
+     */
+    private static final Object STATE_LOCK = new Object();
+
+    private static String stateStage(SharedPreferences prefs) {
+        return prefs.getString("state_stage", "");
+    }
+
+    private static long stateVersion(SharedPreferences prefs) {
+        return prefs.getLong("state_code", 0);
+    }
+
+    private static boolean isPreservedStage(String stage) {
+        return "error".equals(stage) || "ready".equals(stage)
+            || "installing".equals(stage) || "awaiting-confirmation".equals(stage)
+            || "downloading".equals(stage) || "verifying".equals(stage);
+    }
+
+    private static void recordState(Context context, UpdateManifest manifest, String stage,
+            long downloadedBytes, long totalBytes, String errorCode, String errorPhase,
+            boolean verified) {
+        synchronized (STATE_LOCK) {
+            SharedPreferences prefs = cachePrefs(context);
+            SharedPreferences.Editor editor = prefs.edit();
+            if (manifest != null) {
+                editor.putLong("state_code", manifest.versionCode)
+                    .putString("state_version_name", manifest.versionName)
+                    .putLong("state_size", manifest.size)
+                    .putString("state_sha", manifest.sha256)
+                    .putString("state_cert", manifest.certificateSha256);
+                if (manifest.changelog != null && !manifest.changelog.isEmpty()) {
+                    editor.putString("state_changelog", manifest.changelog);
+                } else if (stateVersion(prefs) != manifest.versionCode) {
+                    editor.remove("state_changelog");
+                }
+            }
+            editor.putString("state_stage", stage)
+                .putLong("state_downloaded", Math.max(0, downloadedBytes))
+                .putLong("state_total", Math.max(0, totalBytes))
+                .putString("state_error_code", errorCode == null ? "" : errorCode)
+                .putString("state_error_phase", errorPhase == null ? "" : errorPhase)
+                .putBoolean("state_verified", verified)
+                .putLong("state_updated_at", System.currentTimeMillis())
+                .apply();
+        }
+        emitState(context);
+    }
+
+    /** Detecção: preserva erro/pronta da mesma versão; versão nova recomeça. */
+    private static String recordDetected(Context context, UpdateManifest manifest) {
+        SharedPreferences prefs = cachePrefs(context);
+        String previousStage = stateStage(prefs);
+        if (stateVersion(prefs) == manifest.versionCode && isPreservedStage(previousStage)) {
+            recordState(context, manifest, previousStage,
+                prefs.getLong("state_downloaded", 0),
+                manifest.size > 0 ? manifest.size : prefs.getLong("state_total", 0),
+                prefs.getString("state_error_code", ""),
+                prefs.getString("state_error_phase", ""),
+                prefs.getBoolean("state_verified", false));
+            return previousStage;
+        }
+        recordState(context, manifest, "detected", 0, manifest.size, "", "", false);
+        return "detected";
+    }
+
+    private static void recordError(Context context, UpdateManifest manifest,
+            String errorCode, String errorPhase) {
+        SharedPreferences prefs = cachePrefs(context);
+        boolean verified = prefs.getBoolean("state_verified", false)
+            && manifest != null && stateVersion(prefs) == manifest.versionCode;
+        recordState(context, manifest, "error",
+            prefs.getLong("state_downloaded", 0),
+            manifest != null && manifest.size > 0
+                ? manifest.size : prefs.getLong("state_total", 0),
+            errorCode, errorPhase, verified);
+    }
+
+    private static void clearUpdateState(Context context) {
+        synchronized (STATE_LOCK) {
+            cachePrefs(context).edit()
+                .remove("state_code").remove("state_version_name").remove("state_size")
+                .remove("state_sha").remove("state_cert").remove("state_changelog")
+                .remove("state_stage").remove("state_downloaded").remove("state_total")
+                .remove("state_error_code").remove("state_error_phase")
+                .remove("state_verified").remove("state_updated_at")
+                .remove("code").remove("sha").remove("cert")
+                .remove("versionName").remove("changelog")
+                .apply();
+        }
+        emitState(context);
+    }
+
+    private static JSObject stateObject(Context context) {
+        SharedPreferences prefs = cachePrefs(context);
+        JSObject result = new JSObject();
+        String stage = stateStage(prefs);
+        result.put("stage", stage.isEmpty() ? "IDLE" : stage);
+        result.put("active", downloading.get());
+        if (!stage.isEmpty()) {
+            result.put("versionCode", stateVersion(prefs));
+            result.put("versionName", prefs.getString("state_version_name", ""));
+            result.put("size", prefs.getLong("state_size", 0));
+            result.put("sha256", prefs.getString("state_sha", ""));
+            result.put("certificateSha256", prefs.getString("state_cert", ""));
+            result.put("changelog", prefs.getString("state_changelog", ""));
+            result.put("downloadedBytes", prefs.getLong("state_downloaded", 0));
+            result.put("totalBytes", prefs.getLong("state_total", 0));
+            result.put("errorCode", prefs.getString("state_error_code", ""));
+            result.put("errorPhase", prefs.getString("state_error_phase", ""));
+            result.put("verified", prefs.getBoolean("state_verified", false));
+            result.put("updatedAt", prefs.getLong("state_updated_at", 0));
+        }
+        return result;
+    }
+
+    private static void emitState(Context context) {
+        CapitalFlowApkInstallerPlugin plugin = instance;
+        if (plugin == null) return;
+        try {
+            plugin.notifyListeners("updateStateChanged", stateObject(context));
+        } catch (RuntimeException unavailable) {
+            android.util.Log.w("CapitalFlowApk", "State listener unavailable", unavailable);
+        }
+    }
+
+    /** Resultado do instalador entra no mesmo estado visível persistido. */
+    static void recordInstallOutcome(Context context, String stage, String errorCode) {
+        SharedPreferences prefs = cachePrefs(context);
+        if (stateVersion(prefs) <= 0) return;
+        if ("SUCCESS".equals(stage)) {
+            clearUpdateState(context);
+            return;
+        }
+        if ("AWAITING_CONFIRMATION".equals(stage)) {
+            recordState(context, null, "awaiting-confirmation",
+                prefs.getLong("state_total", 0), prefs.getLong("state_total", 0),
+                "", "", true);
+            return;
+        }
+        recordState(context, null, "error",
+            prefs.getLong("state_total", 0), prefs.getLong("state_total", 0),
+            errorCode == null || errorCode.isEmpty() ? "INSTALLATION" : errorCode,
+            "install", prefs.getBoolean("state_verified", false));
+    }
+
+    @PluginMethod
+    public void getUpdateState(PluginCall call) {
+        Context context = getContext().getApplicationContext();
+        try {
+            long installed = installedVersion(context);
+            SharedPreferences prefs = cachePrefs(context);
+            long code = stateVersion(prefs);
+            if (code > 0 && code <= installed) {
+                readyFile(context).delete();
+                clearUpdateState(context);
+            } else if (code > installed && !downloading.get()
+                    && ("downloading".equals(stateStage(prefs))
+                        || "verifying".equals(stateStage(prefs)))) {
+                // App/processo morreu no meio do download: erro visível
+                // com "Tentar de novo", nunca silêncio nem sino apagado.
+                recordState(context, null, "error",
+                    prefs.getLong("state_downloaded", 0),
+                    prefs.getLong("state_total", 0),
+                    "CONNECTION", "download", false);
+            }
+        } catch (Exception unavailable) {
+            android.util.Log.w("CapitalFlowApk", "Update state unavailable", unavailable);
+        }
+        call.resolve(stateObject(context));
     }
 
     private static File readyFile(Context context) {
@@ -175,7 +368,8 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
     }
 
     // All callers hold the same process-wide lock. Only a verified APK replaces the cache.
-    private static File prepareVerified(Context context, UpdateManifest manifest) throws Exception {
+    private static File prepareVerified(Context context, UpdateManifest manifest,
+            ProgressListener progress) throws Exception {
         int expectedVersion = manifest.versionCode;
         // Refuse before any download when the published package cannot
         // update this installation (different certificate = debug/other key).
@@ -187,11 +381,12 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         File directory = verified.getParentFile();
         SharedPreferences prefs = cachePrefs(context);
         if (!directory.isDirectory() && !directory.mkdirs()) {
-            throw new IOException("Update storage unavailable");
+            throw new UpdateFailureException("STORAGE", "Update storage unavailable");
         }
         if (verified.isFile() && expectedVersion > 0 && prefs.getLong("code", 0) == expectedVersion) {
             try {
                 String expectedHash = prefs.getString("sha", "");
+                if (progress != null) progress.onProgress(manifest.size, manifest.size, true);
                 if (expectedHash.matches("[a-f0-9]{64}") &&
                     expectedHash.equals(fileDigest(verified)) &&
                     verifyPackageAndCertificate(context, verified) == expectedVersion) {
@@ -205,27 +400,70 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         String checksum = manifest.sha256;
         File temp;
         try {
-            temp = downloadWithRetries(directory, versionedReleaseUrl(expectedVersion), checksum, manifest.size);
+            temp = downloadWithRetries(directory, versionedReleaseUrl(expectedVersion), checksum, manifest.size, progress);
         } catch (AssetNotFoundException legacyRelease) {
-            temp = downloadWithRetries(directory, RELEASE, checksum, manifest.size);
+            temp = downloadWithRetries(directory, RELEASE, checksum, manifest.size, progress);
         }
         try {
+            if (progress != null) progress.onProgress(manifest.size, manifest.size, true);
             long code = verifyPackageAndCertificate(context, temp);
             if (expectedVersion > 0 && code != expectedVersion) {
                 throw new IOException("Release changed while downloading");
             }
             if (Thread.currentThread().isInterrupted()) throw new IOException("Transfer cancelled");
-            if (!temp.renameTo(verified)) throw new IOException("Could not prepare update");
+            if (!temp.renameTo(verified)) throw new UpdateFailureException("STORAGE", "Could not prepare update");
             if (!prefs.edit().putLong("code", code).putString("sha", checksum)
                     .putString("cert", manifest.certificateSha256)
                     .putString("versionName", manifest.versionName)
                     .putString("changelog", manifest.changelog).commit()) {
-                throw new IOException("Could not save verified metadata");
+                throw new UpdateFailureException("STORAGE", "Could not save verified metadata");
             }
             return verified;
         } finally {
             if (temp.exists()) temp.delete();
         }
+    }
+
+    private static void notifyUpdate(Context context, String title, String text) {
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null || !manager.areNotificationsEnabled()) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(new NotificationChannel(
+                    UPDATE_CHANNEL, "Atualizações do CapitalFlow", NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            Intent intent = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent tap = PendingIntent.getActivity(context, UPDATE_NOTICE, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(context, UPDATE_CHANNEL) : new Notification.Builder(context);
+            manager.notify(UPDATE_NOTICE, builder.setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(title).setContentText(text)
+                .setContentIntent(tap).setOnlyAlertOnce(true).setAutoCancel(true).build());
+        } catch (RuntimeException unavailable) {
+            android.util.Log.w("CapitalFlowApk", "Notification unavailable", unavailable);
+        }
+    }
+
+    /** Avisa na detecção, antes do download — não só quando já baixou. */
+    private static void notifyDetected(Context context, UpdateManifest manifest) {
+        SharedPreferences prefs = cachePrefs(context);
+        if (prefs.getLong("notified_detected", 0) == manifest.versionCode) return;
+        prefs.edit().putLong("notified_detected", manifest.versionCode).apply();
+        notifyUpdate(context, "Atualização disponível",
+            "Versão " + manifest.versionName + " encontrada. Abra o sino para acompanhar o download.");
+    }
+
+    private static void notifyError(Context context, UpdateManifest manifest, String errorCode) {
+        if (manifest == null) return;
+        SharedPreferences prefs = cachePrefs(context);
+        String key = manifest.versionCode + ":" + errorCode;
+        if (key.equals(prefs.getString("notified_error", ""))) return;
+        prefs.edit().putString("notified_error", key).apply();
+        notifyUpdate(context, "Atualização não concluída",
+            "Não foi possível concluir a versão " + manifest.versionName
+                + ". Abra o sino e toque em Tentar de novo.");
     }
 
     private static void notifyReady(Context context, UpdateManifest manifest) {
@@ -297,14 +535,27 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         throw new IOException("Too many redirects");
     }
 
+    private static ProgressListener progressRecorder(Context context, UpdateManifest manifest) {
+        return (downloadedBytes, totalBytes, verifying) -> recordState(context, manifest,
+            verifying ? "verifying" : "downloading", downloadedBytes,
+            totalBytes > 0 ? totalBytes : manifest.size, "", "", false);
+    }
+
+    private static String phaseForError(String code) {
+        if ("VALIDATION".equals(code)) return "verification";
+        if ("PERMISSION".equals(code)) return "permission";
+        return "download";
+    }
+
     static boolean checkPublishedUpdate(Context context) {
         if (!downloading.compareAndSet(false, true)) return true;
         try {
             long installed = installedVersion(context);
             SharedPreferences prefs = cachePrefs(context);
-            if (prefs.getLong("code", 0) > 0 && prefs.getLong("code", 0) <= installed) {
+            if ((prefs.getLong("code", 0) > 0 && prefs.getLong("code", 0) <= installed)
+                    || (stateVersion(prefs) > 0 && stateVersion(prefs) <= installed)) {
                 readyFile(context).delete();
-                prefs.edit().clear().apply();
+                clearUpdateState(context);
                 NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (manager != null) manager.cancel(UPDATE_NOTICE);
             }
@@ -313,14 +564,44 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                 manifest = fetchManifest();
             } catch (Exception unavailable) {
                 if (Thread.currentThread().isInterrupted()) return false;
-                // Legacy fallback only proves a newer version exists; without
-                // the complete manifest nothing is downloaded.
+                // Sem manifesto completo nada baixa — e a atualização já
+                // conhecida continua visível; detectada/baixando vira erro.
+                String stage = stateStage(prefs);
+                if (stateVersion(prefs) > installed
+                        && ("detected".equals(stage) || "downloading".equals(stage)
+                            || "verifying".equals(stage))) {
+                    recordState(context, null, "error",
+                        prefs.getLong("state_downloaded", 0),
+                        prefs.getLong("state_total", 0),
+                        "CONNECTION", "manifest", false);
+                }
                 return false;
             }
-            if (manifest.versionCode > installed && !Thread.currentThread().isInterrupted()) {
-                prepareVerified(context, manifest);
-                if (!Thread.currentThread().isInterrupted()) notifyReady(context, manifest);
+            if (manifest.versionCode <= installed) {
+                if (stateVersion(prefs) > 0 && stateVersion(prefs) <= installed) {
+                    clearUpdateState(context);
+                }
+                return true;
             }
+            if (Thread.currentThread().isInterrupted()) return false;
+            // Sino/notificação ANTES do download; erro anterior da mesma
+            // versão é preservado e não reinicia em silêncio.
+            String stage = recordDetected(context, manifest);
+            notifyDetected(context, manifest);
+            if (!"detected".equals(stage)) return true;
+            recordState(context, manifest, "downloading", 0, manifest.size, "", "", false);
+            try {
+                prepareVerified(context, manifest, progressRecorder(context, manifest));
+            } catch (Exception failure) {
+                if (Thread.currentThread().isInterrupted()) return false;
+                String code = publicErrorCode(failure);
+                recordError(context, manifest, code, phaseForError(code));
+                notifyError(context, manifest, code);
+                return false;
+            }
+            recordState(context, manifest, "ready", manifest.size, manifest.size,
+                "", "", true);
+            if (!Thread.currentThread().isInterrupted()) notifyReady(context, manifest);
             return true;
         } catch (Exception failure) {
             android.util.Log.w("CapitalFlowApk", "Automatic update deferred", failure);
@@ -335,17 +616,29 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         if (!downloading.compareAndSet(false, true)) { call.reject("BUSY"); return; }
         final Context context = getContext().getApplicationContext();
         Thread worker = new Thread(() -> {
+            UpdateManifest manifest = null;
             try {
-                UpdateManifest manifest = manifestFromCall(call, expected);
-                prepareVerified(context, manifest);
+                manifest = manifestFromCall(call, expected);
+                recordDetected(context, manifest);
+                notifyDetected(context, manifest);
+                recordState(context, manifest, "downloading", 0, manifest.size,
+                    "", "", false);
+                prepareVerified(context, manifest, progressRecorder(context, manifest));
+                recordState(context, manifest, "ready", manifest.size, manifest.size,
+                    "", "", true);
                 notifyReady(context, manifest);
                 JSObject response = new JSObject();
                 response.put("stage", "READY");
                 response.put("versionCode", expected);
                 call.resolve(response);
             } catch (Exception e) {
-                android.util.Log.w("CapitalFlowApk", "Automatic preparation deferred", e);
-                call.reject(publicErrorCode(e), null, e);
+                String code = publicErrorCode(e);
+                android.util.Log.w("CapitalFlowApk", "Update preparation failed visibly", e);
+                if (manifest != null) {
+                    recordError(context, manifest, code, phaseForError(code));
+                    notifyError(context, manifest, code);
+                }
+                call.reject(code, null, e);
             } finally { downloading.set(false); }
         }, "CapitalFlow-PrepareUpdate");
         worker.start();
@@ -384,6 +677,15 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !getContext().getPackageManager().canRequestPackageInstalls()) {
             downloading.set(false);
+            Context context = getContext().getApplicationContext();
+            SharedPreferences prefs = cachePrefs(context);
+            if (stateVersion(prefs) > 0) {
+                recordState(context, null, "error",
+                    prefs.getLong("state_downloaded", 0),
+                    prefs.getLong("state_total", 0),
+                    "PERMISSION", "permission",
+                    prefs.getBoolean("state_verified", false));
+            }
             try {
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getContext().getPackageName()));
@@ -402,10 +704,23 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
         }
         Integer expected = call.getInt("versionCode");
         Thread worker = new Thread(() -> {
+            Context context = getContext().getApplicationContext();
+            UpdateManifest manifest = null;
+            boolean staging = false;
             try {
-                UpdateManifest manifest = manifestFromCall(call, expected == null ? 0 : expected);
-                File verified = prepareVerified(getContext().getApplicationContext(), manifest);
+                manifest = manifestFromCall(call, expected == null ? 0 : expected);
+                recordDetected(context, manifest);
+                notifyDetected(context, manifest);
+                recordState(context, manifest, "downloading", 0, manifest.size,
+                    "", "", false);
+                File verified = prepareVerified(context, manifest,
+                    progressRecorder(context, manifest));
+                recordState(context, manifest, "ready", manifest.size, manifest.size,
+                    "", "", true);
                 recordStatus("STAGING", "Preparando atualização validada no Android.");
+                recordState(context, manifest, "installing", manifest.size,
+                    manifest.size, "", "", true);
+                staging = true;
                 stageAndCommit(verified);
                 JSObject response = new JSObject();
                 response.put("stage", "INSTALLING");
@@ -414,6 +729,11 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                 String code = publicErrorCode(e);
                 android.util.Log.e("CapitalFlowApk", "Falha interna durante a atualização", e);
                 recordStatus("ERROR", code);
+                if (manifest != null) {
+                    recordError(context, manifest, code,
+                        staging ? "install" : phaseForError(code));
+                    notifyError(context, manifest, code);
+                }
                 call.reject(code, null, e);
             } finally { downloading.set(false); }
         }, "CapitalFlow-SignedApk");
@@ -478,6 +798,9 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
 
     /** Do not expose exception messages, server addresses or Java classes in the interface. */
     private static String publicErrorCode(Exception error) {
+        if (error instanceof UpdateFailureException) {
+            return ((UpdateFailureException) error).code;
+        }
         if (error instanceof IOException) return "CONNECTION";
         if (error instanceof SecurityException || error instanceof IllegalStateException) return "VALIDATION";
         return "INSTALLATION";
@@ -488,12 +811,15 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
      * file and a new digest. Never resume an unverified partial installation.
      * Integrity and signing failures are fatal and never retried as network errors.
      */
-    private static File downloadWithRetries(File directory, String apkUrl, String checksum, long expectedSize) throws Exception {
+    private static File downloadWithRetries(File directory, String apkUrl, String checksum,
+            long expectedSize, ProgressListener progress) throws Exception {
         for (int attempt = 1; attempt <= MAX_DOWNLOAD_ATTEMPTS; attempt++) {
             File temp = File.createTempFile("download-", ".apk", directory);
             try {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 long count = 0;
+                long lastReported = 0;
+                if (progress != null) progress.onProgress(0, expectedSize, false);
                 HttpURLConnection connection = connect(apkUrl);
                 try (InputStream input = connection.getInputStream();
                      FileOutputStream output = new FileOutputStream(temp)) {
@@ -506,6 +832,11 @@ public final class CapitalFlowApkInstallerPlugin extends Plugin {
                         if (count > MAX_BYTES) throw new SecurityException("Exceeded maximum permitted length");
                         output.write(buffer, 0, bytesRead);
                         digest.update(buffer, 0, bytesRead);
+                        if (progress != null && (count - lastReported >= 262144
+                                || count == expectedSize)) {
+                            lastReported = count;
+                            progress.onProgress(count, expectedSize, false);
+                        }
                     }
                     output.getFD().sync();
                     if (expectedLength > 0 && count != expectedLength) {

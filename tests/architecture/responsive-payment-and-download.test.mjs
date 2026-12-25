@@ -37,9 +37,9 @@ test('browser gets only web-refresh, Android web can download APK in site and na
   assert.match(web,/Capacitor\.isNativePlatform\(\)/);
   assert.match(web,/Atualizar agora/);
   assert.match(native,/await apkInstaller\.downloadAndInstall\(\{/);
-  assert.match(native,/certificateSha256: update\.certificateSha256/);
+  assert.match(native,/certificateSha256: state\.certificateSha256/);
   assert.match(native,/parseAndroidUpdateManifest/);
-  assert.match(native,/Capacitor\.getPlatform\(\) !== 'android'/);
+  assert.match(native,/Capacitor\.getPlatform\(\) === 'android'/);
   assert.match(browser,/isAndroidSaaSBrowser/);
   assert.match(browser,/ANDROID_APK_DOWNLOAD_URL = '\/api\/android\/apk'/);
   assert.match(browser,/download="CapitalFlow-Android\.apk"/);

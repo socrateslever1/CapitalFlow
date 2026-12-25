@@ -293,20 +293,23 @@ test('public Android version endpoint validates signed-release metadata and fail
   } finally { globalThis.fetch = original; }
 });
 
-test('Android discovery checks both official sources and prepares a verified update automatically without a search control', () => {
+test('Android discovery checks both official sources, warns before download and prepares automatically without a search control', () => {
   const native = read('components/system/AndroidNativeUpdateNotice.tsx');
   const endpoint = read('functions/api/android/version.ts');
   assert.match(native, /Promise\.allSettled\(\[/);
   assert.match(native, /fetchRelease\(RELEASE_API\)/);
   assert.match(native, /release\.versionCode > best\.versionCode/);
-  assert.match(native, /sharedUpdate\.versionCode > latest\.versionCode/);
+  assert.match(native, /known\.versionCode > latest\.versionCode/);
   assert.doesNotMatch(native, /Verificar atualizações|checkNow|Consultar atualização Android/);
   assert.match(native, /apkInstaller\.prepareUpdate\(\{/);
-  assert.match(native, /certificateSha256: best\.certificateSha256/);
+  assert.match(native, /certificateSha256: state\.certificateSha256/);
+  assert(native.indexOf('publishSharedUpdateState(detected)')
+    < native.indexOf('await startDownload(detected)'),
+    'sino acende na detecção, antes do download');
   assert.match(native, /parseAndroidUpdateManifest/);
   assert.match(native, /ANDROID_MANIFEST_URL/);
   assert.match(native, /prepared\.stage === 'READY'/);
-  assert.match(native, /!update\) return null/);
+  assert.match(native, /!state\) return null/);
   assert.match(native, /requestUrl\.searchParams\.set\('_cf_check'/);
   assert.doesNotMatch(endpoint, /\bcache\s*:/, 'Cloudflare Pages Workers reject RequestInit.cache at runtime');
   assert.match(endpoint, /CapitalFlow-Android-release\.json/);

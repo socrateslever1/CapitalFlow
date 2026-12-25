@@ -12,7 +12,7 @@ test('native Android checks the official signed release against its installed ve
   assert(source.includes('Number(info.build)'));
   assert(source.includes('versionCode <= installedCode'));
   assert(source.includes('Capacitor.isNativePlatform()'));
-  assert(source.includes("Capacitor.getPlatform() !== 'android'"));
+  assert(source.includes("Capacitor.getPlatform() === 'android'"));
   assert(source.includes('RELEASE_API'));
   assert(source.includes('asset.name') || source.includes("item.name === 'CapitalFlow-Android.apk'"));
 });
@@ -22,7 +22,7 @@ test('APK update can only use the canonical GitHub signed release asset', () => 
   assert(source.includes('link.pathname !== RELEASE_ASSET_PATH'));
   assert(source.includes("registerPlugin<InAppInstaller>('CapitalFlowApkInstaller')"));
   assert(source.includes('await apkInstaller.downloadAndInstall({'));
-  assert(source.includes('certificateSha256: update.certificateSha256'));
+  assert(source.includes('certificateSha256: state.certificateSha256'));
   assert(source.includes('parseAndroidUpdateManifest'));
   assert(source.includes('Sem manifesto completo não baixa nada'));
   assert(!source.includes('target="_blank"'),'native update must never launch external browser');
@@ -54,8 +54,9 @@ test('APK update can only use the canonical GitHub signed release asset', () => 
   assert(nativeShellScript.includes('capitalflow_apk_file_paths.xml'));
   assert(nativeShellScript.includes('CapitalFlowInstallStatusReceiver.java'));
   assert(nativeShellScript.includes('android:exported="false"'));
-  assert(source.includes('apkInstaller.consumeInstallStatus()'));
-  assert(source.includes("status.stage === 'ERROR'"));
+  assert(source.includes('apkInstaller.getUpdateState()'));
+  assert(!source.includes('consumeInstallStatus'), 'estado de erro não pode ser consumido/apagado');
+  assert(source.includes("state.stage === 'error'"));
   assert(readFileSync('native/android/MainActivity.java','utf8').includes('registerPlugin(CapitalFlowApkInstallerPlugin.class)'));
 
   assert(source.includes('App.addListener(\'resume\''));
@@ -68,8 +69,9 @@ test('Android update never leaks technical exceptions or network internals to th
   const native = readFileSync('native/android/CapitalFlowApkInstallerPlugin.java', 'utf8');
   const receiver = readFileSync('native/android/CapitalFlowInstallStatusReceiver.java','utf8');
   const messages = readFileSync('utils/androidUpdateMessages.ts','utf8');
-  assert(source.includes('friendlyAndroidUpdateError(status.message)'));
-  assert(source.includes('friendlyAndroidUpdateError(error)'));
+  assert(source.includes('friendlyAndroidUpdateError(state.errorCode)'));
+  assert(source.includes('errorCodeOf(error)'));
+  assert(source.includes('/^[A-Z_]{3,40}$/'), 'só código allowlisted vira mensagem');
   assert(!source.includes('error instanceof Error ? error.message'));
   assert(!source.includes('status.message ||'));
   assert(!native.includes('private static String safeError('));
@@ -125,17 +127,43 @@ test('mobile notification panel stays within screen and lets long messages scrol
   assert.match(script,/adb shell am start/);
 });
 
-test('automatic updates are staged before notice and installed only on explicit action', () => {
+test('bell warns on detection before download, with progress and persistent error', () => {
   const native = readFileSync('native/android/CapitalFlowApkInstallerPlugin.java', 'utf8');
   const job = readFileSync('native/android/CapitalFlowUpdateJob.java', 'utf8');
   const shellScript = readFileSync('scripts/android/apply-native-shell.py', 'utf8');
   assert.match(source, /apkInstaller\.prepareUpdate\(/);
-  assert.match(source, /prepared\.stage === 'READY' && prepared\.versionCode === best\.versionCode/);
+  assert.match(source, /prepared\.stage === 'READY' && prepared\.versionCode === state\.versionCode/);
+  // Sino/entrada publicados na detecção, antes de chamar o download.
+  const publishAt = source.indexOf('publishSharedUpdateState(detected)');
+  const downloadAt = source.indexOf('await startDownload(detected)');
+  assert(publishAt > 0 && downloadAt > publishAt, 'detecção publica antes do download');
+  assert.match(source, /Atualização disponível — versão/);
+  assert.match(source, /role="progressbar"/);
+  assert.match(source, /Tentar de novo/);
+  assert.match(source, /Pronta para instalar/);
+  assert.match(source, /ANDROID_UPDATE_STATE_KEY/);
+  assert.match(source, /updateStateChanged/);
+  assert.match(source, /min-h-12/);
+  const stateUtil = readFileSync('utils/androidUpdateState.ts', 'utf8');
+  assert.match(stateUtil, /shouldAutoDownloadAndroidUpdate/);
+  assert.match(stateUtil, /mergeDetectedAndroidUpdate/);
   assert.doesNotMatch(source, /Verificar atualizações|checkNow/);
   assert.match(native, /private static final AtomicBoolean downloading/);
   assert.match(native, /expectedHash\.equals\(fileDigest\(verified\)\)/);
   assert.match(native, /code != expectedVersion/);
   assert.match(native, /notifyReady\(context, manifest\)/);
+  assert.match(native, /notifyDetected\(context, manifest\)/);
+  assert.match(native, /recordDetected\(context, manifest\)/);
+  assert.match(native, /getUpdateState/);
+  assert.match(native, /updateStateChanged/);
+  assert.match(native, /onProgress\(count, expectedSize, false\)/);
+  assert.match(native, /recordError\(context, manifest/);
+  const checkBody = native.slice(native.indexOf('static boolean checkPublishedUpdate'),
+    native.indexOf('public void prepareUpdate'));
+  assert(checkBody.indexOf('recordDetected') < checkBody.indexOf('prepareVerified'),
+    'job grava detecção antes de baixar');
+  assert.match(checkBody, /if \(!"detected"\.equals\(stage\)\) return true/,
+    'erro anterior não reinicia em silêncio');
   assert.match(job, /setPeriodic\(15 \* 60 \* 1000L\)/);
   assert.match(shellScript, /android.permission.BIND_JOB_SERVICE/);
   const prepare = native.slice(native.indexOf('public void prepareUpdate'), native.indexOf('public void downloadAndInstall'));

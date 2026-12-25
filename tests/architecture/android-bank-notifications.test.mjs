@@ -356,3 +356,33 @@ test('redesign bonito 25/12: sub-seção sem pilha de cabeçalhos, voltar integr
   assert.match(bottomNav, /min-h-16 min-w-\[84px\]/);
   assert.match(bottomNav, /gap-2\.5 overflow-x-auto/);
 });
+
+test('radar denso: linha compacta agrupada por dia, sem cartão nem botão gigante', () => {
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
+  const page = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const sheet = read('features/wallet/components/BankNoticeAutoSheet.tsx');
+  const domain = read('features/wallet/domain/bankNoticeReview.ts');
+  // Agrupamento por dia de Manaus com contagem/total no cabeçalho do grupo.
+  assert.match(domain, /groupBankNoticesByDay/);
+  assert.match(domain, /'Hoje'/);
+  assert.match(domain, /'Ontem'/);
+  assert.match(shared, /groupBankNoticesByDay\(items\)/);
+  assert.match(shared, /group\.netCents/);
+  // Linha de 56px tocável abre a conferência; secundárias de 48px.
+  assert.match(shared, /min-h-\[56px\] min-w-0 flex-1 items-center/);
+  assert.match(shared, /min-h-\[56px\] w-12 shrink-0 flex-col/);
+  assert.match(shared, /divide-y divide-slate-800\/70/);
+  // Fonte uma vez só: título igual à fonte não repete na meta.
+  assert.match(shared, /title === item\.institution \? \[\] : \[item\.institution\]/);
+  // Nenhuma função escondida: vincular/ignorar/descartar seguem acessíveis.
+  assert.match(shared, /aria-label=\{`Ignorar: \$\{title\}`\}/);
+  assert.match(shared, /aria-label=\{`Descartar do histórico: \$\{title\}`\}/);
+  assert.match(shared, /'Vincular ao existente'/);
+  // Sem o cartão alto com botões de largura repetidos por item.
+  assert.doesNotMatch(shared, /primaryClass|secondaryClass/);
+  assert.doesNotMatch(shared, /rounded-xl border border-slate-700\/80 bg-slate-950 p-2\.5/);
+  // Radar, histórico e folha automática no mesmo padrão compacto.
+  assert.match(page, /<BankNoticeList items=\{items\}/);
+  assert.match(page, /<BankNoticeList items=\{visibleHistory\}/);
+  assert.match(sheet, /<BankNoticeList items=\{items\} verdicts=\{verdicts\} grouped=\{false\}/);
+});

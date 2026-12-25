@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BankNoticeSourceIcon } from '../../../components/wallet/BankNoticeSourceIcon';
-import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, CreditCard, Landmark } from 'lucide-react';
+import {
+  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, ChevronRight, CreditCard,
+  Landmark, Link2, Trash2, X,
+} from 'lucide-react';
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -16,6 +19,7 @@ import {
 } from '../domain/bankNoticeDuplicates';
 import {
   BANK_NOTICE_STATUS_LABEL, bankNoticePrefillAmountText, flipBankNoticeDirection,
+  groupBankNoticesByDay,
   matchBankNoticeAccount, matchBankNoticeCard, normalizeBankNoticeStatus,
   suggestInvoicePayment, type InvoiceCycleOption,
 } from '../domain/bankNoticeReview';
@@ -499,23 +503,15 @@ export const BankNoticeReview: React.FC<{
   </Modal>;
 };
 
-const datetime = (timestamp: number) => new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+const timeManaus = (timestamp: number) => new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit',
 }).format(new Date(timestamp));
 
-/**
- * Cartão compacto da sugestão (redesign 24/12/2026, print do proprietário):
- * ícone temático da fonte, uma linha de título, uma de meta, valor com
- * sinal da direção e veredito curto só quando há o que alertar (já existe
- * lançamento igual / provável duplicidade). Sem selo NOVO/PENDENTE
- * redundante — pendente é o próprio radar; estado só aparece no histórico
- * tratado (confirmada/ignorada/vinculada). Ações proporcionais: principal
- * curta e secundárias compactas, sem botão gigante repetido nem texto
- * cortado em 360/393/412px (truncate + min-w-0 em toda a linha).
- */
-export const BankNoticeSuggestionCard: React.FC<{
-  item: CapturedBankNotice;
-  verdict: BankNoticeVerdict;
+const dateManaus = (timestamp: number) => new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Manaus', day: '2-digit', month: '2-digit',
+}).format(new Date(timestamp));
+
+export type BankNoticeCardHandlers = {
   busy?: boolean;
   /** Mostra o selo de estado (histórico tratado). */
   showStatus?: boolean;
@@ -526,65 +522,141 @@ export const BankNoticeSuggestionCard: React.FC<{
   onLink: (item: CapturedBankNotice) => void;
   /** Descartar do histórico (só na tela de histórico). */
   onDiscard?: (item: CapturedBankNotice) => void;
-}> = ({ item, verdict, busy = false, showStatus = false, onReview, onIgnore, onLink, onDiscard }) => {
+};
+
+/**
+ * Linha compacta da sugestão (redesenho denso 25/12/2026, print do
+ * proprietário com 7 itens: "ainda estou achando bem fraca essa tela"):
+ * uma linha por item — ícone da fonte, descrição/fonte UMA vez, valor
+ * com sinal em destaque e hora curta. Tocar na linha abre a conferência
+ * (sem botão "Conferir" gigante repetido); ignorar/vincular/descartar
+ * são ações secundárias compactas de 48px com ícone + rótulo curto, sem
+ * esconder função. Veredito só aparece quando há o que alertar (já
+ * existe lançamento igual / provável duplicidade). Estado só no
+ * histórico tratado. A mesma linha serve radar, histórico e folha
+ * automática — nenhuma regra duplicada.
+ */
+export const BankNoticeSuggestionCard: React.FC<{
+  item: CapturedBankNotice;
+  verdict: BankNoticeVerdict;
+  /** Agrupado por dia: hora basta. Sem grupo (folha): data + hora. */
+  grouped?: boolean;
+} & BankNoticeCardHandlers> = ({
+  item, verdict, busy = false, showStatus = false, grouped = false,
+  onReview, onIgnore, onLink, onDiscard,
+}) => {
   const { duplicate, cross } = verdict;
   const status = normalizeBankNoticeStatus(item.status);
   const canReview = status === 'PENDING' || status === 'IGNORED';
   const incoming = item.direction === 'IN';
+  const title = item.payer || item.merchant || item.institution;
   const kind = incoming ? 'Recebimento'
     : item.invoiceHint ? 'Pagamento de fatura?'
-      : item.mode === 'CARD' ? 'Compra no cartão' : 'Débito ou Pix';
-  const primaryClass = 'flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white disabled:opacity-50';
-  const secondaryClass = 'flex min-h-11 items-center justify-center rounded-lg border border-slate-700 px-3 text-xs font-medium text-slate-200 disabled:opacity-50';
-  return <article className="min-w-0 rounded-xl border border-slate-700/80 bg-slate-950 p-2.5">
-    <div className="flex min-w-0 items-center gap-2.5">
-      <BankNoticeSourceIcon institution={item.institution} size="md" />
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-white">
-          <span className="min-w-0 truncate">{item.payer || item.merchant || item.institution}</span>
-          {showStatus && status !== 'PENDING' && <span className="shrink-0 rounded-full bg-slate-700/60 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-slate-200">{BANK_NOTICE_STATUS_LABEL[status]}</span>}
-        </p>
-        <p className="break-words text-[11px] leading-snug text-slate-400">
-          {item.institution} · {datetime(item.at)} · {kind}{item.cardLastFour ? ` · final ${item.cardLastFour}` : ''}
-        </p>
-      </div>
-      <strong className={`shrink-0 text-sm font-bold ${incoming ? 'text-emerald-300' : 'text-white'}`}>
+      : item.mode === 'CARD' ? 'Cartão' : 'Conta/Pix';
+  // Fonte uma vez só: se o título já é a fonte, a meta não repete.
+  const meta = [
+    ...(title === item.institution ? [] : [item.institution]),
+    ...(item.cardLastFour ? [`final ${item.cardLastFour}`] : []),
+    kind,
+  ].join(' · ');
+  const when = grouped ? timeManaus(item.at)
+    : `${dateManaus(item.at)} ${timeManaus(item.at)}`;
+  const actionClass = 'flex min-h-[56px] w-12 shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none disabled:opacity-50';
+  const main = <>
+    <BankNoticeSourceIcon institution={item.institution} size="sm" />
+    <span className="min-w-0 flex-1">
+      <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold leading-tight text-white">
+        <span className="min-w-0 truncate">{title}</span>
+        {showStatus && status !== 'PENDING' && <span className="shrink-0 rounded-full bg-slate-700/60 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-slate-200">{BANK_NOTICE_STATUS_LABEL[status]}</span>}
+      </span>
+      <span className="block truncate text-[11px] leading-tight text-slate-400">{meta}</span>
+      {duplicate && <span className="mt-0.5 flex items-start gap-1 text-[11px] leading-snug text-emerald-200">
+        <CheckCircle2 size={12} className="mt-px shrink-0"/>
+        <span className="min-w-0 break-words">
+          Já existe lançamento igual: <strong>{duplicate.entry.description}</strong>
+          {' · '}{duplicate.entry.dateIso.split('-').reverse().join('/')}
+          {' '}({duplicate.reasons.join(', ')}).
+        </span>
+      </span>}
+      {!duplicate && cross && <span className="mt-0.5 block break-words text-[11px] leading-snug text-amber-200">
+        Provável duplicidade: também avisado pelo <strong>{cross.institution}</strong> — confirme uma só.
+      </span>}
+    </span>
+    <span className="shrink-0 text-right">
+      <strong className={`block text-sm font-bold leading-tight ${incoming ? 'text-emerald-300' : 'text-white'}`}>
         {incoming ? '+ ' : '− '}<PrivateMoney value={formatMoney(item.cents / 100)}/>
       </strong>
-    </div>
-    {duplicate && <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-emerald-200">
-      <CheckCircle2 size={13} className="mt-px shrink-0"/>
-      <span className="min-w-0 break-words">
-        Já existe lançamento igual: <strong>{duplicate.entry.description}</strong>
-        {' · '}{duplicate.entry.dateIso.split('-').reverse().join('/')}
-        {' '}({duplicate.reasons.join(', ')}).
-      </span>
-    </p>}
-    {!duplicate && cross && <p className="mt-1.5 text-[11px] leading-snug text-amber-200">
-      Provável duplicidade: também avisado pelo <strong>{cross.institution}</strong> — confirme uma só.
-    </p>}
-    {(canReview || onDiscard) && <div className="mt-2 flex flex-wrap gap-1.5">
-      {duplicate && canReview && <button type="button" disabled={busy}
-        onClick={() => onLink(item)} className={primaryClass}>
-        Vincular ao existente
-      </button>}
-      {canReview && <button type="button" onClick={() => onReview(item)}
-        className={duplicate ? secondaryClass : primaryClass}>
-        {duplicate ? 'Lançar mesmo assim' : 'Conferir'}
-      </button>}
-      {!duplicate && cross && canReview && <button type="button" disabled={busy}
-        aria-label={`Vincular à sugestão do ${cross.institution}`}
-        onClick={() => onLink(item)}
-        className="flex min-h-11 items-center justify-center rounded-lg border border-amber-500/60 px-3 text-xs font-semibold text-amber-200 disabled:opacity-50">
-        Vincular
-      </button>}
-      {!duplicate && !cross && status === 'IGNORED' && canReview && <button type="button" disabled={busy}
-        onClick={() => onLink(item)} className={secondaryClass}>Vincular</button>}
-      {status === 'PENDING' && <button type="button" disabled={busy}
-        onClick={() => onIgnore(item)} className={secondaryClass}>Ignorar</button>}
-      {onDiscard && <button type="button" disabled={busy}
-        onClick={() => onDiscard(item)}
-        className="flex min-h-11 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-slate-400 disabled:opacity-50">Descartar</button>}
-    </div>}
+      <span className="block text-[11px] leading-tight text-slate-500">{when}</span>
+    </span>
+    {canReview && <ChevronRight size={16} className="shrink-0 text-slate-500" aria-hidden="true"/>}
+  </>;
+  const mainClass = 'flex min-h-[56px] min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left';
+  return <article className="flex min-w-0 items-stretch">
+    {canReview
+      ? <button type="button" onClick={() => onReview(item)} className={mainClass + ' active:bg-slate-800/60'}
+          aria-label={duplicate
+            ? `Lançar mesmo assim: ${title}, ${formatMoney(item.cents / 100)}`
+            : `Conferir: ${title}, ${formatMoney(item.cents / 100)}`}>
+          {main}
+        </button>
+      : <div className={mainClass}>{main}</div>}
+    {(duplicate || cross || status === 'IGNORED') && canReview && <button type="button" disabled={busy}
+      onClick={() => onLink(item)}
+      aria-label={duplicate ? 'Vincular ao existente' : cross
+        ? `Vincular à sugestão do ${cross.institution}` : 'Vincular'}
+      title={duplicate ? 'Vincular ao existente' : 'Vincular'}
+      className={actionClass + (duplicate
+        ? ' font-semibold text-emerald-300 active:bg-emerald-950/40'
+        : ' text-amber-200 active:bg-amber-950/40')}>
+      <Link2 size={16} aria-hidden="true"/>Vincular
+    </button>}
+    {status === 'PENDING' && <button type="button" disabled={busy}
+      onClick={() => onIgnore(item)} aria-label={`Ignorar: ${title}`} title="Ignorar"
+      className={actionClass + ' text-slate-400 active:bg-slate-800/60'}>
+      <X size={16} aria-hidden="true"/>Ignorar
+    </button>}
+    {onDiscard && <button type="button" disabled={busy}
+      onClick={() => onDiscard(item)} aria-label={`Descartar do histórico: ${title}`}
+      title="Descartar"
+      className={actionClass + ' text-slate-500 active:bg-slate-800/60'}>
+      <Trash2 size={16} aria-hidden="true"/>Descartar
+    </button>}
   </article>;
+};
+
+/**
+ * Lista densa do radar/histórico: agrupada por dia (Hoje/Ontem/data)
+ * com contagem e total líquido do dia no cabeçalho enxuto do grupo,
+ * linhas divididas sem cartão repetido. Sem agrupar (folha automática),
+ * uma lista só com data + hora em cada linha.
+ */
+export const BankNoticeList: React.FC<{
+  items: CapturedBankNotice[];
+  verdicts: Map<string, BankNoticeVerdict>;
+  grouped?: boolean;
+} & BankNoticeCardHandlers> = ({ items, verdicts, grouped = true, ...handlers }) => {
+  const row = (item: CapturedBankNotice) => <BankNoticeSuggestionCard key={item.id}
+    item={item} grouped={grouped}
+    verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
+    {...handlers}/>;
+  if (!grouped) {
+    return <div className="divide-y divide-slate-800/70 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/60">
+      {items.map(row)}
+    </div>;
+  }
+  return <div>
+    {groupBankNoticesByDay(items).map(group => <div key={group.day}>
+      <div className="flex min-w-0 items-baseline justify-between gap-2 bg-slate-950/50 px-3 pb-1 pt-2">
+        <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{group.label}</h4>
+        <span className="shrink-0 text-[11px] text-slate-500">
+          {group.items.length} {group.items.length === 1 ? 'item' : 'itens'}
+          {' · '}<span className={group.netCents > 0 ? 'font-semibold text-emerald-300' : 'font-semibold text-slate-300'}>
+            {group.netCents > 0 ? '+ ' : group.netCents < 0 ? '− ' : ''}
+            <PrivateMoney value={formatMoney(Math.abs(group.netCents) / 100)}/>
+          </span>
+        </span>
+      </div>
+      <div className="divide-y divide-slate-800/70">{group.items.map(row)}</div>
+    </div>)}
+  </div>;
 };

@@ -16,7 +16,7 @@ import {
 } from '../domain/bankNoticeAutoSheet';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import {
-  BankNoticeReview, BankNoticeSuggestionCard, useBankNoticeVerdicts,
+  BankNoticeList, BankNoticeReview, useBankNoticeVerdicts,
 } from './BankNoticeSuggestion';
 
 /**
@@ -80,9 +80,8 @@ const SheetBody: React.FC<{
     </div>}>
     <div className="space-y-3">
       {error && <p role="alert" className="rounded-lg bg-rose-950/60 px-3 py-2 text-xs text-rose-200">{error}</p>}
-      {items.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
-        verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
-        busy={busy} onReview={onReview} onIgnore={onIgnoreItem} onLink={onLinkItem}/>)}
+      <BankNoticeList items={items} verdicts={verdicts} grouped={false}
+        busy={busy} onReview={onReview} onIgnore={onIgnoreItem} onLink={onLinkItem}/>
     </div>
   </Modal>;
 };

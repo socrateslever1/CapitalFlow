@@ -48,9 +48,9 @@ test('ignorar tudo e ignorar/vincular registram estado no histórico; nada lanç
   assert.match(sheet, /<BankNoticeReview/);
 });
 
-test('página do radar e folha compartilham cartão, veredito e conferência', () => {
+test('página do radar e folha compartilham lista densa, veredito e conferência', () => {
   for (const source of [page, sheet]) {
-    assert.match(source, /BankNoticeSuggestionCard/);
+    assert.match(source, /BankNoticeList/);
     assert.match(source, /BankNoticeReview/);
   }
   assert.match(page, /useBankNoticeVerdicts\(items, snapshot\)/);
@@ -59,9 +59,12 @@ test('página do radar e folha compartilham cartão, veredito e conferência', (
   assert.match(shared, /findCrossSourceDuplicate/);
   assert.match(shared, /Já existe lançamento igual/);
   assert.match(shared, /Provável duplicidade/);
-  assert.match(shared, /: 'Conferir'\}/);
+  // Tocar na linha abre a conferência (sem botão Conferir gigante repetido).
+  assert.match(shared, /aria-label=\{duplicate/);
+  assert.match(shared, /Conferir: \$\{title\}/);
+  assert.match(shared, /Lançar mesmo assim: \$\{title\}/);
   assert.match(shared, /Vincular ao existente/);
-  assert.match(shared, />Ignorar</);
+  assert.match(shared, /\/>Ignorar/);
   // Regra de veredito não duplicada na página nem na folha.
   assert.doesNotMatch(page, /findBankNoticeDuplicate|findCrossSourceDuplicate/);
   assert.doesNotMatch(sheet, /findBankNoticeDuplicate|findCrossSourceDuplicate/);

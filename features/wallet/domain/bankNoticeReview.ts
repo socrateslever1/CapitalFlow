@@ -247,3 +247,58 @@ export function matchBankNoticeCard<T extends InvoiceCardLike>(
   const matches = active.filter(card => cardIsSameBank(notice, card));
   return matches.length === 1 ? matches[0] : null;
 }
+
+/**
+ * Agrupamento por dia civil de Manaus para a lista densa do radar
+ * (redesenho 25/12/2026): cabeçalho enxuto "Hoje/Ontem/data" com
+ * contagem e total líquido do dia, itens do mais novo para o mais
+ * antigo. Só apresentação — nenhuma regra de lançamento muda.
+ */
+export type BankNoticeDayGroup<T> = {
+  /** Dia civil America/Manaus (AAAA-MM-DD). */
+  day: string;
+  label: string;
+  items: T[];
+  inCents: number;
+  outCents: number;
+  netCents: number;
+};
+
+const manausDay = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const manausWeekday = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Manaus', weekday: 'short',
+});
+
+export function bankNoticeDayKey(at: number): string {
+  const parts = manausDay.formatToParts(new Date(at));
+  const get = (type: string) => parts.find(part => part.type === type)?.value || '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+export function groupBankNoticesByDay<
+  T extends { at: number; cents: number; direction?: 'IN' | 'OUT' },
+>(items: readonly T[], now: number = Date.now()): BankNoticeDayGroup<T>[] {
+  const today = bankNoticeDayKey(now);
+  const yesterday = bankNoticeDayKey(now - 86_400_000);
+  const groups = new Map<string, BankNoticeDayGroup<T>>();
+  for (const item of [...items].sort((a, b) => b.at - a.at)) {
+    const day = bankNoticeDayKey(item.at);
+    let group = groups.get(day);
+    if (!group) {
+      const [year, month, date] = day.split('-');
+      const label = day === today ? 'Hoje'
+        : day === yesterday ? 'Ontem'
+          : `${manausWeekday.format(new Date(item.at)).replace('.', '')} ${date}/${month}`
+            + (year === today.slice(0, 4) ? '' : `/${year}`);
+      group = { day, label, items: [], inCents: 0, outCents: 0, netCents: 0 };
+      groups.set(day, group);
+    }
+    group.items.push(item);
+    if (item.direction === 'IN') group.inCents += item.cents;
+    else group.outCents += item.cents;
+    group.netCents = group.inCents - group.outCents;
+  }
+  return [...groups.values()].sort((a, b) => b.day.localeCompare(a.day));
+}

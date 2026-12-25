@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '25/12/2026', title: 'Radar de notificações bem mais enxuto', summary: 'Cada sugestão vira uma linha compacta agrupada por dia: os 7 itens cabem na tela de uma vez.', items: [
+    { kind: 'MELHORIA', text: 'A tela "No radar — para conferir" trocou os cartões grandes por linhas compactas: ícone da fonte, descrição uma vez só, valor em destaque e hora. Antes cabiam 4 sugestões na tela; agora cabem 7, agrupadas por Hoje, Ontem e data, com o total do dia no cabeçalho do grupo.' },
+    { kind: 'MELHORIA', text: 'Para conferir, basta tocar na linha — acabou o botão Conferir gigante repetido em cada item. Ignorar e Vincular continuam ali, em botões compactos do tamanho certo do dedo. O histórico e a folha automática de possíveis gastos e ganhos usam o mesmo padrão enxuto.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '25/12/2026', title: 'O sino avisa antes de baixar a atualização', summary: 'Atualização aparece no sino na hora, com progresso do download e erro visível se algo falhar.', items: [
     { kind: 'CORRECAO', text: 'Antes, o sino só mostrava a atualização depois que o download silencioso terminava — se a rede falhasse no meio, a nova versão simplesmente não aparecia. Agora, assim que uma versão nova é encontrada, o sino acende com "Atualização disponível" e a versão, antes de baixar qualquer coisa.' },
     { kind: 'MELHORIA', text: 'O download mostra o progresso de verdade, em porcentagem e tamanho, depois a verificação de segurança e o aviso de pronta para instalar. Se der erro de rede, de verificação ou de instalação, a mensagem fica visível no sino com o botão Tentar de novo — mesmo fechando e reabrindo o aplicativo, ela não some em silêncio.' },

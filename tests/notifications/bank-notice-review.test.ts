@@ -107,3 +107,24 @@ test('6. estados do histórico: confirmada/vinculada não reoferece, ignorada po
   assert.equal(bankNoticeCanReview('CONFIRMED'), false);
   assert.equal(bankNoticeCanReview('LINKED'), false);
 });
+
+test('7. lista densa agrupa por dia de Manaus com total líquido', async () => {
+  const { groupBankNoticesByDay } = await import(
+    '../../features/wallet/domain/bankNoticeReview');
+  // 25/12/2026 12:00 em Manaus = 16:00 UTC.
+  const now = Date.UTC(2026, 11, 25, 16);
+  const items = [
+    { id: 'a', at: Date.UTC(2026, 11, 25, 15), cents: 1000, direction: 'OUT' as const },
+    { id: 'b', at: Date.UTC(2026, 11, 25, 14), cents: 2500, direction: 'IN' as const },
+    // 24/12 23:30 em Manaus (ontem), ainda 25/12 em UTC.
+    { id: 'c', at: Date.UTC(2026, 11, 25, 3, 30), cents: 700, direction: 'OUT' as const },
+    { id: 'd', at: Date.UTC(2026, 11, 20, 15), cents: 900, direction: 'OUT' as const },
+  ];
+  const groups = groupBankNoticesByDay(items, now);
+  assert.deepEqual(groups.map(g => g.label), ['Hoje', 'Ontem', 'dom 20/12']);
+  assert.deepEqual(groups[0].items.map(i => i.id), ['a', 'b']);
+  assert.equal(groups[0].inCents, 2500);
+  assert.equal(groups[0].outCents, 1000);
+  assert.equal(groups[0].netCents, 1500);
+  assert.equal(groups[1].netCents, -700);
+});

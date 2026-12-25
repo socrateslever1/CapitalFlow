@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BellRing, History, Settings2, ShieldAlert, Trash2 } from 'lucide-react';
+import { History, Settings2, ShieldAlert, Trash2 } from 'lucide-react';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import {
-  BankNoticeReview, BankNoticeSuggestionCard, useBankNoticeVerdicts,
+  BankNoticeList, BankNoticeReview, useBankNoticeVerdicts,
 } from '../components/BankNoticeSuggestion';
 import {
   bankNotificationsSupported, bindBankNotificationsProfile, clearBankNotices,
@@ -19,11 +19,13 @@ import {
 } from '../domain/bankNoticeReview';
 
 /**
- * Radar de notificações (redesign compacto 24/12/2026): pendentes primeiro,
- * em cartões baixos com ícone temático da fonte e veredito curto; histórico
- * recolhido só com tratados (confirmada/ignorada/vinculada — pendente não
- * se repete embaixo); configuração da seção por último (fontes monitoradas,
- * captura e folha automática). Persistência e ações intactas.
+ * Radar de notificações (redesenho denso 25/12/2026): pendentes primeiro,
+ * em linhas compactas agrupadas por dia (Hoje/Ontem/data, com total do
+ * dia) — tocar na linha abre a conferência, ignorar/vincular são ações
+ * secundárias de 48px; histórico recolhido só com tratados (confirmada/
+ * ignorada/vinculada — pendente não se repete embaixo) no mesmo padrão;
+ * configuração da seção por último (fontes monitoradas, captura e folha
+ * automática). Persistência e ações intactas.
  */
 export const WalletBankNotificationsPage: React.FC<{
   userId: string; onNavigate: (path: string) => void;
@@ -144,33 +146,32 @@ export const WalletBankNotificationsPage: React.FC<{
         <p className="break-words text-xs leading-relaxed text-blue-100">Não lidas (não marcadas): {[...new Set(status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label))].join(', ')}. Marque na configuração abaixo.</p>
       </section>}
 
-      <section className="space-y-2 rounded-xl border border-slate-800 bg-slate-900 p-3">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <h3 className="flex min-w-0 items-center gap-2 font-semibold text-white">
-            <BellRing size={18} className="shrink-0 text-blue-400"/><span className="truncate">No radar — para conferir ({items.length})</span>
+      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+        <div className="flex min-w-0 items-center justify-between gap-2 px-3 pt-1">
+          <h3 className="flex min-w-0 items-baseline gap-1.5 text-[15px] font-semibold text-white">
+            <span className="truncate">No radar — para conferir</span><span className="shrink-0">({items.length})</span>
           </h3>
           <button type="button" disabled={!items.length || busy}
             onClick={() => {
               if (!confirmClear) { setConfirmClear(true); return; }
               void operate(clearBankNotices).then(() => setConfirmClear(false));
             }}
-            className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-slate-400 disabled:opacity-40">
+            className="flex min-h-12 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1 text-[11px] text-slate-400 disabled:opacity-40">
             <Trash2 size={14}/>{confirmClear ? 'Confirmar ignorar todas' : 'Ignorar todas'}
           </button>
         </div>
-        {!items.length && <p className="rounded-lg bg-slate-950/70 px-3 py-4 text-center text-sm text-slate-400">
+        {!items.length && <p className="mx-3 mb-3 rounded-lg bg-slate-950/70 px-3 py-4 text-center text-sm text-slate-400">
           Nada para conferir. Novas notificações das fontes marcadas aparecem aqui e ficam guardadas mesmo saindo do app.
         </p>}
-        {items.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
-          verdict={verdicts.get(item.id) || { duplicate: null, cross: null }}
+        {items.length > 0 && <BankNoticeList items={items} verdicts={verdicts}
           busy={busy} onReview={setReview}
           onIgnore={entry => void operate(() => resolveBankNotice(entry.id, 'IGNORED'))}
-          onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}/>)}
+          onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}/>}
       </section>
 
-      <section className="space-y-2 rounded-xl border border-slate-800 bg-slate-900 p-3">
+      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
         <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}
-          className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 text-left">
+          className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-3 text-left">
           <h3 className="flex min-w-0 items-center gap-2 font-semibold text-white">
             <History size={18} className="shrink-0 text-blue-400"/>
             <span className="truncate">Histórico de notificações ({treatedHistory.length})</span>
@@ -178,29 +179,30 @@ export const WalletBankNotificationsPage: React.FC<{
           <span className="shrink-0 text-xs text-slate-400">{historyOpen ? 'Fechar' : 'Abrir'}</span>
         </button>
         {historyOpen && <>
-          <p className="text-[11px] leading-relaxed text-slate-400">
+          <p className="px-3 text-[11px] leading-relaxed text-slate-400">
             Só o que já foi tratado — pendente fica no radar acima. Ignorada pode
             lançar ou vincular depois; confirmada e vinculada não voltam a ser oferecidas.
           </p>
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar histórico por estado">
+          <div className="flex flex-wrap gap-1.5 px-3 pt-2" role="tablist" aria-label="Filtrar histórico por estado">
             {([['ALL', 'Todas'], ['CONFIRMED', 'Confirmadas'],
               ['IGNORED', 'Ignoradas'], ['LINKED', 'Vinculadas']] as const).map(([value, label]) =>
               <button key={value} type="button" role="tab" aria-selected={historyFilter === value}
                 onClick={() => setHistoryFilter(value)}
-                className={'min-h-10 rounded-lg px-2.5 text-xs font-semibold '
+                className={'min-h-11 rounded-lg px-2.5 text-xs font-semibold '
                   + (historyFilter === value ? 'bg-blue-600 text-white' : 'border border-slate-700 text-slate-300')}>
                 {label}
               </button>)}
           </div>
-          {!visibleHistory.length && <p className="rounded-lg bg-slate-950/70 px-3 py-4 text-center text-sm text-slate-400">
+          {!visibleHistory.length && <p className="mx-3 mb-3 mt-2 rounded-lg bg-slate-950/70 px-3 py-4 text-center text-sm text-slate-400">
             Nada tratado ainda.
           </p>}
-          {visibleHistory.map(item => <BankNoticeSuggestionCard key={item.id} item={item}
-            verdict={historyVerdicts.get(item.id) || { duplicate: null, cross: null }}
-            busy={busy} showStatus onReview={setReview}
-            onIgnore={entry => void operate(() => resolveBankNotice(entry.id, 'IGNORED'))}
-            onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}
-            onDiscard={entry => void operate(() => discardBankNotice(entry.id))}/>)}
+          {visibleHistory.length > 0 && <div className="pt-1">
+            <BankNoticeList items={visibleHistory} verdicts={historyVerdicts}
+              busy={busy} showStatus onReview={setReview}
+              onIgnore={entry => void operate(() => resolveBankNotice(entry.id, 'IGNORED'))}
+              onLink={entry => void operate(() => resolveBankNotice(entry.id, 'LINKED'))}
+              onDiscard={entry => void operate(() => discardBankNotice(entry.id))}/>
+          </div>}
         </>}
       </section>
 

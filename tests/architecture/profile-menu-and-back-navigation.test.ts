@@ -41,8 +41,9 @@ test('useNavigationStack volta pelo caminho real percorrido e nunca desvia para 
 test('WalletIntegrationsPage oferece botão Voltar pelo histórico do roteador', () => {
   const page = read('features/wallet/pages/WalletIntegrationsPage.tsx');
   assert.match(page, /routerNavigate\(-1\)/);
-  assert.match(page, /<SystemBackButton onClick=\{handleGoBack\} \/>/);
-  assert.ok(page.indexOf('<SystemBackButton') < page.indexOf('<WalletPageFrame'));
+  // Voltar integrado no cabeçalho enxuto da sub-seção (sem botão solto acima).
+  assert.match(page, /onBack=\{handleGoBack\}/);
+  assert.doesNotMatch(page, /SystemBackButton/);
   assert.match(page, /else onNavigate\('visao-geral'\)/);
 });
 

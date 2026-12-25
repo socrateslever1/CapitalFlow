@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '25/12/2026', title: 'Notificações bancárias com a tela limpa', summary: 'Sem pilha de cabeçalhos: voltar no título, conteúdo primeiro e barra inferior respirando.', items: [
+    { kind: 'MELHORIA', text: 'A tela de notificações bancárias não empilha mais Minha Carteira, abas e saldos acima do conteúdo. Agora ela abre direto no título, com o botão de voltar redondo ao lado, e as sugestões aparecem logo abaixo. Relatório da Carteira e Conexões com IA ganharam o mesmo cabeçalho limpo.' },
+    { kind: 'MELHORIA', text: 'O botão + flutuante saiu dessas telas de conferência, então ele não cobre mais nenhum cartão. A barra inferior ficou mais espaçada, com botões maiores e mais fáceis de tocar, e as abas da Carteira também cresceram para o tamanho certo do dedo.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '24/12/2026', title: 'Notificações bancárias compactas', summary: 'Radar mais baixo e direto: ícone de cada fonte, veredito curto e histórico sem repetir pendentes.', items: [
     { kind: 'MELHORIA', text: 'A tela de notificações bancárias ficou compacta: sem texto cortado, sem selos repetidos e com botões proporcionais. Samsung Pay, Uber e 99 corridas ganharam ícone próprio reconhecível, no lugar das iniciais genéricas.' },
     { kind: 'MELHORIA', text: 'O histórico agora fica recolhido e mostra só o que já foi tratado (confirmada, ignorada ou vinculada) — o que está pendente aparece uma vez só, no radar. O valor mostra o sinal: verde com + no recebimento, − no pagamento.' },

@@ -48,8 +48,8 @@ test('the same wallet FAB remains mounted on all five routes, including cards', 
   assert(wallet.includes('<WalletExpenseFab />'));
   assert(!wallet.includes("route !== 'cartoes' && <WalletExpenseFab />"));
   assert(fab.includes("location.pathname.startsWith('/carteira/cartoes')"));
-  assert(fab.includes('bottom-28'));
-  assert(fab.includes('bottom-20'));
+  assert(fab.includes('bottom-32'));
+  assert(fab.includes('bottom-24'));
 });
 
 test('own profile is suggested and third party identity requires explicit input', () => {

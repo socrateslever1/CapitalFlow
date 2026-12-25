@@ -718,7 +718,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
   return <WalletPageFrame
     error={error} notice={notice} noticeTone={notice.includes('reconhecido com sucesso') ? 'info' : 'error'} loading={loading} onRefresh={() => { void refresh().catch(() => { }); }}>
     {requestedCardId && <button type="button" onClick={closeFocusedCard}
-      className="mb-3 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-slate-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
+      className="mb-3 inline-flex min-h-12 items-center rounded-full border border-slate-700/80 bg-slate-900 px-4 text-sm font-semibold text-slate-100 shadow-sm transition-colors hover:border-blue-500/60 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95">
       <ArrowLeft size={18} className="mr-2" /> Voltar
     </button>}
     {data && <>

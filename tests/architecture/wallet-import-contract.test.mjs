@@ -20,7 +20,7 @@ test('wallet cards keeps a visible FAB above the navigation while preserving imp
   assert(module.includes('<WalletExpenseFab />'));
   assert(!module.includes("route !== 'cartoes' && <WalletExpenseFab />"));
   const fab=read('features/wallet/components/WalletExpenseFab.tsx');
-  assert.match(fab, /onCards \? 'bottom-28' : 'bottom-20'/);
+  assert.match(fab, /onCards \? 'bottom-32' : 'bottom-24'/);
   assert(module.includes('grid-cols-4'));
   const header=read('components/ui/PageHeader.tsx');
   assert.match(frame, /<PageHeader\s+icon=\{<AppIcon[^>]*\/>\}\s+iconClassName="[^"]+"\s+title=\{title\}\s+subtitle=\{description\}\s+actions=\{actions\}\s*\/>/);

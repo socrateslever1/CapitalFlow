@@ -19,8 +19,8 @@ test('o FAB expande para cima com as ações rápidas', () => {
   assert.match(fab, /restoreFocusOnCloseRef/);
   assert.match(fab, /right-6 z-\[var\(--z-fab\)\]/);
   assert.match(fab, /onCards/);
-  assert.match(fab, /bottom-28/);
-  assert.match(fab, /bottom-20/);
+  assert.match(fab, /bottom-32/);
+  assert.match(fab, /bottom-24/);
   assert.match(fab, /flex-col-reverse/);
 });
 

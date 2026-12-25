@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CalendarClock, CreditCard, Landmark, TrendingDown, TrendingUp, ChevronDown } from 'lucide-react';
+import { CalendarClock, CreditCard, Landmark, TrendingDown, TrendingUp, ChevronDown } from 'lucide-react';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
@@ -79,10 +79,7 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
     description={'Balanço e compromissos de ' + monthLabel + '. Valores da sua carteira, sem movimentar dinheiro.'}
     loading={loading} error={error}
     onRefresh={() => void refresh(true).catch(() => setError('Não foi possível atualizar o relatório.'))}
-    actions={<button type="button" onClick={() => onNavigate('visao-geral')}
-      className="flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
-      <ArrowLeft size={15} /> Voltar
-    </button>}>
+    onBack={() => onNavigate('visao-geral')}>
     {report && privacyHidden && <section aria-label="Relatório financeiro protegido"
       className="rounded-xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-300">
       Valores, categorias, percentuais e vencimentos estão ocultos.

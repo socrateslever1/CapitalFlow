@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Copy, History, Link2, LockKeyhole, Plus, Trash2 } from 'lucide-react';
-import { SystemBackButton } from '../../../components/ui/SystemBackButton';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { buildAssistantPrompt, buildGeminiInstructions } from '../domain/assistantConnectionPrompt';
 import { WalletPageFrame } from '../components/WalletPageFrame';
@@ -124,8 +123,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   };
 
   return <div className="min-w-0 space-y-3">
-    <div className="flex justify-start empty:hidden"><SystemBackButton onClick={handleGoBack} /></div>
-    <WalletPageFrame title="Conexões com IA" loading={loading} error={error} notice={notice} noticeTone="info">
+    <WalletPageFrame title="Conexões com IA" loading={loading} error={error} notice={notice} noticeTone="info" onBack={handleGoBack}>
     {waiting.length > 0 && <section aria-label="Aprovações pendentes" className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
       <h3 className="text-sm font-bold text-amber-200">Aguardando a sua aprovação</h3>
       {waiting.map(item => <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">

@@ -327,3 +327,32 @@ test('redesign compacto 24/12: sem redundância, histórico só de tratados e re
   assert.match(shared, /min-w-0 truncate/);
   assert.match(shared, /incoming \? '\+ ' : '− '/);
 });
+
+test('redesign bonito 25/12: sub-seção sem pilha de cabeçalhos, voltar integrado e sem FAB sobre o conteúdo', () => {
+  const module_ = read('features/wallet/WalletModule.tsx');
+  const frame = read('features/wallet/components/WalletPageFrame.tsx');
+  const page = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const report = read('features/wallet/pages/WalletReportPage.tsx');
+  const integrations = read('features/wallet/pages/WalletIntegrationsPage.tsx');
+  const bottomNav = read('layout/BottomNav.tsx');
+  // Sub-seções fora das abas escondem Minha Carteira + abas + saldos no mobile.
+  assert.match(module_, /isSubSection = route === 'notificacoes' \|\| route === 'relatorio' \|\| route === 'integracoes'/);
+  assert.match(module_, /isSubSection \? 'hidden lg:block'/);
+  assert.match(module_, /isSubSection \? 'hidden lg:flex' : 'grid'/);
+  assert.match(module_, /route !== 'visao-geral' && !isSubSection/);
+  // FAB genérico fora das sub-seções: não cobre cartão nem aponta para a própria tela.
+  assert.match(module_, /\{!isSubSection && <WalletExpenseFab \/>\}/);
+  // Abas da Carteira com alvo de 48px.
+  assert.match(module_, /min-h-12 min-w-0 flex-col/);
+  // Cabeçalho enxuto: voltar de 48px na mesma linha do título, sem botão solto.
+  assert.match(frame, /onBack/);
+  assert.match(frame, /h-12 w-12 shrink-0 items-center justify-center rounded-full/);
+  assert.match(frame, /aria-label="Voltar"/);
+  for (const sister of [page, report, integrations]) {
+    assert.match(sister, /onBack=/);
+    assert.doesNotMatch(sister, /> Voltar|SystemBackButton/);
+  }
+  // Barra inferior respirando: itens mais largos/altos, grip sem cobrir o topo.
+  assert.match(bottomNav, /min-h-16 min-w-\[84px\]/);
+  assert.match(bottomNav, /gap-2\.5 overflow-x-auto/);
+});

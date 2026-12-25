@@ -71,7 +71,7 @@ test('wallet mobile navigation renders four tabs and compact balance without hor
  const module=read('features/wallet/WalletModule.tsx');
  assert.match(module,/grid-cols-4/);
  assert.match(module,/<WalletBalanceDock inline \/>/);
- assert.match(module,/route !== 'visao-geral' && <div className="lg:hidden">\s*<WalletBalanceDock \/>/);
+ assert.match(module,/route !== 'visao-geral' && !isSubSection && <div className="lg:hidden">\s*<WalletBalanceDock \/>/);
  assert.match(module,/sm:hidden/);
  assert.doesNotMatch(module,/overflow-x-auto/);
  assert.match(module,/PageHeader/);

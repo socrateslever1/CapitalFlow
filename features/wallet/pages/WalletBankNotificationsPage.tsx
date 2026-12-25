@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BellRing, History, Settings2, ShieldAlert, Trash2 } from 'lucide-react';
+import { BellRing, History, Settings2, ShieldAlert, Trash2 } from 'lucide-react';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import {
@@ -117,10 +117,7 @@ export const WalletBankNotificationsPage: React.FC<{
   return <WalletPageFrame title="Notificações bancárias"
     description="Sugestões das fontes marcadas — nada lança sozinho."
     loading={loading} error={error}
-    actions={<button type="button" onClick={() => onNavigate('visao-geral')}
-      className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-700 px-3 text-xs text-white">
-      <ArrowLeft size={16}/> Voltar
-    </button>}
+    onBack={() => onNavigate('visao-geral')}
     onRefresh={supported ? () => void operate(refresh) : undefined}>
     {!supported ? <section className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
       A leitura de notificações de outros aplicativos está disponível somente no APK Android atualizado.

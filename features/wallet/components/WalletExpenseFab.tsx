@@ -130,7 +130,7 @@ export const WalletExpenseFab: React.FC = () => {
 
   return <>
     {menuOpen && <button type="button" aria-label="Fechar ações rápidas" onClick={() => closeMenu(true)} className="fixed inset-0 z-30 cursor-default bg-slate-950/20 backdrop-blur-[1px]"/>}
-    <div className={`fab-action-container fixed md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col-reverse items-end gap-2 mb-safe transition-all duration-200 ${onCards ? 'bottom-28' : 'bottom-20'} ${visible || menuOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-24 opacity-0'}`}>
+    <div className={`fab-action-container fixed md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col-reverse items-end gap-2 mb-safe transition-all duration-200 ${onCards ? 'bottom-32' : 'bottom-24'} ${visible || menuOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-24 opacity-0'}`}>
       <button
         ref={fabButtonRef}
         type="button"

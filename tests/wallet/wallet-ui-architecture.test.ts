@@ -69,7 +69,7 @@ test('a visão geral preserva a mesma largura interna das demais páginas da car
   assert.match(overview, /w-full min-w-0 space-y-4 pb-24/);
   assert.doesNotMatch(overview, /max-w-\[1500px\].*px-/);
   const frame=readFileSync('features/wallet/components/WalletPageFrame.tsx','utf8');
-  assert.match(frame,/w-full min-w-0 space-y-4 pb-24/);
+  assert.match(frame,/w-full min-w-0 space-y-3 sm:space-y-5/);
 });
 
 test('o detalhe da conta usa a mesma largura do frame da Carteira', () => {

@@ -29,14 +29,14 @@ const iconFor = (tab: AppTab, active: boolean): React.ReactNode => {
   const size = 20;
   const muted = !active;
   switch (tab) {
-    case 'DASHBOARD': return <AppIcon name="dashboard" size={27} muted={muted} />;
-    case 'DOSSIER': return <AppIcon name="statement" size={27} muted={muted} />;
-    case 'CLIENTS': return <AppIcon name="clients" size={27} muted={muted} />;
-    case 'SOURCES': return <AppIcon name="capital" size={27} muted={muted} />;
-    case 'MY_WALLET': return <AppIcon name="wallet" size={27} muted={muted} />;
-    case 'SIMULATOR': return <AppIcon name="simulator" size={27} muted={muted} />;
-    case 'LEGAL': return <AppIcon name="legal" size={27} muted={muted} />;
-    case 'SUPPORT': return <AppIcon name="assistant" size={27} muted={muted} />;
+    case 'DASHBOARD': return <AppIcon name="dashboard" size={25} muted={muted} />;
+    case 'DOSSIER': return <AppIcon name="statement" size={25} muted={muted} />;
+    case 'CLIENTS': return <AppIcon name="clients" size={25} muted={muted} />;
+    case 'SOURCES': return <AppIcon name="capital" size={25} muted={muted} />;
+    case 'MY_WALLET': return <AppIcon name="wallet" size={25} muted={muted} />;
+    case 'SIMULATOR': return <AppIcon name="simulator" size={25} muted={muted} />;
+    case 'LEGAL': return <AppIcon name="legal" size={25} muted={muted} />;
+    case 'SUPPORT': return <AppIcon name="assistant" size={25} muted={muted} />;
     default: return <LayoutGrid size={size} className={cls}/>;
   }
 };
@@ -167,7 +167,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       ) : (
         <button type="button" aria-label="Organizar ordem dos botões"
           title="Organizar barra" onClick={enterEdit}
-          className="absolute right-1 top-0 z-10 flex h-7 w-7 items-center justify-center rounded-b-lg border border-slate-800 bg-slate-900/95 text-slate-400 shadow-sm">
+          className="absolute right-1 top-1/2 z-10 flex h-11 w-8 -translate-y-1/2 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/95 text-slate-400 shadow-sm">
           <GripVertical size={14}/>
         </button>
       )}
@@ -178,7 +178,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         onPointerMove={onScrollPointerMove}
         onPointerUp={onScrollPointerUp}
         onPointerCancel={() => { scrollingRef.current = null; }}
-        className={'flex items-center gap-2 overflow-x-auto hide-scrollbar pl-4 pr-10 py-2 scroll-smooth ' +
+        className={'flex items-center gap-2.5 overflow-x-auto hide-scrollbar pl-3 pr-12 py-2.5 scroll-smooth ' +
           (editing ? 'select-none' : 'cursor-grab')}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: editing ? 'none' : 'pan-x' }}
       >
@@ -194,7 +194,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               if (editing || scrollingRef.current?.moved) { event.preventDefault(); scrollingRef.current = null; return; }
               setActiveTab(tab);
             }}
-            className={'flex min-h-[3.75rem] min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:active:scale-95 ' +
+            className={'flex min-h-16 min-w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:active:scale-95 ' +
               (editing ? 'cursor-grab touch-none border border-dashed border-slate-600 active:bg-slate-800' :
                 activeTab === tab ? 'bg-blue-600/20 ring-1 ring-inset ring-blue-500/50 text-blue-100' : 'text-slate-300 hover:bg-slate-800 hover:text-white')}
             style={editing ? { touchAction: 'none' } : undefined}

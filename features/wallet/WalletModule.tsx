@@ -115,18 +115,23 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
     }
   }, [access.status, offline, prefetchWallet]);
 
+  // Sub-seções fora das abas (Notificações, Relatório, Conexões): no
+  // mobile elas têm cabeçalho próprio enxuto com voltar integrado;
+  // empilhar Minha Carteira + abas + saldos acima comia metade da
+  // tela antes do conteúdo (print do proprietário 24/12 13:46).
+  const isSubSection = route === 'notificacoes' || route === 'relatorio' || route === 'integracoes';
   if (access.status === 'loading') return <div aria-label="Carregando módulo Carteira" className="mx-auto mt-8 h-72 max-w-5xl animate-pulse rounded-xl bg-slate-900"/>;
   if (access.status === 'inactive') return <StateCard kind="inactive" message="Ative a Carteira no seu plano para acessar contas, cartões, dívidas e cobranças PIX."/>;
   if (access.status === 'error') return <StateCard kind="error" message={access.message} onRetry={access.retry}/>;
 
   return <main className="w-full pb-4">
-    <div className="mb-3 w-full">
+    <div className={`mb-3 w-full ${isSubSection ? 'hidden lg:block' : ''}`}>
       <PageHeader iconClassName="border-slate-700/70 bg-slate-900 shadow-black/30" className="border-b-0 pb-0" icon={<AppIcon name="wallet" size={28} />}
         title={<>Minha <span className="text-blue-500">Carteira</span></>}
         subtitle="Contas, cartões e compromissos"/>
     </div>
     <nav aria-label="Navegação da Carteira"
-      className="mb-1.5 grid w-full min-w-0 grid-cols-4 items-center gap-0.5 rounded-xl border border-slate-800 bg-slate-900/70 p-0.5 sm:flex sm:flex-wrap sm:gap-1.5 sm:p-1">
+      className={`mb-1.5 w-full min-w-0 grid-cols-4 items-center gap-0.5 rounded-xl border border-slate-800 bg-slate-900/70 p-0.5 sm:flex sm:flex-wrap sm:gap-1.5 sm:p-1 ${isSubSection ? 'hidden lg:flex' : 'grid'}`}>
       <LayoutGroup>
       {WALLET_ROUTES.filter(item => item.key !== 'cobranca' && item.key !== 'receitas').map(item => {
         const Icon = navigationIcons[item.key];
@@ -139,7 +144,7 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
           <button key={item.key} type="button"
             aria-current={active ? 'page' : undefined}
             onClick={() => go(item.key)} aria-label={item.label}
-            className={`group relative isolate flex min-h-9 sm:min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center sm:flex-row sm:gap-2 sm:px-4 sm:py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${
+            className={`group relative isolate flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-center sm:flex-row sm:gap-2 sm:px-4 sm:py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${
               active
                 ? 'text-blue-100'
                 : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -155,7 +160,7 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
               : item.key === 'dividas' ? <PayablesIcon active={active}/>
               : <Icon size={15} strokeWidth={active ? 2.2 : 1.9} aria-hidden="true"
                   className={active ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'}/>}
-            <span className="whitespace-nowrap text-[10px] font-semibold leading-tight sm:hidden">{mobileLabel}</span>
+            <span className="whitespace-nowrap text-[11px] font-semibold leading-tight sm:hidden">{mobileLabel}</span>
             <span className="hidden whitespace-nowrap text-sm font-semibold sm:inline">{item.label}</span>
           </button>
         );
@@ -165,7 +170,7 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
         <WalletBalanceDock inline />
       </div>
     </nav>
-    {route !== 'visao-geral' && <div className="lg:hidden">
+    {route !== 'visao-geral' && !isSubSection && <div className="lg:hidden">
       <WalletBalanceDock />
     </div>}
     {(offline || syncing || syncError) && (
@@ -196,7 +201,7 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
     )}
     <WalletRouteView route={route} activeUser={activeUser} onNavigate={go}/>
 
-    <WalletExpenseFab />
+    {!isSubSection && <WalletExpenseFab />}
     <NativeWalletFileInbox />
   </main>;
 };

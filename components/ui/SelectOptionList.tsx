@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RotateCcw } from 'lucide-react';
 import { useFinancialPrivacy } from '../../contexts/FinancialPrivacyContext';
+import { FieldError, scrollFieldIntoView, useFieldErrorId } from '../forms/FieldError';
 
 export interface SelectOptionItem {
   value: string;
@@ -26,6 +27,12 @@ interface SelectOptionListProps {
   /** Mantém a validação nativa do formulário (campo obrigatório) sem usar <select>. */
   required?: boolean;
   name?: string;
+  /**
+   * Erro de validação do campo (ex.: salvar sem conta/cartão): borda
+   * vermelha no gatilho, mensagem abaixo e rolagem até o campo — o
+   * mesmo padrão em todas as folhas, nunca silêncio (25/12/2026).
+   */
+  error?: string;
 }
 
 /**
@@ -44,7 +51,9 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
   triggerIcon,
   required = false,
   name,
+  error,
 }) => {
+  const errorId = useFieldErrorId() + '-select-error';
   const [open, setOpen] = useState(false);
   const privacyHidden = useFinancialPrivacy();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -52,6 +61,11 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
   const selectedOption = options.find((item) => item.value === value);
   const displayRightValue = (rightValue: string) => privacyHidden && /R\$/.test(rightValue) ? 'R$ ••••' : rightValue;
   const rightValueTone = (option: SelectOptionItem) => privacyHidden || option.rightTone === 'slate' ? 'text-slate-300' : option.rightTone === 'rose' ? 'text-rose-300' : 'text-emerald-300';
+
+  // Erro novo: traz o campo faltante para a vista dentro da folha.
+  useEffect(() => {
+    if (error) scrollFieldIntoView(rootRef.current);
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -91,11 +105,13 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
           type="button"
           disabled={disabled}
           aria-expanded={open}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           aria-label={`${ariaLabel}: ${selectedOption?.label || placeholder}`}
           data-dirty-key={`select:${ariaLabel}`}
           data-dirty-value={value}
           onClick={() => setOpen((current) => !current)}
-          className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-sm font-semibold text-slate-100 transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50"
+          className={`flex min-h-12 w-full min-w-0 items-center justify-between gap-2 rounded-lg border bg-slate-950 px-3 py-2 text-left text-sm font-semibold text-slate-100 transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${error ? 'border-rose-500 ring-1 ring-rose-500/50' : 'border-slate-700 hover:border-slate-600'}`}
         >
           <span className="flex min-w-0 items-center gap-2">
             {selectedOption?.icon ?? triggerIcon}
@@ -136,9 +152,10 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
         )}
       </div>
 
-      {!value && emptyHint && (
+      {!value && emptyHint && !error && (
         <p className="text-[11px] text-slate-400">{emptyHint}</p>
       )}
+      <FieldError id={errorId} message={error}/>
 
       {open && (
         <div

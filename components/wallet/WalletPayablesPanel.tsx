@@ -14,6 +14,7 @@ import {businessDateInManaus as radarToday} from '../../utils/businessDate';
 import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
 import {SelectOptionList} from '../ui/SelectOptionList';
+import {FormErrorSummary} from '../forms/FieldError';
 import {walletOriginOptions} from './WalletAccountLogo';
 import {Modal,modalPrimaryActionClass} from '../ui/Modal';
 import {CategoryPickerField} from './CategoryIconPicker';
@@ -313,7 +314,8 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     </div>
   </Modal>}
   {selected&&createPortal(<div role="dialog" aria-modal="true" aria-label="Pagar dívida" className="fixed inset-0 z-[2400] flex items-end justify-center bg-slate-950/85 sm:items-center sm:p-4" {...payBackdropHandlers}><UnsavedChangesConfirm open={payGuard.confirmOpen} onContinue={payGuard.continueEditing} onDiscard={payGuard.discard}/>
-   <form ref={payGuard.containerRef} onSubmit={submit} className="max-h-[calc(100dvh-1rem)] w-full max-w-md space-y-3 overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 pb-8 text-white sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
+   <form ref={payGuard.containerRef} noValidate onSubmit={submit} className="flex max-h-[calc(100dvh-1rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-slate-700 bg-slate-900 text-white sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-5">
     <header className="flex items-center justify-between"><div><span className={`text-xs ${isFutureDate?'text-blue-400':'text-emerald-400'}`}>{isFutureDate?'Agendar pagamento':'Registrar pagamento'}</span><h3 className="text-lg font-bold">{selected.creditor_name}</h3></div><button type="button" aria-label="Fechar" onClick={requestPayClose}><X size={18}/></button></header>
     <p className="text-xs text-slate-400">Saldo devedor: <PrivateMoney value={formatMoney(selected.outstanding_balance)} /></p>
     {!isFutureDate && <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200"><input type="checkbox" checked={splitMode} onChange={e=>activateSplit(e.target.checked)} className="h-4 w-4 accent-emerald-500"/> Dividir entre conta e cartão</label>}
@@ -326,7 +328,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
       <div className="space-y-2">
       {splitSources.map((line,index)=>{ const base=parseWalletMoney(line.amount||'0'); const rate=Number(String(line.interestRate||'0').replace(',','.')); const charge=line.kind==='CARD'&&Number.isFinite(rate)?base+base*rate/100:base; return <div key={index} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
         <div className="flex items-center gap-2"><div className="cf-seg flex-1" role="group" aria-label={`Tipo da fonte ${index+1}`}>{(['ACCOUNT','CARD'] as const).map(kind=><button key={kind} type="button" data-active={line.kind===kind} aria-pressed={line.kind===kind} onClick={()=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,kind,id:row.kind===kind?row.id:'',interestRate:kind==='CARD'?row.interestRate:''}:row))} className="cf-seg-tab">{kind==='ACCOUNT'?'Conta':'Cartão'}</button>)}</div>{splitSources.length>1&&<button type="button" onClick={()=>setSplitSources(rows=>rows.filter((_,i)=>i!==index))} className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md p-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-950/30" aria-label={`Remover fonte ${index+1}`}>×</button>}</div>
-        <div className="mt-2"><SelectOptionList ariaLabel={`Fonte ${index+1}`} value={line.id} placeholder="Escolha a fonte" onChange={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,id:next}:row))}
+        <div className="mt-2"><SelectOptionList ariaLabel={`Fonte ${index+1}`} value={line.id} placeholder="Escolha a fonte" error={!line.id && /fonte/i.test(error) ? 'Escolha a fonte desta parte.' : undefined} onChange={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,id:next}:row))}
           options={line.kind==='ACCOUNT'?walletOriginOptions({accounts,accountValue:a=>a.id}):walletOriginOptions({accounts:[],cards,accountValue:a=>a.id,cardValue:c=>c.id})}/></div>
         <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-2 sm:grid-cols-2"><label className="min-w-0 text-[11px] text-slate-400">Valor<FinancialCalculatorInput value={line.amount} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,amount:next}:row))} fieldLabel="parte do pagamento" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"/></label>{line.kind==='CARD'?<label className="min-w-0 text-[11px] text-slate-400">Juros (%)<FinancialCalculatorInput rate value={line.interestRate} onCommit={next=>setSplitSources(rows=>rows.map((row,i)=>i===index?{...row,interestRate:next}:row))} fieldLabel="juros do cartão" placeholder="0,00" className="mt-1 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-white"/></label>:<div className="self-end rounded-lg border border-slate-800 bg-slate-900 p-2 text-xs text-slate-400">Sem juros</div>}</div>
         {line.kind==='CARD'&&<div className="mt-2 flex items-center justify-between rounded-lg bg-amber-950/30 px-2 py-1.5 text-xs text-amber-200"><span>Total na fatura</span><strong><PrivateMoney value={formatMoney(charge)} /></strong></div>}
@@ -340,7 +342,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     {isPastDate && <p className="rounded-lg border border-sky-500/30 bg-sky-950/25 p-2.5 text-xs text-sky-200">Data retroativa: o pagamento será registrado na data escolhida.</p>}
     {isFutureDate && <p className="rounded-lg border border-blue-500/40 bg-blue-950/30 p-2.5 text-xs text-blue-200">Data futura: o pagamento será agendado na conta escolhida sem debitar seu saldo nem quitar a dívida hoje.</p>}
     {!splitMode && <div className="block space-y-1 text-xs text-slate-300"><span className="block">Origem do pagamento</span>
-     <SelectOptionList required ariaLabel="Origem do pagamento" value={source} placeholder={isFutureDate?'Selecione a conta bancária':'Selecione conta ou cartão'}
+     <SelectOptionList required ariaLabel="Origem do pagamento" value={source} error={!source && error ? 'Escolha uma conta ou cartão para realizar o pagamento.' : undefined} placeholder={isFutureDate?'Selecione a conta bancária':'Selecione conta ou cartão'}
       onChange={next=>{setSource(next);request.current=generateUUID();}}
       options={isFutureDate
         ? walletOriginOptions({accounts,accountValue:a=>'account:'+a.id})
@@ -348,8 +350,11 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     </div>}
     {!splitMode && !isFutureDate && source.startsWith('card:')&&<p className="rounded-lg border border-amber-600/30 bg-amber-950/20 p-3 text-xs text-amber-200">A parte do pagamento será lançada na fatura do cartão. Ela representa crédito, não uma retirada da conta bancária.</p>}
     {!isFutureDate && <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-700 p-3 text-xs text-slate-300"><FileUp size={16}/><span className="flex-1 truncate">{receipt?.name||'Comprovante (opcional)'}</span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={e=>setReceipt(e.target.files?.[0]||null)}/></label>}
-    {error&&<p role="alert" className="text-xs text-rose-300">{error}</p>}
-    <button type="submit" disabled={busy||saving} className={`w-full rounded-lg p-3 text-sm font-bold text-white disabled:opacity-40 ${isFutureDate?'bg-blue-600 hover:bg-blue-500':'bg-emerald-600 hover:bg-emerald-500'}`}>{busy||saving?(isFutureDate?'Agendando...':'Registrando...'):(isFutureDate?'Agendar pagamento':'Confirmar pagamento')}</button>
+    </div>
+    <footer className="shrink-0 border-t border-slate-800 bg-slate-950/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+     <FormErrorSummary message={error}/>
+     <button type="submit" disabled={busy||saving} className={`min-h-11 w-full rounded-lg p-3 text-sm font-bold text-white disabled:opacity-40 ${isFutureDate?'bg-blue-600 hover:bg-blue-500':'bg-emerald-600 hover:bg-emerald-500'}`}>{busy||saving?(isFutureDate?'Agendando...':'Registrando...'):(isFutureDate?'Agendar pagamento':'Confirmar pagamento')}</button>
+    </footer>
    </form>
   </div>,document.body)}
  </div>;

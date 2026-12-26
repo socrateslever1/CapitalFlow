@@ -85,8 +85,10 @@ test('Carteira: confirmar à direita e pagar a fatura junto das datas', () => {
   assert.ok(expense.includes('data-expense-confirm-actions className="ml-auto flex shrink-0 items-center justify-end'));
   assert.ok(expense.includes("saving ? 'Confirmando...' : 'Confirmar'"));
   assert.ok(expense.includes('checked={saveAndContinue}'));
-  assert.ok(movement.includes('data-account-confirm-actions className="flex justify-end"'));
+  // Confirmar fixo no rodapé da janela (25/12/2026), nunca rolando no corpo.
+  assert.ok(movement.includes('form="account-movement-form"'));
   assert.ok(movement.includes("saving ? 'Confirmando...' : 'Confirmar'"));
-  assert.ok(income.includes('className="ml-auto w-fit"'));
+  assert.ok(income.includes('form="wallet-quick-income-form"'));
+  assert.ok(!income.includes('className="ml-auto w-fit"'));
   assert.ok(payment.includes("loading ? 'Confirmando...' : 'Confirmar'"));
 });

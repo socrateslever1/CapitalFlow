@@ -67,7 +67,7 @@ test('tela de revisão exige confirmação e usa escrita financeira existente', 
   assert.match(shared, /<QuickIncomeForm/);
   assert.match(shared, /<CategoryPickerField value=\{category\}/);
   assert.match(shared, /bankNoticePrefillAmountText\(item\.cents\)/);
-  assert.match(shared, /Confirmar lançamento/);
+  assert.match(shared, /'Confirmar'/);
   assert.match(shared, /personalWalletService\.recordAccountOperation\(/);
   assert.match(shared, /personalWalletService\.createExpense\(/);
   assert.match(shared, /personalWalletService\.payInvoicePartial\(/);

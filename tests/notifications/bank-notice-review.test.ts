@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   bankNoticeAutoSheetEnabledKey, bankNoticeCanReview, flipBankNoticeDirection,
+  matchBankNoticeAccount, matchBankNoticeAccountCandidates,
   normalizeBankNoticeStatus, parseBankNoticeAutoSheetEnabled, recentBankNotices,
   suggestClientByPayer, suggestInvoicePayment,
 } from '../../features/wallet/domain/bankNoticeReview';
@@ -127,4 +128,54 @@ test('7. lista densa agrupa por dia de Manaus com total líquido', async () => {
   assert.equal(groups[0].outCents, 1000);
   assert.equal(groups[0].netCents, 1500);
   assert.equal(groups[1].netCents, -700);
+});
+
+test('8. origem identificada: conta do banco pré-seleciona só com casamento único', () => {
+  const accounts = [
+    { id: 'acc-a', nickname: 'Conta Exemplo', bank_name: 'Banco Exemplo', institution_key: 'banco-exemplo' },
+    { id: 'acc-b', nickname: 'Conta Distinta', bank_name: 'Banco Distinto', institution_key: 'banco-distinto' },
+    { id: 'acc-c', nickname: 'Conta Arquivada', bank_name: 'Banco Exemplo', institution_key: 'banco-exemplo', archived_at: '2026-01-01' },
+  ];
+  // Instituição fora da tabela de apelidos casa pelo nome do banco.
+  assert.equal(matchBankNoticeAccount(notice({ direction: 'IN' }), accounts)?.id, 'acc-a');
+  assert.deepEqual(
+    matchBankNoticeAccountCandidates(notice(), accounts).map(a => a.id), ['acc-a']);
+  // Duas contas do mesmo banco: ambíguo, nenhuma pré-seleciona e as
+  // candidatas são expostas p/ a folha ordenar e pedir a escolha.
+  const two = [...accounts,
+    { id: 'acc-d', nickname: 'Poupança Exemplo', bank_name: 'Banco Exemplo', institution_key: 'banco-exemplo' }];
+  assert.equal(matchBankNoticeAccount(notice(), two), null);
+  assert.deepEqual(
+    matchBankNoticeAccountCandidates(notice(), two).map(a => a.id), ['acc-a', 'acc-d']);
+  // Apelido não prova banco: conta de outro banco apelidada com o nome
+  // do banco do aviso nunca pré-seleciona (revisão independente).
+  assert.equal(matchBankNoticeAccount(
+    notice({ institution: 'Nubank' }),
+    [{ id: 'y', nickname: 'Conta Nubank', bank_name: 'Banco Distinto', institution_key: 'banco-distinto' }]), null);
+  // Sem banco cadastrado, o apelido continua valendo (conta legada).
+  assert.equal(matchBankNoticeAccount(
+    notice({ institution: 'Nubank' }),
+    [{ id: 'z', nickname: 'Conta Nubank' }])?.id, 'z');
+  // Prefixo não é mesmo banco: "Banco Exemplo" ≠ "Banco Exemplo Mais".
+  assert.equal(matchBankNoticeAccount(notice(),
+    [{ id: 'w', nickname: 'Conta Mais', bank_name: 'Banco Exemplo Mais' }]), null);
+  assert.equal(matchBankNoticeAccount(notice(),
+    [{ id: 'v', nickname: 'Conta Financeira', bank_name: 'Exemplo Financeira' }]), null);
+  // Apelido nomeado pelo usuário não prova banco desconhecido.
+  assert.equal(matchBankNoticeAccount(
+    notice({ institution: 'Banco Desconhecido' }),
+    [{ id: 'x', nickname: 'Conta do Banco Desconhecido', bank_name: 'Outro Banco' }]), null);
+});
+
+test('8. corrida 99 e carteira Samsung Pay nunca pré-selecionam conta', () => {
+  const accounts = [
+    { id: 'acc-99', nickname: '99Pay', bank_name: '99Pay', institution_key: '99pay' },
+    { id: 'acc-samsung', nickname: 'Samsung Pay', bank_name: 'Samsung Pay' },
+  ];
+  assert.equal(matchBankNoticeAccount(notice({ institution: '99 (corridas)' }), accounts), null);
+  assert.deepEqual(matchBankNoticeAccountCandidates(
+    notice({ institution: '99 (corridas)' }), accounts), []);
+  assert.equal(matchBankNoticeAccount(notice({ institution: 'Samsung Pay' }), accounts), null);
+  // Aviso da própria 99Pay continua casando.
+  assert.equal(matchBankNoticeAccount(notice({ institution: '99Pay' }), accounts)?.id, 'acc-99');
 });

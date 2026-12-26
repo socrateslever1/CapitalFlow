@@ -1,4 +1,4 @@
-import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
+import { FieldError, FormErrorSummary, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { localDiagnostics } from '../../services/localDiagnostics';
 import { createPortal } from 'react-dom';
@@ -337,6 +337,17 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
     const cleanDescription = resolveQuickExpenseDescription(description, effectiveCategory, paymentMode);
     if (amountValue <= 0 || installmentPlan.remainingTotalAmount <= 0) {
       setAmountError('Informe um valor válido maior que R$ 0,00.');
+      setError('Informe um valor válido maior que R$ 0,00.');
+      return;
+    }
+    // Sem conta/cartão: erro visível no rodapé fixo + campo destacado,
+    // antes de qualquer escrita otimista (nunca silencioso).
+    if (paymentMode === 'ACCOUNT' && !selectedAccountId) {
+      setError('Selecione a conta bancária ou carteira de origem.');
+      return;
+    }
+    if (paymentMode === 'CARD' && !selectedCardId) {
+      setError('Selecione o cartão de crédito utilizado.');
       return;
     }
     if (paymentMode === 'CARD' && closedInvoiceWarning?.shouldWarn && closedInvoiceWarning.isDateAfterClosing) {
@@ -453,6 +464,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
       {...backdropHandlers}
     >
       <form
+        noValidate
         onSubmit={handleSubmit}
         className="flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl"
       >
@@ -601,7 +613,6 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
               <span className={labelClass}>Descrição da Despesa</span>
               <input
                 type="text"
-                required
                 maxLength={180}
                 value={description}
                 onChange={(e) => {
@@ -696,6 +707,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                     <div className="mt-1">
                       <SelectOptionList
                         ariaLabel="Cartão de Crédito"
+                        error={!selectedCardId && error === 'Selecione o cartão de crédito utilizado.' ? error : undefined}
                         value={selectedCardId}
                         placeholder="Selecione o cartão ativo"
                         triggerIcon={<CreditCard size={16} className="shrink-0 text-blue-300" />}
@@ -1032,6 +1044,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                   <div className="mt-1.5">
                     <SelectOptionList
                       ariaLabel="Conta Bancária / Carteira de Origem"
+                      error={!selectedAccountId && error === 'Selecione a conta bancária ou carteira de origem.' ? error : undefined}
                       value={selectedAccountId}
                       placeholder="Selecione a conta"
                       triggerIcon={<Landmark size={16} className="shrink-0 text-blue-300" />}
@@ -1090,7 +1103,9 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
         </div>
 
         {/* Footer */}
-        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-800 bg-slate-900 p-3 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <footer className="shrink-0 border-t border-slate-800 bg-slate-900 p-3 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <FormErrorSummary message={error || amountError}/>
+          <div className="flex flex-wrap items-center gap-2">
           <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300 select-none">
             <input
               type="checkbox"
@@ -1117,6 +1132,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
               {saving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
               {persisted ? 'Registrada' : saving ? 'Confirmando...' : 'Confirmar'}
             </button>
+          </div>
           </div>
         </footer>
       </form>

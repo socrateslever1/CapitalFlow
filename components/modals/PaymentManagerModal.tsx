@@ -20,6 +20,7 @@ import { walletRepository } from '../../features/wallet/services/walletRepositor
 import { filterOperationalSources } from '../../utils/testSource';
 import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../wallet/ReceiptDestinationSelector';
 import { SelectOptionList } from '../ui/SelectOptionList';
+import { FormErrorSummary } from '../forms/FieldError';
 import { WalletOptionGlyph } from '../wallet/WalletAccountLogo';
 
 interface PaymentManagerModalProps {
@@ -161,7 +162,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
 
     const handleConfirmWrapper = async () => {
         const val = safeParse(avAmount);
-        if (val <= 0) return;
+        if (val <= 0) { setPreviewError('Informe o valor recebido para continuar.'); return; }
         // Destino opcional: sem seleção, preserva o retorno às fontes originais.
         if (receiptDestinationAccountId && (
             !isWalletReceiptAdmin || !walletAccountsLoaded ||
@@ -250,11 +251,14 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
 
     return (
         <Modal onClose={onClose} title="Recebimento" subtitle={loan.debtorName} icon={<AppIcon name="receive" size={22} />} size="xl" busy={isProcessing} animateClose guardUnsavedChanges
-          footer={<div className="flex gap-2">
+          footer={<div className="min-w-0">
+            <FormErrorSummary message={previewError}/>
+            <div className="flex gap-2">
             <button type="button" aria-label="Abrir mensagem" onClick={() => onOpenMessage(loan)} disabled={isProcessing} className="min-h-11 shrink-0 rounded-lg border border-slate-700 px-3 text-slate-400"><MessageSquare size={18} /></button>
-            <button type="button" onClick={handleConfirmWrapper} disabled={isProcessing || isPreviewing || !avAmount || safeParse(avAmount) <= 0} className={modalPrimaryActionClass}>
+            <button type="button" onClick={handleConfirmWrapper} disabled={isProcessing || isPreviewing} className={modalPrimaryActionClass}>
               {isProcessing || isPreviewing ? <Loader2 className="animate-spin" size={18} /> : <><CheckCircle2 size={18} /> {backendPreview ? 'Registrar recebimento' : 'Revisar recebimento'}</>}
             </button>
+            </div>
           </div>}>
                     <div className="flex flex-col md:flex-row min-h-full">
                         <div className="w-full md:w-[40%] bg-slate-900/50 border-b md:border-b-0 md:border-r border-slate-800 p-4 sm:p-6 shrink-0">

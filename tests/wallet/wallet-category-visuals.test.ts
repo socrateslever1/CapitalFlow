@@ -104,7 +104,7 @@ test('gasto por dia usa os dias corridos até hoje', () => {
 });
 
 test('ícones principais são próprios (CategoryIcons); nenhum arquivo de outro aplicativo é usado', () => {
-  assert.equal(getWalletCategoryVisual('Família').icon, getWalletCategoryVisual('Filhos').icon);
+  assert.notEqual(getWalletCategoryVisual('Família').icon, getWalletCategoryVisual('Filhos').icon);
   assert.notEqual(getWalletCategoryVisual('Família').icon, getWalletCategoryVisual('categoria inventada').icon);
   const own = fs.readFileSync('components/icons/CategoryIcons.tsx', 'utf8');
   assert.match(own, /CatFamily/);
@@ -185,5 +185,34 @@ test('gráficos de categoria abrem a lista de compras ao toque', () => {
     const src = fs.readFileSync(f, 'utf8');
     assert.match(src, /CategoryEntriesTrail/, f);
     assert.match(src, /aria-expanded/, f);
+  }
+});
+
+test('ícone temático distinto por categoria canônica de despesa e receita (25/12/2026)', async () => {
+  const { INCOME_CATEGORIES } = await import('../../features/wallet/domain/walletCategories');
+  const names = [...DEFAULT_EXPENSE_CATEGORIES, ...INCOME_CATEGORIES];
+  const byIcon = new Map<unknown, string[]>();
+  for (const name of names) {
+    const icon = getWalletCategoryVisual(name).icon;
+    byIcon.set(icon, [...(byIcon.get(icon) || []), name]);
+  }
+  // Só sinônimos do mesmo conceito repetem: Presente/Presentes e
+  // Serviços (mesma categoria nos dois sentidos).
+  for (const [, group] of byIcon) {
+    const unique = [...new Set(group.map(normalizeCategoryKey))];
+    assert.ok(
+      unique.length === 1
+        || unique.sort().join('|') === 'presente|presentes',
+      `ícone duplicado: ${group.join(', ')}`);
+  }
+  const pairs: Array<[string, string]> = [
+    ['Venda', 'Compras'], ['Doações', 'Presentes'], ['Filhos', 'Família'],
+    ['Pensão', 'Recebimentos'], ['Outras receitas', 'Outros'],
+    ['Contas da casa', 'Impostos e taxas'], ['Aluguel recebido', 'Moradia'],
+    ['Rendimentos', 'Investimentos'], ['Serviços', 'Trabalho'],
+    ['Beleza', 'Cabeleireiro'], ['Assinaturas', 'Parcelamento de fatura'],
+  ];
+  for (const [a, b] of pairs) {
+    assert.notEqual(getWalletCategoryVisual(a).icon, getWalletCategoryVisual(b).icon, `${a} x ${b}`);
   }
 });

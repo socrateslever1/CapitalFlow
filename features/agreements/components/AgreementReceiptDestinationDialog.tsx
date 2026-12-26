@@ -6,6 +6,8 @@ import { safeUUID } from '../../../utils/uuid';
 import { BankLogo } from '../../../components/wallet/BankLogo';
 import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../../../components/wallet/ReceiptDestinationSelector';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { FieldError, invalidFieldClass, scrollFieldIntoView, useFieldErrorId } from '../../../components/forms/FieldError';
+import { matchBankNoticeAccount } from '../../wallet/domain/bankNoticeReview';
 
 export type AgreementReceiptDestination = { kind: 'account' | 'source'; id: string };
 type Choice = AgreementReceiptDestination & { name: string; bank?: string };
@@ -34,7 +36,18 @@ export const AgreementReceiptDestinationField: React.FC<{
   value: AgreementReceiptDestination | null;
   onChange: (value: AgreementReceiptDestination | null) => void;
   disabled?: boolean;
-}> = ({ agreementId, value, onChange, disabled = false }) => {
+  /** Banco da notificação: conta correspondente única vem pré-selecionada. */
+  institution?: string;
+  /** Erro de validação: destaca o destino faltante e rola até ele. */
+  error?: string;
+}> = ({ agreementId, value, onChange, disabled = false, institution, error }) => {
+  const errorId = useFieldErrorId() + '-destination-error';
+  // onChange por referência: quem chama pode passar função inline sem
+  // recarregar os destinos (e apagar a escolha) a cada render.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const institutionRef = useRef(institution);
+  institutionRef.current = institution;
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [choices, setChoices] = useState<Choice[]>([]);
@@ -46,18 +59,34 @@ export const AgreementReceiptDestinationField: React.FC<{
     let alive = true;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 15_000);
-    onChange(null);
+    onChangeRef.current(null);
     setChoices([]); setLoading(true); setFailed(false); setExpanded(false);
     void (async () => {
       try {
         const { data, error } = await supabase.rpc('list_agreement_receipt_destinations', { p_agreement_id: agreementId }).abortSignal(controller.signal);
         if (error) throw error;
-        if (alive) setChoices(normalizeChoices(data));
+        if (alive) {
+          const loaded = normalizeChoices(data);
+          setChoices(loaded);
+          // Origem da notificação identificada: conta do mesmo banco,
+          // quando única, já vem escolhida (trocável, nada baixa sozinho).
+          const bank = institutionRef.current;
+          if (bank) {
+            const match = matchBankNoticeAccount(
+              { institution: bank, cents: 0, at: Date.now(), mode: 'ACCOUNT', direction: 'IN' },
+              loaded.filter(choice => choice.kind === 'account')
+                .map(choice => ({ id: choice.id, nickname: choice.name, bank_name: choice.bank })));
+            if (match) onChangeRef.current({ kind: 'account', id: match.id });
+          }
+        }
       } catch { if (alive) setFailed(true); }
       finally { window.clearTimeout(timer); if (alive) setLoading(false); }
     })();
     return () => { alive = false; controller.abort(); window.clearTimeout(timer); };
-  }, [agreementId, attempt, onChange]);
+  }, [agreementId, attempt]);
+  useEffect(() => {
+    if (error) scrollFieldIntoView(triggerRef.current);
+  }, [error]);
 
   const selected = value && choices.find(choice => choice.kind === value.kind && choice.id === value.id);
   const accounts = choices.filter(choice => choice.kind === 'account').map(choice => ({
@@ -77,9 +106,10 @@ export const AgreementReceiptDestinationField: React.FC<{
   return <fieldset disabled={disabled} className="min-w-0 space-y-2">
     <legend className="mb-1 text-sm font-semibold text-slate-100">Destino do recebimento</legend>
     <button ref={triggerRef} type="button" aria-expanded={expanded} aria-controls={panelId}
+      aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
       disabled={disabled || loading || failed || !choices.length}
       onClick={() => setExpanded(open => !open)}
-      className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-left text-sm text-slate-100 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60">
+      className={invalidFieldClass('flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-left text-sm text-slate-100 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60', Boolean(error))}>
       {loading ? <Loader2 size={18} className="shrink-0 motion-safe:animate-spin text-blue-300"/> :
         selected?.kind === 'account' ? <BankLogo name={selected.bank} alternateName={selected.name} size="xs"/> :
         selected?.kind === 'source' ? <Landmark size={20} className="shrink-0 text-blue-300"/> : <Wallet size={20} className="shrink-0 text-slate-400"/>}
@@ -98,6 +128,7 @@ export const AgreementReceiptDestinationField: React.FC<{
           value={selected?.kind === 'source' ? selected.id : ''} onChange={id => choose('source', id)} requiredSelection disabled={disabled}/>}
       </div>}
     </div>
+    <FieldError id={errorId} message={error}/>
     {selected && <p className="text-xs text-slate-400">O valor integral será creditado neste destino.</p>}
     {failed && <div role="alert" className="text-xs text-amber-300">Não foi possível carregar os destinos.
       <button type="button" onClick={() => setAttempt(v => v + 1)} className="block min-h-11 text-sm font-semibold text-blue-300">Tentar novamente</button>

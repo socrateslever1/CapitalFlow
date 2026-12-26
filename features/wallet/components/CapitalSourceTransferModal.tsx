@@ -7,6 +7,7 @@ import { generateUUID } from '../../../utils/generators';
 import { parseWalletMoney } from '../utils/parseWalletMoney';
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { Modal } from '../../../components/ui/Modal';
+import { FormErrorSummary } from '../../../components/forms/FieldError';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
 import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo';
 import { BankLogo } from '../../../components/wallet/BankLogo';
@@ -37,6 +38,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
   const [operationDate, setOperationDate] = useState(() => businessDateInManaus());
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const [missingField, setMissingField] = useState('');
   const [confirmingAmount, setConfirmingAmount] = useState<number | null>(null);
   const requestId = useRef(generateUUID());
   const busyRef = useRef(false);
@@ -69,7 +71,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
   const account = destinationAccounts.find(item => item.id === accountId);
   const linkedSource = account?.capital_source_id
     ? sources.find(item => item.id === account.capital_source_id) : null;
-  const clearRequest = () => { requestId.current = generateUUID(); setError(''); setConfirmingAmount(null); };
+  const clearRequest = () => { requestId.current = generateUUID(); setError(''); setMissingField(''); setConfirmingAmount(null); };
   const formatCentsInput = (value: number) =>
     Math.max(0, Math.round(value * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const applyQuickRatio = (ratio: number) => {
@@ -84,7 +86,12 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
     try { return parseWalletMoney(amountText, 'valor da transferência'); } catch { return 0; }
   }, [amountText]);
   const confirm = async () => {
-    if (busyRef.current || !ready) return;
+    if (busyRef.current) return;
+    if (!ready) { setError(loading ? 'Aguarde a conferência das contas terminar.' : 'Não foi possível conferir suas contas. Feche e tente de novo.'); return; }
+    setMissingField('');
+    if (!sourceId) { setMissingField('source'); setError('Selecione a fonte de origem.'); return; }
+    if (!accountId) { setMissingField('account'); setError('Selecione a conta de destino.'); return; }
+    if (!amountText.trim()) { setMissingField('amount'); setError('Informe o valor da movimentação.'); return; }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setError('Conecte-se à internet para confirmar a movimentação.'); return;
     }
@@ -132,11 +139,14 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
         </div>
       </div>
     ) : (
-      <button type="button" disabled={!ready || working || !sourceId || !accountId || !amountText.trim()}
+      <div className="min-w-0">
+        <FormErrorSummary message={error}/>
+        <button type="button" disabled={working}
         onClick={() => void confirm()} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50">
         {working ? <Loader2 size={17} className="animate-spin" /> : <ArrowRightLeft size={17}/>}
         {working ? 'Confirmando...' : 'Confirmar movimentação'}
-      </button>
+        </button>
+      </div>
     )}>
     <div className="space-y-4">
       {loading && <p role="status" className="text-sm text-slate-300">Verificando autorização e saldos...</p>}
@@ -153,6 +163,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
           <span className="block">Fonte de origem</span>
           <SelectOptionList
             ariaLabel="Fonte de origem"
+            error={missingField === 'source' && !sourceId ? error : undefined}
             value={sourceId}
             placeholder="Selecione a fonte"
             options={eligible.map((item) => ({
@@ -169,6 +180,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
           <span className="block">Conta de destino</span>
           <SelectOptionList
             ariaLabel="Conta de destino"
+            error={missingField === 'account' && !accountId ? error : undefined}
             value={accountId}
             placeholder="Selecione a conta"
             options={destinationAccounts.map((item) => ({
@@ -207,6 +219,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
             )}
           </div>
           <FinancialCalculatorInput id="capital-transfer-amount" value={amountText}
+            fieldError={missingField === 'amount' ? error : undefined} fieldLabel="valor da transferência"
             onChange={event => { setAmountText(event.target.value); clearRequest(); }}
             placeholder="0,00" centsEntry
             className="min-h-12 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-base text-white focus:border-blue-400" />

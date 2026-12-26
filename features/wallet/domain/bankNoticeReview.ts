@@ -77,17 +77,29 @@ const normalizeBankText = (value: string | null | undefined): string => String(v
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/**
+ * Mesmo banco fora da tabela de apelidos: igualdade exata do nome
+ * normalizado, NUNCA prefixo nem remoção de palavras — "Banco
+ * Exemplo" não é "Banco Exemplo Mais" nem "Exemplo Financeira", e
+ * pré-selecionar errado lança na conta errada. Sem igualdade, a
+ * folha pede a escolha em vez de chutar.
+ */
+const sameBankCoreName = (institution: string, texts: readonly (string | null | undefined)[]): boolean => {
+  const name = normalizeBankText(institution);
+  return Boolean(name) && texts.some(text => normalizeBankText(text) === name);
+};
+
 const cardIsSameBank = (notice: BankNoticeForMatch, card: InvoiceCardLike): boolean => {
   if (notice.cardLastFour && card.last_four === notice.cardLastFour) return true;
-  if (institutionMatchesTexts(notice.institution, [card.issuer, card.institution_key, card.nickname])) {
+  if (institutionMatchesTexts(notice.institution, [card.issuer, card.institution_key])) {
     return true;
   }
-  // Emissor fora da tabela de apelidos: igualdade/contenção por palavra.
-  const institution = normalizeBankText(notice.institution);
-  if (!institution) return false;
-  return [card.issuer, card.institution_key].map(normalizeBankText).filter(Boolean)
-    .some(text => text === institution
-      || text.startsWith(`${institution} `) || institution.startsWith(`${text} `));
+  if (!String(card.issuer || '').trim() && !String(card.institution_key || '').trim()
+    && institutionMatchesTexts(notice.institution, [card.nickname])) {
+    return true;
+  }
+  // Emissor fora da tabela de apelidos: igualdade do nome central.
+  return sameBankCoreName(notice.institution, [card.issuer, card.institution_key]);
 };
 
 /**
@@ -221,6 +233,39 @@ export type NoticeAccountLike = {
 };
 
 /**
+ * Instituição fora da tabela de apelidos ainda casa pelo nome do banco
+ * da conta (igualdade/contenção por palavra, sem palavras genéricas) —
+ * o mesmo fallback que o cartão já tinha (`cardIsSameBank`). Apelido
+ * da conta não entra no fallback: "Conta do Nubank" nomeada pelo
+ * usuário não prova o banco quando a instituição é desconhecida.
+ */
+// Carteira/serviço não é banco emissor: nunca pré-seleciona conta,
+// mesmo que exista conta apelidada com esse nome.
+const NON_BANK_INSTITUTIONS = new Set(['samsung pay', 'uber', '99 corridas']);
+const accountIsSameBank = (notice: BankNoticeForMatch, account: NoticeAccountLike): boolean => {
+  if (NON_BANK_INSTITUTIONS.has(normalizeBankText(notice.institution))) return false;
+  const bankTexts = [account.bank_name, account.institution_key];
+  if (institutionMatchesTexts(notice.institution, bankTexts)) return true;
+  if (sameBankCoreName(notice.institution, bankTexts)) return true;
+  // Banco da conta conhecido e diferente: apelido ("Conta Nubank" numa
+  // conta de outro banco) nunca prova a origem — pré-selecionar seria
+  // lançar na conta errada. Apelido só vale sem banco cadastrado.
+  if (bankTexts.some(text => String(text || '').trim())) return false;
+  return institutionMatchesTexts(notice.institution, [account.nickname]);
+};
+
+/**
+ * Contas do mesmo banco da notificação (candidatas à pré-seleção).
+ * Mais de uma = ambíguo: a folha mostra as candidatas primeiro e pede
+ * a escolha, em vez de cair em branco sem explicação.
+ */
+export function matchBankNoticeAccountCandidates<T extends NoticeAccountLike>(
+  notice: BankNoticeForMatch, accounts: readonly T[],
+): T[] {
+  return accounts.filter(account => !account.archived_at && accountIsSameBank(notice, account));
+}
+
+/**
  * Conta do mesmo banco da notificação, só quando o casamento é único —
  * ambíguo ou carteira intermediária (Samsung Pay) não pré-seleciona:
  * a escolha fica visível na mesma folha, sem passo escondido.
@@ -228,9 +273,7 @@ export type NoticeAccountLike = {
 export function matchBankNoticeAccount<T extends NoticeAccountLike>(
   notice: BankNoticeForMatch, accounts: readonly T[],
 ): T | null {
-  const matches = accounts.filter(account => !account.archived_at
-    && institutionMatchesTexts(notice.institution,
-      [account.bank_name, account.institution_key, account.nickname]));
+  const matches = matchBankNoticeAccountCandidates(notice, accounts);
   return matches.length === 1 ? matches[0] : null;
 }
 

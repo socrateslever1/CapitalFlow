@@ -1,4 +1,5 @@
-import { FieldError, invalidFieldClass, useFieldErrorId } from '../../../components/forms/FieldError';
+import { FieldError, FormErrorSummary, invalidFieldClass, scrollFieldIntoView, useFieldErrorId } from '../../../components/forms/FieldError';
+import { GuardedCloseButton } from '../../../components/ui/unsavedChangesGuard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { localDiagnostics } from '../../../services/localDiagnostics';
 import { ArrowDownToLine, Building2, ChevronDown, HandCoins, Landmark, ShieldCheck } from 'lucide-react';
@@ -20,7 +21,9 @@ import { WalletAccountLogo } from '../../../components/wallet/WalletAccountLogo'
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
-import { suggestClientByPayer } from '../domain/bankNoticeReview';
+import {
+  matchBankNoticeAccount, matchBankNoticeAccountCandidates, suggestClientByPayer,
+} from '../domain/bankNoticeReview';
 import { confirmAgreementReceipt } from '../../agreements/services/agreementReceiptFlow';
 import {
   AgreementReceiptDestinationField, type AgreementReceiptDestination,
@@ -40,12 +43,32 @@ type Props = {
   onSaved?: () => Promise<void>;
   /** Pagamento de contrato aberto: quem chamou aguarda a baixa p/ concluir. */
   onClientPaymentOpened?: () => void;
+  /**
+   * Rodapé fixo único (25/12/2026): o botão Confirmar mora no rodapé
+   * da janela que envolve o formulário (conferência do radar ou
+   * "Receber valor"), nunca dentro do corpo rolável nem duplicado.
+   * O formulário espelha modo/salvando/erro/rótulo para esse rodapé;
+   * na aba Cliente, a ação é disparada por `clientActionRef`.
+   */
+  onFooterStateChange?: (state: QuickIncomeFooterState) => void;
+  clientActionRef?: React.MutableRefObject<(() => void) | null>;
+};
+
+export type QuickIncomeFooterState = {
+  mode: ReceiveMode;
+  saving: boolean;
+  /** Resumo de erro exibido acima do botão no rodapé fixo. */
+  error: string;
+  /** Rótulo da ação da aba Cliente CapitalFlow. */
+  clientActionLabel: string;
 };
 const inputClass = 'mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 const labelClass = 'block min-w-0 text-xs font-semibold text-slate-300';
 const today = () => businessDateInManaus();
 
-const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSaved }) => {
+const OrdinaryReceipt: React.FC<Props & { active: boolean }> = ({
+  onClose, notificationPrefill, onSaved, active, onFooterStateChange,
+}) => {
   const privacyHidden = useFinancialPrivacy();
   const { data, loading, error: loadError, refresh } = useWalletSnapshot();
   const [accountId, setAccountId] = useState('');
@@ -61,14 +84,59 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
   const clear=(field:ManualIncomeValidationError['field'])=>setFieldError(prev=>prev?.field===field?null:prev);
   const requestId = useRef(notificationPrefill?.requestId || generateUUID());
   const [choosingAccount, setChoosingAccount] = useState(false);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const accounts = useMemo(() => receiptAccountOptions(data?.accounts ?? []), [data]);
   const selectedAccount = selectedReceiptAccount(accounts, accountId);
+  // Origem identificada da notificação (banco/cartão): casamento único
+  // pré-seleciona a conta (trocável); ambíguo mostra as candidatas
+  // primeiro e pede a escolha — nunca ignora o banco que chegou.
+  const noticeForMatch = useMemo(() => notificationPrefill?.institution ? {
+    institution: notificationPrefill.institution,
+    cardLastFour: notificationPrefill.cardLastFour || null,
+    cents: notificationPrefill.amountCents, at: Date.now(),
+    mode: 'ACCOUNT' as const, direction: 'IN' as const,
+  } : null, [notificationPrefill]);
+  const accountCandidates = useMemo(() => noticeForMatch
+    ? matchBankNoticeAccountCandidates(noticeForMatch, accounts) : [],
+  [noticeForMatch, accounts]);
+  const identifiedAccount = useMemo(() => noticeForMatch
+    ? matchBankNoticeAccount(noticeForMatch, accounts) : null,
+  [noticeForMatch, accounts]);
+  const orderedAccounts = useMemo(() => accountCandidates.length > 1
+    ? [...accountCandidates,
+      ...accounts.filter(account => !accountCandidates.some(candidate => candidate.id === account.id))]
+    : accounts, [accountCandidates, accounts]);
+  const preselectedRef = useRef(false);
+  useEffect(() => {
+    if (preselectedRef.current || !identifiedAccount) return;
+    preselectedRef.current = true;
+    setAccountId(current => current || identifiedAccount.id);
+  }, [identifiedAccount]);
+  const footerError = error || fieldError?.message || '';
+  useEffect(() => {
+    if (active) onFooterStateChange?.({
+      mode: 'COMMON', saving, error: footerError, clientActionLabel: '',
+    });
+  }, [active, saving, footerError, onFooterStateChange]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
     setError('');setFieldError(null);
+    if (loading && !data) { setError('Aguarde o carregamento das contas terminar.'); return; }
+    if (loadError && !data) { setError(loadError); return; }
+    if (!accounts.length) {
+      setError('Cadastre uma conta ou carteira física antes de registrar uma entrada.');
+      return;
+    }
     if (!selectedAccount) {
-      setChoosingAccount(true);
+      // Erro visível e campo destacado (rodapé + borda + rolagem),
+      // nunca silêncio nem seletor aberto por cima do aviso.
+      setFieldError(new ManualIncomeValidationError('account',
+        accountCandidates.length > 1
+          ? `Há ${accountCandidates.length} contas do ${notificationPrefill?.institution} — escolha qual recebeu o valor.`
+          : 'Escolha a conta que recebeu o valor.'));
+      scrollFieldIntoView(accountButtonRef.current);
+      accountButtonRef.current?.focus({ preventScroll: true });
       return;
     }
     try {
@@ -91,21 +159,31 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
       // Preserve request ID on failure; retries must be idempotent.
     } finally { setSaving(false); }
   };
-  if (loading && !data) return <p role="status" className="rounded-xl bg-slate-950 p-4 text-sm text-slate-300">Carregando contas...</p>;
-  if (loadError && !data) return <div role="alert" className="rounded-xl border border-rose-800/50 p-4 text-sm text-rose-200">{loadError}
-    <button type="button" onClick={() => void refresh()} className="ml-2 underline">Tentar novamente</button>
-  </div>;
-  if (!accounts.length) return <p role="status" className="rounded-xl border border-amber-800/40 p-4 text-sm text-amber-200">
-    Cadastre uma conta ou carteira física antes de registrar uma entrada.
-  </p>;
-  return <form id="wallet-quick-income-form" noValidate={!selectedAccount} onSubmit={submit} className="space-y-4">
+  // Mesmo sem formulário completo, o <form> existe: o Confirmar fixo
+  // do rodapé sempre dispara e explica o que falta (nunca botão morto).
+  if (loading && !data) return <form id="wallet-quick-income-form" noValidate onSubmit={submit}>
+    <p role="status" className="rounded-xl bg-slate-950 p-4 text-sm text-slate-300">Carregando contas...</p>
+  </form>;
+  if (loadError && !data) return <form id="wallet-quick-income-form" noValidate onSubmit={submit}>
+    <div role="alert" className="rounded-xl border border-rose-800/50 p-4 text-sm text-rose-200">{loadError}
+      <button type="button" onClick={() => void refresh()} className="ml-2 underline">Tentar novamente</button>
+    </div>
+  </form>;
+  if (!accounts.length) return <form id="wallet-quick-income-form" noValidate onSubmit={submit}>
+    <p role="status" className="rounded-xl border border-amber-800/40 p-4 text-sm text-amber-200">
+      Cadastre uma conta ou carteira física antes de registrar uma entrada.
+    </p>
+  </form>;
+  return <form id="wallet-quick-income-form" noValidate onSubmit={submit} className="space-y-4">
     <p className="text-xs leading-relaxed text-slate-300">Registre dinheiro que já entrou em uma conta. Esta operação não cobra clientes nem movimenta o banco de verdade.</p>
     <div className={labelClass}>
       <span className="block">Conta que recebeu o valor</span>
-      <button type="button" aria-haspopup="dialog" disabled={saving}
+      <button ref={accountButtonRef} type="button" aria-haspopup="dialog" disabled={saving}
+        aria-invalid={Boolean(message('account'))}
+        aria-describedby={message('account') ? fieldId + '-account' : undefined}
         data-dirty-key="select:Conta que recebeu o valor" data-dirty-value={selectedAccount?.id || ''}
         onClick={() => setChoosingAccount(true)}
-        className={inputClass + ' flex min-h-12 items-center gap-2 text-left'}>
+        className={invalidFieldClass(inputClass, Boolean(message('account'))) + ' flex min-h-12 items-center gap-2 text-left'}>
         {selectedAccount ? <WalletAccountLogo account={selectedAccount}/> : <Landmark size={18}/>}
         <span className="min-w-0 flex-1 truncate">{selectedAccount?.nickname || 'Selecione a conta'}</span>
         {selectedAccount && <span className="shrink-0 text-xs text-emerald-300">
@@ -117,7 +195,7 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
         title="Escolha a conta de destino" icon={<Landmark size={18}/>} compact size="sm">
         <ReceiptAccountDestinationList requiredSelection
           label="Todas as contas ativas, maior saldo primeiro"
-          accounts={accounts} value={selectedAccount?.id || ''} isStealthMode={privacyHidden}
+          accounts={orderedAccounts} value={selectedAccount?.id || ''} isStealthMode={privacyHidden}
           onChange={next => { setAccountId(next); clear('account'); setChoosingAccount(false); }}/>
       </Modal>}
       <FieldError id={fieldId+'-account'} message={message('account')}/>
@@ -133,25 +211,19 @@ const OrdinaryReceipt: React.FC<Props> = ({ onClose, notificationPrefill, onSave
         <FieldError id={fieldId+'-date'} message={message('date')}/>
       </label>
     </div>
-    <div className={labelClass}>
-      <CategoryPickerField income value={category}
-        onChange={next=>{setCategory(next);clear('category');}} />
-      <FieldError id={fieldId+'-category'} message={message('category')}/>
-    </div>
     <label className={labelClass}>Descrição
       <input required maxLength={240} aria-invalid={Boolean(message('description'))} aria-describedby={message('description')?fieldId+'-description':undefined} className={invalidFieldClass(inputClass,Boolean(message('description')))} value={description}
         onChange={e => {setDescription(e.target.value);clear('description');}} placeholder="Ex.: Pagamento de serviço" disabled={saving}/>
       <FieldError id={fieldId+'-description'} message={message('description')}/>
     </label>
+    <div className={labelClass}>
+      <CategoryPickerField income value={category}
+        onChange={next=>{setCategory(next);clear('category');}} />
+      <FieldError id={fieldId+'-category'} message={message('category')}/>
+    </div>
     {selectedAccount?.capital_source_id && <p className="rounded-lg border border-blue-800/40 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
       Conta vinculada ao CapitalFlow. O espelhamento seguirá a integração financeira existente, sem lançar uma segunda entrada.
     </p>}
-    {error && <p role="alert" className="rounded-lg border border-rose-800/40 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
-    <div className="ml-auto w-fit">
-      <button type="submit" disabled={saving} className={modalPrimaryActionClass}>
-        <ArrowDownToLine size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
-      </button>
-    </div>
   </form>;
 };
 
@@ -159,7 +231,10 @@ const ClientReceipt: React.FC<{
   onOpenPayment: () => void;
   notificationPrefill?: QuickIncomeNotificationPrefill;
   onSaved?: () => Promise<void>;
-}> = ({ onOpenPayment, notificationPrefill, onSaved }) => {
+  active: boolean;
+  onFooterStateChange?: Props['onFooterStateChange'];
+  clientActionRef?: Props['clientActionRef'];
+}> = ({ onOpenPayment, notificationPrefill, onSaved, active, onFooterStateChange, clientActionRef }) => {
   const privacyHidden = useFinancialPrivacy();
   const { clients, loans, ui, openModal, isLoadingData } = useModal();
   const availableClients = useMemo(() => clients
@@ -182,6 +257,7 @@ const ClientReceipt: React.FC<{
   // (America/Manaus); vale para parcela do contrato e do acordo.
   const [receiptDate, setReceiptDate] = useState(notificationPrefill?.date || today());
   const [error, setError] = useState('');
+  const [destinationError, setDestinationError] = useState('');
   useEffect(() => {
     if (suggestedClientId && !clientId) setClientId(suggestedClientId);
   }, [suggestedClientId, clientId]);
@@ -227,10 +303,16 @@ const ClientReceipt: React.FC<{
     openModal('PAYMENT');
   };
   const payAgreement = async () => {
-    if (!agreement || payingAgreement) return;
+    if (payingAgreement) return;
+    if (!agreement) { setError('Escolha um cliente com acordo em aberto.'); return; }
+    if (isLoadingData) { setError('A atualização dos contratos ainda não terminou.'); return; }
     const installment = agreementInstallments.find(inst => inst.id === agreementInstallmentId);
     if (!installment) { setError('Escolha uma parcela do acordo em aberto.'); return; }
-    if (!destination) { setError('Escolha a conta ou fonte de destino do recebimento.'); return; }
+    if (!destination) {
+      setDestinationError('Escolha a conta ou fonte de destino do recebimento.');
+      setError('Escolha a conta ou fonte de destino do recebimento.');
+      return;
+    }
     if (!receiptDate || receiptDate > today()) { setError('Informe a data do recebimento (hoje ou uma data passada).'); return; }
     const amount = Number(agreementAmount.replace(/\./g, '').replace(',', '.'));
     if (!Number.isFinite(amount) || amount <= 0) { setError('Informe o valor recebido do acordo.'); return; }
@@ -244,6 +326,18 @@ const ClientReceipt: React.FC<{
       setError(cause instanceof Error ? cause.message : 'Não foi possível baixar a parcela do acordo.');
     } finally { setPayingAgreement(false); }
   };
+  const clientActionLabel = agreement
+    ? (payingAgreement ? 'Confirmando...' : 'Confirmar baixa do acordo')
+    : 'Abrir opções de recebimento do contrato';
+  useEffect(() => {
+    if (!clientActionRef) return;
+    clientActionRef.current = agreement ? () => void payAgreement() : open;
+  });
+  useEffect(() => {
+    if (active) onFooterStateChange?.({
+      mode: 'CLIENT', saving: payingAgreement, error, clientActionLabel,
+    });
+  }, [active, payingAgreement, error, clientActionLabel, onFooterStateChange]);
   return <div className="space-y-4">
     <p className="text-xs leading-relaxed text-slate-300">O pagamento do contrato ou do acordo será processado pelo motor financeiro do CapitalFlow, com as opções originais de pagamento integral, parcial e encargos.</p>
     <label className={labelClass}>Data do recebimento
@@ -257,6 +351,7 @@ const ClientReceipt: React.FC<{
       <span className="block">Cliente</span>
       <SelectOptionList
         ariaLabel="Cliente"
+        error={!clientId && error ? 'Escolha o cliente.' : undefined}
         value={clientId}
         placeholder="Selecione um cliente"
         options={availableClients.map((client) => ({ value: client.id, label: client.name }))}
@@ -267,6 +362,7 @@ const ClientReceipt: React.FC<{
       <span className="block">Contrato</span>
       <SelectOptionList
         ariaLabel="Contrato"
+        error={clientId && !loanId && error ? 'Escolha o contrato.' : undefined}
         value={loanId}
         disabled={!clientId}
         placeholder="Selecione o contrato"
@@ -302,13 +398,10 @@ const ClientReceipt: React.FC<{
           onCommit={next => { setAgreementAmount(next); setError(''); }} disabled={payingAgreement}/>
       </label>
       <AgreementReceiptDestinationField agreementId={agreement.id} value={destination}
-        onChange={setDestination} disabled={payingAgreement}/>
-      {error && <p role="alert" className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
-      <button type="button" onClick={() => void payAgreement()}
-        disabled={!agreementInstallmentId || !destination || payingAgreement || isLoadingData}
-        className={modalPrimaryActionClass}>
-        <ShieldCheck size={17}/>{payingAgreement ? 'Confirmando...' : 'Confirmar baixa do acordo'}
-      </button>
+        institution={notificationPrefill?.institution}
+        error={destinationError}
+        onChange={next => { setDestination(next); if (next) setDestinationError(''); }}
+        disabled={payingAgreement}/>
     </> : <>
       <div className={labelClass}>
         <span className="block">Parcela em aberto</span>
@@ -327,11 +420,6 @@ const ClientReceipt: React.FC<{
         />
       </div>
       {!availableClients.length && !isLoadingData && <p role="status" className="text-sm text-slate-300">Nenhum cliente com contrato disponível.</p>}
-      {error && <p role="alert" className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs text-rose-200">{error}</p>}
-      <button type="button" onClick={open} disabled={!selected || isLoadingData}
-        className={modalPrimaryActionClass}>
-        <ShieldCheck size={17}/>Abrir opções de recebimento do contrato
-      </button>
     </>}
     <p className="text-xs leading-relaxed text-slate-400">
       Não registra uma segunda entrada na Carteira. O vínculo entre Capital e conta segue a fonte de recursos autorizada no backend.
@@ -343,7 +431,9 @@ const ClientReceipt: React.FC<{
  * Formulário de recebimento sem janela própria: a conferência do radar
  * o embute na mesma folha suspensa; a janela normal o envolve no Modal.
  */
-export const QuickIncomeForm: React.FC<Props> = ({ onClose, notificationPrefill, onSaved, onClientPaymentOpened }) => {
+export const QuickIncomeForm: React.FC<Props> = ({
+  onClose, notificationPrefill, onSaved, onClientPaymentOpened, onFooterStateChange, clientActionRef,
+}) => {
   const { clients, loans } = useModal();
   const payerSuggestsClient = useMemo(() => Boolean(suggestClientByPayer(
     notificationPrefill?.payer,
@@ -362,17 +452,46 @@ export const QuickIncomeForm: React.FC<Props> = ({ onClose, notificationPrefill,
       </button>
     </div>
     {/* As duas abas ficam montadas: trocar de aba não descarta o preenchido. */}
-    <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt key={notificationPrefill?.requestId || 'manual'} onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
+    <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt key={notificationPrefill?.requestId || 'manual'} active={mode==='COMMON'} onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved} onFooterStateChange={onFooterStateChange}/></div>
     <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt
+      active={mode==='CLIENT'}
       onOpenPayment={() => { onClose(); onClientPaymentOpened?.(); }}
-      notificationPrefill={notificationPrefill} onSaved={onSaved}/></div>
+      notificationPrefill={notificationPrefill} onSaved={onSaved}
+      onFooterStateChange={onFooterStateChange} clientActionRef={clientActionRef}/></div>
   </>;
 };
 
-export const QuickIncomeModal: React.FC<Props> = (props) => (
-  <Modal onClose={props.onClose} guardUnsavedChanges title="Receber valor"
+export const QuickIncomeModal: React.FC<Props> = (props) => {
+  const [footer, setFooter] = useState<QuickIncomeFooterState>({
+    mode: 'COMMON', saving: false, error: '', clientActionLabel: '',
+  });
+  const clientActionRef = useRef<(() => void) | null>(null);
+  const onFooterStateChange = React.useCallback((next: QuickIncomeFooterState) => {
+    setFooter(current => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+  }, []);
+  return <Modal onClose={props.onClose} guardUnsavedChanges title="Receber valor"
     subtitle="Entrada na conta ou pagamento de cliente"
-    icon={<HandCoins size={18}/>} size="md">
-    <QuickIncomeForm {...props}/>
-  </Modal>
-);
+    icon={<HandCoins size={18}/>} size="md" busy={footer.saving} footerMode="custom"
+    footer={<div className="min-w-0">
+      <FormErrorSummary message={footer.error}/>
+      <div className="grid min-w-0 grid-cols-2 gap-2">
+        <GuardedCloseButton disabled={footer.saving}
+          className="flex min-h-11 min-w-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50">
+          Cancelar
+        </GuardedCloseButton>
+        {footer.mode === 'COMMON'
+          ? <button type="submit" form="wallet-quick-income-form" disabled={footer.saving}
+              className={modalPrimaryActionClass + ' min-w-0 px-2'}>
+              <ArrowDownToLine size={16}/>{footer.saving ? 'Confirmando...' : 'Confirmar'}
+            </button>
+          : <button type="button" disabled={footer.saving}
+              onClick={() => clientActionRef.current?.()}
+              className={modalPrimaryActionClass + ' min-w-0 px-2'}>
+              <ShieldCheck size={16}/><span className="min-w-0 truncate">{footer.clientActionLabel}</span>
+            </button>}
+      </div>
+    </div>}>
+    <QuickIncomeForm {...props} onFooterStateChange={onFooterStateChange}
+      clientActionRef={clientActionRef}/>
+  </Modal>;
+};

@@ -75,8 +75,10 @@ test('bandeja e escolha de conta usam o modal comum e escolher não grava', () =
   assert.match(sheet, /<Modal[^>]*variant="wallet"/);
   assert.match(sheet, /footerMode="custom"/);
   assert.doesNotMatch(sheet, /fixed inset-0|overflow-y-auto/);
-  assert.match(income, /noValidate=\{!selectedAccount\}/);
-  assert.match(income, /if \(!selectedAccount\) \{\s*setChoosingAccount\(true\);\s*return;\s*\}\s*try \{\s*const operation = prepareManualIncome/);
+  assert.match(income, /<form id=\"wallet-quick-income-form\" noValidate /);
+  // Sem conta: erro visível e campo destacado antes de gravar (25/12/2026),
+  // sem abrir o seletor por cima do aviso; escolher continua sem gravar.
+  assert.match(income, /if \(!selectedAccount\) \{[\s\S]*?ManualIncomeValidationError\('account',[\s\S]*?return;\s*\}\s*try \{\s*const operation = prepareManualIncome/);
   assert.match(income, /<ReceiptAccountDestinationList requiredSelection/);
   assert.match(income, /onChange=\{next => \{ setAccountId\(next\); clear\('account'\); setChoosingAccount\(false\); \}\}/);
   assert.match(income, /<Modal onClose=\{\(\) => setChoosingAccount\(false\)\}/);

@@ -84,7 +84,9 @@ const INSTITUTION_ALIASES: Record<string, string[]> = {
   recargapay: ['recargapay', 'recarga pay'],
   'bradesco cartões': ['bradesco'],
   uber: ['uber'],
-  '99 (corridas)': ['99'],
+  // '99 (corridas)' NÃO é banco: sem apelido, nunca pré-seleciona a
+  // conta/cartão 99Pay por engano numa corrida paga noutro banco
+  // (auditoria 25/12/2026); o veredito de duplicidade fica 'unknown'.
   // Samsung Pay é carteira, não emissor: sem apelido, instituição fica
   // 'unknown' e nunca exclui o casamento com o cartão do banco.
 };

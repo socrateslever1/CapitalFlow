@@ -1,7 +1,7 @@
-import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
+import { FieldError, FormErrorSummary, invalidFieldClass, useFieldErrorId } from '../forms/FieldError';
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, CheckCircle2, AlertCircle, Loader2, Check } from 'lucide-react';
+import { X, CheckCircle2, Loader2, Check } from 'lucide-react';
 import { PersonalWalletCard, PersonalWalletAccount } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
@@ -164,8 +164,8 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
     <div role="dialog" aria-modal="true" data-modal-open="true"
       className="fixed inset-0 z-[2000] flex flex-col justify-end sm:justify-center sm:items-center bg-slate-950/85 sm:p-4 backdrop-blur-sm overflow-hidden"
       {...backdropHandlers}>
-      <div ref={guard.containerRef} className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-y-auto max-h-[100dvh] sm:max-h-[92dvh]">
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+      <div ref={guard.containerRef} className="flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-800 bg-slate-900 shadow-2xl sm:max-h-[92dvh] sm:max-w-md sm:rounded-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-800 p-4">
           <div className="flex gap-2 items-center">
             <AppIcon name="paid" size={24} />
             <div>
@@ -175,10 +175,8 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
           </div>
           <button type="button" onClick={requestClose} aria-label="Fechar" disabled={loading} className="cf-motion-press rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"><X size={18} /></button>
         </div>
-        <form onSubmit={onSubmit} className="p-4 sm:p-5 space-y-4">
-          {error && <div role="alert" className="flex gap-2 rounded-lg border border-rose-700/40 bg-rose-950/30 p-3 text-xs text-rose-200">
-            <AlertCircle size={16} className="shrink-0" />{error}
-          </div>}
+        <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <div className="text-center rounded-xl border border-slate-800 bg-slate-950 p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saldo da fatura ainda em aberto</p>
             <strong className="block text-2xl font-black text-emerald-400">{formatMoney(remaining)}</strong>
@@ -331,14 +329,18 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
             <span className="text-slate-400">Restante após registrar</span>
             <strong className="text-white">{formatMoney(isValid ? remaining - amount : remaining)}</strong>
           </div>
-          <div className="flex items-center justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button type="button" onClick={requestClose} disabled={loading} className="cf-motion-press rounded-lg bg-slate-800 px-3 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700">Cancelar</button>
-            <button type="submit" disabled={loading}
-              className="cf-motion-press flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40">
-              {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-              {loading ? 'Confirmando...' : 'Confirmar'}
-            </button>
           </div>
+          <footer className="shrink-0 border-t border-slate-800 bg-slate-950/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <FormErrorSummary message={error || amountError || dateError || planError}/>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={requestClose} disabled={loading} className="cf-motion-press min-h-11 rounded-lg bg-slate-800 px-3 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700">Cancelar</button>
+              <button type="submit" disabled={loading}
+                className="cf-motion-press flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-3 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40">
+                {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                {loading ? 'Confirmando...' : 'Confirmar'}
+              </button>
+            </div>
+          </footer>
         </form>
       </div>
       <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />

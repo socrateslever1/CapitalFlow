@@ -7,7 +7,9 @@ import {
 import { PrivateMoney } from '../../../contexts/FinancialPrivacyContext';
 import { formatMoney } from '../../../utils/formatters';
 import { businessDateInManaus } from '../../../utils/businessDate';
-import { QuickIncomeForm } from './QuickIncomeModal';
+import { QuickIncomeForm, type QuickIncomeFooterState } from './QuickIncomeModal';
+import { FormErrorSummary } from '../../../components/forms/FieldError';
+import { GuardedCloseButton } from '../../../components/ui/unsavedChangesGuard';
 import { useWalletSnapshot } from '../hooks/useWalletSnapshot';
 import {
   resolveBankNotice, type CapturedBankNotice,
@@ -20,7 +22,8 @@ import {
 import {
   BANK_NOTICE_STATUS_LABEL, bankNoticePrefillAmountText, flipBankNoticeDirection,
   groupBankNoticesByDay,
-  matchBankNoticeAccount, matchBankNoticeCard, normalizeBankNoticeStatus,
+  matchBankNoticeAccount, matchBankNoticeAccountCandidates, matchBankNoticeCard,
+  normalizeBankNoticeStatus,
   suggestInvoicePayment, type InvoiceCycleOption,
 } from '../domain/bankNoticeReview';
 import { categoryFitsDirection } from '../domain/walletCategories';
@@ -144,6 +147,17 @@ export const BankNoticeReview: React.FC<{
   const [dueMonth, setDueMonth] = useState('');
   const [invoiceAccountId, setInvoiceAccountId] = useState('MANUAL');
   const [transferToAccountId, setTransferToAccountId] = useState('');
+  // Campo faltante destacado ao confirmar sem conta/cartão/fatura.
+  const [missingField, setMissingField] = useState('');
+  // Rodapé fixo único também no recebimento: o formulário espelha
+  // modo/salvando/erro e a ação da aba Cliente é disparada daqui.
+  const [incomeFooter, setIncomeFooter] = useState<QuickIncomeFooterState>({
+    mode: 'COMMON', saving: false, error: '', clientActionLabel: '',
+  });
+  const clientActionRef = useRef<(() => void) | null>(null);
+  const onIncomeFooterChange = React.useCallback((next: QuickIncomeFooterState) => {
+    setIncomeFooter(current => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+  }, []);
   const recordedRef = useRef(false);
   const requestId = useMemo(() => notificationRequestId(item.id), [item.id]);
 
@@ -235,39 +249,54 @@ export const BankNoticeReview: React.FC<{
     .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth));
   const selectedCycle = cardCycles.find(cycle => cycle.dueMonth === dueMonth) || null;
   const aboveInvoice = Boolean(selectedCycle && amountCents > selectedCycle.amountCents);
-  const invoiceReady = classification !== 'INVOICE'
-    || Boolean(invoiceCardId && selectedCycle && !aboveInvoice);
+  // Origem identificada do aviso (banco/cartão), para a linha de origem
+  // e para ordenar as candidatas primeiro quando há ambiguidade.
+  const accountCandidates = matchBankNoticeAccountCandidates(item, data.accounts);
+  const identifiedAccount = matchBankNoticeAccount(item, data.accounts);
+  const identifiedCard = matchBankNoticeCard(item, data.cards);
+  const missing = (field: string, value: string, message: string) =>
+    missingField === field && !value ? message : undefined;
 
   const confirmOut = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    setFormError('');
+    setFormError(''); setMissingField('');
+    const fail = (field: string, message: string) => {
+      setMissingField(field); setFormError(message);
+    };
     if (!Number.isFinite(amount) || amount <= 0) {
-      setFormError('Confira o valor: ele precisa ser maior que R$ 0,00.');
+      fail('amount', 'Confira o valor: ele precisa ser maior que R$ 0,00.');
       return;
     }
-    if (!date) { setFormError('Informe a data do lançamento.'); return; }
+    if (!date) { fail('date', 'Informe a data do lançamento.'); return; }
+    if (classification === 'INVOICE') {
+      if (!invoiceCardId) { fail('invoiceCard', 'Escolha o cartão desta baixa de fatura.'); return; }
+      if (!selectedCycle) { fail('invoice', 'Escolha a fatura desta baixa.'); return; }
+      if (aboveInvoice) {
+        fail('invoice', 'O valor é maior que o saldo desta fatura. Confira cartão e fatura.');
+        return;
+      }
+    } else if (classification === 'TRANSFER') {
+      if (!expenseAccountId) { fail('transferFrom', 'Escolha a conta de origem da transferência.'); return; }
+      if (!transferToAccountId) { fail('transferTo', 'Escolha a conta de destino da transferência.'); return; }
+      if (expenseAccountId === transferToAccountId) {
+        fail('transferTo', 'Origem e destino precisam ser contas diferentes.'); return;
+      }
+    } else if (paymentMode === 'ACCOUNT' && !expenseAccountId) {
+      fail('account', accountCandidates.length > 1
+        ? `Há ${accountCandidates.length} contas do ${item.institution} — escolha de qual saiu o valor.`
+        : 'Escolha a conta de onde saiu o valor.');
+      return;
+    } else if (paymentMode === 'CARD' && !activeCards.some(entry => entry.id === expenseCardId)) {
+      fail('card', 'Escolha o cartão da compra.'); return;
+    }
     setSaving(true);
     try {
       if (classification === 'INVOICE') {
-        if (!invoiceCardId || !selectedCycle) {
-          setFormError('Escolha o cartão e a fatura desta baixa.');
-          return;
-        }
-        if (aboveInvoice) {
-          setFormError('O valor é maior que o saldo desta fatura. Confira cartão e fatura.');
-          return;
-        }
         await personalWalletService.payInvoicePartial(
           invoiceCardId, selectedCycle.dueMonth,
           invoiceAccountId === 'MANUAL' ? null : invoiceAccountId, amount, requestId, date);
       } else if (classification === 'TRANSFER') {
-        if (!expenseAccountId || !transferToAccountId) {
-          setFormError('Escolha a conta de origem e a de destino da transferência.'); return;
-        }
-        if (expenseAccountId === transferToAccountId) {
-          setFormError('Origem e destino precisam ser contas diferentes.'); return;
-        }
         await personalWalletService.recordAccountOperation({
           type: 'TRANSFER',
           fromAccountId: expenseAccountId,
@@ -279,7 +308,6 @@ export const BankNoticeReview: React.FC<{
           requestId,
         });
       } else if (paymentMode === 'ACCOUNT') {
-        if (!expenseAccountId) { setFormError('Escolha a conta de onde saiu o valor.'); return; }
         const clean = description.trim() || 'Despesa identificada por notificação do ' + item.institution;
         await personalWalletService.recordAccountOperation({
           type: 'EXPENSE',
@@ -298,8 +326,7 @@ export const BankNoticeReview: React.FC<{
           requestId,
         });
       } else {
-        const card = activeCards.find(entry => entry.id === expenseCardId);
-        if (!card) { setFormError('Escolha o cartão da compra.'); return; }
+        const card = activeCards.find(entry => entry.id === expenseCardId)!;
         const installments = Math.min(48, Math.max(1, Math.trunc(Number(installmentCount) || 1)));
         await personalWalletService.createExpense({
           description: description.trim() || 'Despesa identificada por notificação do ' + item.institution,
@@ -327,7 +354,12 @@ export const BankNoticeReview: React.FC<{
     }
   };
 
-  const accountOptions = data.accounts.filter(account => !account.archived_at).map(account => ({
+  const orderedAccounts = accountCandidates.length > 1
+    ? [...accountCandidates,
+      ...data.accounts.filter(account => !account.archived_at
+        && !accountCandidates.some(candidate => candidate.id === account.id))]
+    : data.accounts.filter(account => !account.archived_at);
+  const accountOptions = orderedAccounts.map(account => ({
     value: account.id,
     label: account.nickname,
     subtitle: 'Saldo disponível',
@@ -345,19 +377,30 @@ export const BankNoticeReview: React.FC<{
     subtitle={`${item.institution} · ${localIsoDate(item.at).split('-').reverse().join('/')}`}
     icon={<BankNoticeSourceIcon institution={item.institution} size="sm"/>} size="lg" busy={saving}
     guardUnsavedChanges footerMode="custom"
-    footer={<div className="grid min-w-0 grid-cols-2 gap-2">
-      <button type="button" onClick={onClose} disabled={saving}
-        className={modalSecondaryActionClass + ' min-w-0 px-2'}>
-        Agora não
-      </button>
-      {direction === 'OUT'
-        ? <button type="submit" form="bank-notice-review-form" disabled={saving || !invoiceReady}
-            className={modalPrimaryActionClass + ' min-w-0 px-2 disabled:opacity-50'}>
-            <ArrowUpFromLine size={16}/>{saving ? 'Confirmando...' : 'Confirmar lançamento'}
-          </button>
-        : <span className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-emerald-600/15 px-2 text-xs font-semibold text-emerald-200">
-            <ArrowDownToLine size={16}/>Confirme no formulário
-          </span>}
+    footer={<div className="min-w-0">
+      <FormErrorSummary message={direction === 'OUT' ? formError : incomeFooter.error}/>
+      <div className="grid min-w-0 grid-cols-2 gap-2">
+        <GuardedCloseButton disabled={saving || incomeFooter.saving}
+          className={modalSecondaryActionClass + ' min-w-0 px-2'}>
+          Agora não
+        </GuardedCloseButton>
+        {direction === 'OUT'
+          ? <button type="submit" form="bank-notice-review-form" disabled={saving}
+              className={modalPrimaryActionClass + ' min-w-0 px-2'}>
+              <ArrowUpFromLine size={16}/>{saving ? 'Confirmando...' : 'Confirmar'}
+            </button>
+          : incomeFooter.mode === 'COMMON'
+            ? <button type="submit" form="wallet-quick-income-form" disabled={incomeFooter.saving}
+                className={modalPrimaryActionClass + ' min-w-0 px-2'}>
+                <ArrowDownToLine size={16}/>{incomeFooter.saving ? 'Confirmando...' : 'Confirmar'}
+              </button>
+            : <button type="button" disabled={incomeFooter.saving}
+                onClick={() => clientActionRef.current?.()}
+                className={modalPrimaryActionClass + ' min-w-0 px-2'}>
+                <HandCoins size={16}/>
+                <span className="min-w-0 truncate">{incomeFooter.clientActionLabel}</span>
+              </button>}
+      </div>
     </div>}>
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -374,6 +417,17 @@ export const BankNoticeReview: React.FC<{
           : verdict.cross
             ? <>Veredito: <strong className="text-amber-300">provável duplicidade</strong> de outra fonte no radar.</>
             : <>Veredito: <strong className="text-blue-300">novo</strong> — nenhum lançamento igual encontrado.</>}
+      </p>
+      <p role="status" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-[11px] leading-snug text-slate-300">
+        Origem do aviso: <strong className="text-white">{item.institution}</strong>
+        {item.cardLastFour ? <> · cartão final <strong className="text-white">{item.cardLastFour}</strong></> : null}
+        {identifiedCard
+          ? <> — cartão correspondente: <strong className="text-white">{identifiedCard.nickname}</strong>.</>
+          : identifiedAccount
+            ? <> — conta correspondente: <strong className="text-white">{identifiedAccount.nickname}</strong> (confira a escolha abaixo).</>
+            : accountCandidates.length > 1
+              ? <> — há {accountCandidates.length} contas desse banco; escolha a certa abaixo (vêm primeiro na lista).</>
+              : <> — nenhuma conta/cartão correspondente encontrado; escolha abaixo.</>}
       </p>
       <Segmented label="Direção" value={direction}
         options={[
@@ -406,12 +460,14 @@ export const BankNoticeReview: React.FC<{
           onClose={() => undefined}
           onSaved={finishAndClose}
           onClientPaymentOpened={() => setAwaitingClientPayment(true)}
+          onFooterStateChange={onIncomeFooterChange}
+          clientActionRef={clientActionRef}
         />
         {awaitingClientPayment && <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
           Aguardando a baixa do contrato na tela oficial. Se cancelar lá, esta
           sugestão continua pendente no radar.
         </p>}
-      </> : <form id="bank-notice-review-form" onSubmit={confirmOut} className="space-y-4">
+      </> : <form id="bank-notice-review-form" noValidate onSubmit={confirmOut} className="space-y-4">
         <Segmented label="Classificação (natureza da saída)" value={classification}
           options={[
             ['EXPENSE', 'Consumo', <ArrowUpFromLine key="expense" size={15}/>],
@@ -439,6 +495,7 @@ export const BankNoticeReview: React.FC<{
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>Valor (R$)
             <FinancialCalculatorInput required centsEntry autoComplete="off"
+              fieldError={missingField === 'amount' ? formError : undefined}
               className={inputClass} value={amountText} fieldLabel="valor da notificação"
               placeholder="0,00" disabled={saving}
               onCommit={next => { setAmountText(next); setFormError(''); }} />
@@ -454,6 +511,7 @@ export const BankNoticeReview: React.FC<{
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Cartão</span>
             <SelectOptionList ariaLabel="Cartão da fatura" value={invoiceCardId}
+              error={missing('invoiceCard', invoiceCardId, 'Escolha o cartão desta baixa de fatura.')}
               placeholder="Selecione o cartão" options={cardOptions}
               onChange={next => {
                 setInvoiceCardId(next);
@@ -468,6 +526,7 @@ export const BankNoticeReview: React.FC<{
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Fatura</span>
             <SelectOptionList ariaLabel="Fatura" value={dueMonth}
+              error={missingField === 'invoice' && !selectedCycle ? 'Escolha a fatura desta baixa.' : undefined}
               placeholder={invoiceCardId ? 'Selecione a fatura' : 'Escolha o cartão antes'}
               disabled={!invoiceCardId || !cardCycles.length}
               options={cardCycles.map(cycle => ({
@@ -499,12 +558,14 @@ export const BankNoticeReview: React.FC<{
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de origem</span>
             <SelectOptionList ariaLabel="Conta de origem da transferência" value={expenseAccountId}
+              error={missing('transferFrom', expenseAccountId, 'Escolha a conta de origem da transferência.')}
               placeholder="Selecione a conta" options={accountOptions}
               onChange={next => { setExpenseAccountId(next); setFormError(''); }}/>
           </div>
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de destino</span>
             <SelectOptionList ariaLabel="Conta de destino da transferência" value={transferToAccountId}
+              error={missing('transferTo', transferToAccountId, 'Escolha a conta de destino da transferência.')}
               placeholder="Selecione a conta"
               options={accountOptions.filter(option => option.value !== expenseAccountId)}
               onChange={next => { setTransferToAccountId(next); setFormError(''); }}/>
@@ -525,6 +586,7 @@ export const BankNoticeReview: React.FC<{
             <div className="min-w-0">
               <span className="mb-1.5 block text-xs font-semibold text-slate-300">Cartão</span>
               <SelectOptionList ariaLabel="Cartão da compra" value={expenseCardId}
+                error={missing('card', expenseCardId, 'Escolha o cartão da compra.')}
                 placeholder="Selecione o cartão" options={cardOptions}
                 onChange={next => { setExpenseCardId(next); setFormError(''); }}/>
             </div>
@@ -537,6 +599,7 @@ export const BankNoticeReview: React.FC<{
           </div> : <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de origem</span>
             <SelectOptionList ariaLabel="Conta de origem" value={expenseAccountId}
+              error={missing('account', expenseAccountId, 'Escolha a conta de onde saiu o valor.')}
               placeholder="Selecione a conta" options={accountOptions}
               onChange={next => { setExpenseAccountId(next); setFormError(''); }}/>
           </div>}
@@ -552,7 +615,6 @@ export const BankNoticeReview: React.FC<{
               </p>
             : <CategoryPickerField value={category} onChange={setCategory} />}
         </>}
-        {formError && <p role="alert" className="rounded-lg border border-rose-800/40 bg-rose-950/30 p-3 text-xs text-rose-200">{formError}</p>}
       </form>}
     </div>
   </Modal>;

@@ -87,7 +87,7 @@ test('conferência em uma janela suspensa, sem segundo passo', () => {
   // Direção, classificação, conta/cartão, categoria, valor, data e
   // descrição na mesma folha, confirmar direto pelas RPCs oficiais.
   for (const label of ['Direção', 'Classificação', 'Conta de origem', 'Cartão',
-    'Valor (R$)', 'Data', 'Descrição', 'Confirmar lançamento']) {
+    'Valor (R$)', 'Data', 'Descrição', "'Confirmar'"]) {
     assert.ok(review.includes(label), label);
   }
   assert.match(review, /<CategoryPickerField value=\{category\}/);

@@ -10,7 +10,9 @@ import {
 } from '../../services/personalWallet.service';
 import { formatMoney } from '../../utils/formatters';
 import { generateUUID } from '../../utils/generators';
-import { Modal } from '../ui/Modal';
+import { Modal, modalPrimaryActionClass, modalSecondaryActionClass } from '../ui/Modal';
+import { FormErrorSummary } from '../forms/FieldError';
+import { GuardedCloseButton } from '../ui/unsavedChangesGuard';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { WalletAccountLogo, WalletCardLogo } from './WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
@@ -68,6 +70,7 @@ export const AccountMovementModal: React.FC<Props> = ({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [missingField, setMissingField] = useState('');
   const [amountError,setAmountError]=useState('');
   const changeAmount=(next:string)=>{setAmount(next);setAmountError('');};
   const [success, setSuccess] = useState('');
@@ -95,15 +98,21 @@ export const AccountMovementModal: React.FC<Props> = ({
   const changeTab = (next: Tab) => {
     if (saving) return;
     // Valor e descrição preenchidos sobrevivem à troca de aba (anti-perda).
-    setTab(next); setError(''); setAmountError(''); setSuccess(''); resetRequest();
+    setTab(next); setError(''); setMissingField(''); setAmountError(''); setSuccess(''); resetRequest();
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    setAmountError(''); setError('');
-    if (!validAmount(numericAmount)) { setAmountError('Informe um valor positivo com até duas casas decimais.'); return; }
-    if (tab === 'INVOICE' && selectedInvoice && numericAmount > selectedInvoice.openAmount) { setAmountError('O valor excede o saldo em aberto da fatura.'); return; }
+    setAmountError(''); setError(''); setMissingField('');
+    const fail = (field: string, message: string) => { setMissingField(field); setError(message); };
+    if (!accounts.length) { fail('source', 'Cadastre uma conta antes de movimentar.'); return; }
+    if (!sourceId) { fail('source', 'Selecione a conta de origem.'); return; }
+    if (tab === 'INTERNAL' && !destinationId) { fail('destination', 'Selecione a conta de destino.'); return; }
+    if (tab === 'INTERNAL' && sourceId === destinationId) { fail('destination', 'Selecione duas contas diferentes.'); return; }
+    if (tab === 'INVOICE' && !selectedInvoice) { fail('invoice', 'Selecione uma fatura em aberto.'); return; }
+    if (!validAmount(numericAmount)) { setAmountError('Informe um valor positivo com até duas casas decimais.'); setError('Informe um valor positivo com até duas casas decimais.'); return; }
+    if (tab === 'INVOICE' && selectedInvoice && numericAmount > selectedInvoice.openAmount) { setAmountError('O valor excede o saldo em aberto da fatura.'); setError('O valor excede o saldo em aberto da fatura.'); return; }
     setSaving(true); setError(''); setSuccess('');
     try {
       if (tab === 'INTERNAL') {
@@ -147,11 +156,12 @@ export const AccountMovementModal: React.FC<Props> = ({
     }
   };
 
-  const accountSelect = (label: string, value: string, onChange: (value: string) => void, exclude?: string) => (
+  const accountSelect = (label: string, value: string, onChange: (value: string) => void, exclude?: string, field?: string) => (
     <div className={labelClass}>
       <span className="block">{label}</span>
       <SelectOptionList
         ariaLabel={label}
+        error={field && missingField === field && !value ? error : undefined}
         value={value}
         placeholder="Selecione uma conta"
         triggerIcon={<AppIcon name="bank" size={20} className="shrink-0" />}
@@ -169,7 +179,17 @@ export const AccountMovementModal: React.FC<Props> = ({
     </div>
   );
 
-  return <Modal onClose={onClose} guardUnsavedChanges unsavedChanges={unsavedChanges} title="Transferir / Movimentar" subtitle="Entre suas contas, para fora ou pagando fatura" icon={<AppIcon name="transfer" size={18}/>} size="lg" busy={saving}>
+  return <Modal onClose={onClose} guardUnsavedChanges unsavedChanges={unsavedChanges} title="Transferir / Movimentar" subtitle="Entre suas contas, para fora ou pagando fatura" icon={<AppIcon name="transfer" size={18}/>} size="lg" busy={saving} footerMode="custom"
+    footer={<div className="min-w-0">
+      <FormErrorSummary message={error || amountError}/>
+      <div className="grid min-w-0 grid-cols-2 gap-2">
+        <GuardedCloseButton disabled={saving} className={modalSecondaryActionClass + ' min-w-0 px-2'}>Cancelar</GuardedCloseButton>
+        <button type="submit" form="account-movement-form" disabled={saving}
+          className={modalPrimaryActionClass + ' min-w-0 px-2'}>
+          <Check size={16}/>{saving ? 'Confirmando...' : 'Confirmar'}
+        </button>
+      </div>
+    </div>}>
     <div role="tablist" aria-label="Tipo de movimentação" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-950 p-1">
       {([
         ['INTERNAL', 'Minhas contas', 'transfer'],
@@ -181,12 +201,12 @@ export const AccountMovementModal: React.FC<Props> = ({
       </button>)}
     </div>
 
-    <form id="account-movement-form" onSubmit={submit} className="space-y-4">
+    <form id="account-movement-form" noValidate onSubmit={submit} className="space-y-4">
       {tab === 'INTERNAL' && <>
         <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">O valor sai de uma conta e entra na outra na mesma operação.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {accountSelect('De qual conta sai?', sourceId, value => { setSourceId(value); if (value === destinationId) setDestinationId(''); }, destinationId)}
-          {accountSelect('Para qual conta vai?', destinationId, setDestinationId, sourceId)}
+          {accountSelect('De qual conta sai?', sourceId, value => { setSourceId(value); if (value === destinationId) setDestinationId(''); }, destinationId, 'source')}
+          {accountSelect('Para qual conta vai?', destinationId, setDestinationId, sourceId, 'destination')}
           <div className="grid grid-cols-2 gap-3 sm:col-span-2">
             <label className={`${labelClass} min-w-0`}>Valor
               <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da transferência" placeholder="0,00"/>
@@ -231,7 +251,7 @@ export const AccountMovementModal: React.FC<Props> = ({
       {tab === 'EXTERNAL' && <>
         <p className="rounded-lg border border-amber-700/50 bg-amber-950/20 p-3 text-xs text-amber-200"><strong>Registro contábil de saída:</strong> esta ação não envia PIX/TED nem realiza liquidação bancária automática via Bacen ou Open Finance.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">{accountSelect('Conta de origem', sourceId, setSourceId)}</div>
+          <div className="sm:col-span-2">{accountSelect('Conta de origem', sourceId, setSourceId, undefined, 'source')}</div>
           <label className={labelClass}>Valor
             <FinancialCalculatorInput required className={inputClass} value={amount} onCommit={changeAmount} fieldError={amountError} fieldLabel="valor da saída" placeholder="0,00"/>
           </label>
@@ -256,11 +276,12 @@ export const AccountMovementModal: React.FC<Props> = ({
       {tab === 'INVOICE' && <>
         <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">Saldo da conta, fatura, limite e extrato são atualizados juntos.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {accountSelect('Debitar da conta', sourceId, setSourceId)}
+          {accountSelect('Debitar da conta', sourceId, setSourceId, undefined, 'source')}
           <div className={labelClass}>
             <span className="block">Cartão e fatura em aberto</span>
             <SelectOptionList
               ariaLabel="Cartão e fatura em aberto"
+              error={missingField === 'invoice' && !invoiceKey ? error : undefined}
               value={invoiceKey}
               placeholder="Selecione uma fatura"
               triggerIcon={<AppIcon name="walletGreen" size={20} className="shrink-0" />}
@@ -284,14 +305,7 @@ export const AccountMovementModal: React.FC<Props> = ({
         {!invoiceOptions.length && <p role="status" className="text-xs text-slate-400">Nenhuma fatura pendente foi encontrada.</p>}
       </>}
 
-      {error && <p role="alert" className="rounded-lg border border-rose-700/50 bg-rose-950/20 p-3 text-xs text-rose-200">{error}</p>}
       {success && <p role="status" className="rounded-lg border border-emerald-700/50 bg-emerald-950/20 p-3 text-xs text-emerald-200">{success}</p>}
-      <div data-account-confirm-actions className="flex justify-end">
-        <button type="submit" disabled={saving || !accounts.length || (tab === 'INVOICE' && !invoiceOptions.length)}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:opacity-50">
-          <Check size={17}/>{saving ? 'Confirmando...' : 'Confirmar'}
-        </button>
-      </div>
     </form>
   </Modal>;
 };

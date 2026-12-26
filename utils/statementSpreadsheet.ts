@@ -1,4 +1,5 @@
 import { classifyStatementDescription, type ParsedStatementRow, type StatementParseResult } from './walletStatementPdf';
+import { parseInstallmentText } from '../features/wallet/domain/installmentRecognition';
 
 /**
  * Leitura local de extratos e faturas exportados em planilha (CSV ou XLSX).
@@ -135,12 +136,9 @@ export function detectSpreadsheetColumns(headerRow: Cell[]): Columns | null {
 const CARD_CREDIT = /\b(estorno|reembolso|devolu[cç][aã]o|cashback|pagamento\s+(?:da\s+)?fatura|pagamento\s+(?:em\s+\d{1,2}|pix|recebido|efetuado)|cr[eé]dito\s+na\s+fatura|inclusao de pagamento)\b/i;
 const SUMMARY_ROW = /^(saldo|total|subtotal)\b/i;
 
-function installmentFrom(text: string): { number: number; total: number } | null {
-  const match = /(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})/i.exec(text);
-  if (!match) return null;
-  const number = Number(match[1]);
-  const total = Number(match[2]);
-  return number >= 1 && total >= 2 && number <= total && total <= 99 ? { number, total } : null;
+function installmentFrom(text: string): { number: number; total: number; ambiguous?: boolean } | null {
+  const hint = parseInstallmentText(text, 'statement');
+  return hint ? { number: hint.number, total: hint.total, ambiguous: hint.ambiguous || undefined } : null;
 }
 
 export function parseStatementTable(table: Cell[][], kind: 'ACCOUNT' | 'CARD', hash: string): StatementParseResult {
@@ -189,10 +187,11 @@ export function parseStatementTable(table: Cell[][], kind: 'ACCOUNT' | 'CARD', h
       description: draft.description,
       amount,
       category: classifyStatementDescription(draft.description),
-      confidence: credit ? 'REVIEW' : 'HIGH',
-      selected: kind === 'CARD' ? amount > 0 : true,
+      confidence: credit || installment?.ambiguous ? 'REVIEW' : 'HIGH',
+      selected: !installment?.ambiguous && (kind === 'CARD' ? amount > 0 : true),
       installmentNumber: installment?.number || null,
       installmentTotal: installment?.total || null,
+      installmentAmbiguous: installment?.ambiguous || undefined,
     } as ParsedStatementRow;
   });
   return { hash, rows, skipped, pages: 1 };

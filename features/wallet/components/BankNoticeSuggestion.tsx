@@ -39,6 +39,13 @@ import { CategoryPickerField } from '../../../components/wallet/CategoryIconPick
 import { FinancialCalculatorInput } from '../../../components/forms/FinancialCalculatorInput';
 import { WalletAccountLogo, WalletCardLogo, WalletOptionGlyph } from '../../../components/wallet/WalletAccountLogo';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
+import {
+  accountInstitutionLabel, cardInstitutionLabel, installmentHintLabel,
+  resolveInstallmentAmounts, type InstallmentAmountKind,
+} from '../domain/installmentRecognition';
+import {
+  buildCardExpenseNotes, resolveCardInstallmentPlan,
+} from '../utils/cardInstallmentPlan';
 
 /**
  * Peças compartilhadas do radar de notificações: o cartão de sugestão com
@@ -140,7 +147,30 @@ export const BankNoticeReview: React.FC<{
     const suggested = suggestWalletAccountCategory(item.merchant || '', false);
     return suggested && categoryFitsDirection(suggested, 'OUT') ? suggested : 'Outros';
   });
-  const [installmentCount, setInstallmentCount] = useState('1');
+  // Compra parcelada reconhecida no aviso (item 32): número/total e o
+  // sentido do valor abrem pré-preenchidos e corrigíveis; ambíguo vem
+  // sinalizado, nunca chutado em silêncio.
+  const recognizedInstallment = item.installmentTotal && item.installmentTotal >= 2
+    ? {
+      number: Math.min(item.installmentTotal, Math.max(1, item.installmentNumber || 1)),
+      total: item.installmentTotal,
+      amountKind: (item.installmentAmountKind || 'AMBIGUOUS') as InstallmentAmountKind,
+      ambiguous: Boolean(item.installmentAmbiguous || item.installmentAmountKind === 'AMBIGUOUS'),
+    } : null;
+  const [installmentCount, setInstallmentCount] = useState(
+    () => String(recognizedInstallment?.total || 1));
+  const [installmentStart, setInstallmentStart] = useState(
+    () => String(recognizedInstallment?.number || 1));
+  const [installmentAmountKind, setInstallmentAmountKind] = useState<'PER_INSTALLMENT' | 'TOTAL'>(
+    () => recognizedInstallment?.amountKind === 'TOTAL' ? 'TOTAL' : 'PER_INSTALLMENT');
+  // Ambíguo não confirma sem a pessoa escolher o sentido do valor:
+  // pré-seleção visual não é decisão (revisão independente item 32).
+  const [installmentKindChosen, setInstallmentKindChosen] = useState(
+    () => !recognizedInstallment?.ambiguous);
+  // Ambíguo (ex.: "10x" solto) também exige confirmar a parcela atual,
+  // que pode ter sido presumida como 1.
+  const [installmentStartConfirmed, setInstallmentStartConfirmed] = useState(
+    () => !recognizedInstallment?.ambiguous);
   const [expenseAccountId, setExpenseAccountId] = useState('');
   const [expenseCardId, setExpenseCardId] = useState('');
   const [invoiceCardId, setInvoiceCardId] = useState('');
@@ -290,6 +320,24 @@ export const BankNoticeReview: React.FC<{
     } else if (paymentMode === 'CARD' && !activeCards.some(entry => entry.id === expenseCardId)) {
       fail('card', 'Escolha o cartão da compra.'); return;
     }
+    if (classification !== 'INVOICE' && classification !== 'TRANSFER'
+      && paymentMode === 'CARD') {
+      const total = Number(installmentCount) || 0;
+      const start = Number(installmentStart) || 0;
+      if (!Number.isInteger(total) || !Number.isInteger(start)
+        || total < 1 || total > 48 || start < 1 || start > total) {
+        fail('installments', 'Confira as parcelas: número atual entre 1 e o total (máx. 48).');
+        return;
+      }
+      if (total > 1 && recognizedInstallment?.ambiguous && !installmentKindChosen) {
+        fail('installments', 'Reconhecimento ambíguo: escolha se o valor é o da parcela ou o total da compra.');
+        return;
+      }
+      if (total > 1 && recognizedInstallment?.ambiguous && !installmentStartConfirmed) {
+        fail('installments', 'Reconhecimento ambíguo: confirme a parcela atual antes de lançar.');
+        return;
+      }
+    }
     setSaving(true);
     try {
       if (classification === 'INVOICE') {
@@ -328,9 +376,20 @@ export const BankNoticeReview: React.FC<{
       } else {
         const card = activeCards.find(entry => entry.id === expenseCardId)!;
         const installments = Math.min(48, Math.max(1, Math.trunc(Number(installmentCount) || 1)));
+        const start = Math.min(installments,
+          Math.max(1, Math.trunc(Number(installmentStart) || 1)));
+        // Uma despesa só: total restante + parcelas futuras vinculadas
+        // pela RPC; consumo conta uma vez, sem repetir o total por mês.
+        const plan = resolveCardInstallmentPlan({
+          inputAmount: amount,
+          amountMode: installments > 1 && installmentAmountKind === 'PER_INSTALLMENT'
+            ? 'INSTALLMENT' : 'TOTAL',
+          startInstallment: installments > 1 ? start : 1,
+          totalInstallments: installments,
+        });
         await personalWalletService.createExpense({
           description: description.trim() || 'Despesa identificada por notificação do ' + item.institution,
-          amount,
+          amount: plan.remainingTotalAmount,
           category: classification === 'RETURNABLE' ? 'Empréstimo concedido' : category,
           expense_date: date,
           due_date: resolvePurchaseInvoiceMonth({
@@ -340,8 +399,8 @@ export const BankNoticeReview: React.FC<{
           account_id: null,
           card_id: card.id,
           status: 'PENDING',
-          installment_count: installments,
-          notes: bankNoticeOriginNote(item.institution),
+          installment_count: plan.remainingInstallments,
+          notes: buildCardExpenseNotes(bankNoticeOriginNote(item.institution), plan),
           requestId,
         });
       }
@@ -362,14 +421,14 @@ export const BankNoticeReview: React.FC<{
   const accountOptions = orderedAccounts.map(account => ({
     value: account.id,
     label: account.nickname,
-    subtitle: 'Saldo disponível',
+    subtitle: accountInstitutionLabel(account) || 'Saldo disponível',
     rightValue: formatMoney(Number(account.balance || 0)),
     icon: <WalletAccountLogo account={account} />,
   }));
   const cardOptions = activeCards.map(card => ({
     value: card.id,
     label: `${card.nickname}${card.last_four ? ` •••• ${card.last_four}` : ''}`,
-    subtitle: card.issuer || undefined,
+    subtitle: cardInstitutionLabel(card) || card.issuer || undefined,
     icon: <WalletCardLogo card={card} accounts={data.accounts} />,
   }));
 
@@ -428,6 +487,16 @@ export const BankNoticeReview: React.FC<{
             : accountCandidates.length > 1
               ? <> — há {accountCandidates.length} contas desse banco; escolha a certa abaixo (vêm primeiro na lista).</>
               : <> — nenhuma conta/cartão correspondente encontrado; escolha abaixo.</>}
+        {recognizedInstallment && direction === 'OUT' && <>
+          {' '}Compra parcelada reconhecida: <strong className="text-white">
+            parcela {recognizedInstallment.number} de {recognizedInstallment.total}
+          </strong>
+          {recognizedInstallment.ambiguous
+            ? <> — <strong className="text-amber-300">confira</strong> se o valor é o da parcela ou o total da compra.</>
+            : recognizedInstallment.amountKind === 'TOTAL'
+              ? <> — o valor do aviso é o total da compra.</>
+              : <> — o valor do aviso é o de cada parcela.</>}
+        </>}
       </p>
       <Segmented label="Direção" value={direction}
         options={[
@@ -582,7 +651,7 @@ export const BankNoticeReview: React.FC<{
               ['ACCOUNT', 'Conta / Pix', <Landmark key="account" size={15}/>],
             ] as const}
             onChange={next => { setPaymentMode(next); setFormError(''); }} />
-          {paymentMode === 'CARD' ? <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+          {paymentMode === 'CARD' ? <><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
             <div className="min-w-0">
               <span className="mb-1.5 block text-xs font-semibold text-slate-300">Cartão</span>
               <SelectOptionList ariaLabel="Cartão da compra" value={expenseCardId}
@@ -590,13 +659,51 @@ export const BankNoticeReview: React.FC<{
                 placeholder="Selecione o cartão" options={cardOptions}
                 onChange={next => { setExpenseCardId(next); setFormError(''); }}/>
             </div>
-            <label className={labelClass}>Parcelas
+            <label className={labelClass}>Parcelas (total)
               <input type="number" min={1} max={48} inputMode="numeric"
-                aria-label="Quantidade de parcelas" className={inputClass}
+                aria-label="Quantidade total de parcelas" className={inputClass}
                 value={installmentCount} disabled={saving}
-                onChange={event => setInstallmentCount(event.target.value)} />
+                onChange={event => { setInstallmentCount(event.target.value); setFormError(''); }} />
             </label>
-          </div> : <div>
+          </div>
+          {Number(installmentCount) > 1 && <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <label className={labelClass}>Parcela atual
+                <input type="number" min={1} max={48} inputMode="numeric"
+                  aria-label="Número da parcela atual" className={inputClass}
+                  value={installmentStart} disabled={saving}
+                  onChange={event => { setInstallmentStart(event.target.value); setInstallmentStartConfirmed(true); setFormError(''); }} />
+              </label>
+              <div>
+                <Segmented label="O valor acima é" value={installmentAmountKind}
+                  options={[
+                    ['PER_INSTALLMENT', 'Da parcela'],
+                    ['TOTAL', 'Total da compra'],
+                  ] as const}
+                  onChange={next => { setInstallmentAmountKind(next); setInstallmentKindChosen(true); setFormError(''); }} />
+              </div>
+            </div>
+            {recognizedInstallment?.ambiguous && !installmentStartConfirmed && (
+              <button type="button" disabled={saving}
+                onClick={() => { setInstallmentStartConfirmed(true); setFormError(''); }}
+                className="w-full rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-left text-xs font-semibold text-amber-100">
+                Confirmar parcela atual {installmentStart} de {installmentCount}
+              </button>
+            )}
+            {(() => {
+              const total = Math.min(48, Math.max(2, Math.trunc(Number(installmentCount) || 2)));
+              const start = Math.min(total, Math.max(1, Math.trunc(Number(installmentStart) || 1)));
+              const derived = resolveInstallmentAmounts(amountCents, { number: start, total }, installmentAmountKind);
+              return <p role="status" className="rounded-lg border border-cyan-800/50 bg-cyan-950/20 px-3 py-2 text-[11px] leading-relaxed text-cyan-100">
+                Parcela {start} de {total}: <strong><PrivateMoney value={formatMoney(derived.perInstallmentCents / 100)}/></strong>
+                {' '}· total da compra <strong><PrivateMoney value={formatMoney(derived.totalCents / 100)}/></strong>
+                {' '}· {derived.remaining} parcela(s) restante(s) vinculadas à mesma compra
+                (<PrivateMoney value={formatMoney(derived.remainingCents / 100)}/>).
+                O gasto conta uma vez; as parcelas futuras entram nas faturas sem repetir o total.
+                {recognizedInstallment?.ambiguous && ' Reconhecimento ambíguo: confira número, total e sentido do valor antes de confirmar.'}
+              </p>;
+            })()}
+          </div>}</> : <div>
             <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta de origem</span>
             <SelectOptionList ariaLabel="Conta de origem" value={expenseAccountId}
               error={missing('account', expenseAccountId, 'Escolha a conta de onde saiu o valor.')}
@@ -671,11 +778,23 @@ export const BankNoticeSuggestionCard: React.FC<{
     : item.invoiceHint ? 'Pagamento de fatura?'
       : item.mode === 'CARD' ? 'Cartão' : 'Conta/Pix';
   // Fonte uma vez só: se o título já é a fonte, a meta não repete.
-  const meta = [
+  const installmentLabel = item.installmentTotal && item.installmentTotal >= 2
+    ? installmentHintLabel({
+      number: item.installmentNumber || 1, total: item.installmentTotal,
+      ambiguous: Boolean(item.installmentAmbiguous || item.installmentAmountKind === 'AMBIGUOUS'),
+    }) : null;
+  const installmentTotalCents = installmentLabel && item.installmentAmountKind === 'PER_INSTALLMENT'
+    ? item.cents * (item.installmentTotal || 1) : null;
+  const metaParts: React.ReactNode[] = [
     ...(title === item.institution ? [] : [item.institution]),
     ...(item.cardLastFour ? [`final ${item.cardLastFour}`] : []),
-    kind,
-  ].join(' · ');
+    ...(installmentLabel ? [installmentLabel] : []),
+    ...(installmentTotalCents ? [
+      <>total <PrivateMoney value={formatMoney(installmentTotalCents / 100).replace(/,00$/, '')}/></>,
+    ] : []),
+    // Com parcela reconhecida, o tipo "Cartão" é redundante na linha.
+    ...(installmentLabel ? [] : [kind]),
+  ];
   const when = grouped ? timeManaus(item.at)
     : `${dateManaus(item.at)} ${timeManaus(item.at)}`;
   const actionClass = 'flex min-h-[56px] w-12 shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-none disabled:opacity-50';
@@ -686,7 +805,11 @@ export const BankNoticeSuggestionCard: React.FC<{
         <span className="min-w-0 truncate">{title}</span>
         {showStatus && status !== 'PENDING' && <span className="shrink-0 rounded-full bg-slate-700/60 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-slate-200">{BANK_NOTICE_STATUS_LABEL[status]}</span>}
       </span>
-      <span className="block truncate text-[11px] leading-tight text-slate-400">{meta}</span>
+      <span className="block break-words text-[11px] leading-tight text-slate-400">
+        {metaParts.map((part, index) => (
+          <React.Fragment key={index}>{index > 0 ? ' · ' : ''}{part}</React.Fragment>
+        ))}
+      </span>
       {duplicate && <span className="mt-0.5 flex items-start gap-1 text-[11px] leading-snug text-emerald-200">
         <CheckCircle2 size={12} className="mt-px shrink-0"/>
         <span className="min-w-0 break-words">

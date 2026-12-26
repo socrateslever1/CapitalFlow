@@ -386,3 +386,48 @@ test('radar denso: linha compacta agrupada por dia, sem cartão nem botão gigan
   assert.match(page, /<BankNoticeList items=\{visibleHistory\}/);
   assert.match(sheet, /<BankNoticeList items=\{items\} verdicts=\{verdicts\} grouped=\{false\}/);
 });
+
+test('item 32: parcela e instituição reconhecidas em radar, conferência, manual, importação e listas', () => {
+  const store = read('native/android/WalletBankNotificationStore.java');
+  const bridge = read('features/wallet/bankNotificationsBridge.ts');
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
+  const domain = read('features/wallet/domain/installmentRecognition.ts');
+  const manual = read('components/wallet/QuickExpenseModal.tsx');
+  // Parser nativo guarda só número/total/sentido; ambíguo sinalizado.
+  for (const name of ['INSTALLMENT_EXPLICIT', 'INSTALLMENT_PER', 'INSTALLMENT_TOTAL',
+    'INSTALLMENT_BARE', 'INSTALLMENT_LOOSE_X']) assert.match(store, new RegExp(name));
+  assert.match(store, /put\("installmentNumber", installmentNumber\)/);
+  assert.match(store, /"AMBIGUOUS"/);
+  assert.match(bridge, /installmentAmountKind\?:/);
+  // Radar/histórico/folha (mesma linha): instituição + parcela + total.
+  assert.match(shared, /installmentHintLabel/);
+  assert.match(shared, /total <PrivateMoney/);
+  // Conferência: pré-preenchido corrigível, uma despesa só com restantes vinculadas.
+  assert.match(shared, /recognizedInstallment/);
+  assert.match(shared, /resolveCardInstallmentPlan/);
+  assert.match(shared, /plan\.remainingTotalAmount/);
+  assert.match(shared, /buildCardExpenseNotes\(bankNoticeOriginNote\(item\.institution\), plan\)/);
+  assert.match(shared, /accountInstitutionLabel\(account\)/);
+  assert.match(shared, /cardInstitutionLabel\(card\)/);
+  // Manual reconhece na descrição sem atropelar ajuste manual.
+  assert.match(manual, /parseInstallmentText\(description, 'manual'\)/);
+  assert.match(manual, /installmentTouchedRef/);
+  assert.match(manual, /Compra parcelada reconhecida/);
+  // Importação usa o parser compartilhado nos três leitores.
+  for (const file of ['utils/statementSmartReader.ts', 'utils/walletStatementPdf.ts',
+    'utils/statementSpreadsheet.ts']) {
+    assert.match(read(file), /parseInstallmentText\(.*'statement'\)/, file);
+  }
+  assert.match(read('components/wallet/WalletStatementImport.tsx'), /total da compra/);
+  // Vínculo das futuras na importação: RPC atômica já existente recebe
+  // número/total e grava compra + parcelas restantes numa transação.
+  assert.match(read('components/wallet/WalletStatementImport.tsx'),
+    /recordAndImportCardStatementPurchase\(\{[\s\S]*installmentNumber: row\.installmentNumber/);
+  assert.match(read('services/personalWallet.service.ts'),
+    /personal_wallet_record_card_purchase_atomic[\s\S]*p_installment_number/);
+  // Listas mostram instituição: extrato conta/fatura e linha do tempo.
+  assert.match(read('components/wallet/AccountActivityPanel.tsx'), /accountInstitutionLabel\(account\)/);
+  assert.match(read('components/wallet/CardInvoiceStatement.tsx'), /institutionLabel/);
+  assert.match(read('features/wallet/domain/walletTimeline.ts'), /institutionLabel/);
+  assert.match(domain, /nunca chuta em silêncio|nunca.*chut/i);
+});

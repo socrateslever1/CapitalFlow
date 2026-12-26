@@ -24,6 +24,7 @@ import { createFinancialSearchMatcher } from '../../features/wallet/utils/financ
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
 import { categoriesForDirection, categoryFitsDirection, categoryForDirection } from '../../features/wallet/domain/walletCategories';
 import { withWalletOperationDeadline, WalletOperationTimeoutError } from '../../features/wallet/utils/operationConfirmation';
+import { accountInstitutionLabel } from '../../features/wallet/domain/installmentRecognition';
 
 type Props = {
   account: PersonalWalletAccount;
@@ -129,7 +130,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
   }),[account.id,accounts,operations,expenses,invoicePayments,statementRows,cardFundedLoanIds]);
   const searchMatches=useMemo(()=>createFinancialSearchMatcher(search),[search]);
   const filtered=entries.filter(entry=>searchMatches({
-    texts:[entry.label,entry.category,entry.tag,account.nickname],
+    texts:[entry.label,entry.category,entry.tag,account.nickname,accountInstitutionLabel(account)],
     amounts:[entry.amount],
     dates:[entry.date],
   }));
@@ -485,6 +486,10 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
                       <span className="tabular-nums text-slate-300/90">{fmtDate(m.date)}</span>
                       <span aria-hidden="true" className="text-slate-600">·</span>
                       <span className="truncate">{m.category}</span>
+                      {accountInstitutionLabel(account) && (<>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="truncate">{accountInstitutionLabel(account)}</span>
+                      </>)}
                       {m.tag !== 'Movimentação' && (
                         <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${tagClass(m.tag, m.amount)}`}>
                           {m.tag}
@@ -528,7 +533,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
       )}
     </div>
     {detail && (
-      <Modal variant="wallet" title="Detalhes da movimentação" subtitle={account.nickname}
+      <Modal variant="wallet" title="Detalhes da movimentação" subtitle={accountInstitutionLabel(account) || account.nickname}
         busy={reverseBusy} onClose={()=>{if(!reverseLock.current){setDetailId(null);setReverseConfirm(false);}}}>
         <div className="space-y-3">
           <div className="rounded-xl bg-slate-950 p-3">
@@ -541,8 +546,9 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
             <div className="flex justify-between gap-3"><dt>Data</dt><dd>{fmtDate(detail.date)}</dd></div>
             <div className="flex justify-between gap-3"><dt>Categoria</dt><dd className="text-right break-words">{detail.category}</dd></div>
             <div className="flex justify-between gap-3"><dt>Tipo</dt><dd className="text-right">{detail.tag}</dd></div>
-            {detailOperation?.from_account_id && <div className="flex justify-between gap-3"><dt>Origem</dt><dd className="text-right">{accounts.find(item=>item.id===detailOperation.from_account_id)?.nickname || 'Conta indisponível'}</dd></div>}
-            {detailOperation?.to_account_id && <div className="flex justify-between gap-3"><dt>Destino</dt><dd className="text-right">{accounts.find(item=>item.id===detailOperation.to_account_id)?.nickname || 'Conta indisponível'}</dd></div>}
+            <div className="flex justify-between gap-3"><dt>Instituição</dt><dd className="text-right break-words">{accountInstitutionLabel(account) || account.nickname}</dd></div>
+            {detailOperation?.from_account_id && <div className="flex justify-between gap-3"><dt>Origem</dt><dd className="text-right">{accountInstitutionLabel(accounts.find(item=>item.id===detailOperation.from_account_id)) || 'Conta indisponível'}</dd></div>}
+            {detailOperation?.to_account_id && <div className="flex justify-between gap-3"><dt>Destino</dt><dd className="text-right">{accountInstitutionLabel(accounts.find(item=>item.id===detailOperation.to_account_id)) || 'Conta indisponível'}</dd></div>}
           </dl>
           {detailOrigin && <button type="button" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-cyan-300"
             onClick={()=>{setDetailId(null);navigate(detailOrigin.path);}}>{detailOrigin.label} <ChevronRight size={16}/></button>}

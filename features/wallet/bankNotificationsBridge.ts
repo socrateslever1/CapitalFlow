@@ -18,6 +18,12 @@ export type CapturedBankNotice = {
   payer?: string;
   /** Texto indica pagamento de fatura de cartão. */
   invoiceHint?: boolean;
+  /** Parcela reconhecida no texto (item 32): número atual e total. */
+  installmentNumber?: number;
+  installmentTotal?: number;
+  /** O valor do aviso é a parcela, o total, ou ambíguo (conferir). */
+  installmentAmountKind?: 'PER_INSTALLMENT' | 'TOTAL' | 'AMBIGUOUS';
+  installmentAmbiguous?: boolean;
   /** Estado no histórico persistido; ausente = pendente (fila antiga). */
   status?: 'PENDING' | BankNoticeResolution;
   handledAt?: number;
@@ -93,6 +99,25 @@ function sanitizeBankNotices(items: CapturedBankNotice[] | undefined): CapturedB
       merchant: cleanShortLabel(item.merchant),
       payer: cleanShortLabel(item.payer),
       invoiceHint: item.invoiceHint === true ? true : undefined,
+      installmentNumber: Number.isInteger(item.installmentNumber)
+        && Number.isInteger(item.installmentTotal)
+        && (item.installmentNumber as number) >= 1
+        && (item.installmentTotal as number) >= 2
+        && (item.installmentTotal as number) <= 48
+        && (item.installmentNumber as number) <= (item.installmentTotal as number)
+        ? item.installmentNumber : undefined,
+      installmentTotal: Number.isInteger(item.installmentNumber)
+        && Number.isInteger(item.installmentTotal)
+        && (item.installmentNumber as number) >= 1
+        && (item.installmentTotal as number) >= 2
+        && (item.installmentTotal as number) <= 48
+        && (item.installmentNumber as number) <= (item.installmentTotal as number)
+        ? item.installmentTotal : undefined,
+      installmentAmountKind: item.installmentAmountKind === 'PER_INSTALLMENT'
+        || item.installmentAmountKind === 'TOTAL' || item.installmentAmountKind === 'AMBIGUOUS'
+        ? item.installmentAmountKind : undefined,
+      installmentAmbiguous: item.installmentAmbiguous === true
+        || item.installmentAmountKind === 'AMBIGUOUS' ? true : undefined,
       status: item.status === 'CONFIRMED' || item.status === 'IGNORED' || item.status === 'LINKED'
         ? item.status : 'PENDING',
       handledAt: Number.isFinite(item.handledAt) ? item.handledAt : undefined,

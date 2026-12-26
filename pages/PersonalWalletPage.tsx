@@ -1,3 +1,4 @@
+import { cardInstitutionLabel } from '../features/wallet/domain/installmentRecognition';
 import { AppIcon } from '../components/icons/AppIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -555,7 +556,7 @@ export const PersonalWalletPage: React.FC<PersonalWalletPageProps> = ({ activeUs
 
           <div className={`${moduleView ? '' : 'mt-4'} min-h-[28rem] rounded-2xl border border-slate-800 bg-slate-900/55 p-3 sm:p-4`}>
             {activeTab === 'extrato' && (activeStackCard ? (
-              <CardInvoiceStatement cardId={activeStackCard.id}
+              <CardInvoiceStatement cardId={activeStackCard.id} institutionLabel={cardInstitutionLabel(activeStackCard)}
                 dueMonth={invoices.find(invoice => invoice.cardId === activeStackCard.id)?.dueMonth || null}
                 expenses={data.expenses} installments={data.installments}
                 onEdit={async (input, mutationRequestId) => { await personalWalletService.updateExpense(input, mutationRequestId); await refresh(); setSuccess('Lançamento atualizado. Fatura e limite recalculados.'); }}

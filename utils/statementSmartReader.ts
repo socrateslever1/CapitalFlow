@@ -2,6 +2,7 @@ import { classifyStatementDescription, ParsedStatementRow, StatementParseResult,
 import { Type } from '@google/genai';
 import { requestGemini } from '../services/secureGemini.service';
 import { isSpreadsheetFile, parseStatementSpreadsheet } from './statementSpreadsheet';
+import { parseInstallmentText } from '../features/wallet/domain/installmentRecognition';
 
 export type SmartSourceType = 'OFX' | 'PDF_NATIVE' | 'IMAGE_AI' | 'PDF_AI' | 'SPREADSHEET';
 
@@ -54,8 +55,20 @@ export function normalizeAiStatementRows(rawRows: unknown, hash: string, require
       skipped += 1;
       return;
     }
-    const installmentNumber = Number.isInteger(Number(item?.installmentNumber)) ? Number(item.installmentNumber) : null;
-    const installmentTotal = Number.isInteger(Number(item?.installmentTotal)) ? Number(item.installmentTotal) : null;
+    const rawNumber = Number(item?.installmentNumber);
+    const rawTotal = Number(item?.installmentTotal);
+    const validInstallment = Number.isInteger(rawNumber) && Number.isInteger(rawTotal)
+      && rawNumber >= 1 && rawTotal >= 2 && rawTotal <= 48 && rawNumber <= rawTotal;
+    // IA omitiu os campos: o parser compartilhado lê a descrição.
+    const fromText = validInstallment ? null : extractInstallmentFromText(description);
+    const aiPairPresent = (Number.isFinite(rawNumber) && rawNumber > 0)
+      || (Number.isFinite(rawTotal) && rawTotal > 0);
+    const installmentNumber = validInstallment ? rawNumber
+      : (fromText?.number ?? (aiPairPresent && rawNumber > 0 ? rawNumber : null));
+    const installmentTotal = validInstallment ? rawTotal
+      : (fromText?.total ?? (aiPairPresent && rawTotal > 0 ? rawTotal : null));
+    const installmentAmbiguous = fromText?.ambiguous
+      || (!validInstallment && aiPairPresent && !fromText ? true : undefined);
     const localCategory = classifyStatementDescription(description);
     const category = localCategory !== 'Outros' ? localCategory : typeof item.category === 'string' && item.category.trim() ? item.category.trim().slice(0,100) : localCategory;
     rows.push({
@@ -68,24 +81,21 @@ export function normalizeAiStatementRows(rawRows: unknown, hash: string, require
       selected: false, // Always require manual review
       installmentNumber,
       installmentTotal,
+      installmentAmbiguous,
     });
   });
   return { rows, skipped };
 }
 
 /**
- * Extrai número e total de parcelas de descrições brasileiras (ex: COMPRA 02/10 ou PARC 3/5)
+ * Extrai número e total de parcelas de descrições brasileiras
+ * (ex: COMPRA 02/10, PARC 3/5, parcela 2 de 10, em 10x) pelo parser
+ * compartilhado do item 32 — em extrato/fatura o valor da linha é o
+ * da parcela e as futuras ficam vinculadas à mesma compra.
  */
-function extractInstallmentFromText(text: string): { number: number; total: number } | null {
-  const match = text.match(/\b(?:parc(?:ela)?|compra)?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\b/i);
-  if (match) {
-    const number = Number(match[1]);
-    const total = Number(match[2]);
-    if (number >= 1 && total >= 2 && number <= total && total <= 99) {
-      return { number, total };
-    }
-  }
-  return null;
+function extractInstallmentFromText(text: string): { number: number; total: number; ambiguous?: boolean } | null {
+  const hint = parseInstallmentText(text, 'statement');
+  return hint ? { number: hint.number, total: hint.total, ambiguous: hint.ambiguous || undefined } : null;
 }
 
 /** Extract OFX SGML 1.x or XML 2.x fields without interpreting markup as HTML. */
@@ -161,10 +171,11 @@ export async function parseStatementOfx(file: File, kind: 'ACCOUNT' | 'CARD'): P
       description,
       amount: finalAmount,
       category: classifyStatementDescription(description),
-      confidence: credit ? 'REVIEW' : 'HIGH',
-      selected: kind === 'CARD' ? finalAmount > 0 : true,
+      confidence: credit || installment?.ambiguous ? 'REVIEW' : 'HIGH',
+      selected: !installment?.ambiguous && (kind === 'CARD' ? finalAmount > 0 : true),
       installmentNumber: installment?.number || null,
       installmentTotal: installment?.total || null,
+      installmentAmbiguous: installment?.ambiguous || undefined,
     });
   }
   if (!matches.length) throw new Error('O arquivo OFX não contém transações STMTTRN. Exporte o extrato detalhado pelo banco.');

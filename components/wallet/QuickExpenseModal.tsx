@@ -38,6 +38,9 @@ import {
 } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { suggestWalletAccountCategory } from '../../features/wallet/domain/suggestWalletAccountCategory';
 import { BANK_NOTICE_ACCOUNT_SUFFIX } from '../../features/wallet/domain/bankNoticeDuplicates';
+import {
+  accountInstitutionLabel, cardInstitutionLabel, parseInstallmentText,
+} from '../../features/wallet/domain/installmentRecognition';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
 import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 
@@ -213,6 +216,36 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
   const [conditionMode, setConditionMode] = useState<'CASH' | 'INSTALLMENTS'>('CASH');
   const [startInstallment, setStartInstallment] = useState<string>('1');
   const [installmentCount, setInstallmentCount] = useState<string>('2');
+  // Reconhecimento de parcela na descrição (item 32): pré-preenche
+  // condição/início/total/sentido do valor até o usuário mexer nos
+  // campos de parcela — ajuste manual sempre vence o reconhecimento.
+  const installmentTouchedRef = useRef(false);
+  const recognizedInstallment = useMemo(
+    () => paymentMode === 'CARD' ? parseInstallmentText(description, 'manual') : null,
+    [description, paymentMode]);
+  const installmentAppliedRef = useRef(false);
+  useEffect(() => {
+    if (installmentTouchedRef.current) return;
+    // Ambíguo só sinaliza no aviso abaixo; não pré-preenche parcela.
+    // Apagar o padrão da descrição desfaz o que o reconhecimento pôs.
+    if (!recognizedInstallment || recognizedInstallment.ambiguous) {
+      if (installmentAppliedRef.current) {
+        installmentAppliedRef.current = false;
+        setConditionMode('CASH');
+        setStartInstallment('1');
+        setInstallmentCount('2');
+        setAmountMode('INSTALLMENT');
+      }
+      return;
+    }
+    installmentAppliedRef.current = true;
+    setConditionMode('INSTALLMENTS');
+    setStartInstallment(String(recognizedInstallment.number));
+    setInstallmentCount(String(recognizedInstallment.total));
+    if (recognizedInstallment.amountKind !== 'AMBIGUOUS') {
+      setAmountMode(recognizedInstallment.amountKind === 'TOTAL' ? 'TOTAL' : 'INSTALLMENT');
+    }
+  }, [recognizedInstallment]);
   // A month chosen by the user overrides the cycle; an inherited closed month does not.
   const [firstInvoiceMonth, setFirstInvoiceMonth] = useState<string>('');
   const [notes, setNotes] = useState<string>(notificationPrefill?.originNote || '');
@@ -556,6 +589,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                     type="button"
                     onClick={() => {
                       resetIdempotencyKey();
+                      installmentTouchedRef.current = true;
                       setAmountMode('INSTALLMENT');
                     }}
                     className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
@@ -570,6 +604,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                     type="button"
                     onClick={() => {
                       resetIdempotencyKey();
+                      installmentTouchedRef.current = true;
                       setAmountMode('TOTAL');
                     }}
                     className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
@@ -624,6 +659,17 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                 className={invalidFieldClass(fieldClass,Boolean(descriptionError))}
               />
               <FieldError id={descriptionErrorId} message={descriptionError}/>
+              {recognizedInstallment && (
+                <p role="status" className={`mt-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${recognizedInstallment.ambiguous ? 'border-amber-500/50 bg-amber-950/30 text-amber-200' : 'border-cyan-800/50 bg-cyan-950/20 text-cyan-100'}`}>
+                  Compra parcelada reconhecida: parcela {recognizedInstallment.number} de {recognizedInstallment.total}
+                  {recognizedInstallment.ambiguous
+                    ? <> — {recognizedInstallment.reason}</>
+                    : recognizedInstallment.amountKind === 'TOTAL'
+                      ? ' — o valor informado é o total da compra.'
+                      : ' — o valor informado é o de cada parcela.'}
+                  {' '}Confira e ajuste nos campos de parcela se precisar.
+                </p>
+              )}
             </label>
 
             {/* Categoria */}
@@ -698,7 +744,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                         <>
                           <QuickCardLogo card={selectedCard} accounts={accounts} />
                           <span className="min-w-0 flex-1 truncate">
-                            {selectedCard.nickname} {selectedCard.last_four ? `•••• ${selectedCard.last_four}` : ''} · Livre: {formatMoney(Math.max(0, Number(selectedCard.credit_limit || 0) - Number(selectedCard.used_limit || 0)))}
+                            {cardInstitutionLabel(selectedCard) || selectedCard.nickname} · Livre: {formatMoney(Math.max(0, Number(selectedCard.credit_limit || 0) - Number(selectedCard.used_limit || 0)))}
                           </span>
                         </>
                       ) : 'Cartão selecionado indisponível'}
@@ -719,7 +765,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                           return {
                             value: card.id,
                             label: `${card.nickname}${card.last_four ? ` •••• ${card.last_four}` : ''}`,
-                            subtitle: 'Limite disponível',
+                            subtitle: cardInstitutionLabel(card) || 'Limite disponível',
                             rightValue: formatMoney(available),
                             icon: <QuickCardLogo card={card} accounts={accounts} />,
                           };
@@ -869,6 +915,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                       type="button"
                       onClick={() => {
                         resetIdempotencyKey();
+                        installmentTouchedRef.current = true;
                         setConditionMode('CASH');
                         setStartInstallment('1');
                       }}
@@ -884,6 +931,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                       type="button"
                       onClick={() => {
                         resetIdempotencyKey();
+                        installmentTouchedRef.current = true;
                         setConditionMode('INSTALLMENTS');
                       }}
                       className={`rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
@@ -910,6 +958,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                           value={startInstallment}
                           onChange={(e) => {
                             resetIdempotencyKey();
+                            installmentTouchedRef.current = true;
                             const nextStart = e.target.value;
                             setStartInstallment(nextStart);
                             const parsedStart = Number(nextStart);
@@ -937,6 +986,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                           value={installmentCount}
                           onChange={(e) => {
                             resetIdempotencyKey();
+                            installmentTouchedRef.current = true;
                             setInstallmentCount(e.target.value);
                           }}
                           className={fieldClass}
@@ -1051,7 +1101,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                       options={accounts.map((acc) => ({
                         value: acc.id,
                         label: acc.nickname,
-                        subtitle: 'Saldo disponível',
+                        subtitle: accountInstitutionLabel(acc) || 'Saldo disponível',
                         rightValue: formatMoney(Number(acc.balance || 0)),
                         icon: <QuickAccountLogo account={acc} />,
                       }))}

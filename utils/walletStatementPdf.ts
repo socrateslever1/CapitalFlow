@@ -1,4 +1,5 @@
 import { parseCardInvoiceSummary, type CardInvoiceSummary } from './cardInvoiceSummary';
+import { parseInstallmentText } from '../features/wallet/domain/installmentRecognition';
 
 // PDF statements are extracted locally in the browser; never send full PDFs to servers.
 export type ParsedStatementRow = {
@@ -11,6 +12,9 @@ export type ParsedStatementRow = {
   selected: boolean;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  /** Parcela ambígua na leitura: conferir/corrigir antes de importar. */
+  installmentAmbiguous?: boolean;
+  installmentCurrentConfirmed?: boolean;
 };
 
 export const calculateStatementTotals = <T extends { amount: number }>(
@@ -149,24 +153,19 @@ export function matchesStatementRowSearch(row: ParsedStatementRow, query: string
     .some(value => normalizePdfLabel(value).includes(normalizedQuery));
 }
 
-function extractInstallment(raw: string, dateToken: string): { number: number; total: number } | null {
-  const candidates = [
-    /\bparcela\s*(\d{1,2})\s*(?:de|\/)\s*(\d{1,2})\b/i,
-    /\b(\d{1,2})\s*[ªa]\s*(?:de|\/)\s*(\d{1,2})\b/i,
-    /\b(\d{1,2})\s+de\s+(\d{1,2})\b/i,
-  ];
-  for (const pattern of candidates) {
-    const match = raw.match(pattern);
-    if (!match) continue;
-    const number = Number(match[1]);
-    const total = Number(match[2]);
-    if (number >= 1 && total > 1 && number <= total) return { number, total };
+function extractInstallment(raw: string, dateToken: string): { number: number; total: number; ambiguous?: boolean } | null {
+  // A data da linha sai antes: "12/12" da data não é parcela 12/12.
+  const withoutDate = dateToken ? raw.replace(dateToken, ' ') : raw;
+  const hint = parseInstallmentText(withoutDate, 'statement');
+  if (!hint) return null;
+  // "03/10" igual ao dia/mês da compra, sem a palavra parcela, pode ser
+  // a data repetida ou a parcela: ambíguo, conferir na importação.
+  const datePrefix = dateToken.slice(0, 5).split(/[/.-]/).map(Number);
+  if (datePrefix.length === 2 && hint.number === datePrefix[0] && hint.total === datePrefix[1]
+    && !/parc(?:ela)?\.?\s*\d/i.test(withoutDate)) {
+    return { number: hint.number, total: hint.total, ambiguous: true };
   }
-  const datePrefix = dateToken.slice(0, 5);
-  const compact = [...raw.matchAll(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b/g)].find(match =>
-    match[0] !== dateToken && match[0] !== datePrefix && Number(match[1]) >= 1 && Number(match[2]) > 1 && Number(match[1]) <= Number(match[2]),
-  );
-  return compact ? { number: Number(compact[1]), total: Number(compact[2]) } : null;
+  return { number: hint.number, total: hint.total, ambiguous: hint.ambiguous || undefined };
 }
 
 function statementReferenceDate(lines: readonly { text: string }[]): string | null {
@@ -358,7 +357,7 @@ export function parseStatementLines(lines: {key:string;text:string}[], kind: 'AC
             : Math.abs(value));
     const category = classifyStatementDescriptionEnhanced(description);
     const confidence: 'HIGH' | 'REVIEW' =
-      valueMatches.length === 1 && category !== 'Outros' && (kind === 'CARD' ? signed > 0 : incoming !== outgoing)
+      !installment?.ambiguous && valueMatches.length === 1 && category !== 'Outros' && (kind === 'CARD' ? signed > 0 : incoming !== outgoing)
         ? 'HIGH' : 'REVIEW';
     rows.push({
       rowKey:line.key, date, description:description.slice(0,240),
@@ -366,6 +365,7 @@ export function parseStatementLines(lines: {key:string;text:string}[], kind: 'AC
       selected: false, // PDF layout/sign requires explicit confirmation
       installmentNumber:installment?.number || null,
       installmentTotal:installment?.total || null,
+      installmentAmbiguous:installment?.ambiguous || undefined,
     });
   }
   return {rows,skipped};

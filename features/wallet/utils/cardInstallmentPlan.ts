@@ -53,10 +53,11 @@ export function resolveCardInstallmentPlan(
       originalTotalCents = perInstallmentCents * totalInstallments;
     } else {
       originalTotalCents = cleanInputCents;
-      perInstallmentCents = Math.round(originalTotalCents / totalInstallments);
-      remainingTotalCents = isMidStream
-        ? perInstallmentCents * remainingInstallments
-        : originalTotalCents;
+      // Mesma distribuição da RPC: base truncada, resto na última
+      // parcela — restante exato em centavos no meio do caminho.
+      perInstallmentCents = Math.trunc(originalTotalCents / totalInstallments);
+      remainingTotalCents = originalTotalCents
+        - perInstallmentCents * (startInstallment - 1);
     }
   }
 

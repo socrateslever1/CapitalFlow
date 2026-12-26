@@ -11,6 +11,7 @@ import {
   Search,
 } from 'lucide-react';
 import { formatMoney } from '../../utils/formatters';
+import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { WalletOptionGlyph } from './WalletAccountLogo';
@@ -205,6 +206,12 @@ export const WalletStatementImport: React.FC<Props> = ({
         row.amount === 0 ||
         Math.abs(row.amount * 100 - Math.round(row.amount * 100)) > 0.0001 ||
         !row.date ||
+        row.installmentAmbiguous ||
+        ((row.installmentNumber != null || row.installmentTotal != null || row.installmentCurrentConfirmed) &&
+          !(row.installmentNumber && row.installmentTotal &&
+            Number.isInteger(row.installmentNumber) && Number.isInteger(row.installmentTotal) &&
+            row.installmentTotal >= 2 && row.installmentTotal <= 48 &&
+            row.installmentNumber >= 1 && row.installmentNumber <= row.installmentTotal)) ||
         !row.description.trim())
   );
 
@@ -367,7 +374,10 @@ export const WalletStatementImport: React.FC<Props> = ({
               </span>
             </h3>
             <p className="text-xs text-slate-400">
-              Importação para <strong className="text-slate-200">{targetName}</strong> ({kind === 'CARD' ? 'Cartão' : 'Conta'})
+              Importação para <strong className="text-slate-200">{targetName}</strong>
+              {targetIssuer ? <> · {targetIssuer}</> : null}
+              {targetLastFour ? <> •••• {targetLastFour}</> : null}
+              {' '}({kind === 'CARD' ? 'Cartão' : 'Conta'})
             </p>
           </div>
         </div>
@@ -702,9 +712,66 @@ export const WalletStatementImport: React.FC<Props> = ({
                       onChange={(e) => revise(index, { description: e.target.value })}
                       className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none"
                     />
-                    {row.installmentNumber && row.installmentTotal && (
-                      <span className="text-[10px] text-cyan-400 font-medium">
-                        Parcela {row.installmentNumber}/{row.installmentTotal}
+                    <span className="text-[10px] font-medium text-slate-400">
+                      {result.institutionDetected || targetIssuer || targetName}
+                      {targetLastFour ? ` •••• ${targetLastFour}` : ''}
+                      {row.installmentAmbiguous ? (
+                        <span className="text-amber-300">
+                          {' '}· Parcela? confira — o texto indica parcelamento sem a parcela atual. Corrija abaixo ou desmarque.
+                        </span>
+                      ) : row.installmentNumber && row.installmentTotal ? (
+                        <span className="text-cyan-400">
+                          {' '}· Parcela {row.installmentNumber}/{row.installmentTotal}
+                          {kind === 'CARD' && <>
+                            {' '}· total da compra <PrivateMoney value={formatMoney(Math.abs(row.amount) * row.installmentTotal)} />
+                            {' '}· {row.installmentTotal - row.installmentNumber + 1} restante(s) serão vinculadas ao importar
+                          </>}
+                        </span>
+                      ) : null}
+                    </span>
+                    {(row.installmentNumber || row.installmentTotal || row.installmentAmbiguous || row.installmentCurrentConfirmed) && (
+                      <span className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-400">
+                        Parcela
+                        <input type="number" min={1} max={48} inputMode="numeric" aria-label="Parcela atual"
+                          value={row.installmentNumber ?? ''} disabled={busy}
+                          onChange={(e) => {
+                            const value = Number(e.target.value) || null;
+                            const valid = Boolean(value && value >= 1
+                              && row.installmentTotal && value <= row.installmentTotal);
+                            revise(index, {
+                              installmentNumber: value,
+                              installmentCurrentConfirmed: valid || row.installmentCurrentConfirmed,
+                              // Só libera com parcela atual válida.
+                              installmentAmbiguous: valid ? undefined : row.installmentAmbiguous,
+                            });
+                          }}
+                          className="w-14 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none" />
+                        de
+                        <input type="number" min={2} max={48} inputMode="numeric" aria-label="Total de parcelas"
+                          value={row.installmentTotal ?? ''} disabled={busy}
+                          onChange={(e) => {
+                            const total = Number(e.target.value) || null;
+                            const valid = Boolean(row.installmentCurrentConfirmed
+                              && row.installmentNumber && total
+                              && total >= 2 && total <= 48
+                              && row.installmentNumber <= total);
+                            revise(index, {
+                              installmentTotal: total,
+                              installmentAmbiguous: valid ? undefined : row.installmentAmbiguous,
+                            });
+                          }}
+                          className="w-14 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-1 text-xs text-white focus:border-cyan-500 focus:outline-none" />
+                        {row.installmentAmbiguous && (
+                          <button type="button" disabled={busy}
+                            onClick={() => revise(index, {
+                              installmentNumber: null, installmentTotal: null,
+                              installmentAmbiguous: undefined,
+                              installmentCurrentConfirmed: undefined,
+                            })}
+                            className="rounded-md border border-slate-600 px-2 py-1 text-[10px] font-semibold text-slate-200">
+                            Não é parcelada
+                          </button>
+                        )}
                       </span>
                     )}
                   </div>

@@ -73,6 +73,23 @@ final class WalletBankNotificationStore {
     private static final Pattern PAYER_AFTER_DE = Pattern.compile(
         "(?:recebeu|recebido|recebimento)[^.]{0,60}?\\bde\\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)(?:\\.|,|;| via| pelo| no |$)",
         Pattern.UNICODE_CASE);
+    // Compra parcelada reconhecida no texto (item 32): só número/total e
+    // o sentido do valor ficam; texto bruto nunca é persistido. Padrão
+    // explícito reconhece; padrão nu "2/10" ou "10x" solto sinaliza
+    // ambíguo para a conferência corrigir — nunca chuta em silêncio.
+    private static final Pattern INSTALLMENT_EXPLICIT = Pattern.compile(
+        "parc(?:ela)?\\.?\\s*(\\d{1,2})\\s*(?:de|/)\\s*(\\d{1,2})\\b",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern INSTALLMENT_PER = Pattern.compile(
+        "\\b(\\d{1,2})\\s*(?:x|parcelas?)\\s+de\\s+R\\$",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern INSTALLMENT_TOTAL = Pattern.compile(
+        "\\b(?:parcelad[oa]\\s+)?em\\s+(\\d{1,2})\\s*(?:x|vezes|parcelas?)\\b(?!\\s+de\\s+R\\$)",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern INSTALLMENT_BARE = Pattern.compile(
+        "(?<![0-9/])(\\d{1,2})\\s*/\\s*(\\d{1,2})(?![0-9/])");
+    private static final Pattern INSTALLMENT_LOOSE_X = Pattern.compile(
+        "\\b(\\d{1,2})\\s*x\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern INVOICE_HINT = Pattern.compile(
         "pagamento de fatura|fatura (do cart[aã]o )?(paga|pago|quitada)|pagou a fatura|quitou a fatura|baixa de fatura",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -271,6 +288,117 @@ final class WalletBankNotificationStore {
                 if (payerLabeled.find()) payer = cleanMerchant(payerLabeled.group(1));
                 else if (payerAfterDe.find()) payer = cleanMerchant(payerAfterDe.group(1));
             }
+            int installmentNumber = 0;
+            int installmentTotal = 0;
+            String installmentAmountKind = null;
+            boolean installmentAmbiguous = false;
+            if (!income && !invoiceHint) {
+                // Todos os padrões explícitos são coletados: dois padrões
+                // distintos no mesmo texto = ambíguo (mesma regra do
+                // parser TypeScript), nunca o primeiro vence em silêncio.
+                java.util.Set<String> candidates = new java.util.LinkedHashSet<>();
+                Matcher explicit = INSTALLMENT_EXPLICIT.matcher(raw);
+                while (explicit.find()) {
+                    int n = Integer.parseInt(explicit.group(1));
+                    int t = Integer.parseInt(explicit.group(2));
+                    if (n >= 1 && t >= 2 && t <= 48 && n <= t) {
+                        candidates.add(n + "/" + t + "/PER_INSTALLMENT");
+                    }
+                }
+                Matcher per = INSTALLMENT_PER.matcher(raw);
+                while (per.find()) {
+                    int t = Integer.parseInt(per.group(1));
+                    if (t >= 2 && t <= 48) candidates.add("1/" + t + "/PER_INSTALLMENT");
+                }
+                Matcher totalKind = INSTALLMENT_TOTAL.matcher(raw);
+                while (totalKind.find()) {
+                    int t = Integer.parseInt(totalKind.group(1));
+                    if (t >= 2 && t <= 48) candidates.add("1/" + t + "/TOTAL");
+                }
+                // Padrão nu distinto do explícito também é conflito.
+                if (!candidates.isEmpty()) {
+                    Matcher bareConflict = INSTALLMENT_BARE.matcher(raw);
+                    while (bareConflict.find()) {
+                        int n = Integer.parseInt(bareConflict.group(1));
+                        int t = Integer.parseInt(bareConflict.group(2));
+                        if (n < 1 || t < 2 || t > 48 || n > t) continue;
+                        boolean samePair = false;
+                        for (String candidate : candidates) {
+                            if (candidate.startsWith(n + "/" + t + "/")) samePair = true;
+                        }
+                        if (!samePair) candidates.add(n + "/" + t + "/AMBIGUOUS");
+                    }
+                    Matcher looseConflict = INSTALLMENT_LOOSE_X.matcher(raw);
+                    while (looseConflict.find()) {
+                        int t = Integer.parseInt(looseConflict.group(1));
+                        if (t < 2 || t > 48) continue;
+                        boolean sameTotal = false;
+                        for (String candidate : candidates) {
+                            String[] parts = candidate.split("/");
+                            // "10x" só confirma total de compra nova (1/10);
+                            // com parcela atual > 1 ou total diverso, conflita.
+                            if ("1".equals(parts[0]) && String.valueOf(t).equals(parts[1])) {
+                                sameTotal = true;
+                            }
+                        }
+                        if (!sameTotal) candidates.add("1/" + t + "/AMBIGUOUS");
+                    }
+                }
+                if (candidates.size() == 1) {
+                    String[] parts = candidates.iterator().next().split("/");
+                    installmentNumber = Integer.parseInt(parts[0]);
+                    installmentTotal = Integer.parseInt(parts[1]);
+                    installmentAmountKind = parts[2];
+                    // "compra de R$ 1.000 em 10x de R$ 100": o valor
+                    // capturado é o total; o da parcela também está no texto.
+                    if ("PER_INSTALLMENT".equals(installmentAmountKind)
+                            && installmentTotal > 1) {
+                        Matcher amounts = AMOUNT.matcher(raw);
+                        while (amounts.find()) {
+                            String other = amounts.group(1);
+                            long otherCents = other.contains(",")
+                                ? Long.parseLong(other.replace(".", "").replace(",", ""))
+                                : Long.parseLong(other.replace(".", "")) * 100L;
+                            if (otherCents > 0 && otherCents != cents
+                                    && Math.abs(otherCents * installmentTotal - cents) <= installmentTotal) {
+                                installmentAmountKind = "TOTAL";
+                                break;
+                            }
+                        }
+                    }
+                } else if (candidates.size() > 1) {
+                    String[] parts = candidates.iterator().next().split("/");
+                    installmentNumber = Integer.parseInt(parts[0]);
+                    installmentTotal = Integer.parseInt(parts[1]);
+                    installmentAmountKind = "AMBIGUOUS";
+                    installmentAmbiguous = true;
+                } else {
+                    Matcher bare = INSTALLMENT_BARE.matcher(raw);
+                    boolean bareFound = false;
+                    while (bare.find()) {
+                        int n = Integer.parseInt(bare.group(1));
+                        int t = Integer.parseInt(bare.group(2));
+                        if (n >= 1 && t >= 2 && t <= 48 && n <= t) {
+                            installmentNumber = n; installmentTotal = t;
+                            installmentAmountKind = "AMBIGUOUS";
+                            installmentAmbiguous = true;
+                            bareFound = true;
+                            break;
+                        }
+                    }
+                    if (!bareFound) {
+                        Matcher loose = INSTALLMENT_LOOSE_X.matcher(raw);
+                        if (loose.find()) {
+                            int t = Integer.parseInt(loose.group(1));
+                            if (t >= 2 && t <= 48) {
+                                installmentNumber = 1; installmentTotal = t;
+                                installmentAmountKind = "AMBIGUOUS";
+                                installmentAmbiguous = true;
+                            }
+                        }
+                    }
+                }
+            }
             String id = hash(pkg + "|" + keyId + "|" + timestamp + "|" + cents);
             JSONObject state = compact(read(context), System.currentTimeMillis());
             JSONArray seen = state.getJSONArray("seen");
@@ -290,6 +418,12 @@ final class WalletBankNotificationStore {
             if (merchant != null) notice.put("merchant", merchant);
             if (payer != null) notice.put("payer", payer);
             if (invoiceHint) notice.put("invoiceHint", true);
+            if (installmentTotal >= 2) {
+                notice.put("installmentNumber", installmentNumber)
+                    .put("installmentTotal", installmentTotal)
+                    .put("installmentAmountKind", installmentAmountKind);
+                if (installmentAmbiguous) notice.put("installmentAmbiguous", true);
+            }
             queue.put(notice);
             seen.put(new JSONObject().put("id", id).put("at", timestamp));
             state = compact(state, System.currentTimeMillis());

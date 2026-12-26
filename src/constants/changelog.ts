@@ -21,6 +21,11 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.22', codeOnly: true, date: '26/12/2026', title: 'Compra parcelada e banco reconhecidos', summary: 'O aplicativo reconhece parcela 2 de 10, mostra o total da compra e o banco em cada lançamento, sem contar o total de novo todo mês.', items: [
+    { kind: 'NOVIDADE', text: 'Compra parcelada no cartão agora é reconhecida como parcela: qual número, de quantas e o valor total da compra. Vale na notificação do banco, no lançamento manual quando você escreve a parcela na descrição e na importação de fatura ou extrato. As parcelas futuras ficam vinculadas à mesma compra e o gasto conta uma vez só — o total não se repete a cada mês.' },
+    { kind: 'NOVIDADE', text: 'Quando o texto é ambíguo, como um "2/10" solto, o aplicativo sinaliza para você conferir se o valor é o da parcela ou o total da compra, em vez de chutar. Na conferência dá para corrigir número, total e sentido do valor antes de confirmar.' },
+    { kind: 'MELHORIA', text: 'O banco ou cartão de origem aparece em toda notificação e lançamento: no radar, no histórico, no extrato da conta, no extrato da fatura e na linha do tempo. Quando a conta correspondente é única, ela já vem escolhida; se houver mais de uma, o aplicativo pede a sua escolha.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '25/12/2026', title: 'Conferir notificação sem botão duplicado', summary: 'Um Confirmar só, sempre visível no rodapé, com a conta do banco do aviso já escolhida e erro claro se faltar escolher.', items: [
     { kind: 'CORRECAO', text: 'Na folha de conferir notificação de recebimento apareciam dois botões de confirmar e um deles nem clicava. Agora é um só, fixo no rodapé da janela, sem rolar junto com a página — vale para recebimento, pagamento e recebimento de cliente. A descrição também subiu para antes das categorias, onde você lê primeiro.' },
     { kind: 'MELHORIA', text: 'O aplicativo agora identifica o banco e o cartão de origem do aviso e já deixa a conta correspondente escolhida quando ela é única — dá para trocar tocando nela. Se houver mais de uma conta daquele banco, ele mostra as candidatas primeiro e pede a sua escolha; se não encontrar nenhuma, avisa em vez de chutar.' },

@@ -420,11 +420,12 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
                           ))}
                         </ul>
                       )}
-                      {(event.installmentNumber || event.dueMonth) && (
+                      {(event.institutionLabel || event.installmentNumber || event.dueMonth) && (
                         <p className="text-xs text-slate-400">
-                          {event.installmentNumber ? `Parcela ${event.installmentNumber}` : ''}
-                          {event.installmentNumber && event.dueMonth ? ' · ' : ''}
-                          {event.dueMonth ? `Ciclo ${event.dueMonth}` : ''}
+                          {[event.institutionLabel,
+                            event.installmentNumber ? `Parcela ${event.installmentNumber}` : null,
+                            event.dueMonth ? `Ciclo ${event.dueMonth}` : null,
+                          ].filter(Boolean).join(' · ')}
                         </p>
                       )}
                     </div>

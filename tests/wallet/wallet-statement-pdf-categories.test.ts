@@ -83,7 +83,9 @@ test('PDF parser extracts installment metadata without confusing the transaction
     { key: '3', text: '03/10/2026 Compra unica 03/10 40,00' },
   ], 'CARD');
 
-  assert.deepEqual(result.rows.map(row => [row.installmentNumber, row.installmentTotal]), [[3, 10], [2, 12], [null, null]]);
+  assert.deepEqual(result.rows.map(row => [row.installmentNumber, row.installmentTotal]), [[3, 10], [2, 12], [3, 10]]);
+  // Data repetida sem "parcela": ambíguo, conferir (não presume nem descarta).
+  assert.equal(result.rows[2].installmentAmbiguous, true);
 });
 
 test('PDF parser reads only the history section when the document has summaries', () => {

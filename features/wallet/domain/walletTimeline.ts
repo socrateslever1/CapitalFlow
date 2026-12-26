@@ -1,5 +1,6 @@
 import { getEffectiveInvoiceCycles, getInvoiceCycleDates } from '../../../components/wallet/invoiceStatementDomain';
 import type { PersonalWalletAccount, PersonalWalletCard, PersonalWalletExpense, PersonalWalletExpenseInstallment, PersonalWalletPayablePayment, PersonalWalletPayablePaymentSource } from '../../../services/personalWallet.service';
+import { accountInstitutionLabel, cardInstitutionLabel } from './installmentRecognition';
 export type WalletTimelineKind = 'TRANSFER' | 'OPERATION' | 'INSTALLMENT' | 'PAYABLE' | 'PAYABLE_PAYMENT' | 'INVOICE_PAYMENT' | 'CARD_INVOICE';
 export type WalletTimelineDirection = 'IN' | 'OUT' | 'NEUTRAL';
 export type WalletTimelineStatus = 'PAID' | 'PENDING' | 'OVERDUE' | 'SCHEDULED' | 'RECORDED';
@@ -14,6 +15,8 @@ export type WalletTimelineEvent = {
   status: WalletTimelineStatus;
   accountId?: string | null;
   cardId?: string | null;
+  /** Instituição (banco/cartão) do lançamento, derivada da conta/cartão. */
+  institutionLabel?: string | null;
   installmentNumber?: number;
   dueMonth?: string | null;
   sources?: Array<{
@@ -191,6 +194,9 @@ export function buildWalletTimeline(input: {
       // aqui fazia movimentos efetivados parecerem cobranças em aberto.
       status: date > input.referenceDate ? 'SCHEDULED' : 'RECORDED',
       accountId: operation.to_account_id || operation.from_account_id,
+      institutionLabel: accountInstitutionLabel(
+        accountsById.get(operation.from_account_id || '')
+        || accountsById.get(operation.to_account_id || '')),
     });
   }
 
@@ -222,6 +228,7 @@ export function buildWalletTimeline(input: {
           direction: 'OUT',
           status: eventStatus(dueDate, input.referenceDate),
           cardId: card.id,
+          institutionLabel: cardInstitutionLabel(card),
           dueMonth: cycle.dueMonth,
         });
       }
@@ -247,6 +254,7 @@ export function buildWalletTimeline(input: {
       direction: 'OUT',
       status: 'SCHEDULED',
       cardId: expense.card_id,
+      institutionLabel: cardInstitutionLabel(cardsById.get(expense.card_id)),
       installmentNumber: installment.installment_number,
       dueMonth,
     });
@@ -282,6 +290,8 @@ export function buildWalletTimeline(input: {
       status: 'PAID',
       accountId: payment.account_id,
       cardId: payment.card_id,
+      institutionLabel: cardInstitutionLabel(cardsById.get(payment.card_id))
+        || accountInstitutionLabel(accountsById.get(payment.account_id || '')),
       dueMonth: String(payment.due_month).slice(0, 7),
     });
   }

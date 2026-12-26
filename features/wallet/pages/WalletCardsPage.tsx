@@ -1,3 +1,4 @@
+import { cardInstitutionLabel } from '../domain/installmentRecognition';
 import { PrivateMoney, useFinancialPrivacy } from '../../../contexts/FinancialPrivacyContext';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { CatReceipt } from '../../../components/icons/CategoryIcons';
@@ -1190,7 +1191,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
               const breakdown = getCardInvoiceCategoryBreakdown(selected.id, statementMonth, data.expenses, data.installments);
               return breakdown.slices.length ? <div className="mb-3"><CategoryBreakdownPanel title="Gastos da fatura por categoria" breakdown={breakdown} layout="list" showTotal={false} /></div> : null;
             })()}
-            {selected ? <CardInvoiceStatement cardId={selected.id} dueMonth={statementMonth}
+            {selected ? <CardInvoiceStatement cardId={selected.id} dueMonth={statementMonth} institutionLabel={cardInstitutionLabel(selected)}
               openingBalance={selectedIsOpeningCycle ? Math.max(Number(selected.initial_future_installments_balance || 0), Number(selected.opening_unallocated_amount || 0)) : 0}
               expenses={data.expenses} installments={data.installments}
               cycleDates={statementMonth ? getInvoiceCycleDates(statementMonth, selected.closing_day, selected.due_day, savedInvoiceFacts?.due_date, selected) : undefined}

@@ -8,7 +8,7 @@ import { ExpenseEditModal } from './ExpenseEditModal';
 import { getCardInvoiceEntries, getInvoiceOpeningBreakdown, type InvoiceCycleDates } from './invoiceStatementDomain';
 import { Modal, modalPrimaryActionClass, modalSecondaryActionClass } from '../ui/Modal';
 import { GuardedCloseButton } from '../ui/unsavedChangesGuard';
-import { formatInstallmentBadgeLabel } from '../../features/wallet/utils/cardInstallmentPlan';
+import { formatInstallmentBadgeLabel, parseInstallmentTag } from '../../features/wallet/utils/cardInstallmentPlan';
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { calculateInstallmentAdvancement } from '../../features/wallet/utils/minhasFinancasWalletTools';
@@ -18,6 +18,8 @@ export type InstallmentDeleteScope = 'ALL' | 'CURRENT_AND_NEXT' | 'ONLY_CURRENT'
 
 type CardInvoiceStatementProps = {
   cardId: string;
+  /** Instituição do cartão (emissor · apelido •••• final) p/ cada lançamento. */
+  institutionLabel?: string | null;
   dueMonth?: string | null;
   expenses: PersonalWalletExpense[];
   installments: PersonalWalletExpenseInstallment[];
@@ -49,6 +51,7 @@ type CardInvoiceStatementProps = {
 
 export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
   cardId,
+  institutionLabel,
   dueMonth,
   expenses,
   installments,
@@ -107,6 +110,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
         expense.category,
         expense.notes,
         formatInstallmentBadgeLabel(expense, installment),
+        institutionLabel,
         expense.is_invoice_credit ? 'Crédito Estorno' : 'Compra',
         String(installment.installment_number),
         String(expense.installment_count),
@@ -363,6 +367,23 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-400">
                       <CalendarDays size={12} aria-hidden="true" />{expense.expense_date.split('-').reverse().join('/')}
                       <span aria-hidden="true">·</span><Tag size={12} aria-hidden="true" />{expense.category}
+                      {institutionLabel && <><span aria-hidden="true">·</span><span>{institutionLabel}</span></>}
+                      {installmentBadge && (() => {
+                        const tag = parseInstallmentTag(expense);
+                        if (tag.totalInstallments <= 1) return null;
+                        // Total exato = soma das parcelas gravadas (centavos
+                        // distribuídos); no meio do caminho as anteriores
+                        // não estão no banco, então o total é aproximado.
+                        const recordedCents = installments
+                          .filter(item => item.expense_id === expense.id)
+                          .reduce((sum, item) => sum + Math.round(Number(item.amount || 0) * 100), 0);
+                        const perCents = Math.round(Number(installment.amount || 0) * 100);
+                        const totalCents = tag.startInstallment === 1 && recordedCents > 0
+                          ? recordedCents : perCents * tag.totalInstallments;
+                        if (totalCents <= 0) return null;
+                        return <span>· total da compra {tag.startInstallment > 1 ? '≈ ' : ''}
+                          <PrivateMoney value={formatMoney(totalCents / 100)} /></span>;
+                      })()}
                     </p>
                   </div>
                 </div>

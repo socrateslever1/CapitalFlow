@@ -44,6 +44,10 @@ export type BankNoticeForMatch = {
   institution: string;
   cardLastFour?: string | null;
   merchant?: string | null;
+  /** Parcela reconhecida (item 32): valor do aviso pode ser o da parcela. */
+  installmentNumber?: number;
+  installmentTotal?: number;
+  installmentAmountKind?: 'PER_INSTALLMENT' | 'TOTAL' | 'AMBIGUOUS';
 };
 
 export type ExistingWalletEntry = {
@@ -58,6 +62,12 @@ export type ExistingWalletEntry = {
   /** Textos de instituição do cartão/conta (emissor, banco, apelido, chave). */
   institutionTexts: (string | null | undefined)[];
   notes: string | null;
+  /** Valor de cada parcela quando a despesa é parcelada (item 32). */
+  perInstallmentCents?: number | null;
+  installmentCount?: number;
+  /** Parcela inicial/total da compra (marca [PARC_INICIAL:N/M]). */
+  installmentStart?: number;
+  installmentTotal?: number;
 };
 
 export type BankNoticeDuplicateMatch = {
@@ -145,14 +155,38 @@ const dayDiff = (aIso: string, bIso: string): number => {
 };
 
 function scoreEntry(notice: BankNoticeForMatch, entry: ExistingWalletEntry): BankNoticeDuplicateMatch | null {
-  if (entry.amountCents !== notice.cents) return null;
+  // Compra parcelada: o aviso pode trazer o valor da parcela enquanto a
+  // despesa guarda o total restante — casar também pela parcela evita
+  // lançar a mesma compra de novo a cada mês (item 32).
+  const perInstallmentMatch = Boolean(
+    notice.installmentTotal && notice.installmentTotal >= 2
+    && notice.installmentAmountKind !== 'TOTAL'
+    && entry.perInstallmentCents && Math.abs(entry.perInstallmentCents - notice.cents) <= 1
+    && (entry.amountCents !== notice.cents
+      || Boolean(entry.installmentTotal && entry.installmentTotal > 1
+        && notice.installmentNumber && notice.installmentNumber > 1)));
+  if (entry.amountCents !== notice.cents && !perInstallmentMatch) return null;
   const noticeDate = businessDateInManaus(new Date(notice.at));
   const diff = dayDiff(entry.dateIso, noticeDate);
-  if (diff > 1) return null;
+  // Parcela seguinte da mesma compra: o aviso chega meses depois da
+  // data da compra, mas número/total e valor da parcela casam com a
+  // despesa já lançada — sem isso, cada mês lançaria a compra de novo.
+  const elapsedInstallments = (notice.installmentNumber || 1) - (entry.installmentStart || 1);
+  const futureInstallmentMatch = Boolean(perInstallmentMatch
+    && notice.installmentNumber && notice.installmentNumber > 1
+    && entry.installmentTotal === notice.installmentTotal
+    && elapsedInstallments >= 0
+    && noticeDate >= entry.dateIso
+    && diff >= Math.max(0, (elapsedInstallments - 1) * 28)
+    && diff <= (elapsedInstallments === 0 ? 7 : (elapsedInstallments + 1) * 31));
+  if (diff > 1 && !futureInstallmentMatch) return null;
 
-  const reasons = ['mesmo valor'];
+  const reasons = [perInstallmentMatch ? 'mesmo valor da parcela' : 'mesmo valor'];
   let score = 40;
-  if (diff === 0) { score += 25; reasons.push('mesmo dia'); }
+  if (futureInstallmentMatch) {
+    score += 25;
+    reasons.push(`parcela ${notice.installmentNumber}/${notice.installmentTotal} da mesma compra`);
+  } else if (diff === 0) { score += 25; reasons.push('mesmo dia'); }
   else { score += 5; reasons.push('dia vizinho'); }
 
   // Modo: compra no cartão casa com despesa de cartão; débito/Pix com conta.
@@ -189,7 +223,7 @@ function scoreEntry(notice: BankNoticeForMatch, entry: ExistingWalletEntry): Ban
   }
 
   // Mesmo dia exige corroboração além de valor+data; dia vizinho, forte.
-  const threshold = diff === 0 ? 75 : 95;
+  const threshold = diff === 0 || futureInstallmentMatch ? 75 : 95;
   return score >= threshold ? { entry, score, reasons } : null;
 }
 
@@ -246,6 +280,21 @@ export function collectExistingWalletEntries(snapshot: {
         ? [card.issuer, card.institution_key, card.nickname]
         : [account?.bank_name, account?.institution_key, account?.nickname],
       notes: expense.notes ?? null,
+      // Última parcela restante (count=1 com tag N/M) também tem valor
+      // de parcela: é o próprio total restante.
+      perInstallmentCents: Number(expense.installment_count || 1) > 1
+        || /\[PARC_INICIAL:\d{1,3}\/(\d{1,3})\]/.test(String(expense.notes || ''))
+        ? Math.round(toCents(expense.amount)
+          / Math.max(1, Number(expense.installment_count || 1))) : null,
+      installmentCount: Math.max(1, Number(expense.installment_count || 1)),
+      ...(() => {
+        const tag = String(expense.notes || '').match(/\[PARC_INICIAL:(\d{1,3})\/(\d{1,3})\]/);
+        return tag
+          ? { installmentStart: Number(tag[1]), installmentTotal: Number(tag[2]) }
+          : Number(expense.installment_count || 1) > 1
+            ? { installmentStart: 1, installmentTotal: Number(expense.installment_count) }
+            : {};
+      })(),
     });
   }
 

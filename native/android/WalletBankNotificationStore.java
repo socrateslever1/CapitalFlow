@@ -95,10 +95,24 @@ final class WalletBankNotificationStore {
     // Pagador curto do recebimento (pré-sugere cliente) e dica textual de
     // pagamento de fatura. Só o nome curto/flag ficam; texto bruto nunca.
     private static final Pattern PAYER_LABEL = Pattern.compile(
-        "(?:pagador|remetente|enviado por|transferido por)\\s*:?\\s+([^.,;0-9]{3,48})",
+        "(?:pagador|remetente|origem|enviado por|transferido por|quem enviou)\\s*:?\\s+([^.,;0-9]{3,48})",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern PAYER_AFTER_DE = Pattern.compile(
-        "(?:recebeu|recebido|recebimento)[^.]{0,60}?\\bde\\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)(?:\\.|,|;| via| pelo| no |$)",
+        "(?:recebeu|recebido|recebimento)[^.]{0,60}?\\bde\\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)(?:\\.|,|;| via| pelo| no | na | em sua| -|$)",
+        Pattern.UNICODE_CASE);
+    // "Pix de NOME", "transferência de NOME" (item 39: o nome de quem
+    // mandou já sugere o cliente; sem extrair, a folha abria em branco).
+    private static final Pattern PAYER_PIX_DE = Pattern.compile(
+        "(?:pix|transfer[eê]ncia|pagamento|recebimento)\\s+(?:recebid[oa]\\s+)?de\\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)(?:\\.|,|;| via| pelo| no | na | em sua| -|$)",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // "NOME enviou/transferiu/pagou ..." no começo do aviso.
+    private static final Pattern PAYER_SENT = Pattern.compile(
+        "^\\s*([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)\\s+(?:enviou|transferiu|pagou|mandou|fez um pix)\\b",
+        Pattern.UNICODE_CASE);
+    // Nome em minúsculas após "de" quando o resto da frase é recebimento
+    // explícito ("você recebeu um pix de maria silva").
+    private static final Pattern PAYER_AFTER_DE_LOWER = Pattern.compile(
+        "(?:recebeu|recebido)[^.]{0,40}?\\bde\\s+([a-zà-öø-ÿ][a-zà-öø-ÿ' .-]{4,47}?)(?:\\.|,|;| via| pelo| no | na | em sua| -|$)",
         Pattern.UNICODE_CASE);
     // Compra parcelada reconhecida no texto (item 32): só número/total e
     // o sentido do valor ficam; texto bruto nunca é persistido. Padrão
@@ -148,6 +162,28 @@ final class WalletBankNotificationStore {
         String lower = clean.toLowerCase(Locale.ROOT);
         if (lower.contains("r$") || lower.equals("pix") || lower.equals("conta")
             || lower.startsWith("cartão") || lower.startsWith("cartao")) return null;
+        return clean;
+    }
+
+    /**
+     * Nome curto de quem mandou: corta sufixos do aviso (via Pix, banco,
+     * CPF mascarado) e recusa genérico ("sua conta", "pix", instituição)
+     * para a folha não sugerir cliente errado. Só o nome fica.
+     */
+    private static String cleanPayer(String value) {
+        String clean = cleanMerchant(value);
+        if (clean == null) return null;
+        clean = clean.replaceAll("(?i)\\s+(via|pelo|por)\\s+(pix|transferência|transferencia).*$", "")
+            .replaceAll("\\s*[-–]\\s*(banco|pix).*$", "")
+            .replaceAll("[*•xX]{2,}.*$", "")
+            .replaceAll("\\s+", " ").trim();
+        if (clean.length() < 3) return null;
+        String lower = clean.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("você") || lower.startsWith("voce")
+            || lower.startsWith("sua conta") || lower.startsWith("conta")
+            || lower.startsWith("pix") || lower.startsWith("transfer")
+            || lower.startsWith("pagamento") || lower.startsWith("recebimento")
+            || lower.contains("r$")) return null;
         return clean;
     }
 
@@ -401,10 +437,19 @@ final class WalletBankNotificationStore {
             else if (afterEm.find()) merchant = cleanMerchant(afterEm.group(1));
             String payer = null;
             if (income) {
+                // Quem mandou (item 39): rótulo, "recebeu ... de NOME",
+                // "Pix de NOME", "NOME enviou ..." e nome em minúsculas,
+                // nesta ordem; o primeiro nome limpo vence.
                 Matcher payerLabeled = PAYER_LABEL.matcher(raw);
                 Matcher payerAfterDe = PAYER_AFTER_DE.matcher(raw);
-                if (payerLabeled.find()) payer = cleanMerchant(payerLabeled.group(1));
-                else if (payerAfterDe.find()) payer = cleanMerchant(payerAfterDe.group(1));
+                Matcher payerPixDe = PAYER_PIX_DE.matcher(raw);
+                Matcher payerSent = PAYER_SENT.matcher(raw);
+                Matcher payerLower = PAYER_AFTER_DE_LOWER.matcher(raw);
+                if (payerLabeled.find()) payer = cleanPayer(payerLabeled.group(1));
+                if (payer == null && payerAfterDe.find()) payer = cleanPayer(payerAfterDe.group(1));
+                if (payer == null && payerPixDe.find()) payer = cleanPayer(payerPixDe.group(1));
+                if (payer == null && payerSent.find()) payer = cleanPayer(payerSent.group(1));
+                if (payer == null && payerLower.find()) payer = cleanPayer(payerLower.group(1));
             }
             String counterparty = payer;
             if (!income && counterparty == null) {

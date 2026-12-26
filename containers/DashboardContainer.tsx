@@ -162,7 +162,9 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
               type: result.paymentType || 'PAYMENT'
           });
           ui.openModal('RECEIPT');
-          window.dispatchEvent(new CustomEvent('capitalflow:payment-recorded'));
+          window.dispatchEvent(new CustomEvent('capitalflow:payment-recorded', {
+              detail: { loanId: String(loan.id), installmentId: String(inst.id) },
+          }));
           if (options?.receiptDestinationAccountId || options?.receiptDestinationSourceId) {
               window.dispatchEvent(new Event('capitalflow:wallet-updated'));
           }

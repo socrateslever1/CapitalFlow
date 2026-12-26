@@ -124,7 +124,9 @@ export const usePaymentController = (
         type: paymentType,
       });
       ui.openModal('RECEIPT');
-      window.dispatchEvent(new CustomEvent('capitalflow:payment-recorded'));
+      window.dispatchEvent(new CustomEvent('capitalflow:payment-recorded', {
+        detail: { loanId: String(context.loan.id), installmentId: String(context.inst.id) },
+      }));
 
       if (typeof navigator === 'undefined' || navigator.onLine) {
         void fetchFullData(ownerId).catch((syncError) => {

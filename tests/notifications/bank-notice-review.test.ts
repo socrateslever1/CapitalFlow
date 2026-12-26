@@ -98,6 +98,25 @@ test('5. pagador pré-sugere cliente único; ambíguo ou parcial não pré-selec
   assert.equal(ambiguous.candidateIds.length, 2);
   assert.equal(suggestClientByPayer('Cliente', clients).clientId, null);
   assert.equal(suggestClientByPayer(null, clients).clientId, null);
+  // Item 39: força e ambiguidade explícitas para a tela sinalizar.
+  assert.equal(suggestClientByPayer('CLIENTE EXEMPLO DA SILVA', clients).strength, 'exact');
+  assert.equal(ambiguous.ambiguous, true);
+  assert.equal(ambiguous.strength, 'strong');
+  // Nome abreviado único é chute fraco pré-selecionado e sinalizado.
+  const weak = suggestClientByPayer('Outra P', clients);
+  assert.equal(weak.clientId, 'c3');
+  assert.equal(weak.strength, 'weak');
+  assert.equal(weak.ambiguous, false);
+  // Abreviado que casa com dois nunca pré-seleciona em silêncio.
+  const weakAmbiguous = suggestClientByPayer('Cliente E', clients);
+  assert.equal(weakAmbiguous.clientId, null);
+  assert.equal(weakAmbiguous.ambiguous, true);
+  // Apelido do contrato (nome do devedor) casa igual ao cadastro.
+  const byAlias = suggestClientByPayer('Devedor Apelido Fictício', [
+    { id: 'c9', name: 'Cadastro Diferente', aliases: ['Devedor Apelido Fictício'] },
+  ]);
+  assert.equal(byAlias.clientId, 'c9');
+  assert.equal(byAlias.strength, 'exact');
 });
 
 test('6. estados do histórico: confirmada/vinculada não reoferece, ignorada pode lançar depois', () => {

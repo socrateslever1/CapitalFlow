@@ -169,36 +169,71 @@ export type ClientSuggestion = {
   clientId: string | null;
   /** Clientes que casaram; mais de um = ambíguo, nenhum é pré-selecionado. */
   candidateIds: string[];
+  /**
+   * Força do casamento do grupo vencedor: 'exact' nome completo,
+   * 'strong' primeiro+último, 'weak' chute (primeiro+segundo ou
+   * inicial) — fraco pré-seleciona só se único e a tela sinaliza
+   * para conferir; ambíguo nunca pré-seleciona em silêncio.
+   */
+  strength: 'exact' | 'strong' | 'weak' | null;
+  ambiguous: boolean;
 };
 
 /**
- * Nome do pagador na notificação pré-sugere o cliente quando casa sem
- * ambiguidade: nome completo igual/contido ou primeiro+último nome.
- * Casamento parcial de um nome só nunca pré-seleciona.
+ * Nome de quem mandou na notificação já sugere o cliente (26/12/2026:
+ * "se ja tem o nome do cliente, ja sugere ele"): nome completo
+ * igual/contido, primeiro+último, ou chute fraco único (primeiro+
+ * segundo, nome abreviado com inicial). Empate no topo é ambíguo:
+ * nenhum pré-selecionado e a tela mostra os candidatos para escolher.
+ * Apelidos (nome do devedor no contrato) casam igual ao nome do
+ * cadastro. Um nome só nunca pré-seleciona.
  */
 export function suggestClientByPayer(
   payer: string | null | undefined,
-  clients: readonly { id: string; name: string }[],
+  clients: readonly { id: string; name: string; aliases?: readonly string[] }[],
 ): ClientSuggestion {
+  const empty: ClientSuggestion = {
+    clientId: null, candidateIds: [], strength: null, ambiguous: false,
+  };
   const payerTokens = nameTokens(payer);
-  if (payerTokens.length < 2) return { clientId: null, candidateIds: [] };
+  // Iniciais abreviadas ("Maria S", "M Silva") contam como chute.
+  const payerInitials = normalizeName(payer).split(' ')
+    .filter(token => token.length === 1);
+  if (payerTokens.length < 2 && !(payerTokens.length === 1 && payerInitials.length)) {
+    return empty;
+  }
   const payerSet = new Set(payerTokens);
-  // Força do casamento: nome completo > primeiro+último > primeiro+segundo.
-  // Só o grupo mais forte conta; empate no topo é ambíguo.
-  const scored = clients.map(client => {
-    const tokens = nameTokens(client.name);
-    let score = 0;
-    if (tokens.length < 2) score = normalizeName(client.name) === normalizeName(payer) ? 3 : 0;
-    else if (tokens.every(token => payerSet.has(token))) score = 3;
-    else if (payerSet.has(tokens[0]) && payerSet.has(tokens[tokens.length - 1])) score = 2;
-    else if (payerSet.has(tokens[0]) && payerSet.has(tokens[1])) score = 1;
-    return { id: client.id, score };
-  }).filter(entry => entry.score > 0);
+  const scoreName = (name: string): number => {
+    const tokens = nameTokens(name);
+    if (tokens.length < 2) {
+      return normalizeName(name) && normalizeName(name) === normalizeName(payer) ? 3 : 0;
+    }
+    if (tokens.every(token => payerSet.has(token))) return 3;
+    if (payerTokens.length >= 2
+      && payerTokens.every(token => tokens.includes(token))) return 2;
+    if (payerSet.has(tokens[0]) && payerSet.has(tokens[tokens.length - 1])) return 2;
+    if (payerSet.has(tokens[0]) && payerSet.has(tokens[1])) return 1;
+    // Abreviado: primeiro nome + inicial do último, ou inicial + último.
+    if (payerSet.has(tokens[0])
+      && (payerInitials.includes(tokens[tokens.length - 1][0])
+        || payerInitials.includes(tokens[1][0]))) return 1;
+    if (payerSet.has(tokens[tokens.length - 1])
+      && payerInitials.includes(tokens[0][0])) return 1;
+    return 0;
+  };
+  const scored = clients.map(client => ({
+    id: client.id,
+    score: Math.max(scoreName(client.name),
+      ...(client.aliases || []).map(alias => scoreName(alias))),
+  })).filter(entry => entry.score > 0);
   const best = scored.reduce((max, entry) => Math.max(max, entry.score), 0);
+  if (!best) return empty;
   const candidates = scored.filter(entry => entry.score === best).map(entry => entry.id);
   return {
     clientId: candidates.length === 1 ? candidates[0] : null,
     candidateIds: candidates,
+    strength: best >= 3 ? 'exact' : best === 2 ? 'strong' : 'weak',
+    ambiguous: candidates.length > 1,
   };
 }
 

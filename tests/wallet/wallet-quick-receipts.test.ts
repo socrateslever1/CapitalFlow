@@ -85,11 +85,15 @@ test('FAB and receipt screen reuse the established payment manager and a single 
   assert(routes.includes('<WalletExpenseFab />'));
   assert(quick.includes('prepareManualIncome('));
   assert(quick.includes('personalWalletService.recordAccountOperation(operation)'));
-  assert(quick.includes("ui.setPaymentModal({ loan: selected.loan, inst: selected.inst, calculations, paymentDate: receiptDate })"));
-  assert(quick.includes("openModal('PAYMENT')"));
-  // Manual abre FULL; valor de notificação menor que o total abre parcial.
-  assert(quick.includes("noticeAmount !== null && noticeAmount < calculations.total ? 'CUSTOM' : 'FULL'"));
-  assert(quick.includes('confirmAgreementReceipt(agreement, installment, amount, false, destination, receiptDate)'));
+  // Item 39: ferramentas do contrato embutidas na própria folha,
+  // mesmo motor oficial, sem abrir outra janela.
+  assert(!quick.includes("openModal('PAYMENT')"));
+  assert(quick.includes('<PaymentManagerModal'));
+  assert(quick.includes('embedded'));
+  assert(quick.includes('paymentDate: receiptDate, initialAmount: noticeAmount'));
+  assert(quick.includes('paymentCtrl.handlePayment('));
+  assert(quick.includes('confirmAgreementReceipt('));
+  assert(quick.includes('forgiveAgreementLateFee, destination, receiptDate'));
   assert(quick.includes('resolveClientReceipt('));
   assert(!quick.includes('paymentsService.processPayment('));
   assert(!quick.includes("recordAccountOperation({type:'RECEIPT'"));

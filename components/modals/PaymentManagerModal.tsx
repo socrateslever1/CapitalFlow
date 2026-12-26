@@ -11,7 +11,10 @@ import { isCapitalOnlyRecoveryLoan } from '../../utils/capitalOnlyRecovery';
 import { formatMoney, parseCurrency } from '../../utils/formatters';
 import { resolveLiveBrazilianCentsChange, formatPastedBrazilianMoney } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { previewFinancialOperation, type FinancialOperationResult, type FinancialOperationType, type FinancialPaymentMethod } from '../../services/payments/paymentEngineV4';
-import { resolveReceiptDecision, type ReceiptBusinessAction } from '../../services/payments/receiptDecision';
+import { resolveReceiptDecision, isRecurringReceiptCycle, type ReceiptBusinessAction } from '../../services/payments/receiptDecision';
+import { matchBankNoticeAccount } from '../../features/wallet/domain/bankNoticeReview';
+import { WalletAccountLogo } from '../wallet/WalletAccountLogo';
+import { businessDateInManaus } from '../../utils/businessDate';
 import { ReceiptRemainderDecision } from './payment/ReceiptRemainderDecision';
 import { useModal } from '../../contexts/ModalContext';
 import { InstallmentPixCopyBox } from './payment/InstallmentPixCopyBox';
@@ -23,8 +26,16 @@ import { SelectOptionList } from '../ui/SelectOptionList';
 import { FormErrorSummary } from '../forms/FieldError';
 import { WalletOptionGlyph } from '../wallet/WalletAccountLogo';
 
+export type PaymentManagerFooterState = {
+    /** Rótulo curto do único botão primário (Revisar/Registrar). */
+    label: string;
+    saving: boolean;
+    error: string;
+};
+
 interface PaymentManagerModalProps {
-    data: {loan: Loan, inst: Installment, calculations: any} | null;
+    data: {loan: Loan, inst: Installment, calculations: any,
+        paymentDate?: string, initialAmount?: number | null} | null;
     onClose: () => void;
     isProcessing: boolean;
     paymentType: 'FULL' | 'RENEW_INTEREST' | 'RENEW_AV' | 'LEND_MORE' | 'CUSTOM' | 'PARTIAL_INTEREST';
@@ -46,11 +57,26 @@ interface PaymentManagerModalProps {
         receiptDestinationAccountId?: string | null,
         receiptDestinationSourceId?: string | null
     ) => void;
-    onOpenMessage: (loan: Loan) => void;
+    onOpenMessage?: (loan: Loan) => void;
+    /**
+     * Embutido na folha de conferência/recebimento (item 39): mesmas
+     * ferramentas e mesmo motor, sem sair para outra janela. O botão
+     * primário mora no rodapé de quem envolve (um confirmar só) e é
+     * disparado por `confirmRef`; modo/salvando/erro vão no
+     * `onFooterStateChange`.
+     */
+    embedded?: boolean;
+    /** Forma vinda do aviso (Pix recebido abre em Pix). */
+    initialPaymentMethod?: FinancialPaymentMethod;
+    /** Instituição do aviso: conta correspondente única pré-selecionada. */
+    institution?: string;
+    onFooterStateChange?: (state: PaymentManagerFooterState) => void;
+    confirmRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
-    data, onClose, isProcessing, paymentType, setPaymentType, avAmount, setAvAmount, onConfirm, onOpenMessage
+    data, onClose, isProcessing, paymentType, setPaymentType, avAmount, setAvAmount, onConfirm, onOpenMessage,
+    embedded = false, initialPaymentMethod, institution, onFooterStateChange, confirmRef
 }) => {
     const { activeUser: modalActiveUser, sources: modalSources } = useModal();
     const [lateFeeForgiven, setLateFeeForgiven] = useState(0);
@@ -63,7 +89,8 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
         resolvedBillingCycle
     } = usePaymentManagerState({ data, paymentType, setPaymentType, avAmount, setAvAmount, lateFeeForgiven });
 
-    const [autoFillMode, setAutoFillMode] = useState<'NONE' | 'TOTAL' | 'INTEREST'>('TOTAL');
+    const [autoFillMode, setAutoFillMode] = useState<'NONE' | 'TOTAL' | 'INTEREST'>(
+        data?.initialAmount ? 'NONE' : 'TOTAL');
     const [paymentMethod, setPaymentMethod] = useState<FinancialPaymentMethod>('OTHER');
     const [backendPreview, setBackendPreview] = useState<FinancialOperationResult | null>(null);
     const [previewError, setPreviewError] = useState('');
@@ -82,10 +109,11 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
 
     useEffect(() => { setLateFeeForgiven(0); }, [data?.loan?.id, data?.inst?.id]);
     useEffect(() => {
+        if (initialPaymentMethod) { setPaymentMethod(initialPaymentMethod); return; }
         const preferred = String(data?.loan?.preferredPaymentMethod || 'OTHER').toUpperCase();
         const supported = ['PIX', 'CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'BOLETO', 'OTHER'];
         setPaymentMethod((supported.includes(preferred) ? preferred : 'OTHER') as FinancialPaymentMethod);
-    }, [data?.loan?.id, data?.loan?.preferredPaymentMethod]);
+    }, [data?.loan?.id, data?.loan?.preferredPaymentMethod, initialPaymentMethod]);
     useEffect(() => {
         setBackendPreview(null);
         setPreviewError('');
@@ -114,6 +142,24 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
             });
         return () => { active = false; };
     }, [data?.loan?.id]);
+
+    // Conta que recebeu o valor: a instituição do aviso já reconhecida
+    // pré-seleciona a conta correspondente quando é única (trocável e
+    // limpável; ambíguo não chuta). Sem seleção, destino padrão.
+    const destinationTouchedRef = useRef(false);
+    useEffect(() => { destinationTouchedRef.current = false; }, [data?.loan?.id, data?.inst?.id]);
+    useEffect(() => {
+        if (!embedded || !institution || destinationTouchedRef.current
+            || receiptDestinationAccountId || !walletAccountsLoaded) return;
+        const match = matchBankNoticeAccount(
+            { institution, cents: 0, at: Date.now(), mode: 'ACCOUNT', direction: 'IN' },
+            walletAccounts);
+        if (match) setReceiptDestinationAccountId(match.id);
+    }, [embedded, institution, walletAccounts, walletAccountsLoaded, receiptDestinationAccountId]);
+    const chooseDestinationAccount = (id: string) => {
+        destinationTouchedRef.current = true;
+        setReceiptDestinationAccountId(id);
+    };
 
     useEffect(() => {
         if (autoFillMode === 'TOTAL') setAvAmount(payableTotal > 0 ? payableTotal.toFixed(2) : '');
@@ -163,6 +209,10 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     const handleConfirmWrapper = async () => {
         const val = safeParse(avAmount);
         if (val <= 0) { setPreviewError('Informe o valor recebido para continuar.'); return; }
+        if (!realPaymentDateStr || realPaymentDateStr > businessDateInManaus()) {
+            setPreviewError('Informe a data do recebimento (hoje ou uma data passada).');
+            return;
+        }
         // Destino opcional: sem seleção, preserva o retorno às fontes originais.
         if (receiptDestinationAccountId && (
             !isWalletReceiptAdmin || !walletAccountsLoaded ||
@@ -212,6 +262,23 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
         onConfirm(effectiveForgivenessMode, effectiveManualDate, val, realPaymentDate, effectiveOperation, undefined, undefined, undefined, lateFeeForgiven, paymentMethod, backendPreview, isWalletReceiptAdmin ? (receiptDestinationAccountId || null) : null, receiptDestinationSourceId || null);
     };
 
+    // Rodapé único de quem envolve a folha embutida: um confirmar só,
+    // rótulo curto inteiro (Revisar -> Registrar), erro visível.
+    const footerLabel = isProcessing || isPreviewing
+        ? 'Confirmando...'
+        : backendPreview ? 'Registrar recebimento' : 'Revisar recebimento';
+    useEffect(() => {
+        if (!embedded) return;
+        onFooterStateChange?.({
+            label: footerLabel,
+            saving: isProcessing || isPreviewing,
+            error: previewError,
+        });
+    }, [embedded, footerLabel, isProcessing, isPreviewing, previewError, onFooterStateChange]);
+    useEffect(() => {
+        if (confirmRef) confirmRef.current = () => { void handleConfirmWrapper(); };
+    });
+
     const toggleInterestAutoFill = () => {
         if (autoFillMode === 'INTEREST') {
             const previous = previousAutoFillRef.current;
@@ -248,6 +315,236 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
         else if (forgivenessMode === 'FINE_AND_MORA' || forgivenessMode === 'BOTH') setForgivenessMode('FINE_ONLY');
         else setForgivenessMode('MORA_ONLY');
     };
+
+    // Modalidade do recebimento (item 39, caso real: pagou só os juros
+    // renovando o contrato). É leitura do valor sobre o mesmo motor:
+    // integral = total; só juros em ciclo recorrente renova
+    // (RENEW_KEEP_PENDING); juros+atraso quita encargos; outro valor é
+    // parcial com a decisão do restante quando abaixo dos juros.
+    const recurringCycle = isRecurringReceiptCycle(resolvedBillingCycle);
+    const near = (a: number, b: number) => Math.abs(a - b) <= 0.05;
+    const modality: 'FULL' | 'INTEREST' | 'INTEREST_LATE' | 'PARTIAL' =
+        amountEntering > 0 && near(amountEntering, payableTotal) ? 'FULL'
+        : amountEntering > 0 && debtBreakdown.interest > 0
+            && near(amountEntering, debtBreakdown.interest) ? 'INTEREST'
+        : amountEntering > 0 && effectiveLateFeeDue > 0.05
+            && near(amountEntering, payableInterestDue) ? 'INTEREST_LATE'
+        : 'PARTIAL';
+    const chooseModality = (next: typeof modality) => {
+        setPreviewError('');
+        if (next === 'FULL') { setAutoFillMode('TOTAL'); setAvAmount(payableTotal.toFixed(2)); }
+        else if (next === 'INTEREST') {
+            setAutoFillMode('NONE'); previousAutoFillRef.current = null;
+            setAvAmount(debtBreakdown.interest.toFixed(2));
+        } else if (next === 'INTEREST_LATE') {
+            setAutoFillMode('INTEREST'); setAvAmount(payableInterestDue.toFixed(2));
+        } else {
+            setAutoFillMode('NONE'); previousAutoFillRef.current = null;
+            if (modality !== 'PARTIAL') setAvAmount('');
+            document.getElementById('contract-receipt-amount')?.focus();
+        }
+    };
+    const modalityImpact = (() => {
+        if (amountEntering <= 0) return 'Informe o valor que entrou.';
+        if (isCapitalOnlyRecovery) {
+            return amountEntering >= debtBreakdown.principal - 0.05
+                ? 'Quitação sem juros.' : `Abate ${formatMoney(amountEntering)} do capital.`;
+        }
+        if (amountEntering > payableTotal + 0.05) {
+            return `Acima do total a receber (${formatMoney(payableTotal)}): confira o valor antes de registrar.`;
+        }
+        if (modality === 'FULL') return 'Integral: quita a parcela e encerra o contrato.';
+        if (modality === 'INTEREST') {
+            return recurringCycle
+                ? 'Só os juros: renova o contrato para o próximo ciclo, capital intacto.'
+                : 'Só os juros deste ciclo; o capital continua em aberto.';
+        }
+        if (modality === 'INTEREST_LATE') {
+            return recurringCycle
+                ? 'Juros e atraso quitados: renova o contrato para o próximo ciclo.'
+                : 'Juros e atraso quitados; o capital continua em aberto.';
+        }
+        if (amountEntering >= payableInterestDue - 0.05) {
+            const amort = amountEntering - payableInterestDue;
+            return amort > 0.05
+                ? `Parcial: quita encargos e abate ${formatMoney(amort)} do capital.`
+                : 'Parcial: quita os encargos do período.';
+        }
+        return `Parcial abaixo dos juros: faltam ${formatMoney(Math.max(0, debtBreakdown.interest - amountEntering))} de juros — escolha o destino da diferença abaixo.`;
+    })();
+    const onAmountInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const next = resolveLiveBrazilianCentsChange(
+            event.currentTarget.value, avAmount,
+            (event.nativeEvent as InputEvent).inputType);
+        if (next) {
+            const input = event.currentTarget;
+            input.setCustomValidity('');
+            setAvAmount(next.value); setAutoFillMode('NONE'); previousAutoFillRef.current = null;
+            requestAnimationFrame(() => {
+                if (document.activeElement === input) input.setSelectionRange(next.caret, next.caret);
+            });
+        }
+    };
+    const onAmountPaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+        event.preventDefault();
+        try {
+            const formatted = formatPastedBrazilianMoney(event.clipboardData.getData('text'));
+            const input = event.currentTarget;
+            input.setCustomValidity('');
+            setAvAmount(formatted); setAutoFillMode('NONE'); previousAutoFillRef.current = null;
+            requestAnimationFrame(() => {
+                if (document.activeElement === input) input.setSelectionRange(formatted.length, formatted.length);
+            });
+        } catch { event.currentTarget.setCustomValidity('Valor colado inválido.'); }
+    };
+    const paymentMethodOptions: Array<[FinancialPaymentMethod, string]> = [
+        ['PIX', 'Pix'], ['CASH', 'Dinheiro'], ['BANK_TRANSFER', 'Transferência'],
+        ['CREDIT_CARD', 'Cartão'], ['BOLETO', 'Boleto'], ['OTHER', 'Outro'],
+    ];
+    const forgivenessTools = hasChargesToForgive ? <div className="space-y-3">
+        <LateFeeWaiverOptions loan={loan} installment={data.inst}
+            lateFee={debtBreakdown.fine + debtBreakdown.dailyMora}
+            referenceDate={realPaymentDateStr} value={lateFeeForgiven}
+            onChange={(amount) => { setForgivenessMode('NONE'); setLateFeeForgiven(amount); }} />
+        <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={toggleFineForgiveness} aria-pressed={forgivesFine && forgivenessMode !== 'TOTAL_CHARGES'}
+                className={`min-h-11 rounded-full border px-3 py-2 text-[11px] font-bold ${forgivesFine && forgivenessMode !== 'TOTAL_CHARGES' ? 'border-rose-600 bg-rose-500 text-white' : 'border-slate-800 bg-slate-900 text-slate-300'}`}>Perdoar multa</button>
+            <button type="button" onClick={toggleMoraForgiveness} aria-pressed={forgivesMora && forgivenessMode !== 'TOTAL_CHARGES'}
+                className={`min-h-11 rounded-full border px-3 py-2 text-[11px] font-bold ${forgivesMora && forgivenessMode !== 'TOTAL_CHARGES' ? 'border-orange-500 bg-orange-500 text-white' : 'border-slate-800 bg-slate-900 text-slate-300'}`}>Perdoar mora</button>
+            <button type="button" onClick={() => { setLateFeeForgiven(0); setForgivenessMode(forgivenessMode === 'TOTAL_CHARGES' ? 'NONE' : 'TOTAL_CHARGES'); }}
+                aria-pressed={forgivenessMode === 'TOTAL_CHARGES'}
+                className={`col-span-2 min-h-11 rounded-full border px-3 py-2 text-[11px] font-bold ${forgivenessMode === 'TOTAL_CHARGES' ? 'border-emerald-600 bg-emerald-500 text-white' : 'border-slate-800 bg-slate-900 text-slate-300'}`}>Perdoar 100% dos encargos</button>
+        </div>
+    </div> : null;
+    const breakdownRows = <div className="space-y-1 text-xs">
+        <div className="flex justify-between gap-3 py-1"><span className="text-slate-400">Capital</span><strong>{formatMoney(debtBreakdown.principal)}</strong></div>
+        <div className={`flex justify-between gap-3 py-1 ${forgivesInterest ? 'line-through opacity-50' : ''}`}><span className="text-blue-300">Juros</span><strong className="text-blue-300">{formatMoney(debtBreakdown.interest)}</strong></div>
+        {debtBreakdown.fine > 0 && <div className={`flex justify-between gap-3 py-1 ${forgivesFine ? 'line-through opacity-50' : ''}`}><span className="text-rose-300">Multa</span><strong className="text-rose-300">{formatMoney(debtBreakdown.fine)}</strong></div>}
+        {debtBreakdown.dailyMora > 0 && <div className={`flex justify-between gap-3 py-1 ${forgivesMora ? 'line-through opacity-50' : ''}`}><span className="text-orange-300">Mora</span><strong className="text-orange-300">{formatMoney(debtBreakdown.dailyMora)}</strong></div>}
+        <div className="flex justify-between gap-3 border-t border-slate-800 py-1.5 text-sm"><span>Total a receber</span><strong className="text-emerald-300">{formatMoney(payableTotal)}</strong></div>
+    </div>;
+    const previewBox = backendPreview ? <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-slate-200">
+        <p className="font-black uppercase text-emerald-300">Confira o resultado</p>
+        <p className="mt-1.5">Valor recebido: {formatMoney(backendPreview.amount_received)} · Capital abatido: {formatMoney(backendPreview.principal_paid)} · Encargos recebidos: {formatMoney(backendPreview.interest_paid + backendPreview.late_fee_paid)}</p>
+        {(backendPreview.principal_forgiven + backendPreview.interest_forgiven + backendPreview.late_fee_forgiven) > 0.05 && <p className="mt-1 font-bold text-rose-200">Desconto aplicado: {formatMoney(backendPreview.principal_forgiven + backendPreview.interest_forgiven + backendPreview.late_fee_forgiven)}</p>}
+        <p className="mt-1">Saldo restante: {formatMoney(Number(backendPreview.after?.total || 0))}</p>
+        {backendPreview.after?.automatic_cycle_renewal === true && <p className="mt-1.5 font-bold text-emerald-300">Contrato renovado · novo vencimento: {String(backendPreview.after.due_date).split('-').reverse().join('/')} · Encargos pendentes: {formatMoney(Number(backendPreview.after.late_fee || 0))}</p>}
+    </div> : null;
+
+    if (embedded) {
+        const dailyCycle = resolvedBillingCycle === 'DAILY_FREE' || resolvedBillingCycle === 'DAILY_FIXED_TERM';
+        return <div className="space-y-4">
+            {!dailyCycle && <div>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-300">Modalidade</span>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Modalidade do recebimento">
+                    {([
+                        ['FULL', `Integral · ${formatMoney(payableTotal)}`],
+                        ...(debtBreakdown.interest > 0 ? [[
+                            'INTEREST',
+                            recurringCycle
+                                ? `Só juros · renovar · ${formatMoney(debtBreakdown.interest)}`
+                                : `Só juros · ${formatMoney(debtBreakdown.interest)}`,
+                        ] as const] : []),
+                        ...(effectiveLateFeeDue > 0.05 ? [[
+                            'INTEREST_LATE', `Juros + atraso · ${formatMoney(payableInterestDue)}`,
+                        ] as const] : []),
+                        ['PARTIAL', 'Parcial'],
+                    ] as Array<[typeof modality, string]>).map(([value, label]) =>
+                        <button key={value} type="button" role="radio" aria-checked={modality === value}
+                            disabled={isProcessing} onClick={() => chooseModality(value)}
+                            className={`min-h-11 rounded-full border px-3 py-2 text-xs font-semibold ${modality === value ? 'border-blue-500 bg-blue-600 text-white' : 'border-slate-700 bg-slate-950 text-slate-200'}`}>
+                            {label}
+                        </button>)}
+                </div>
+            </div>}
+            {dailyCycle
+                ? <FlexibleDailyScreen amount={avAmount} setAmount={setAvAmount} manualDateStr={manualDateStr} setManualDateStr={setManualDateStr} debt={debtBreakdown} loan={loan} subMode={subMode} setSetSubMode={setSubMode} paymentType={paymentType} setPaymentType={setPaymentType} onConfirmFull={() => setAvAmount(payableTotal.toFixed(2))}/>
+                : <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-300" htmlFor="contract-receipt-amount">Valor recebido (R$)</label>
+                    <div className="flex items-baseline gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 focus-within:border-blue-500">
+                        <span className="text-xl font-black text-blue-500">R$</span>
+                        <input id="contract-receipt-amount" type="text" inputMode="decimal"
+                            aria-label="Valor recebido" value={avAmount || ''}
+                            onChange={onAmountInput} onPaste={onAmountPaste}
+                            className="min-w-0 w-full bg-transparent text-3xl font-black text-white outline-none placeholder:text-slate-700"
+                            placeholder="0,00" disabled={isProcessing}/>
+                    </div>
+                    <p role="status" className="mt-1.5 text-xs leading-relaxed text-slate-300">{modalityImpact}</p>
+                </div>}
+            <div>
+                <span className="mb-1.5 block text-xs font-semibold text-slate-300">Forma de recebimento</span>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Forma de recebimento">
+                    {paymentMethodOptions.map(([value, label]) =>
+                        <button key={value} type="button" role="radio" aria-checked={paymentMethod === value}
+                            disabled={isProcessing} onClick={() => setPaymentMethod(value)}
+                            className={`min-h-11 rounded-full border px-3 py-2 text-xs font-semibold ${paymentMethod === value ? 'border-blue-500 bg-blue-600 text-white' : 'border-slate-700 bg-slate-950 text-slate-200'}`}>
+                            {label}
+                        </button>)}
+                </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                <div className="min-w-0">
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-300">Conta que recebeu</span>
+                    <SelectOptionList ariaLabel="Conta que recebeu" value={receiptDestinationAccountId}
+                        clearable disabled={!walletAccountsLoaded || isProcessing}
+                        placeholder={walletAccountsLoaded ? 'Destino padrão do contrato' : 'Carregando contas...'}
+                        options={walletAccounts.map(account => ({
+                            value: account.id, label: account.nickname,
+                            subtitle: account.bank_name || undefined,
+                            rightValue: formatMoney(Number(account.balance || 0)),
+                            icon: <WalletAccountLogo account={account}/>,
+                        }))}
+                        onChange={chooseDestinationAccount}/>
+                    {walletAccountLoadError && <p className="mt-1 text-[11px] text-amber-300">{walletAccountLoadError}</p>}
+                </div>
+                <label className="block min-w-0 text-xs font-semibold text-slate-300">Data
+                    <input type="date" aria-label="Data do recebimento" value={realPaymentDateStr}
+                        max={businessDateInManaus()} disabled={isProcessing}
+                        onChange={e => setRealPaymentDateStr(e.target.value)}
+                        className="mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500 [color-scheme:dark]"/>
+                </label>
+            </div>
+            {showInterestDecision && <ReceiptRemainderDecision
+                remainingInterest={missingInterest} value={businessAction}
+                onChange={setBusinessAction}
+                isOnline={typeof navigator === 'undefined' || navigator.onLine}/>}
+            {previewBox}
+            <details className="rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-slate-200">
+                    <span>Detalhamento</span><span className="text-emerald-300">{formatMoney(payableTotal)}</span>
+                </summary>
+                <div className="pb-2">{breakdownRows}</div>
+            </details>
+            {forgivenessTools && <details className="rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2"
+                open={forgivenessMode !== 'NONE' || lateFeeForgiven > 0}>
+                <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-slate-200">
+                    Encargos e perdão
+                </summary>
+                <div className="pb-2">{forgivenessTools}</div>
+            </details>}
+            <details className="rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2">
+                <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-slate-200">
+                    Mais opções
+                </summary>
+                <div className="space-y-4 pb-2">
+                    <ReceiptSourceDestinationList
+                        label="Fonte de destino (opcional)" value={receiptDestinationSourceId}
+                        onChange={setReceiptDestinationSourceId} sources={destinationSources}
+                        contractSourceId={loan.sourceId} disabled={isProcessing}/>
+                    <label className="block text-xs font-semibold text-slate-300">Próximo vencimento
+                        <input type="date" aria-label="Próximo vencimento" value={manualDateStr || ''}
+                            disabled={isProcessing} onChange={e => setManualDateStr(e.target.value)}
+                            className="mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500 [color-scheme:dark]"/>
+                    </label>
+                    <InstallmentPixCopyBox loan={loan} installment={data.inst}
+                        amount={amountEntering > 0 ? amountEntering : payableTotal}
+                        activeUser={modalActiveUser} source={currentSource}
+                        isPaymentMethodPix={paymentMethod === 'PIX'}
+                        onSelectPixMethod={() => setPaymentMethod('PIX')}/>
+                </div>
+            </details>
+        </div>;
+    }
 
     return (
         <Modal onClose={onClose} title="Recebimento" subtitle={loan.debtorName} icon={<AppIcon name="receive" size={22} />} size="xl" busy={isProcessing} animateClose guardUnsavedChanges

@@ -138,7 +138,6 @@ export const BankNoticeReview: React.FC<{
   const [direction, setDirection] = useState<'IN' | 'OUT'>(item.direction || 'OUT');
   const [classification, setClassification] = useState<'EXPENSE' | 'RETURNABLE' | 'TRANSFER' | 'INVOICE'>('EXPENSE');
   const [paymentMode, setPaymentMode] = useState<'CARD' | 'ACCOUNT'>(item.mode || 'ACCOUNT');
-  const [awaitingClientPayment, setAwaitingClientPayment] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   // Valor, data e descrição da notificação já preenchidos ao abrir.
@@ -257,17 +256,6 @@ export const BankNoticeReview: React.FC<{
     }
   };
   const finishAndClose = async () => { await finishConfirmed(); onClose(); };
-
-  // Baixa de parcela de contrato acontece no PaymentManagerModal oficial;
-  // o evento de pagamento gravado conclui esta conferência como
-  // confirmada (não reoferece). Cancelar lá mantém a sugestão pendente.
-  useEffect(() => {
-    if (!awaitingClientPayment) return;
-    const onPaymentRecorded = () => { void finishAndClose(); };
-    window.addEventListener('capitalflow:payment-recorded', onPaymentRecorded);
-    return () => window.removeEventListener('capitalflow:payment-recorded', onPaymentRecorded);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [awaitingClientPayment]);
 
   if (loading && !data) return <div role="status" className="fixed inset-0 z-[2200] grid place-items-center bg-slate-950/85 text-white">
     Preparando conferência...
@@ -467,62 +455,58 @@ export const BankNoticeReview: React.FC<{
                 onClick={() => clientActionRef.current?.()}
                 className={modalPrimaryActionClass + ' min-w-0 px-2'}>
                 <HandCoins size={16}/>
-                <span className="min-w-0 truncate">{incomeFooter.clientActionLabel}</span>
+                <span className="min-w-0 whitespace-normal text-center leading-tight">{incomeFooter.clientActionLabel}</span>
               </button>}
       </div>
     </div>}>
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 truncate text-sm font-semibold text-white">
-          {item.payer || item.merchant || item.institution}
+          {item.counterparty || item.payer || item.merchant || item.institution}
         </p>
         <strong className="shrink-0 text-base text-white">
+          {direction === 'IN' ? '+ ' : '− '}
           <PrivateMoney value={formatMoney(item.cents / 100)}/>
         </strong>
       </div>
-      <p className="text-xs leading-relaxed text-slate-300">
+      {(verdict.duplicate || verdict.cross) && <p role="alert"
+        className={`rounded-lg border px-3 py-2 text-xs leading-snug ${verdict.duplicate
+          ? 'border-emerald-800/50 bg-emerald-950/30 text-emerald-200'
+          : 'border-amber-500/40 bg-amber-950/30 text-amber-200'}`}>
         {verdict.duplicate
-          ? <>Veredito: <strong className="text-emerald-300">já existe lançamento igual</strong> ({verdict.duplicate.entry.description}). Lançar mesmo assim continua possível.</>
-          : verdict.cross
-            ? <>Veredito: <strong className="text-amber-300">provável duplicidade</strong> de outra fonte no radar.</>
-            : <>Veredito: <strong className="text-blue-300">novo</strong> — nenhum lançamento igual encontrado.</>}
-      </p>
-      <p role="status" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-[11px] leading-snug text-slate-300">
-        Reconhecido: <strong className="text-white">{bankNoticeKindLabel(item)}</strong>
-        {(item.counterparty || item.payer) && <>
-          {' '}{direction === 'IN' ? 'de' : 'para'}{' '}
-          <strong className="text-white">{item.counterparty || item.payer}</strong>
+          ? <>Já existe lançamento igual ({verdict.duplicate.entry.description}). Lançar mesmo assim continua possível.</>
+          : <>Provável duplicidade de outra fonte no radar — confirme uma só.</>}
+      </p>}
+      <p role="status" className="text-xs leading-relaxed text-slate-300">
+        <strong className="text-white">{bankNoticeKindLabel(item)}</strong>
+        {' · '}{item.institution}
+        {item.cardLastFour ? <> · final <strong className="text-white">{item.cardLastFour}</strong></> : null}
+        {identifiedCard
+          ? <> · cartão <strong className="text-white">{identifiedCard.nickname}</strong></>
+          : identifiedAccount
+            ? <> · conta <strong className="text-white">{identifiedAccount.nickname}</strong></>
+            : accountCandidates.length > 1
+              ? <> · <strong className="text-amber-300">{accountCandidates.length} contas desse banco — escolha a certa</strong></>
+              : <> · <strong className="text-amber-300">conta não identificada — escolha abaixo</strong></>}
+        {(item.counterparty || item.payer) && direction === 'IN' && <>
+          {' · de '}<strong className="text-white">{item.counterparty || item.payer}</strong>
         </>}
         {probableCategory && direction === 'OUT' && classification === 'EXPENSE' && <>
-          {' '}· categoria provável <strong className="text-white">{probableCategory.category}</strong>
-          {' '}({probableCategory.reason}; dá para trocar abaixo)
+          {' · provável: '}<strong className="text-white">{probableCategory.category}</strong>
         </>}
         {item.modeKnown === false && direction === 'OUT' && classification === 'EXPENSE' && <>
-          {' '}· <strong className="text-amber-300">
-            {bankNoticeIsWallet(item)
-              ? 'cartão da carteira: o banco não veio no aviso, confira o cartão'
-              : 'conta ou cartão não veio explícito no aviso: confira em "Saiu de"'}
+          {' · '}<strong className="text-amber-300">
+            {bankNoticeIsWallet(item) ? 'banco do cartão a conferir' : 'conta ou cartão a conferir'}
           </strong>
         </>}
-        <br/>
-        Origem do aviso: <strong className="text-white">{item.institution}</strong>
-        {item.cardLastFour ? <> · cartão final <strong className="text-white">{item.cardLastFour}</strong></> : null}
-        {identifiedCard
-          ? <> — cartão correspondente: <strong className="text-white">{identifiedCard.nickname}</strong>.</>
-          : identifiedAccount
-            ? <> — conta correspondente: <strong className="text-white">{identifiedAccount.nickname}</strong> (confira a escolha abaixo).</>
-            : accountCandidates.length > 1
-              ? <> — há {accountCandidates.length} contas desse banco; escolha a certa abaixo (vêm primeiro na lista).</>
-              : <> — nenhuma conta/cartão correspondente encontrado; escolha abaixo.</>}
         {recognizedInstallment && direction === 'OUT' && <>
-          {' '}Compra parcelada reconhecida: <strong className="text-white">
-            parcela {recognizedInstallment.number} de {recognizedInstallment.total}
+          {' · parcela '}<strong className="text-white">
+            {recognizedInstallment.number} de {recognizedInstallment.total}
           </strong>
           {recognizedInstallment.ambiguous
-            ? <> — <strong className="text-amber-300">confira</strong> se o valor é o da parcela ou o total da compra.</>
+            ? <> — <strong className="text-amber-300">confira se o valor é o da parcela ou o total</strong></>
             : recognizedInstallment.amountKind === 'TOTAL'
-              ? <> — o valor do aviso é o total da compra.</>
-              : <> — o valor do aviso é o de cada parcela.</>}
+              ? <> (valor total da compra)</> : <> (valor de cada parcela)</>}
         </>}
       </p>
       <Segmented label="Direção" value={direction}
@@ -535,34 +519,26 @@ export const BankNoticeReview: React.FC<{
           // Pagamento invertido de recebimento é débito/Pix em conta.
           if (next === 'OUT') setPaymentMode(next === (item.direction || 'OUT') ? item.mode : 'ACCOUNT');
         }} />
-      <p className="-mt-2 text-[11px] text-slate-400">
-        Se a notificação abriu trocada, inverta aqui: veredito, categorias e contas recalculam na mesma janela.
-      </p>
-
       {direction === 'IN' ? <>
         <QuickIncomeForm
           key={item.id + direction}
           notificationPrefill={{
             amountCents,
-            description: (item.payer || item.merchant
+            description: (item.counterparty || item.payer || item.merchant
               || 'Recebimento identificado por notificação do ' + item.institution)
               + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
             date,
             requestId,
             institution: item.institution,
             cardLastFour: item.cardLastFour,
-            payer: item.payer || item.merchant,
+            payer: item.counterparty || item.payer || item.merchant,
+            isPix: item.kind === 'PIX_IN',
           }}
           onClose={() => undefined}
           onSaved={finishAndClose}
-          onClientPaymentOpened={() => setAwaitingClientPayment(true)}
           onFooterStateChange={onIncomeFooterChange}
           clientActionRef={clientActionRef}
         />
-        {awaitingClientPayment && <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
-          Aguardando a baixa do contrato na tela oficial. Se cancelar lá, esta
-          sugestão continua pendente no radar.
-        </p>}
       </> : <form id="bank-notice-review-form" noValidate onSubmit={confirmOut} className="space-y-4">
         <Segmented label="Classificação (natureza da saída)" value={classification}
           options={[

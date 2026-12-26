@@ -273,9 +273,23 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.match(store, /put\("payer", payer\)/);
   assert.match(domain, /suggestClientByPayer/);
   assert.match(income, /suggestClientByPayer\(notificationPrefill\?\.payer/);
-  assert.match(income, /confirmAgreementReceipt\(agreement, installment, amount, false, destination, receiptDate\)/);
+  assert.match(income, /confirmAgreementReceipt\(\s*agreement, installment, amount, forgiveAgreementLateFee, destination, receiptDate\)/);
   assert.match(income, /AgreementReceiptDestinationField/);
-  assert.match(shared, /capitalflow:payment-recorded/);
+  assert.match(income, /capitalflow:payment-recorded/);
+  // Item 39: ferramentas na própria folha, sem abrir outra janela;
+  // modalidade só juros renovando, forma, conta e perdão embutidos.
+  assert.doesNotMatch(income, /openModal\('PAYMENT'\)/);
+  assert.doesNotMatch(income, /Abrir opções de recebimento/);
+  assert.match(income, /<PaymentManagerModal[\s\S]*?embedded/);
+  assert.match(income, /initialAmount: noticeAmount/);
+  const payment = read('components/modals/PaymentManagerModal.tsx');
+  assert.match(payment, /Só juros · renovar/);
+  assert.match(payment, /Forma de recebimento/);
+  assert.match(payment, /Conta que recebeu/);
+  assert.match(payment, /Encargos e perdão/);
+  assert.match(payment, /matchBankNoticeAccount\(/);
+  assert.match(income, /mais de um cliente com esse/);
+  assert.match(income, /cliente sugerido pelo nome/);
   // 6. Histórico com estados; descartar não falsifica; fonte desmarcada fica.
   assert.match(store, /static synchronized JSONArray history/);
   assert.match(store, /Descartar remove só o registro do histórico/);
@@ -305,6 +319,19 @@ test('extrator de pagador e dica de fatura reconhece redação típica', () => {
     'CLIENTE EXEMPLO DA SILVA');
   assert.equal('Você recebeu R$ 50,00. Pagador: Pessoa Fictícia'.match(payerLabel)[1].trim(),
     'Pessoa Fictícia');
+  // Item 39: quem mandou em mais redações (nome já sugere o cliente).
+  const payerPixDe = grab('PAYER_PIX_DE');
+  const payerSent = grab('PAYER_SENT');
+  const payerLower = grab('PAYER_AFTER_DE_LOWER');
+  assert.equal('Pix de Cliente Exemplo da Silva no valor de R$ 400,00'.match(payerPixDe)[1].trim(),
+    'Cliente Exemplo da Silva');
+  assert.equal('Cliente Exemplo da Silva enviou R$ 400,00 para você'.match(payerSent)[1].trim(),
+    'Cliente Exemplo da Silva');
+  assert.equal('Você recebeu um Pix de R$ 400,00 de cliente exemplo da silva'.match(payerLower)[1].trim(),
+    'cliente exemplo da silva');
+  assert.equal('Recebimento Pix Origem: Cliente Exemplo'.match(payerLabel)[1].trim(),
+    'Cliente Exemplo');
+  assert.match(src, /cleanPayer/);
   assert.ok(invoice.test('Pagamento de fatura realizado de R$ 1.234,56'));
   assert.ok(invoice.test('Fatura do cartão paga: R$ 100,00'));
   assert.ok(!invoice.test('Compra aprovada de R$ 100,00'));

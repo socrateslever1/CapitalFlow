@@ -9,7 +9,9 @@ import { calculateTotalDue } from '../../../../domain/finance/calculations';
 import { businessDateInManaus } from '../../../../utils/businessDate';
 
 interface UsePaymentManagerProps {
-    data: {loan: Loan, inst: Installment, calculations: any, paymentDate?: string} | null;
+    data: {loan: Loan, inst: Installment, calculations: any, paymentDate?: string,
+        /** Valor que já entrou (notificação): abre nele, não no total. */
+        initialAmount?: number | null} | null;
     paymentType: string;
     setPaymentType: (t: any) => void;
     avAmount: string;
@@ -122,7 +124,8 @@ export const usePaymentManagerState = ({ data, paymentType, setPaymentType, avAm
         setForgivenessMode('NONE');
         setInterestHandling('KEEP_PENDING');
         setManualDateEdited(false);
-        setRealPaymentDateStr(toISODateOnlyUTC(new Date()));
+        // Data da notificação/conferência vence "hoje" (item 39).
+        setRealPaymentDateStr(data.paymentDate || businessDateInManaus());
         if (resolvedBillingCycle === 'DAILY_FREE') {
             setPaymentType('CUSTOM'); setSubMode('DAYS');
         } else if (resolvedBillingCycle === 'DAILY_FIXED_TERM') {
@@ -139,9 +142,12 @@ export const usePaymentManagerState = ({ data, paymentType, setPaymentType, avAm
     useEffect(() => {
         if (!data) return;
         if (resolvedBillingCycle === 'DAILY_FREE' || resolvedBillingCycle === 'DAILY_FIXED_TERM') return;
-        const nextAmount = Number(debtBreakdown.total || 0);
+        // Valor da notificação (ex.: só os juros) abre como veio; sem
+        // ele, o total da parcela. Nunca sobrescrever em silêncio.
+        const initial = Number(data.initialAmount || 0);
+        const nextAmount = initial > 0 ? initial : Number(debtBreakdown.total || 0);
         setAvAmount(nextAmount > 0 ? nextAmount.toFixed(2) : '');
-    }, [data?.loan?.id, data?.inst?.id, resolvedBillingCycle]);
+    }, [data?.loan?.id, data?.inst?.id, data?.initialAmount, resolvedBillingCycle]);
 
     useEffect(() => {
         if (data && data.inst?.dueDate && realPaymentDateStr) {

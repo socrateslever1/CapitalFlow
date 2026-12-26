@@ -40,8 +40,8 @@ test('demais folhas de pagamento/recebimento têm data visível e ligada ao regi
   const income = read('features/wallet/components/QuickIncomeModal.tsx');
   assert.match(income, /Data do recebimento/);
   assert.match(income, /useState\(notificationPrefill\?\.date \|\| today\(\)\)/);
-  assert.match(income, /confirmAgreementReceipt\(agreement, installment, amount, false, destination, receiptDate\)/);
-  assert.match(income, /setPaymentModal\(\{ loan: selected\.loan, inst: selected\.inst, calculations, paymentDate: receiptDate \}\)/);
+  assert.match(income, /confirmAgreementReceipt\(\s*agreement, installment, amount, forgiveAgreementLateFee, destination, receiptDate\)/);
+  assert.match(income, /paymentDate: receiptDate, initialAmount: noticeAmount/);
 
   const transfer = read('features/wallet/components/CapitalSourceTransferModal.tsx');
   assert.match(transfer, /Data da movimentação/);

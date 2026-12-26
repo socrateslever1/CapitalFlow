@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { useModal } from '../../../contexts/ModalContext';
-import { Modal } from '../../ui/Modal';
+import { Modal, ModalDisabledReason } from '../../ui/Modal';
 import { CheckSquare, Square, Table, ArrowRight, AlertTriangle, CheckCircle2, Info, Loader2, ChevronDown } from 'lucide-react';
 import { FIELD_MAPS } from '../../../features/profile/import/domain/importSchema';
 import { ArchiveReasonFields } from '../../contracts/ArchiveReasonFields';
@@ -58,7 +58,7 @@ export const SystemModalsWrapper = () => {
 
         case 'IMPORT_MAPPING':
             return (
-                <Modal onClose={closeModal} title="Mapear Colunas">
+                <Modal onClose={closeModal} title="Mapear Colunas" footerMode="custom" footer={<button onClick={() => fileCtrl.generatePreview(activeUser, clients)} className="w-full min-h-11 py-3 bg-blue-600 text-white font-black rounded-full uppercase text-xs flex items-center justify-center gap-2">Visualizar Importação <ArrowRight size={16}/></button>}>
                     <div className="space-y-6">
                         <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar pr-2">
                             {FIELD_MAPS.map(field => (
@@ -82,16 +82,13 @@ export const SystemModalsWrapper = () => {
                                 </div>
                             ))}
                         </div>
-                        <button onClick={() => fileCtrl.generatePreview(activeUser, clients)} className="w-full py-4 bg-blue-600 text-white font-black rounded-full uppercase text-xs flex items-center justify-center gap-2">
-                            Visualizar Importação <ArrowRight size={16}/>
-                        </button>
                     </div>
                 </Modal>
             );
 
         case 'IMPORT_PREVIEW':
             return (
-                <Modal onClose={closeModal} title="Curadoria de Clientes">
+                <Modal onClose={closeModal} title="Curadoria de Clientes" footerMode="custom" footer={<div className="grid w-full gap-2"><ModalDisabledReason reason={(ui.selectedImportIndices?.length || 0) === 0 ? 'Selecione pelo menos um cliente para importar.' : null} /><button onClick={() => fileCtrl.executeImport(activeUser, clients, fetchFullData)} disabled={(ui.selectedImportIndices?.length || 0) === 0 || ui.isSaving} className="w-full min-h-11 py-3 bg-emerald-600 text-white font-black rounded-full uppercase disabled:cursor-not-allowed disabled:opacity-40">{ui.isSaving ? <Loader2 className="animate-spin mx-auto" /> : `Importar ${ui.selectedImportIndices?.length || 0} Clientes`}</button></div>}>
                     <div className="space-y-4">
                         <div className="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden max-h-[400px] overflow-y-auto custom-scrollbar">
                             {(ui.importCandidates || []).map((c: any, i: number) => {
@@ -107,9 +104,6 @@ export const SystemModalsWrapper = () => {
                                 );
                             })}
                         </div>
-                        <button onClick={() => fileCtrl.executeImport(activeUser, clients, fetchFullData)} disabled={(ui.selectedImportIndices?.length || 0) === 0 || ui.isSaving} className="w-full py-5 bg-emerald-600 text-white font-black rounded-full uppercase">
-                            {ui.isSaving ? <Loader2 className="animate-spin mx-auto" /> : `Importar ${ui.selectedImportIndices?.length || 0} Clientes`}
-                        </button>
                     </div>
                 </Modal>
             );
@@ -126,22 +120,46 @@ export const SystemModalsWrapper = () => {
         case 'AI_ASSISTANT': return <AIAssistantModal onClose={closeModal} onCommandDetected={aiCtrl.handleAICommand} loans={loans} sources={sources} activeUser={activeUser} />;
         case 'SUPPORT_CHAT': return activeUser ? <OperatorSupportChat activeUser={activeUser} onClose={closeModal} /> : null;
         case 'NOTE': return <NoteWrapper />;
-        case 'CONFIRMATION': return ui.confirmation ? (
-            <Modal onClose={closeModal} title="Confirmação">
+        case 'CONFIRMATION': {
+            if (!ui.confirmation) return null;
+            const isArchive = ['ARCHIVE','RECLASSIFY_ARCHIVE'].includes(ui.confirmation.type);
+            const archiveError = isArchive ? validateArchiveClassification(ui.confirmation.archiveReason, ui.confirmation.archiveNote) : null;
+            return (
+            <Modal onClose={closeModal} title="Confirmação" busy={!!ui.isSaving} footerMode="custom" footer={(
+                <div className="grid w-full gap-2">
+                    <ModalDisabledReason reason={archiveError ? `Para confirmar: ${archiveError.charAt(0).toLowerCase()}${archiveError.slice(1)}` : null} />
+                    <div className="flex gap-3">
+                        <button type="button" onClick={closeModal} disabled={!!ui.isSaving} className="flex-1 min-h-11 py-3 bg-slate-800 text-slate-300 rounded-full font-bold uppercase disabled:opacity-50">Cancelar</button>
+                        <button
+                            type="button"
+                            onClick={loanCtrl.executeConfirmation}
+                            disabled={!!ui.isSaving || !!archiveError}
+                            aria-describedby={archiveError ? 'archive-note-error' : undefined}
+                            className={`flex-1 min-h-11 py-3 text-white rounded-full font-bold uppercase disabled:cursor-not-allowed disabled:opacity-40 ${
+                                ['DELETE', 'DELETE_CLIENT', 'DELETE_SOURCE', 'REVERSE_TRANSACTION'].includes(ui.confirmation.type || '')
+                                ? 'bg-rose-600'
+                                : ui.confirmation.type === 'RESTORE' ? 'bg-emerald-600' : 'bg-blue-600'
+                            }`}
+                        >
+                            {ui.isSaving ? 'Confirmando…' : 'Confirmar'}
+                        </button>
+                    </div>
+                </div>
+            )}>
                 <div className="space-y-4 text-center">
                     <p className="text-white text-lg font-bold">{ui.confirmation.title || 'Tem certeza?'}</p>
                     <p className="text-slate-400 text-sm">{ui.confirmation.message || 'Essa ação não pode ser desfeita.'}</p>
 
-                    {['ARCHIVE','RECLASSIFY_ARCHIVE'].includes(ui.confirmation.type) && (
+                    {isArchive && (
                       <ArchiveReasonFields
                         reason={ui.confirmation.archiveReason || ''}
                         note={ui.confirmation.archiveNote || ''}
+                        error={archiveError}
                         onReasonChange={(reason) => ui.setConfirmation((previous: any) => previous ? { ...previous, archiveReason: reason } : null)}
                         onNoteChange={(note) => ui.setConfirmation((previous: any) => previous ? { ...previous, archiveNote: note } : null)}
                       />
                     )}
 
-                    {/* RESTAURAÇÃO DO CHECKBOX DE ESTORNO */}
                     {ui.confirmation.showRefundOption && (
                        <div className="flex items-center justify-center gap-2 bg-slate-950 p-3 rounded-full border border-slate-800 cursor-pointer" onClick={() => ui.setRefundChecked(!ui.refundChecked)}>
                            <input
@@ -154,24 +172,10 @@ export const SystemModalsWrapper = () => {
                            <label htmlFor="refundCheck" className="text-sm text-slate-300 font-bold select-none cursor-pointer">Devolver capital para a Fonte?</label>
                        </div>
                     )}
-
-                    <div className="flex gap-4 pt-2">
-                        <button onClick={closeModal} className="flex-1 py-3 bg-slate-800 text-slate-300 rounded-full font-bold uppercase">Cancelar</button>
-                        <button
-                            onClick={loanCtrl.executeConfirmation}
-                            disabled={!!ui.isSaving || (['ARCHIVE', 'RECLASSIFY_ARCHIVE'].includes(ui.confirmation.type) && !!validateArchiveClassification(ui.confirmation.archiveReason, ui.confirmation.archiveNote))}
-                            className={`flex-1 py-3 text-white rounded-full font-bold uppercase disabled:cursor-not-allowed disabled:opacity-40 ${
-                                ['DELETE', 'DELETE_CLIENT', 'DELETE_SOURCE', 'REVERSE_TRANSACTION'].includes(ui.confirmation.type || '')
-                                ? 'bg-rose-600'
-                                : ui.confirmation.type === 'RESTORE' ? 'bg-emerald-600' : 'bg-blue-600'
-                            }`}
-                        >
-                            Confirmar
-                        </button>
-                    </div>
                 </div>
             </Modal>
-        ) : null;
+            );
+        }
         default: return null;
     }
 };

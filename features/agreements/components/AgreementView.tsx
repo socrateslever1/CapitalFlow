@@ -2,7 +2,7 @@ import { formatBRDate } from '../../../utils/dateHelpers';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import React, { useRef, useState } from 'react';
 import { AgreementReceiptDestinationField, type AgreementReceiptDestination } from './AgreementReceiptDestinationDialog';
-import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { Modal, modalPrimaryActionClass, ModalDisabledReason } from '../../../components/ui/Modal';
 import { BrazilianCentsInput } from '../../../components/forms/BrazilianCentsInput';
 import { Agreement, AgreementInstallment, Loan } from "../../../types";
 import { formatMoney } from "../../../utils/formatters";
@@ -361,7 +361,8 @@ export const AgreementView: React.FC<AgreementViewProps> = ({ agreement, loan, a
 
             {confirmAction && (confirmAction === 'PAY' || confirmAction === 'REVERSE') && selectedInst && (() => {
                 const receiptActions = (
-                        <div className="flex flex-col gap-2">
+                        <div className="flex w-full flex-col gap-2">
+                            {confirmAction === 'PAY' && <ModalDisabledReason reason={!destination ? 'Selecione o destino do recebimento para confirmar.' : !(Number(paymentAmount) > 0) ? 'Informe um valor maior que zero para confirmar.' : null} />}
                             <button type="button"
                                 disabled={submitting || (confirmAction === 'PAY' && (!destination || !Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0))}
                                 onClick={async () => {

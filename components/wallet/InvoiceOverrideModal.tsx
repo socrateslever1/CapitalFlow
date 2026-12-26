@@ -115,7 +115,8 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
   const dialog = <div role="dialog" aria-modal="true" aria-labelledby="invoice-override-title"
     className="fixed inset-0 z-[2300] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:p-4">
     <button type="button" aria-label="Fechar ajuste da fatura" className="absolute inset-0 cursor-default" onClick={requestClose}/>
-    <div ref={guard.containerRef} className="relative max-h-[min(90dvh,850px)] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-2xl">
+    <div ref={guard.containerRef} className="relative flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl sm:max-h-[min(90dvh,850px)] sm:max-w-2xl">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 pb-3">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h3 id="invoice-override-title" className="flex items-center gap-2 text-lg font-bold text-white"><PencilLine size={18}/>{isNew ? 'Adicionar fatura' : 'Corrigir fatura'}</h3>
@@ -259,7 +260,9 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
           dueDateOverride={dueDate}
         />
       </div>
-      <button type="submit" form="invoice-override-adjustment-form" disabled={saving||savingFacts} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-500 disabled:opacity-60">
+      </div>
+      <footer className="shrink-0 border-t border-slate-800 bg-slate-950/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <button type="submit" form="invoice-override-adjustment-form" disabled={saving||savingFacts} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-500 disabled:opacity-60">
         {saving?<Loader2 className="animate-spin" size={17}/>:<PencilLine size={17}/>}
         {saving
           ? 'Salvando…'
@@ -269,6 +272,7 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
               ? `Lançar Crédito de Ajuste (− ${formatMoney(adjustmentPreview.absDelta)})`
               : isNew ? 'Adicionar fatura' : 'Salvar correção sem duplicar'}
       </button>
+      </footer>
     </div>
     <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />
   </div>;

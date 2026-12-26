@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Modal } from '../../../components/ui/Modal';
+import { Modal, ModalDisabledReason } from '../../../components/ui/Modal';
 import { AlertTriangle, ShieldAlert, KeyRound, CheckCircle2, Loader2 } from 'lucide-react';
 
 interface DangerModalProps {
@@ -11,8 +11,9 @@ interface DangerModalProps {
 }
 
 export const ResetDataModal: React.FC<DangerModalProps> = ({ ui, closeModal, activeUser, onExecute }) => {
+    const missing = !ui.resetPasswordInput ? 'Digite sua senha para liberar a confirmação.' : null;
     return (
-        <Modal onClose={closeModal} title="Zerar Dados">
+        <Modal onClose={closeModal} title="Zerar Dados" busy={!!ui.isLoadingData} footerMode="custom" footer={<div className="grid w-full gap-2"><ModalDisabledReason reason={missing} /><button type="button" onClick={onExecute} disabled={!ui.resetPasswordInput || ui.isLoadingData} className="w-full min-h-11 py-3 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-black uppercase text-xs shadow-lg flex items-center justify-center gap-3 transition-all disabled:cursor-not-allowed disabled:opacity-50">{ui.isLoadingData ? <Loader2 className="animate-spin" size={18}/> : 'Sim, apagar todos os meus dados'}</button></div>}>
             <div className="space-y-6">
                 <div className="bg-rose-500/10 border border-rose-500/20 p-5 rounded-lg flex items-start gap-4">
                     <AlertTriangle className="text-rose-500 shrink-0 mt-1" size={24}/>
@@ -39,13 +40,6 @@ export const ResetDataModal: React.FC<DangerModalProps> = ({ ui, closeModal, act
                         </div>
                     </div>
 
-                    <button
-                        onClick={onExecute}
-                        disabled={!ui.resetPasswordInput || ui.isLoadingData}
-                        className="w-full py-4 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-black uppercase text-xs shadow-lg flex items-center justify-center gap-3 transition-all disabled:opacity-50"
-                    >
-                        {ui.isLoadingData ? <Loader2 className="animate-spin" size={18}/> : 'Sim, apagar todos os meus dados'}
-                    </button>
                 </div>
             </div>
         </Modal>
@@ -54,9 +48,14 @@ export const ResetDataModal: React.FC<DangerModalProps> = ({ ui, closeModal, act
 
 export const DeleteAccountModal: React.FC<DangerModalProps> = ({ ui, closeModal, activeUser, onExecute }) => {
     const canDelete = ui.deleteAccountAgree && ui.deleteAccountConfirm === 'DELETAR' && ui.resetPasswordInput;
+    const missing = [
+        !ui.deleteAccountAgree && 'marque que você compreende a exclusão',
+        !ui.resetPasswordInput && 'digite sua senha',
+        ui.deleteAccountConfirm !== 'DELETAR' && 'digite DELETAR no campo de confirmação',
+    ].filter(Boolean) as string[];
 
     return (
-        <Modal onClose={closeModal} title="Excluir Conta Permanentemente">
+        <Modal onClose={closeModal} title="Excluir Conta Permanentemente" busy={!!ui.isLoadingData} footerMode="custom" footer={<div className="grid w-full gap-2"><ModalDisabledReason reason={missing.length ? `Para confirmar: ${missing.join('; ')}.` : null} /><button type="button" onClick={onExecute} disabled={!canDelete || ui.isLoadingData} className="w-full min-h-11 py-3 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-black uppercase text-xs shadow-xl transition-all disabled:cursor-not-allowed disabled:opacity-30 flex items-center justify-center gap-3">{ui.isLoadingData ? <Loader2 className="animate-spin" size={18}/> : 'Confirmar Exclusão Definitiva'}</button></div>}>
             <div className="space-y-6">
                 <div className="bg-rose-600 p-6 rounded-lg text-white relative overflow-hidden shadow-xl">
                     <ShieldAlert className="absolute -right-4 -bottom-4 opacity-20" size={120}/>
@@ -105,13 +104,6 @@ export const DeleteAccountModal: React.FC<DangerModalProps> = ({ ui, closeModal,
                     </div>
                 </div>
 
-                <button
-                    onClick={onExecute}
-                    disabled={!canDelete || ui.isLoadingData}
-                    className="w-full py-5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-black uppercase text-xs shadow-xl transition-all disabled:opacity-30 flex items-center justify-center gap-3"
-                >
-                    {ui.isLoadingData ? <Loader2 className="animate-spin" size={18}/> : 'Confirmar Exclusão Definitiva'}
-                </button>
             </div>
         </Modal>
     );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Calendar, CalendarClock, Check, Snowflake } from 'lucide-react';
-import { Modal, modalPrimaryActionClass } from '../../ui/Modal';
+import { Modal, modalPrimaryActionClass, ModalDisabledReason } from '../../ui/Modal';
 import type { Loan } from '../../../types';
 import { formatMoney } from '../../../utils/formatters';
 import { businessDateInManaus } from '../../../utils/businessDate';
@@ -168,6 +168,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
       footerMode="custom"
       footer={(
         <div className="grid w-full min-w-0 gap-2">
+          <ModalDisabledReason reason={!until ? 'Informe a data do prazo extra para salvar.' : until < today ? 'A data do prazo extra não pode ser anterior a hoje.' : freeze && freezeBlocker ? freezeBlocker : null} />
           <button
             type="button"
             onClick={submit}

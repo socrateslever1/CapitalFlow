@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { AppIcon } from '../../components/icons/AppIcons';
 import { Loan, Installment, UserProfile, CapitalSource } from '../../types';
-import { Modal } from '../ui/Modal';
+import { Modal, ModalDisabledReason } from '../ui/Modal';
 import { formatMoney } from '../../utils/formatters';
 import { formatBRDate } from '../../utils/dateHelpers';
 import { generatePixCopiaECola, buildPixWhatsAppMessage, detectPixKeyKind, normalizePixKey } from '../../utils/pixGenerator';
@@ -368,6 +368,76 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
       subtitle={`${loan.debtorName} • Parcela #${installment.number || 1}`}
       icon={<QrCode className="text-cyan-400" size={20} />}
       compact
+      footerMode="custom"
+      footer={(
+        <div className="grid w-full gap-2">
+          <ModalDisabledReason reason={mode === 'DIRECT' && !directPixPayload ? 'Informe uma chave Pix válida para liberar copiar, enviar e imprimir.' : mode === 'INFINITEPAY' && !checkoutUrl ? 'Gere o checkout InfinitePay para liberar copiar, enviar e imprimir.' : null} />
+        {/* Botões de Ação */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          {mode === 'DIRECT' ? (
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              disabled={!directPixPayload}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-cyan-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {copiedCode ? (
+                <>
+                  <Check size={16} className="text-white" />
+                  <span>Código Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={16} />
+                  <span>Copiar Pix Copia e Cola</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCopyCheckoutUrl}
+              disabled={!checkoutUrl}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {copiedCheckoutUrl ? (
+                <>
+                  <Check size={16} className="text-white" />
+                  <span>Link Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={16} />
+                  <span>Copiar Link InfinitePay</span>
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSendWhatsApp}
+            disabled={mode === 'DIRECT' ? !directPixPayload : !checkoutUrl}
+            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <MessageSquare size={16} />
+            <span>Enviar no WhatsApp</span>
+          </button>
+        </div>
+
+        {/* Ação secundária: Imprimir */}
+        <div className="flex items-center justify-center pt-1">
+          <button
+            type="button"
+            onClick={handlePrintVoucher}
+            disabled={mode === 'DIRECT' ? !directPixPayload : !checkoutUrl}
+            className="text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-white transition-colors flex items-center gap-1.5 py-1 px-3 rounded-lg hover:bg-slate-900 cursor-pointer disabled:opacity-40"
+          >
+            <Printer size={13} /> Imprimir Comprovante / Ficha de Cobrança
+          </button>
+        </div>
+        </div>
+      )}
     >
       <div ref={printQrRef} aria-hidden="true" className="hidden">
         {(mode === 'DIRECT' ? directPixPayload : checkoutUrl) && (
@@ -681,70 +751,6 @@ _CapitalFlow • Pagamento seguro via InfinitePay_`;
           </div>
         )}
 
-        {/* Botões de Ação */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-          {mode === 'DIRECT' ? (
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              disabled={!directPixPayload}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-cyan-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {copiedCode ? (
-                <>
-                  <Check size={16} className="text-white" />
-                  <span>Código Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={16} />
-                  <span>Copiar Pix Copia e Cola</span>
-                </>
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleCopyCheckoutUrl}
-              disabled={!checkoutUrl}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {copiedCheckoutUrl ? (
-                <>
-                  <Check size={16} className="text-white" />
-                  <span>Link Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={16} />
-                  <span>Copiar Link InfinitePay</span>
-                </>
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleSendWhatsApp}
-            disabled={mode === 'DIRECT' ? !directPixPayload : !checkoutUrl}
-            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <MessageSquare size={16} />
-            <span>Enviar no WhatsApp</span>
-          </button>
-        </div>
-
-        {/* Ação secundária: Imprimir */}
-        <div className="flex items-center justify-center pt-1">
-          <button
-            type="button"
-            onClick={handlePrintVoucher}
-            disabled={mode === 'DIRECT' ? !directPixPayload : !checkoutUrl}
-            className="text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-white transition-colors flex items-center gap-1.5 py-1 px-3 rounded-lg hover:bg-slate-900 cursor-pointer disabled:opacity-40"
-          >
-            <Printer size={13} /> Imprimir Comprovante / Ficha de Cobrança
-          </button>
-        </div>
       </div>
     </Modal>
   );

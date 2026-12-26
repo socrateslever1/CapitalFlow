@@ -7,6 +7,7 @@ import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { CategoryPickerField } from './CategoryIconPicker';
 import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { ModalDisabledReason } from '../ui/Modal';
 
 type ExpenseEditModalProps = {
   expense: PersonalWalletExpense;
@@ -61,7 +62,8 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
   return createPortal((
     <div role="dialog" aria-modal="true" aria-labelledby="edit-expense-title" className="fixed inset-0 z-[2200] flex items-end justify-center bg-slate-950/80 backdrop-blur-sm sm:items-center sm:p-4">
       <button type="button" aria-label="Fechar edição" className="absolute inset-0 cursor-default" onClick={requestClose} />
-      <form ref={guard.containerRef} onSubmit={submit} className="relative max-h-full w-full overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:max-w-md sm:rounded-2xl">
+      <form ref={guard.containerRef} onSubmit={submit} className="relative flex max-h-full w-full flex-col overflow-hidden rounded-t-3xl border border-slate-700 bg-slate-900 shadow-2xl sm:max-w-md sm:rounded-2xl">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 pb-3">
         <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-600 sm:hidden" />
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
@@ -94,11 +96,15 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
           </label>
         </div>
 
-        {error && <p role="alert" className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{error}</p>}
-        <button type="submit" disabled={saving} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
-          {saving ? <Loader2 className="animate-spin" size={17} /> : <Save size={17} />}
-          {saving ? 'Salvando…' : 'Salvar alterações'}
-        </button>
+        </div>
+        <footer className="grid shrink-0 gap-2 border-t border-slate-800 bg-slate-950/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <ModalDisabledReason reason={!description.trim() ? 'Informe a descrição para salvar.' : !expenseDate ? 'Informe a data da compra para salvar.' : compact && !dueDate ? 'Informe o mês da fatura para salvar.' : null} />
+          {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{error}</p>}
+          <button type="submit" disabled={saving || !description.trim() || !expenseDate || (compact && !dueDate)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+            {saving ? <Loader2 className="animate-spin" size={17} /> : <Save size={17} />}
+            {saving ? 'Salvando…' : 'Salvar alterações'}
+          </button>
+        </footer>
       </form>
       <UnsavedChangesConfirm open={guard.confirmOpen} onContinue={guard.continueEditing} onDiscard={guard.discard} />
     </div>

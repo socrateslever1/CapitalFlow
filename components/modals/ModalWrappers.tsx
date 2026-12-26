@@ -34,30 +34,6 @@ export const PaymentModalWrapper = () => {
     );
 };
 
-export const ConfirmationModalWrapper = () => {
-    const { ui, closeModal, loanCtrl } = useModal();
-    if (!ui.confirmation) return null;
-
-    return (
-       <Modal onClose={closeModal} title="Confirmação">
-           <div className="space-y-4 text-center">
-               <p className="text-white text-lg font-bold">{ui.confirmation.title || 'Tem certeza?'}</p>
-               <p className="text-slate-400 text-sm">{ui.confirmation.message || 'Essa ação não pode ser desfeita facilmente.'}</p>
-               {ui.confirmation.showRefundOption && (
-                   <div className="flex items-center justify-center gap-2 bg-slate-950 p-3 rounded-full border border-slate-800">
-                       <input type="checkbox" id="refundCheck" checked={!!ui.refundChecked} onChange={e => ui.setRefundChecked(e.target.checked)} className="w-5 h-5 accent-emerald-500" />
-                       <label htmlFor="refundCheck" className="text-sm text-slate-300 font-bold select-none">Devolver capital para a Fonte?</label>
-                   </div>
-               )}
-               <div className="flex gap-4 pt-2">
-                   <button onClick={closeModal} className="flex-1 py-3 bg-slate-800 text-slate-300 rounded-full font-bold uppercase">Cancelar</button>
-                   <button onClick={loanCtrl.executeConfirmation} className="flex-1 py-3 bg-rose-600 text-white rounded-full font-bold uppercase">Confirmar</button>
-               </div>
-           </div>
-       </Modal>
-    );
-};
-
 export const ReceiptModalWrapper = () => {
     const { ui, closeModal, activeUser } = useModal();
     if (!ui.showReceipt || !activeUser) return null;

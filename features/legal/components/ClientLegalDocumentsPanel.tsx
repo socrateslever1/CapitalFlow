@@ -140,16 +140,18 @@ export const ClientLegalDocumentsPanel: React.FC<ClientLegalDocumentsPanelProps>
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-[220] grid place-items-center bg-slate-950/90 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(null); }}>
-          <div className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2"><FilePenLine size={17} className="text-indigo-400" /><h3 className="text-sm font-black uppercase text-white">Editar minuta</h3></div><button type="button" onClick={() => setEditing(null)} className="grid h-8 w-8 place-items-center rounded-md text-slate-400 hover:bg-slate-800"><X size={16} /></button></div>
-            <div className="space-y-3">
+        <div role="dialog" aria-modal="true" aria-label="Editar minuta" className="fixed inset-0 z-[220] grid place-items-center bg-slate-950/90 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditing(null); }}>
+          <div className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between p-4 pb-0"><div className="flex items-center gap-2"><FilePenLine size={17} className="text-indigo-400" /><h3 className="text-sm font-black uppercase text-white">Editar minuta</h3></div><button type="button" onClick={() => setEditing(null)} className="grid h-8 w-8 place-items-center rounded-md text-slate-400 hover:bg-slate-800"><X size={16} /></button></div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
               <label className="block"><span className="mb-1 block text-[9px] font-black uppercase text-slate-500">Capital previsto</span><input value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="decimal" className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500" /></label>
               <label className="block"><span className="mb-1 block text-[9px] font-black uppercase text-slate-500">Vencimento</span><input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500" /></label>
               <label className="block"><span className="mb-1 block text-[9px] font-black uppercase text-slate-500">Observações</span><textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={4} className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500" /></label>
               <p className="text-[9px] leading-relaxed text-amber-300">Documentos assinados e arquivos anexados como assinados não podem ser editados.</p>
-              <button type="button" disabled={busyId === editing.id} onClick={() => void save()} className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 py-3 text-[10px] font-black uppercase text-white disabled:opacity-50">{busyId === editing.id ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Salvar configuração</button>
             </div>
+            <footer className="shrink-0 border-t border-slate-800 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <button type="button" disabled={busyId === editing.id} onClick={() => void save()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-indigo-600 py-3 text-[10px] font-black uppercase text-white disabled:opacity-50">{busyId === editing.id ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Salvar configuração</button>
+            </footer>
           </div>
         </div>
       )}

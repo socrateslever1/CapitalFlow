@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.23', codeOnly: true, date: '26/12/2026', title: 'Botões não somem mais atrás do teclado', summary: 'Na janela de arquivar contrato, Cancelar e Confirmar ficam fixos acima do teclado e o aplicativo diz o que falta para confirmar. A mesma correção foi aplicada nas outras janelas com campo de texto.', items: [
+    { kind: 'CORRECAO', text: 'Arquivar contrato: com o teclado aberto, Cancelar e Confirmar continuam visíveis e alcançáveis; a justificativa mostra o erro no próprio campo, com o mínimo de 10 caracteres, e o botão apagado explica o que falta em vez de ficar mudo.' },
+    { kind: 'CORRECAO', text: 'Varredura em todas as janelas parecidas: zerar dados, excluir conta, mensagens, depósito e cobrança PIX, faturas, editar lançamento, corrigir fatura, lembrete, termos, assinatura e importações ganharam botão fixo acima do teclado e motivo visível quando a ação está bloqueada.' },
+  ] },
   { version: '3.7.22', codeOnly: true, date: '26/12/2026', title: 'Compra parcelada e banco reconhecidos', summary: 'O aplicativo reconhece parcela 2 de 10, mostra o total da compra e o banco em cada lançamento, sem contar o total de novo todo mês.', items: [
     { kind: 'NOVIDADE', text: 'Compra parcelada no cartão agora é reconhecida como parcela: qual número, de quantas e o valor total da compra. Vale na notificação do banco, no lançamento manual quando você escreve a parcela na descrição e na importação de fatura ou extrato. As parcelas futuras ficam vinculadas à mesma compra e o gasto conta uma vez só — o total não se repete a cada mês.' },
     { kind: 'NOVIDADE', text: 'Quando o texto é ambíguo, como um "2/10" solto, o aplicativo sinaliza para você conferir se o valor é o da parcela ou o total da compra, em vez de chutar. Na conferência dá para corrigir número, total e sentido do valor antes de confirmar.' },

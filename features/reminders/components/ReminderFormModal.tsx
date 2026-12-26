@@ -176,17 +176,18 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[10500] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
+      role="dialog" aria-modal="true" aria-label={initialData ? 'Editar lembrete' : 'Novo lembrete'}
+      className="fixed inset-0 z-[10500] flex items-center justify-center p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
       onPaste={handlePaste}
     >
       <motion.div
         initial={{ scale: 0.95, opacity: 0, y: 15 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: 15 }}
-        className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/90">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-800/80 bg-slate-900/90 px-6 py-4">
           <div>
             <span className="text-[10px] font-black tracking-widest text-blue-400 uppercase">
               {initialData ? 'Editar Lembrete' : 'Novo Lembrete & Tarefa'}
@@ -204,7 +205,7 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-6">
           {errorMsg && (
             <div className="flex items-center gap-2 p-3 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-2xl text-xs">
               <AlertCircle size={15} className="shrink-0 text-rose-400" />
@@ -534,7 +535,8 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
         </form>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-900 border-t border-slate-800 flex items-center justify-end gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-slate-800 bg-slate-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {(!title.trim() || !dueDate || !dueTime) && <p role="status" data-modal-disabled-reason className="w-full rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-left text-xs font-medium text-amber-200">Para salvar: {[!title.trim() && 'informe o título', (!dueDate || !dueTime) && 'defina data e horário'].filter(Boolean).join('; ')}.</p>}
           <button
             type="button"
             onClick={onClose}

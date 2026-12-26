@@ -586,6 +586,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
                     {label}
                   </button>)}
               </div>
+              {freeCards.length === 0 && <p role="status" data-modal-disabled-reason className="text-xs text-slate-400">Nenhum cartão livre para vincular: crie um cartão junto ou salve sem cartão.</p>}
               {mode === 'existing' && <SelectOptionList ariaLabel="Cartão vinculado à conta" value={linkedCardId} onChange={setLinkedCardId}
                 options={freeCards.map(card => ({
                   value: card.id,

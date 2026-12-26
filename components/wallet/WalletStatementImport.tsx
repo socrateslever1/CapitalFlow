@@ -534,6 +534,7 @@ export const WalletStatementImport: React.FC<Props> = ({
               onChange={event => setCloudConsent(event.target.checked)} />
             Autorizo o envio desta imagem ao serviço Google Gemini para identificar lançamentos. Pode haver custo de análise; confira data, valor e direção antes de confirmar.
           </label>
+          {!cloudConsent && <p role="status" data-modal-disabled-reason className="text-xs font-medium text-amber-200">Marque a autorização acima para dissecar o documento.</p>}
           <button type="button" disabled={!cloudConsent || busy}
             onClick={() => void handleFileProcess(source, false, undefined, true)}
             className="rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 disabled:opacity-40 transition">
@@ -569,7 +570,7 @@ export const WalletStatementImport: React.FC<Props> = ({
             placeholder="Informe a senha"/>
           <button type="submit" disabled={busy || !pdfPassword} className="rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-40">Desbloquear e ler</button>
         </div>
-        <p className="text-[11px] text-slate-400">A senha não é salva nem transmitida ao servidor.</p>
+        <p className="text-[11px] text-slate-400">{pdfPassword ? 'A senha não é salva nem transmitida ao servidor.' : 'Digite a senha do PDF para desbloquear. Ela não é salva nem transmitida ao servidor.'}</p>
       </form>}
       {/* Lista Plana de Lançamentos Extraídos */}
       {result && result.rows.length > 0 && (
@@ -811,6 +812,12 @@ export const WalletStatementImport: React.FC<Props> = ({
           </div>
 
           {/* Aviso explícito quando o botão de confirmação estiver bloqueado */}
+          {!busy && selectedCount === 0 && (
+            <div role="status" data-modal-disabled-reason className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-400" />
+              <span>Selecione pelo menos um lançamento para confirmar a importação.</span>
+            </div>
+          )}
           {!busy && selectedCount > 0 && (mode === 'REVIEW' || selectedInvalid) && (
             <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
               <AlertTriangle size={15} className="shrink-0 text-amber-400 mt-0.5" />
@@ -823,7 +830,7 @@ export const WalletStatementImport: React.FC<Props> = ({
           )}
 
           {/* Rodapé de Confirmação */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3">
+          <div className="sticky -bottom-5 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900/95 py-3 backdrop-blur">
             <div className="flex items-center gap-3">
               <span className="text-xs text-slate-400">
                 <strong>{selectedCount}</strong> selecionado(s)

@@ -453,8 +453,17 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
           icon={<FastForward size={17} />}
           onClose={() => !advancingBusy && setAdvancingExpense(null)}
           busy={advancingBusy}
+          footerMode="custom"
+          footer={<div className="flex flex-col gap-2 sm:flex-row-reverse pt-1">
+              <button type="submit" form="advance-installments-form" disabled={advancingBusy} className={modalPrimaryActionClass}>
+                <FastForward size={14} /> {advancingBusy ? 'Antecipando...' : 'Confirmar antecipação'}
+              </button>
+              <GuardedCloseButton disabled={advancingBusy} className={modalSecondaryActionClass}>
+                Cancelar
+              </GuardedCloseButton>
+            </div>}
         >
-          <form onSubmit={confirmAdvance} className="space-y-3 text-xs">
+          <form id="advance-installments-form" onSubmit={confirmAdvance} className="space-y-3 text-xs">
             <p className="text-slate-300 leading-relaxed">
               Puxe parcelas das próximas faturas para esta fatura e informe o desconto de antecipação (caso o banco conceda).
             </p>
@@ -502,14 +511,6 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                 <strong className="text-emerald-300"><PrivateMoney value={formatMoney(advancePreview.netAdvancedAmount)} /></strong>
               </div>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row-reverse pt-1">
-              <button type="submit" disabled={advancingBusy} className={modalPrimaryActionClass}>
-                <FastForward size={14} /> {advancingBusy ? 'Antecipando...' : 'Confirmar antecipação'}
-              </button>
-              <GuardedCloseButton disabled={advancingBusy} className={modalSecondaryActionClass}>
-                Cancelar
-              </GuardedCloseButton>
-            </div>
           </form>
         </Modal>
       )}
@@ -529,11 +530,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
           </div>
         </div>
       )}
-      {confirmingMany && onDeleteMany && <Modal compact title={`Excluir ${selectedIds.size} lançamento(s)?`} subtitle="Saem do registro; fatura e limite são recalculados." icon={<AlertTriangle size={17} />} onClose={() => setConfirmingMany(false)} busy={deletingMany}>
-        <div className="space-y-3">
-          <p className="text-sm leading-relaxed text-slate-300">Se algum não puder ser apagado (parcela paga ou vínculo), nada é apagado e o motivo aparece aqui.</p>
-          {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">{error}</p>}
-          <div className="grid gap-2 sm:grid-cols-2">
+      {confirmingMany && onDeleteMany && <Modal compact title={`Excluir ${selectedIds.size} lançamento(s)?`} subtitle="Saem do registro; fatura e limite são recalculados." icon={<AlertTriangle size={17} />} onClose={() => setConfirmingMany(false)} busy={deletingMany} footerMode="custom" footer={<div className="grid gap-2 sm:grid-cols-2">
             <button type="button" disabled={deletingMany} className={modalPrimaryActionClass} onClick={async () => {
               const visibleIds = new Set(visibleEntries.map(({ expense }) => expense.id));
               const ids = [...selectedIds].filter(id => visibleIds.has(id)).sort();
@@ -550,10 +547,16 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
               } finally { setDeletingMany(false); }
             }}><Trash2 size={14} /> {deletingMany ? 'Excluindo…' : 'Excluir selecionados'}</button>
             <button type="button" disabled={deletingMany} onClick={() => setConfirmingMany(false)} className={modalSecondaryActionClass}>Manter</button>
-          </div>
+          </div>}>
+        <div className="space-y-3">
+          <p className="text-sm leading-relaxed text-slate-300">Se algum não puder ser apagado (parcela paga ou vínculo), nada é apagado e o motivo aparece aqui.</p>
+          {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">{error}</p>}
         </div>
       </Modal>}
-      {confirmingDelete && <Modal compact title="Excluir lançamento?" subtitle="A fatura e o limite serão recalculados." icon={<AlertTriangle size={17} />} onClose={() => { setConfirmingDelete(null); setConfirmingDeleteInstallment(null); }}>
+      {confirmingDelete && <Modal compact title="Excluir lançamento?" subtitle="A fatura e o limite serão recalculados." icon={<AlertTriangle size={17} />} onClose={() => { setConfirmingDelete(null); setConfirmingDeleteInstallment(null); }} footerMode="custom" footer={<div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <button type="button" onClick={() => { void remove(confirmingDelete); }} disabled={deletingId === confirmingDelete.id} className={modalPrimaryActionClass}><Trash2 size={14} /> Excluir lançamento</button>
+            <button type="button" onClick={() => { setConfirmingDelete(null); setConfirmingDeleteInstallment(null); }} disabled={deletingId === confirmingDelete.id} className={modalSecondaryActionClass}>Manter lançamento</button>
+          </div>}>
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-slate-300">Excluir <strong className="text-white">{confirmingDelete.description}</strong> deste extrato?</p>
           {onScopedInstallmentDelete && Number(confirmingDelete.installment_count || 1) > 1 && confirmingDeleteInstallment && (
@@ -578,10 +581,6 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
               </div>
             </div>
           )}
-          <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <button type="button" onClick={() => { void remove(confirmingDelete); }} disabled={deletingId === confirmingDelete.id} className={modalPrimaryActionClass}><Trash2 size={14} /> Excluir lançamento</button>
-            <button type="button" onClick={() => { setConfirmingDelete(null); setConfirmingDeleteInstallment(null); }} disabled={deletingId === confirmingDelete.id} className={modalSecondaryActionClass}>Manter lançamento</button>
-          </div>
         </div>
       </Modal>}
     </section>

@@ -29,7 +29,7 @@ import { WalletPageFrame } from '../components/WalletPageFrame';
 import { getCardsForDisplay } from '../cardSummaryNavigation';
 import { CardInitialBalancesModal } from '../../../components/wallet/CardInitialBalancesModal';
 import { QuickExpenseModal } from '../components/QuickExpenseModal';
-import { Modal, modalPrimaryActionClass, modalSecondaryActionClass } from '../../../components/ui/Modal';
+import { Modal, ModalDisabledReason, modalPrimaryActionClass, modalSecondaryActionClass } from '../../../components/ui/Modal';
 import { formatWalletMoneyInput, parseWalletMoney } from '../utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange, formatPastedBrazilianMoney } from '../utils/liveBrazilianMoneyInput';
 import { resolveInvoiceMonthSelection, resolveManualInvoiceMonth } from '../utils/minhasFinancasWalletTools';
@@ -1047,9 +1047,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
             </div>
             {reopenOpen && selected && statementMonth && <Modal compact title="Reabrir esta fatura?"
               subtitle="Os pagamentos desta fatura voltam para as contas de origem e as compras voltam a ficar pendentes. Nada é apagado: o pagamento e o estorno ficam registrados como par compensado e saem do extrato da conta."
-              onClose={() => setReopenOpen(false)}>
-              {reopenError && <p role="alert" className="mb-3 text-xs text-red-300">{reopenError}</p>}
-              <div className="flex flex-wrap justify-end gap-2">
+              onClose={() => setReopenOpen(false)} busy={reopenSaving} footerMode="custom" footer={<div className="flex flex-wrap justify-end gap-2">
                 <button type="button" onClick={() => setReopenOpen(false)} className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Cancelar</button>
                 <button type="button" disabled={reopenSaving} onClick={async () => {
                   const key = `${selected.id}:${statementMonth}`;
@@ -1065,12 +1063,24 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     setReopenError(cause instanceof Error ? cause.message : 'Não foi possível reabrir a fatura.');
                   } finally { setReopenSaving(false); }
                 }} className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{reopenSaving ? 'Reabrindo…' : 'Reabrir fatura'}</button>
-              </div>
+              </div>}>
+              {reopenError && <p role="alert" className="mb-3 text-xs text-red-300">{reopenError}</p>}
             </Modal>}
             {closingEditOpen && selected && closingEditMonth && <Modal compact guardUnsavedChanges busy={closingEditSaving} title="Fechar fatura em outra data"
               subtitle="Para quando o banco fecha esta fatura fora do dia habitual — antes ou depois. Vale só para este mês; as próximas seguem a regra do cartão."
-              onClose={() => setClosingEditOpen(false)}>
-              <form className="space-y-3" onSubmit={async event => {
+              onClose={() => setClosingEditOpen(false)} footerMode="custom" footer={<div className="grid w-full gap-2"><ModalDisabledReason reason={!closingEditValue ? 'Informe a data do fechamento para confirmar.' : null} /><div className="flex flex-wrap justify-end gap-2">
+                  {selected.invoice_closing_dates?.[`${closingEditMonth.slice(0, 7)}-01`] && <button type="button" disabled={closingEditSaving}
+                    onClick={async () => {
+                      setClosingEditSaving(true); setClosingEditError('');
+                      try { await personalWalletService.setInvoiceClosingDate(selected.id, closingEditMonth, null); await refresh(); setClosingEditOpen(false); }
+                      catch (cause) { setClosingEditError(cause instanceof Error ? cause.message : 'Não foi possível remover.'); }
+                      finally { setClosingEditSaving(false); }
+                    }}
+                    className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Voltar ao dia habitual</button>}
+                  <button type="submit" form="invoice-closing-edit-form" disabled={closingEditSaving || !closingEditValue}
+                    className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{closingEditSaving ? 'Aplicando…' : 'Confirmar fechamento'}</button>
+                </div></div>}>
+              <form id="invoice-closing-edit-form" className="space-y-3" onSubmit={async event => {
                 event.preventDefault();
                 if (closingEditSaving) return;
                 setClosingEditSaving(true); setClosingEditError('');
@@ -1093,18 +1103,6 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   {' '}Compras feitas a partir do dia do fechamento entram na fatura seguinte. Lançamentos já registrados não mudam de fatura.
                 </p>}
                 {closingEditError && <p role="alert" className="text-xs text-red-300">{closingEditError}</p>}
-                <div className="flex flex-wrap justify-end gap-2">
-                  {selected.invoice_closing_dates?.[`${closingEditMonth.slice(0, 7)}-01`] && <button type="button" disabled={closingEditSaving}
-                    onClick={async () => {
-                      setClosingEditSaving(true); setClosingEditError('');
-                      try { await personalWalletService.setInvoiceClosingDate(selected.id, closingEditMonth, null); await refresh(); setClosingEditOpen(false); }
-                      catch (cause) { setClosingEditError(cause instanceof Error ? cause.message : 'Não foi possível remover.'); }
-                      finally { setClosingEditSaving(false); }
-                    }}
-                    className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Voltar ao dia habitual</button>}
-                  <button type="submit" disabled={closingEditSaving}
-                    className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{closingEditSaving ? 'Aplicando…' : 'Confirmar fechamento'}</button>
-                </div>
               </form>
             </Modal>}
             {invoiceHistoryOpen && selected && <Modal compact title={`Consultar faturas · ${selected.nickname}`}
@@ -1232,14 +1230,13 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       {selected
         ? <WalletInsightsSection key={selected.id} scope={{kind:'card',cardId:selected.id}} month={statementMonth}/>
         : <WalletInsightsSection scope={{ kind: 'cards' }} month={businessDateInManaus().slice(0,7)}/>}
-      {pendingStatementDeletion && <Modal compact title="Excluir item de conferência?" subtitle="Remove somente a linha não vinculada do registro do PDF; a fatura não muda." icon={<AlertTriangle size={17} />} onClose={() => { if (!deletingStatement) setPendingStatementDeletion(null); }}>
+      {pendingStatementDeletion && <Modal compact title="Excluir item de conferência?" subtitle="Remove somente a linha não vinculada do registro do PDF; a fatura não muda." icon={<AlertTriangle size={17} />} onClose={() => { if (!deletingStatement) setPendingStatementDeletion(null); }} busy={deletingStatement} footerMode="custom" footer={<div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <button type="button" disabled={deletingStatement} onClick={() => { void removeImportedStatementRows(pendingStatementDeletion.ids); }} className={modalPrimaryActionClass}>{deletingStatement ? 'Excluindo...' : `Excluir ${pendingStatementDeletion.count} item(ns)`}</button>
+            <button type="button" disabled={deletingStatement} onClick={() => setPendingStatementDeletion(null)} className={modalSecondaryActionClass}>Manter item</button>
+          </div>}>
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-slate-300">Excluir {pendingStatementDeletion.count} item(ns) selecionado(s) do extrato?</p>
           {statementDeletionFeedback?.tone === 'error' && <p role="alert" className="text-xs text-rose-300">{statementDeletionFeedback.message}</p>}
-          <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <button type="button" disabled={deletingStatement} onClick={() => { void removeImportedStatementRows(pendingStatementDeletion.ids); }} className={modalPrimaryActionClass}>{deletingStatement ? 'Excluindo...' : `Excluir ${pendingStatementDeletion.count} item(ns)`}</button>
-            <button type="button" disabled={deletingStatement} onClick={() => setPendingStatementDeletion(null)} className={modalSecondaryActionClass}>Manter item</button>
-          </div>
         </div>
       </Modal>}
       {creating && <Modal guardUnsavedChanges title="Novo cartão" subtitle="Identificação e valores opcionais" icon={<AppIcon name="walletGreen" size={18} />} onClose={() => {

@@ -191,6 +191,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
             onClick={() => { setTargetAmount(null); changeDiscount('NONE', ''); update('offerType', 'INTEREST_RENEWAL'); }}
             className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-bold disabled:opacity-40 ${form.offerType === 'INTEREST_RENEWAL' ? 'border-blue-500 bg-blue-500/10 text-blue-200' : 'border-slate-700 text-slate-300'}`}><RefreshCcw size={14}/> Renovar juros</button>
         </div>
+        {!canRenewInterest && <p role="status" data-modal-disabled-reason className="text-xs text-slate-400">Renovar juros não se aplica ao ciclo deste contrato.</p>}
         <section className="rounded-2xl border border-slate-700 bg-slate-950/65 p-4">
           <div className="flex items-center justify-between text-xs text-slate-400"><span>Saldo atual</span><strong className="text-slate-200">{formatMoney(preview.originalAmount)}</strong></div>
           {form.offerType === 'SETTLEMENT' ? <>

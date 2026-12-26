@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Copy, History, Link2, LockKeyhole, Plus, Trash2 } from 'lucide-react';
-import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { Modal, modalPrimaryActionClass, ModalDisabledReason } from '../../../components/ui/Modal';
 import { buildAssistantPrompt, buildGeminiInstructions } from '../domain/assistantConnectionPrompt';
 import { WalletPageFrame } from '../components/WalletPageFrame';
 import { GeminiConnectionSection } from '../components/GeminiConnectionSection';
@@ -210,7 +210,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     </section>
 
     {creating && !created && <Modal compact onClose={() => setCreating(false)} title="Nova conexão" busy={busy}
-      footer={<button type="submit" form="integration-token-form" disabled={busy || !name.trim()} className={modalPrimaryActionClass}><Check size={16} />{busy ? 'Criando...' : 'Gerar prompt'}</button>}>
+      footerMode="custom" footer={<div className="grid w-full gap-2"><ModalDisabledReason reason={!name.trim() ? 'Informe um nome para a conexão para gerar o prompt.' : null} /><button type="submit" form="integration-token-form" disabled={busy || !name.trim()} className={modalPrimaryActionClass}><Check size={16} />{busy ? 'Criando...' : 'Gerar prompt'}</button></div>}>
       <form id="integration-token-form" className="space-y-3" onSubmit={event => {
         event.preventDefault();
         void run(async () => { const result = await chatIntegrationService.createToken(name.trim(), scopes); setCreated({ secret: result.secret, scopes }); setCreating(false); }, 'Conexão criada.');

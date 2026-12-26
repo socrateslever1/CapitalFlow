@@ -252,12 +252,12 @@ export const LegalDocumentViewer: React.FC<LegalDocumentViewerProps> = ({
       <AnimatePresence>
         {showSignModal && (() => {
           const modalContent = (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Assinatura digital" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-zinc-900 border border-white/10 rounded-lg w-full max-w-md overflow-hidden shadow-2xl"
+              className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-lg border border-white/10 bg-zinc-900 shadow-2xl"
             >
               <div className="p-6 border-b border-white/5">
                 <h3 className="text-xl font-bold text-white">Assinatura Digital</h3>
@@ -266,7 +266,7 @@ export const LegalDocumentViewer: React.FC<LegalDocumentViewerProps> = ({
                 </p>
               </div>
 
-              <div className="p-6 space-y-6">
+              <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-6">
                 <div className="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-lg space-y-3">
                   <div className="flex items-center gap-2 text-emerald-500">
                     <Info className="w-4 h-4" />
@@ -296,7 +296,8 @@ export const LegalDocumentViewer: React.FC<LegalDocumentViewerProps> = ({
                 </div>
               </div>
 
-              <div className="p-6 bg-black/20 flex gap-3">
+              {!agreeTerms && <p role="status" data-modal-disabled-reason className="mx-6 mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200">Marque a declaração de concordância para confirmar a assinatura.</p>}
+              <div className="flex shrink-0 gap-3 bg-black/20 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                 <button
                   onClick={() => setShowSignModal(false)}
                   className="flex-1 px-4 py-3 bg-zinc-800 hover:bg-zinc-700 text-white font-medium rounded-lg transition-colors"

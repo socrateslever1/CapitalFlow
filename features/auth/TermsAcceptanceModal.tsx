@@ -26,12 +26,12 @@ export const TermsAcceptanceModal: React.FC<TermsAcceptanceModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="terms-modal-title"
     >
-      <div className="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
         {/* Cabeçalho */}
         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-800 flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
@@ -53,7 +53,7 @@ export const TermsAcceptanceModal: React.FC<TermsAcceptanceModalProps> = ({
         </div>
 
         {/* Cláusulas */}
-        <div className="p-5 sm:p-6 space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
           <div className="max-h-64 overflow-y-auto pr-1 space-y-3 bg-slate-950 border border-slate-800 rounded-xl p-4 custom-scrollbar">
             {TERMS_CLAUSES.map((clause) => (
               <div key={clause.number} className="flex items-start gap-3">
@@ -91,7 +91,8 @@ export const TermsAcceptanceModal: React.FC<TermsAcceptanceModalProps> = ({
           </label>
 
           {/* Ações */}
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+          {!checked && <p role="status" data-modal-disabled-reason className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200">Marque o aceite dos termos para continuar.</p>}
+          <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
             {onCancel && (
               <button
                 type="button"

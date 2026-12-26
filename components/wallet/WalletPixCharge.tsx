@@ -191,8 +191,9 @@ export const WalletPixCharge: React.FC<Props> = ({
         </label>
       </div>
       <p className="text-xs text-slate-400">Recebedor: {recipient || 'Perfil sem nome'} · destino: {account?.nickname || 'nenhuma conta selecionada'}.</p>
+      {!account && eligibleAccounts.length > 0 && <p role="status" data-modal-disabled-reason className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200">Selecione a conta de destino para gerar a cobrança.</p>}
       <button type="button" onClick={() => { void generate(); }} disabled={generating || settling || !account}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50">
+        className="sticky bottom-3 z-10 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-2xl hover:bg-emerald-500 disabled:opacity-50">
         {generating ? <Loader2 size={17} className="animate-spin"/> : <QrCode size={17}/>} {generating ? 'Gerando cobrança...' : preview ? 'Gerar novamente' : 'Gerar cobrança e QR Code'}
       </button>
       </div>

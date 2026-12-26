@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
-import { Modal } from "../ui/Modal";
+import { Modal, ModalDisabledReason } from "../ui/Modal";
 import { GuardedCloseButton } from "../ui/unsavedChangesGuard";
 import { supabase } from "../../lib/supabase";
 import { CheckCircle2, Copy, RefreshCw, AlertCircle } from "lucide-react";
@@ -132,7 +132,18 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
   }
 
   return (
-    <Modal onClose={onClose} guardUnsavedChanges busy={loading} unsavedChanges={result ? false : undefined} title="Depósito via PIX (Mercado Pago)">
+    <Modal onClose={onClose} guardUnsavedChanges busy={loading} unsavedChanges={result ? false : undefined} title="Depósito via PIX (Mercado Pago)" footerMode="custom" footer={(
+      isPaid ? (
+        <GuardedCloseButton className="w-full min-h-11 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-full uppercase transition-all shadow-lg">Concluir</GuardedCloseButton>
+      ) : !result ? (
+        <div className="grid w-full gap-2">
+          <ModalDisabledReason reason={amountNumber <= 0 ? 'Informe um valor maior que zero para gerar o PIX.' : null} />
+          <button type="button" onClick={handleCreatePix} disabled={loading || amountNumber <= 0} className="w-full min-h-11 py-3 bg-blue-600 hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50 text-white font-black rounded-full uppercase transition-all shadow-lg">{loading ? "Gerando PIX..." : "Gerar PIX"}</button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => { setResult(null); setErr(null); setIsPaid(false); }} className="w-full min-h-11 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full uppercase transition-all border border-slate-800 text-xs">Cancelar e Gerar Novo</button>
+      )
+    )}>
       <div className="space-y-4">
         {source && (
           <SourceWalletReferencePanel
@@ -151,11 +162,6 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
               <h3 className="text-xl font-black text-white uppercase tracking-tighter">Pagamento Confirmado!</h3>
               <p className="text-slate-400 text-sm">O saldo foi adicionado à sua carteira com sucesso.</p>
             </div>
-            <GuardedCloseButton
-              className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-full uppercase transition-all shadow-lg mt-4"
-            >
-              Concluir
-            </GuardedCloseButton>
           </div>
         )}
 
@@ -202,13 +208,6 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
               </div>
             )}
 
-            <button
-              onClick={handleCreatePix}
-              disabled={loading}
-              className="w-full py-4 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black rounded-full uppercase transition-all shadow-lg"
-            >
-              {loading ? "Gerando PIX..." : "Gerar PIX"}
-            </button>
           </>
         )}
 
@@ -255,22 +254,9 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
                 rows={4}
               />
 
-              <div className="flex flex-col gap-2 pt-2">
-                <button
-                  onClick={() => {
-                    setResult(null);
-                    setErr(null);
-                    setIsPaid(false);
-                  }}
-                  className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-full uppercase transition-all border border-slate-800 text-xs"
-                >
-                  Cancelar e Gerar Novo
-                </button>
-
-                <div className="flex items-center justify-center gap-2 text-[10px] text-slate-500 italic">
+              <div className="flex items-center justify-center gap-2 text-[10px] text-slate-500 italic">
                   <AlertCircle size={12} />
                   O saldo será atualizado automaticamente após a confirmação.
-                </div>
               </div>
             </div>
           </>

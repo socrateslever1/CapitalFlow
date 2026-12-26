@@ -8,6 +8,11 @@ import { registerDialogBack } from '../../utils/dialogNavigation';
 import { GuardedCloseProvider, UnsavedChangesConfirm, useBackdropCloseHandlers, useUnsavedCloseGuard } from './unsavedChangesGuard';
 
 export const modalPrimaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-50';
+/** Motivo visível de um botão apagado: fica no rodapé fixo, junto da ação, nunca silêncio. */
+export const ModalDisabledReason: React.FC<{ reason?: string | null; id?: string }> = ({ reason, id }) => reason ? (
+  <p id={id} role="status" data-modal-disabled-reason className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-left text-xs font-medium leading-relaxed text-amber-200">{reason}</p>
+) : null;
+
 export const modalSecondaryActionClass = 'cf-motion-press flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50';
 
 interface ModalProps {
@@ -106,9 +111,11 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
     };
     update();
     window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
     window.addEventListener('resize', update);
     return () => {
       window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
   }, []);

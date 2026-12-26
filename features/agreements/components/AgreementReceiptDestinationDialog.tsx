@@ -5,7 +5,7 @@ import { supabase } from '../../../lib/supabase';
 import { safeUUID } from '../../../utils/uuid';
 import { BankLogo } from '../../../components/wallet/BankLogo';
 import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../../../components/wallet/ReceiptDestinationSelector';
-import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
+import { Modal, modalPrimaryActionClass, ModalDisabledReason } from '../../../components/ui/Modal';
 import { FieldError, invalidFieldClass, scrollFieldIntoView, useFieldErrorId } from '../../../components/forms/FieldError';
 import { matchBankNoticeAccount } from '../../wallet/domain/bankNoticeReview';
 
@@ -139,10 +139,14 @@ export const AgreementReceiptDestinationField: React.FC<{
 
 const DestinationDialog: React.FC<Props> = ({ agreementId, finish }) => {
   const [selection, setSelection] = useState<AgreementReceiptDestination | null>(null);
-  return <Modal title="Destino do recebimento" size="sm" variant="wallet" onClose={() => finish(null)}>
+  return <Modal title="Destino do recebimento" size="sm" variant="wallet" onClose={() => finish(null)} footerMode="custom" footer={(
+    <div className="grid w-full gap-2">
+      <ModalDisabledReason reason={!selection ? 'Selecione a conta ou a fonte de destino para confirmar.' : null} />
+      <button type="button" disabled={!selection} className={modalPrimaryActionClass}
+        onClick={() => { if (selection) finish(selection); }}>Confirmar recebimento</button>
+    </div>
+  )}>
     <AgreementReceiptDestinationField agreementId={agreementId} value={selection} onChange={setSelection}/>
-    <button type="button" disabled={!selection} className={modalPrimaryActionClass}
-      onClick={() => { if (selection) finish(selection); }}>Confirmar recebimento</button>
   </Modal>;
 };
 

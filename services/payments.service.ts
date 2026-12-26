@@ -36,6 +36,8 @@ export const paymentsService = {
     expectedPreview?: FinancialOperationResult | null;
     receiptDestinationAccountId?: string | null;
     receiptDestinationSourceId?: string | null;
+    /** Descrição sugerida/editada na folha; grava como motivo da operação. */
+    description?: string;
     paymentType?: string;
     avAmount?: string;
   }) {
@@ -159,7 +161,10 @@ export const paymentsService = {
         ? toISODateOnlyUTC(manualDate)
         : null,
       caixaLivreId: safeUUID(caixaLivreId),
-      reason: operationType === 'SETTLE' ? 'Quitação por valor negociado confirmada pelo operador.' : null,
+      reason: [
+        params.description?.trim() || null,
+        operationType === 'SETTLE' ? 'Quitação por valor negociado confirmada pelo operador.' : null,
+      ].filter(Boolean).join(' — ') || null,
       expectedPreview: params.expectedPreview,
       receiptDestinationAccountId,
       receiptDestinationSourceId,

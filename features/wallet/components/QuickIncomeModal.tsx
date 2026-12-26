@@ -178,6 +178,11 @@ const OrdinaryReceipt: React.FC<Props & { active: boolean }> = ({
     </p>
   </form>;
   return <form id="wallet-quick-income-form" noValidate onSubmit={submit} className="space-y-4">
+    <label className={labelClass}>Descrição
+      <input required maxLength={240} aria-invalid={Boolean(message('description'))} aria-describedby={message('description')?fieldId+'-description':undefined} className={invalidFieldClass(inputClass,Boolean(message('description')))} value={description}
+        onChange={e => {setDescription(e.target.value);clear('description');}} placeholder="Ex.: Pagamento de serviço" disabled={saving}/>
+      <FieldError id={fieldId+'-description'} message={message('description')}/>
+    </label>
     <div className={labelClass}>
       <span className="block">Conta que recebeu o valor</span>
       <button ref={accountButtonRef} type="button" aria-haspopup="dialog" disabled={saving}
@@ -213,11 +218,6 @@ const OrdinaryReceipt: React.FC<Props & { active: boolean }> = ({
         <FieldError id={fieldId+'-date'} message={message('date')}/>
       </label>
     </div>
-    <label className={labelClass}>Descrição
-      <input required maxLength={240} aria-invalid={Boolean(message('description'))} aria-describedby={message('description')?fieldId+'-description':undefined} className={invalidFieldClass(inputClass,Boolean(message('description')))} value={description}
-        onChange={e => {setDescription(e.target.value);clear('description');}} placeholder="Ex.: Pagamento de serviço" disabled={saving}/>
-      <FieldError id={fieldId+'-description'} message={message('description')}/>
-    </label>
     <div className={labelClass}>
       <CategoryPickerField income value={category}
         onChange={next=>{setCategory(next);clear('category');}} />
@@ -561,14 +561,21 @@ const ClientReceipt: React.FC<{
             initialPaymentMethod={notificationPrefill?.isPix ? 'PIX' : undefined}
             onFooterStateChange={onToolsFooterChange}
             confirmRef={toolsConfirmRef}
+            descriptionContext={{
+              payer: notificationPrefill?.payer,
+              clientName: availableClients.find(client => client.id === clientId)?.name,
+              installmentNumber: selected.inst.number ?? null,
+            }}
             onConfirm={(...args) => {
               const [forgive, manualDate, amountPaid, realDate, operation,
-                , , , lateFeeForgiven, method, preview, destAccount, destSource] = args;
+                , , , lateFeeForgiven, method, preview, destAccount, destSource,
+                description] = args;
               void paymentCtrl.handlePayment(
                 forgive, manualDate, amountPaid, realDate, operation,
                 undefined, undefined,
                 { loan: selected.loan, inst: selected.inst, calculations },
-                lateFeeForgiven, method, preview, destAccount, destSource);
+                lateFeeForgiven, method, preview, destAccount, destSource,
+                description);
             }}
           />
         : selected && <p role="alert" className="rounded-lg border border-rose-800/50 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">

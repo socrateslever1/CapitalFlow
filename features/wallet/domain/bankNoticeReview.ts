@@ -383,3 +383,43 @@ export function groupBankNoticesByDay<
   }
   return [...groups.values()].sort((a, b) => b.day.localeCompare(a.day));
 }
+
+export type ReceiptModality = 'FULL' | 'INTEREST' | 'INTEREST_LATE' | 'PARTIAL' | 'COMMON';
+
+/**
+ * Descrição sugerida do recebimento (item 39, "E a descrição tbm"):
+ * quem mandou + do que é + modalidade, editável na folha. Ex.:
+ * "Pix recebido de Cliente Exemplo — juros, renovação do contrato
+ * (parcela 3)". Sem nome, cai no tipo genérico sem inventar pessoa.
+ */
+export function suggestReceiptDescription(input: {
+  isPix?: boolean;
+  payer?: string | null;
+  clientName?: string | null;
+  modality?: ReceiptModality;
+  installmentNumber?: number | null;
+  agreement?: boolean;
+  recurring?: boolean;
+}): string {
+  const who = String(input.payer || input.clientName || '').trim();
+  const head = input.isPix ? 'Pix recebido' : 'Recebimento';
+  const from = who ? `${head} de ${who}` : head;
+  const parcela = input.installmentNumber
+    ? ` (parcela ${input.installmentNumber}${input.agreement ? ' do acordo' : ''})` : '';
+  switch (input.modality) {
+    case 'FULL':
+      return `${from} — quitação${parcela || ' do contrato'}`;
+    case 'INTEREST':
+      return input.recurring
+        ? `${from} — juros, renovação do contrato${parcela}`
+        : `${from} — juros${parcela}`;
+    case 'INTEREST_LATE':
+      return input.recurring
+        ? `${from} — juros e atraso, renovação do contrato${parcela}`
+        : `${from} — juros e atraso${parcela}`;
+    case 'PARTIAL':
+      return `${from} — pagamento parcial${parcela}`;
+    default:
+      return from;
+  }
+}

@@ -49,7 +49,8 @@ export const usePaymentController = (
     paymentMethod?: FinancialPaymentMethod,
     expectedPreview?: FinancialOperationResult,
     receiptDestinationAccountId?: string | null,
-    receiptDestinationSourceId?: string | null
+    receiptDestinationSourceId?: string | null,
+    description?: string
   ) => {
     const maybeContext = paymentTypeOverride as any;
     const inferredContext =
@@ -108,6 +109,7 @@ export const usePaymentController = (
         expectedPreview,
         receiptDestinationAccountId,
         receiptDestinationSourceId,
+        description,
       });
 
       showToast('Pagamento realizado com sucesso!', 'success');

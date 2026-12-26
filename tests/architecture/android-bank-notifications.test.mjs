@@ -290,6 +290,13 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.match(payment, /matchBankNoticeAccount\(/);
   assert.match(income, /mais de um cliente com esse/);
   assert.match(income, /cliente sugerido pelo nome/);
+  // Descrição também: sugerida (quem mandou + modalidade), editável,
+  // gravada como motivo da operação oficial.
+  assert.match(payment, /Descrição do recebimento/);
+  assert.match(payment, /suggestReceiptDescription/);
+  assert.match(domain, /juros, renovação do contrato/);
+  const service = read('services/payments.service.ts');
+  assert.match(service, /params\.description/);
   // 6. Histórico com estados; descartar não falsifica; fonte desmarcada fica.
   assert.match(store, /static synchronized JSONArray history/);
   assert.match(store, /Descartar remove só o registro do histórico/);

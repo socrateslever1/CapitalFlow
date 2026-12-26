@@ -24,7 +24,7 @@ import {
   groupBankNoticesByDay,
   matchBankNoticeAccount, matchBankNoticeAccountCandidates, matchBankNoticeCard,
   normalizeBankNoticeStatus,
-  suggestInvoicePayment, type InvoiceCycleOption,
+  suggestInvoicePayment, suggestReceiptDescription, type InvoiceCycleOption,
 } from '../domain/bankNoticeReview';
 import { categoryFitsDirection } from '../domain/walletCategories';
 import {
@@ -524,9 +524,10 @@ export const BankNoticeReview: React.FC<{
           key={item.id + direction}
           notificationPrefill={{
             amountCents,
-            description: (item.counterparty || item.payer || item.merchant
-              || 'Recebimento identificado por notificação do ' + item.institution)
-              + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
+            description: suggestReceiptDescription({
+              isPix: item.kind === 'PIX_IN',
+              payer: item.counterparty || item.payer || item.merchant,
+            }) + ' ' + BANK_NOTICE_ACCOUNT_SUFFIX,
             date,
             requestId,
             institution: item.institution,

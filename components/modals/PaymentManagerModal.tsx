@@ -12,7 +12,7 @@ import { formatMoney, parseCurrency } from '../../utils/formatters';
 import { resolveLiveBrazilianCentsChange, formatPastedBrazilianMoney } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { previewFinancialOperation, type FinancialOperationResult, type FinancialOperationType, type FinancialPaymentMethod } from '../../services/payments/paymentEngineV4';
 import { resolveReceiptDecision, isRecurringReceiptCycle, type ReceiptBusinessAction } from '../../services/payments/receiptDecision';
-import { matchBankNoticeAccount } from '../../features/wallet/domain/bankNoticeReview';
+import { matchBankNoticeAccount, suggestReceiptDescription } from '../../features/wallet/domain/bankNoticeReview';
 import { WalletAccountLogo } from '../wallet/WalletAccountLogo';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { ReceiptRemainderDecision } from './payment/ReceiptRemainderDecision';
@@ -55,7 +55,9 @@ interface PaymentManagerModalProps {
         paymentMethod?: FinancialPaymentMethod,
         expectedPreview?: FinancialOperationResult,
         receiptDestinationAccountId?: string | null,
-        receiptDestinationSourceId?: string | null
+        receiptDestinationSourceId?: string | null,
+        /** Descrição sugerida/editada na folha (gravada como motivo). */
+        description?: string
     ) => void;
     onOpenMessage?: (loan: Loan) => void;
     /**
@@ -71,12 +73,18 @@ interface PaymentManagerModalProps {
     /** Instituição do aviso: conta correspondente única pré-selecionada. */
     institution?: string;
     onFooterStateChange?: (state: PaymentManagerFooterState) => void;
+    /** Quem mandou/cliente p/ a descrição sugerida editável. */
+    descriptionContext?: {
+        payer?: string | null; clientName?: string | null;
+        installmentNumber?: number | null;
+    };
     confirmRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     data, onClose, isProcessing, paymentType, setPaymentType, avAmount, setAvAmount, onConfirm, onOpenMessage,
-    embedded = false, initialPaymentMethod, institution, onFooterStateChange, confirmRef
+    embedded = false, initialPaymentMethod, institution, onFooterStateChange, confirmRef,
+    descriptionContext
 }) => {
     const { activeUser: modalActiveUser, sources: modalSources } = useModal();
     const [lateFeeForgiven, setLateFeeForgiven] = useState(0);
@@ -102,6 +110,8 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     const [receiptDestinationSourceId, setReceiptDestinationSourceId] = useState('');
     const [walletAccountLoadError, setWalletAccountLoadError] = useState('');
     const [businessAction, setBusinessAction] = useState<ReceiptBusinessAction>('CAPITALIZE_REMAINDER');
+    const [description, setDescription] = useState('');
+    const descriptionDirtyRef = useRef(false);
     const previousAutoFillRef = useRef<{ mode: 'NONE' | 'TOTAL'; amount: string } | null>(null);
     const totalInterestDue = debtBreakdown.interest + debtBreakdown.fine + debtBreakdown.dailyMora;
     const payableTotal = Math.max(0, debtBreakdown.total - lateFeeForgiven);
@@ -259,7 +269,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
             }
             return;
         }
-        onConfirm(effectiveForgivenessMode, effectiveManualDate, val, realPaymentDate, effectiveOperation, undefined, undefined, undefined, lateFeeForgiven, paymentMethod, backendPreview, isWalletReceiptAdmin ? (receiptDestinationAccountId || null) : null, receiptDestinationSourceId || null);
+        onConfirm(effectiveForgivenessMode, effectiveManualDate, val, realPaymentDate, effectiveOperation, undefined, undefined, undefined, lateFeeForgiven, paymentMethod, backendPreview, isWalletReceiptAdmin ? (receiptDestinationAccountId || null) : null, receiptDestinationSourceId || null, description.trim() || undefined);
     };
 
     // Rodapé único de quem envolve a folha embutida: um confirmar só,
@@ -372,6 +382,19 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
         }
         return `Parcial abaixo dos juros: faltam ${formatMoney(Math.max(0, debtBreakdown.interest - amountEntering))} de juros — escolha o destino da diferença abaixo.`;
     })();
+    const suggestedDescription = suggestReceiptDescription({
+        isPix: paymentMethod === 'PIX',
+        payer: descriptionContext?.payer,
+        clientName: descriptionContext?.clientName || loan.debtorName,
+        modality,
+        installmentNumber: descriptionContext?.installmentNumber
+            ?? (data.inst as { number?: number }).number ?? null,
+        recurring: recurringCycle,
+    });
+    useEffect(() => {
+        if (embedded && !descriptionDirtyRef.current) setDescription(suggestedDescription);
+    }, [embedded, suggestedDescription]);
+
     const onAmountInput = (event: React.ChangeEvent<HTMLInputElement>) => {
         const next = resolveLiveBrazilianCentsChange(
             event.currentTarget.value, avAmount,
@@ -434,6 +457,16 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
     if (embedded) {
         const dailyCycle = resolvedBillingCycle === 'DAILY_FREE' || resolvedBillingCycle === 'DAILY_FIXED_TERM';
         return <div className="space-y-4">
+            <label className="block min-w-0 text-xs font-semibold text-slate-300">Descrição
+                <input type="text" maxLength={240} aria-label="Descrição do recebimento"
+                    value={description} disabled={isProcessing}
+                    placeholder="Ex.: Pix recebido — juros, renovação do contrato"
+                    onChange={e => {
+                        descriptionDirtyRef.current = true;
+                        setDescription(e.target.value);
+                    }}
+                    className="mt-1 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-500"/>
+            </label>
             {!dailyCycle && <div>
                 <span className="mb-1.5 block text-xs font-semibold text-slate-300">Modalidade</span>
                 <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Modalidade do recebimento">

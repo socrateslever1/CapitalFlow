@@ -4,7 +4,7 @@ import {
   bankNoticeAutoSheetEnabledKey, bankNoticeCanReview, flipBankNoticeDirection,
   matchBankNoticeAccount, matchBankNoticeAccountCandidates,
   normalizeBankNoticeStatus, parseBankNoticeAutoSheetEnabled, recentBankNotices,
-  suggestClientByPayer, suggestInvoicePayment,
+  suggestClientByPayer, suggestInvoicePayment, suggestReceiptDescription,
 } from '../../features/wallet/domain/bankNoticeReview';
 
 // Todos os nomes, bancos e valores são fictícios.
@@ -197,4 +197,21 @@ test('8. corrida 99 e carteira Samsung Pay nunca pré-selecionam conta', () => {
   assert.equal(matchBankNoticeAccount(notice({ institution: 'Samsung Pay' }), accounts), null);
   // Aviso da própria 99Pay continua casando.
   assert.equal(matchBankNoticeAccount(notice({ institution: '99Pay' }), accounts)?.id, 'acc-99');
+});
+
+test('9. descrição sugerida: quem mandou + modalidade, editável', () => {
+  assert.equal(suggestReceiptDescription({
+    isPix: true, payer: 'Cliente Exemplo da Silva', modality: 'INTEREST',
+    installmentNumber: 3, recurring: true,
+  }), 'Pix recebido de Cliente Exemplo da Silva — juros, renovação do contrato (parcela 3)');
+  assert.equal(suggestReceiptDescription({
+    isPix: true, payer: 'Cliente Exemplo', modality: 'FULL', installmentNumber: 3,
+  }), 'Pix recebido de Cliente Exemplo — quitação (parcela 3)');
+  assert.equal(suggestReceiptDescription({
+    payer: 'Cliente Exemplo', modality: 'PARTIAL', installmentNumber: 2, agreement: true,
+  }), 'Recebimento de Cliente Exemplo — pagamento parcial (parcela 2 do acordo)');
+  assert.equal(suggestReceiptDescription({ isPix: true }), 'Pix recebido');
+  assert.equal(suggestReceiptDescription({
+    clientName: 'Cliente Exemplo', modality: 'INTEREST_LATE', recurring: true,
+  }), 'Recebimento de Cliente Exemplo — juros e atraso, renovação do contrato');
 });

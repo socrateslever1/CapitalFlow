@@ -18,6 +18,14 @@ export type CapturedBankNotice = {
   payer?: string;
   /** Texto indica pagamento de fatura de cartão. */
   invoiceHint?: boolean;
+  /** Aviso de fatura (fechou/vence): não é gasto nem pagamento. */
+  invoiceNotice?: boolean;
+  /** Tipo determinístico do aviso (item 37); ausente = fila antiga. */
+  kind?: BankNoticeKind;
+  /** Quem mandou (entrada) ou quem recebeu (saída), nome curto. */
+  counterparty?: string;
+  /** Conta × cartão veio explícito no texto; false = chute a conferir. */
+  modeKnown?: boolean;
   /** Parcela reconhecida no texto (item 32): número atual e total. */
   installmentNumber?: number;
   installmentTotal?: number;
@@ -28,12 +36,19 @@ export type CapturedBankNotice = {
   status?: 'PENDING' | BankNoticeResolution;
   handledAt?: number;
 };
-export type BankNoticeBank = { id: string; label: string };
+export type BankNoticeKind =
+  | 'CARD_PURCHASE' | 'ACCOUNT_PAYMENT' | 'PIX_OUT' | 'PIX_IN'
+  | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'INVOICE_PAYMENT' | 'INVOICE_NOTICE'
+  | 'REFUND' | 'SALARY' | 'BOLETO' | 'WITHDRAWAL' | 'FEE' | 'TOP_UP'
+  | 'RIDE' | 'SALE' | 'OTHER_IN' | 'OTHER_OUT';
+export type BankNoticeBank = { id: string; label: string; installed?: boolean };
 export type BankNoticeStatus = {
   permissionGranted: boolean;
   enabled: boolean;
   packages: string[];
   availableBanks: BankNoticeBank[];
+  /** Instaladas, não marcadas e ainda não apresentadas: sinalizar. */
+  newSources?: BankNoticeBank[];
 };
 type NativeBankPlugin = {
   setSession(args: { profileId: string | null }): Promise<{ active: boolean }>;
@@ -41,6 +56,7 @@ type NativeBankPlugin = {
   openAccessSettings(): Promise<void>;
   setEnabled(args: { enabled: boolean }): Promise<{ enabled: boolean }>;
   setAllowedBanks(args: { packages: string[] }): Promise<void>;
+  acknowledgeNewSources(args: { packages: string[] }): Promise<void>;
   listPending(): Promise<{ items: CapturedBankNotice[] }>;
   listHistory(): Promise<{ items: CapturedBankNotice[] }>;
   resolveNotice(args: { id: string; status: BankNoticeResolution }): Promise<void>;
@@ -50,6 +66,12 @@ type NativeBankPlugin = {
   addListener(name: 'pendingChanged', cb: () => void): Promise<PluginListenerHandle>;
 };
 const native = registerPlugin<NativeBankPlugin>('WalletBankNotifications');
+
+const BANK_NOTICE_KINDS = new Set<string>([
+  'CARD_PURCHASE', 'ACCOUNT_PAYMENT', 'PIX_OUT', 'PIX_IN', 'TRANSFER_OUT',
+  'TRANSFER_IN', 'INVOICE_PAYMENT', 'INVOICE_NOTICE', 'REFUND', 'SALARY',
+  'BOLETO', 'WITHDRAWAL', 'FEE', 'TOP_UP', 'RIDE', 'SALE', 'OTHER_IN', 'OTHER_OUT',
+]);
 
 export const bankNotificationsSupported = (): boolean =>
   Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
@@ -79,6 +101,11 @@ export async function setBankNoticePackages(packages: string[]): Promise<void> {
   if (!bankNotificationsSupported()) return;
   await native.setAllowedBanks({ packages });
 }
+/** "Agora não" no aviso de fonte nova: ele viu, não repetir. */
+export async function acknowledgeBankNoticeNewSources(packages: string[]): Promise<void> {
+  if (!bankNotificationsSupported() || !packages.length) return;
+  await native.acknowledgeNewSources({ packages });
+}
 const cleanShortLabel = (value: unknown): string | undefined =>
   typeof value === 'string'
   && value.trim().length >= 3 && value.trim().length <= 48
@@ -98,7 +125,11 @@ function sanitizeBankNotices(items: CapturedBankNotice[] | undefined): CapturedB
       cardLastFour: /^\d{4}$/.test(String(item.cardLastFour || '')) ? String(item.cardLastFour) : undefined,
       merchant: cleanShortLabel(item.merchant),
       payer: cleanShortLabel(item.payer),
+      counterparty: cleanShortLabel(item.counterparty) || cleanShortLabel(item.payer),
       invoiceHint: item.invoiceHint === true ? true : undefined,
+      invoiceNotice: item.invoiceNotice === true ? true : undefined,
+      kind: BANK_NOTICE_KINDS.has(String(item.kind)) ? item.kind : undefined,
+      modeKnown: typeof item.modeKnown === 'boolean' ? item.modeKnown : undefined,
       installmentNumber: Number.isInteger(item.installmentNumber)
         && Number.isInteger(item.installmentTotal)
         && (item.installmentNumber as number) >= 1

@@ -163,9 +163,12 @@ test('classificador reconhece compra do Bradesco sem afrouxar OTP/saldo', () => 
   assert.ok(accepts('Compra aprovada R$ 21,00. Limite disponível R$ 1.000,00'));
   assert.ok(accepts('Transação aprovada no débito de R$ 15,75'));
   assert.ok(accepts('Você pagou R$ 13,70 via Pix'));
-  // Continuam fora: OTP, login, estorno, saldo/limite sem despesa, oferta.
+  // Continuam fora: OTP, login, saldo/limite sem despesa, oferta.
   assert.ok(!accepts('Seu código de autenticação é 123456. Compra de R$ 52,50'));
-  assert.ok(!accepts('Estorno de compra R$ 52,50 realizado'));
+  // Item 37: estorno não é gasto — a direção de entrada vence e vira
+  // sugestão REFUND (ver teste de recebimento), nunca despesa.
+  const income = grab('INCOME');
+  assert.ok(income.test('Estorno de compra R$ 52,50 realizado'));
   assert.ok(!accepts('Seu saldo é R$ 1.000,00'));
   assert.ok(!accepts('Limite disponível de R$ 1.000,00'));
   assert.ok(!accepts('Oferta: compra com desconto de R$ 50,00'));
@@ -215,7 +218,11 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   assert.ok(acceptsIn('Transferência recebida: R$ 80,00'));
   assert.ok(acceptsIn('Venda aprovada de R$ 59,90 na InfinitePay'));
   assert.ok(!acceptsIn('Seu código é 123456. Pix recebido de R$ 100,00'));
-  assert.ok(!acceptsIn('Estorno de R$ 52,50 recebido'));
+  // Item 37: estorno/reembolso é dinheiro voltando — vira sugestão de
+  // recebimento tipo REFUND para ele confirmar (nunca lança sozinho);
+  // antes era descartado em silêncio.
+  assert.ok(acceptsIn('Estorno de R$ 52,50 recebido'));
+  assert.ok(acceptsIn('Salário creditado: R$ 6.000,00'));
   assert.match(src, /put\("direction", income \? "IN" : "OUT"\)/);
   assert.match(bridge, /direction\?: 'IN' \| 'OUT'/);
   assert.match(shared, /direction === 'IN'/);
@@ -226,7 +233,7 @@ test('recebimento vira sugestão de receita, gasto segue despesa', () => {
   // Passo dele no aparelho impossível de perder.
   assert.match(screen, /Autorizar no Android/);
   assert.match(screen, /Ligar captura/);
-  assert.match(screen, /Não lidas \(não marcadas\)/);
+  assert.match(screen, /Instaladas e não lidas \(não marcadas\)/);
 });
 
 test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e histórico', () => {
@@ -430,4 +437,48 @@ test('item 32: parcela e instituição reconhecidas em radar, conferência, manu
   assert.match(read('components/wallet/CardInvoiceStatement.tsx'), /institutionLabel/);
   assert.match(read('features/wallet/domain/walletTimeline.ts'), /institutionLabel/);
   assert.match(domain, /nunca chuta em silêncio|nunca.*chut/i);
+});
+
+test('item 37: catálogo detectável, fonte nova sinalizada, reconhecimento determinístico', () => {
+  const store = read('native/android/WalletBankNotificationStore.java');
+  const plugin = read('native/android/WalletBankNotificationsPlugin.java');
+  const shell = read('scripts/android/apply-native-shell.py');
+  const page = read('features/wallet/pages/WalletBankNotificationsPage.tsx');
+  const bridge = read('features/wallet/bankNotificationsBridge.ts');
+  // Catálogo expandido (pacotes conferidos na Play em 26/12/2026).
+  for (const pkg of ['com.itau', 'br.com.bb.android', 'br.com.gabba.Caixa', 'br.gov.caixa.tem',
+    'com.santander.app', 'br.com.uol.ps.myaccount', 'br.com.sicoobnet', 'br.com.sicredimobi.smart',
+    'br.com.banrisul', 'br.com.neon', 'br.com.bradesco.next', 'br.com.digio',
+    'br.livetouch.safra.net', 'br.com.bancopan.cartoes', 'br.com.bancobmg.bancodigital',
+    'com.btg.pactual.digital.mobile', 'br.com.xp.carteira', 'co.stone.banking.mobile.flagship',
+    'com.google.android.apps.walletnfcrel']) {
+    assert.ok(store.includes(`"${pkg}"`), pkg);
+    // <queries> espelha o catálogo: detecção de instalado no Android 11+.
+    assert.ok(shell.includes(`"${pkg}"`), `queries ${pkg}`);
+  }
+  assert.match(shell, /<queries>/);
+  // Detecção automática + fonte nova nunca silenciosa: instalada e não
+  // marcada só entra na leitura por toque dele (ligar ou dispensar).
+  assert.match(plugin, /getPackageInfo\(pkg, 0\)/);
+  assert.match(plugin, /newSources/);
+  assert.match(plugin, /acknowledgeNewSources/);
+  assert.match(store, /seen_sources/);
+  assert.match(page, /Novo app financeiro detectado/);
+  assert.match(page, /Ligar leitura de todos os instalados/);
+  assert.match(page, /instalado/);
+  // Captura continua exigindo marcada + ligada + permissão do Android.
+  assert.match(store, /packages\(context\).contains\(pkg\)/);
+  assert.match(page, /openBankNoticeSettings/);
+  // Reconhecimento: tipo, contraparte, conta×cartão conhecido/ambíguo,
+  // aviso de fatura separado de gasto e de pagamento.
+  for (const kind of ['INVOICE_NOTICE', 'INVOICE_PAYMENT', 'PIX_OUT', 'PIX_IN',
+    'SALARY', 'REFUND', 'BOLETO', 'WITHDRAWAL', 'FEE', 'RIDE']) {
+    assert.ok(store.includes(`"${kind}"`), kind);
+  }
+  assert.match(store, /counterparty/);
+  assert.match(store, /modeKnown/);
+  assert.match(store, /INVOICE_NOTICE\.matcher/);
+  assert.doesNotMatch(store, /put\("raw"|Log\.d\(/);
+  // Nenhum envio para fora: ponte sem rede/LLM (plano de IA é documento).
+  assert.doesNotMatch(bridge, /fetch\(|supabase|gemini|openrouter|Groq/i);
 });

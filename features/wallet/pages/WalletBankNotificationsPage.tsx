@@ -6,6 +6,7 @@ import {
   BankNoticeList, BankNoticeReview, useBankNoticeVerdicts,
 } from '../components/BankNoticeSuggestion';
 import {
+  acknowledgeBankNoticeNewSources,
   bankNotificationsSupported, bindBankNotificationsProfile, clearBankNotices,
   discardBankNotice, getBankNoticeStatus, listBankNoticeHistory, listBankNotices,
   listenBankNotices, openBankNoticeSettings, resolveBankNotice,
@@ -142,8 +143,38 @@ export const WalletBankNotificationsPage: React.FC<{
         </button>
         {!selected.size && <p className="mt-2 text-xs text-amber-200">Antes, marque pelo menos um banco na configuração da seção, no fim desta tela.</p>}
       </section>}
-      {status?.enabled && status.availableBanks.some(bank => !selected.has(bank.id)) && <section className="rounded-xl border border-blue-500/60 bg-blue-950/40 px-3 py-2.5">
-        <p className="break-words text-xs leading-relaxed text-blue-100">Não lidas (não marcadas): {[...new Set(status.availableBanks.filter(bank => !selected.has(bank.id)).map(bank => bank.label))].join(', ')}. Marque na configuração abaixo.</p>
+      {status?.enabled && status.availableBanks.some(bank => bank.installed && !selected.has(bank.id))
+        && !(status.newSources?.length) && <section className="rounded-xl border border-blue-500/60 bg-blue-950/40 px-3 py-2.5">
+        <p className="break-words text-xs leading-relaxed text-blue-100">Instaladas e não lidas (não marcadas): {[...new Set(status.availableBanks.filter(bank => bank.installed && !selected.has(bank.id)).map(bank => bank.label))].join(', ')}. Marque na configuração abaixo ou ligue todas de uma vez lá.</p>
+      </section>}
+
+      {status && (status.newSources?.length || 0) > 0 && <section role="alert" className="rounded-xl border-2 border-blue-400 bg-blue-950/50 p-3">
+        <p className="text-sm font-bold text-blue-100">Novo app financeiro detectado neste aparelho</p>
+        <p className="mt-1 text-xs leading-relaxed text-blue-200">
+          {[...new Set((status.newSources || []).map(bank => bank.label))].join(', ')} está
+          instalado e ainda não é lido. Ligar a leitura dele também? Nada é lido sem você ligar.
+        </p>
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          <button type="button" disabled={busy}
+            onClick={() => void operate(async () => {
+              const ids = (status.newSources || []).map(bank => bank.id);
+              await setBankNoticePackages([...new Set([...selected, ...ids])]);
+              if (status.permissionGranted) await setBankNoticeEnabled(true);
+              else await openBankNoticeSettings();
+            })}
+            className="min-h-11 rounded-lg bg-blue-500 px-3 text-sm font-bold text-white disabled:opacity-50">
+            Ligar leitura
+          </button>
+          <button type="button" disabled={busy}
+            onClick={() => void operate(() => acknowledgeBankNoticeNewSources(
+              (status.newSources || []).map(bank => bank.id)))}
+            className="min-h-11 rounded-lg border border-blue-400/60 px-3 text-sm font-semibold text-blue-100 disabled:opacity-50">
+            Agora não
+          </button>
+        </div>
+        {!status.permissionGranted && <p className="mt-2 text-xs text-blue-200">
+          Falta também autorizar o acesso a notificações no Android — o botão abre essa tela.
+        </p>}
       </section>}
 
       <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
@@ -218,9 +249,11 @@ export const WalletBankNotificationsPage: React.FC<{
           <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-300">
             <ShieldAlert size={16} className="mt-px shrink-0 text-blue-400"/>
             <span>
-              Só os aplicativos marcados abaixo são processados. O conteúdo completo
-              não sai do aparelho: valor, fonte, horário, final do cartão,
-              estabelecimento e pagador ficam cifrados por até 90 dias.
+              Só os aplicativos marcados abaixo são processados — app financeiro
+              instalado e não marcado é sinalizado aqui, nunca lido em silêncio.
+              O conteúdo completo não sai do aparelho: valor, fonte, horário, tipo
+              do aviso, final do cartão, estabelecimento e quem mandou/recebeu
+              ficam cifrados por até 90 dias.
             </span>
           </p>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -248,17 +281,47 @@ export const WalletBankNotificationsPage: React.FC<{
             </span>
           </label>
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-xs font-semibold text-slate-300">Bancos e aplicativos monitorados</legend>
-            {[...new Map((status?.availableBanks || []).map(bank => [bank.label,
-              (status?.availableBanks || []).filter(item => item.label === bank.label).map(item => item.id)])).entries()]
-              .map(([label, ids]) => <label key={label}
-              className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-800 px-3 text-sm text-white">
-              <input type="checkbox" checked={ids.some(id => selected.has(id))} disabled={busy}
-                onChange={event => void operate(() => setBankNoticePackages(event.target.checked
-                  ? [...new Set([...selected, ...ids])] : [...selected].filter(pkg => !ids.includes(pkg))))}
-                className="size-5 accent-blue-500"/>
-              {label}
-            </label>)}
+            <legend className="mb-2 text-xs font-semibold text-slate-300">
+              Bancos e aplicativos monitorados — instalados neste aparelho primeiro
+            </legend>
+            {(() => {
+              const groups = [...new Map((status?.availableBanks || []).map(bank => [bank.label, {
+                ids: (status?.availableBanks || []).filter(item => item.label === bank.label).map(item => item.id),
+                installed: (status?.availableBanks || []).some(item => item.label === bank.label && item.installed),
+              }])).entries()]
+                .sort((a, b) => Number(b[1].installed) - Number(a[1].installed));
+              const installedIds = groups.filter(([, group]) => group.installed)
+                .flatMap(([, group]) => group.ids);
+              const unmarkedInstalled = installedIds.filter(id => !selected.has(id));
+              return <>
+                {unmarkedInstalled.length > 0 && <button type="button" disabled={busy}
+                  onClick={() => void operate(async () => {
+                    await setBankNoticePackages([...new Set([...selected, ...installedIds])]);
+                    if (status?.permissionGranted) await setBankNoticeEnabled(true);
+                  })}
+                  className="min-h-11 w-full rounded-lg bg-blue-600 px-3 text-sm font-bold text-white disabled:opacity-50">
+                  Ligar leitura de todos os instalados ({groups.filter(([, g]) => g.installed).length})
+                </button>}
+                {groups.map(([label, group]) => <label key={label}
+                  className={'flex min-h-11 items-center gap-3 rounded-lg border px-3 text-sm '
+                    + (group.installed
+                      ? 'border-slate-700 text-white'
+                      : 'border-slate-800 text-slate-400')}>
+                  <input type="checkbox" checked={group.ids.some(id => selected.has(id))} disabled={busy}
+                    onChange={event => void operate(() => setBankNoticePackages(event.target.checked
+                      ? [...new Set([...selected, ...group.ids])]
+                      : [...selected].filter(pkg => !group.ids.includes(pkg))))}
+                    className="size-5 accent-blue-500"/>
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  <span className={'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold '
+                    + (group.installed
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-slate-800 text-slate-500')}>
+                    {group.installed ? 'instalado' : 'não instalado'}
+                  </span>
+                </label>)}
+              </>;
+            })()}
           </fieldset>
           {status?.permissionGranted && selected.size > 0 && !status.enabled && <p className="text-xs font-semibold text-amber-200">
             Bancos marcados, mas a captura está desligada — ative “Capturar gastos e recebimentos” acima para detectar.

@@ -251,6 +251,53 @@ def apply() -> None:
     if 'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION' not in text:
         text = text.replace('<application',
             '<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>\n    <application', 1)
+
+    # Visibilidade de pacotes (Android 11+): sem <queries>, o
+    # PackageManager não enxerga os apps financeiros instalados e a
+    # detecção automática de fontes (item 37) falha em silêncio. A
+    # lista espelha PACKAGE_IDS de WalletBankNotificationStore.java —
+    # teste de arquitetura trava a sincronia. Declarar visibilidade
+    # NÃO lê notificação de ninguém: captura segue opt-in por fonte.
+    bank_packages = [
+        "com.bradesco",
+        "com.nu.production",
+        "com.c6bank.app",
+        "br.com.intermedium",
+        "com.picpay",
+        "com.mercadopago.wallet",
+        "com.pay99.wallet",
+        "io.cloudwalk.infinitepaydash",
+        "com.recarga.recarga",
+        "br.com.bradesco.cartoes",
+        "com.samsung.android.spay",
+        "com.samsung.android.spayfw",
+        "com.ubercab",
+        "com.taxis99",
+        "com.itau",
+        "br.com.bb.android",
+        "br.com.gabba.Caixa",
+        "br.gov.caixa.tem",
+        "com.santander.app",
+        "br.com.uol.ps.myaccount",
+        "br.com.sicoobnet",
+        "br.com.sicredimobi.smart",
+        "br.com.banrisul",
+        "br.com.neon",
+        "br.com.bradesco.next",
+        "br.com.digio",
+        "br.livetouch.safra.net",
+        "br.com.bancopan.cartoes",
+        "br.com.bancobmg.bancodigital",
+        "com.btg.pactual.digital.mobile",
+        "br.com.xp.carteira",
+        "co.stone.banking.mobile.flagship",
+        "com.google.android.apps.walletnfcrel",
+    ]
+    if "<queries>" not in text:
+        queries_block = "    <queries>\n" + "".join(
+            f'        <package android:name="{pkg}"/>\n' for pkg in bank_packages
+        ) + "    </queries>\n"
+        text = text.replace("<application", queries_block + "    <application", 1)
     manifest.write_text(text, encoding="utf-8")
     xml_directory = root / "android/app/src/main/res/xml"
     xml_directory.mkdir(parents=True, exist_ok=True)

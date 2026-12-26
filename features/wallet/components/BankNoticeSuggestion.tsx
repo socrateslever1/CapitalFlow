@@ -27,6 +27,10 @@ import {
   suggestInvoicePayment, type InvoiceCycleOption,
 } from '../domain/bankNoticeReview';
 import { categoryFitsDirection } from '../domain/walletCategories';
+import {
+  bankNoticeIsWallet, bankNoticeKindLabel,
+  bankNoticeRecognitionParts, probableBankNoticeCategory,
+} from '../domain/bankNoticeRecognition';
 import { suggestWalletAccountCategory } from '../domain/suggestWalletAccountCategory';
 import { parseWalletMoney } from '../utils/parseWalletMoney';
 import {
@@ -141,8 +145,14 @@ export const BankNoticeReview: React.FC<{
   const [amountText, setAmountText] = useState(() => bankNoticePrefillAmountText(item.cents));
   const [date, setDate] = useState(() => localIsoDate(item.at));
   const [description, setDescription] = useState(
-    () => item.merchant || 'Despesa identificada por notificação do ' + item.institution);
+    () => item.merchant
+      || (item.counterparty ? `${bankNoticeKindLabel(item)} para ${item.counterparty}` : '')
+      || 'Despesa identificada por notificação do ' + item.institution);
+  const probableCategory = probableBankNoticeCategory(item);
   const [category, setCategory] = useState(() => {
+    if (probableCategory && categoryFitsDirection(probableCategory.category, 'OUT')) {
+      return probableCategory.category;
+    }
     if (['Uber', '99 (corridas)'].includes(item.institution)) return 'Transporte';
     const suggested = suggestWalletAccountCategory(item.merchant || '', false);
     return suggested && categoryFitsDirection(suggested, 'OUT') ? suggested : 'Outros';
@@ -478,6 +488,23 @@ export const BankNoticeReview: React.FC<{
             : <>Veredito: <strong className="text-blue-300">novo</strong> — nenhum lançamento igual encontrado.</>}
       </p>
       <p role="status" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-[11px] leading-snug text-slate-300">
+        Reconhecido: <strong className="text-white">{bankNoticeKindLabel(item)}</strong>
+        {(item.counterparty || item.payer) && <>
+          {' '}{direction === 'IN' ? 'de' : 'para'}{' '}
+          <strong className="text-white">{item.counterparty || item.payer}</strong>
+        </>}
+        {probableCategory && direction === 'OUT' && classification === 'EXPENSE' && <>
+          {' '}· categoria provável <strong className="text-white">{probableCategory.category}</strong>
+          {' '}({probableCategory.reason}; dá para trocar abaixo)
+        </>}
+        {item.modeKnown === false && direction === 'OUT' && classification === 'EXPENSE' && <>
+          {' '}· <strong className="text-amber-300">
+            {bankNoticeIsWallet(item)
+              ? 'cartão da carteira: o banco não veio no aviso, confira o cartão'
+              : 'conta ou cartão não veio explícito no aviso: confira em "Saiu de"'}
+          </strong>
+        </>}
+        <br/>
         Origem do aviso: <strong className="text-white">{item.institution}</strong>
         {item.cardLastFour ? <> · cartão final <strong className="text-white">{item.cardLastFour}</strong></> : null}
         {identifiedCard
@@ -557,7 +584,9 @@ export const BankNoticeReview: React.FC<{
         {invoiceSuggestion.classified && classification === 'INVOICE' && <p className="-mt-2 text-[11px] text-blue-200">
           {invoiceSuggestion.reason === 'exact-amount'
             ? 'Valor igual ao de uma fatura do mesmo banco.'
-            : 'O texto da notificação indica pagamento de fatura.'}
+            : invoiceSuggestion.reason === 'invoice-notice'
+              ? 'Isto é um aviso de fatura (fechou/vence), ainda não é pagamento. Confirmar aqui baixa a fatura pelo valor acima; se já pagou por outro caminho, ignore a sugestão.'
+              : 'O texto da notificação indica pagamento de fatura.'}
           {invoiceSuggestion.ambiguous ? ' Há mais de uma fatura com esse valor — confira a escolhida.' : ''}
         </p>}
 
@@ -773,10 +802,8 @@ export const BankNoticeSuggestionCard: React.FC<{
   const status = normalizeBankNoticeStatus(item.status);
   const canReview = status === 'PENDING' || status === 'IGNORED';
   const incoming = item.direction === 'IN';
-  const title = item.payer || item.merchant || item.institution;
-  const kind = incoming ? 'Recebimento'
-    : item.invoiceHint ? 'Pagamento de fatura?'
-      : item.mode === 'CARD' ? 'Cartão' : 'Conta/Pix';
+  const title = item.payer || item.merchant || item.counterparty || item.institution;
+  const recognition = bankNoticeRecognitionParts(item);
   // Fonte uma vez só: se o título já é a fonte, a meta não repete.
   const installmentLabel = item.installmentTotal && item.installmentTotal >= 2
     ? installmentHintLabel({
@@ -792,8 +819,11 @@ export const BankNoticeSuggestionCard: React.FC<{
     ...(installmentTotalCents ? [
       <>total <PrivateMoney value={formatMoney(installmentTotalCents / 100).replace(/,00$/, '')}/></>,
     ] : []),
-    // Com parcela reconhecida, o tipo "Cartão" é redundante na linha.
-    ...(installmentLabel ? [] : [kind]),
+    // Reconhecimento (item 37): tipo, de/para quem, conta×cartão a
+    // conferir e categoria provável — sem repetir título/fonte.
+    ...recognition.filter(part =>
+      !(item.counterparty && part.endsWith(item.counterparty)
+        && title === item.counterparty)),
   ];
   const when = grouped ? timeManaus(item.at)
     : `${dateManaus(item.at)} ${timeManaus(item.at)}`;

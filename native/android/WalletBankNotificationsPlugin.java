@@ -1,6 +1,7 @@
 package com.socrateslever.capitalflow;
 
 import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.service.notification.NotificationListenerService;
 import android.provider.Settings;
@@ -79,12 +80,31 @@ public final class WalletBankNotificationsPlugin extends Plugin {
             JSArray packages = new JSArray();
             for (String pkg : WalletBankNotificationStore.packages(getContext())) packages.put(pkg);
             value.put("packages", packages);
+            // Detecção automática (item 37): quais apps financeiros do
+            // catálogo estão instalados neste aparelho. Só consulta o
+            // PackageManager (visibilidade via <queries> do manifesto);
+            // instalada e não marcada NUNCA é lida em silêncio — vira
+            // fonte nova sinalizada até ele ligar ou dispensar.
+            PackageManager pm = getContext().getPackageManager();
+            java.util.Set<String> selected = WalletBankNotificationStore.packages(getContext());
+            java.util.Set<String> seen = WalletBankNotificationStore.seenSources(getContext());
             JSArray banks = new JSArray();
+            JSArray newSources = new JSArray();
             for (int i = 0; i < WalletBankNotificationStore.PACKAGE_IDS.length; i++) {
-                banks.put(new JSObject().put("id", WalletBankNotificationStore.PACKAGE_IDS[i])
-                    .put("label", WalletBankNotificationStore.PACKAGE_LABELS[i]));
+                String pkg = WalletBankNotificationStore.PACKAGE_IDS[i];
+                boolean installed;
+                try { pm.getPackageInfo(pkg, 0); installed = true; }
+                catch (PackageManager.NameNotFoundException missing) { installed = false; }
+                banks.put(new JSObject().put("id", pkg)
+                    .put("label", WalletBankNotificationStore.PACKAGE_LABELS[i])
+                    .put("installed", installed));
+                if (installed && !selected.contains(pkg) && !seen.contains(pkg)) {
+                    newSources.put(new JSObject().put("id", pkg)
+                        .put("label", WalletBankNotificationStore.PACKAGE_LABELS[i]));
+                }
             }
             value.put("availableBanks", banks);
+            value.put("newSources", newSources);
             call.resolve(value);
         } catch (Exception error) { call.reject("Não foi possível consultar a configuração."); }
     }
@@ -130,6 +150,26 @@ public final class WalletBankNotificationsPlugin extends Plugin {
             WalletBankNotificationListenerService.scanActive();
             call.resolve();
         } catch (Exception error) { call.reject("Não foi possível configurar os bancos."); }
+    }
+
+    /** "Agora não" no aviso de fonte nova: registra que ele viu. */
+    @PluginMethod
+    public void acknowledgeNewSources(PluginCall call) {
+        try {
+            requireProfile(call);
+            JSArray list = call.getArray("packages");
+            if (list == null) { call.reject("Informe as fontes."); return; }
+            Set<String> packages = new HashSet<>();
+            for (int i = 0; i < list.length(); i++) {
+                String pkg = list.optString(i, "");
+                if (WalletBankNotificationStore.label(pkg) == null) {
+                    call.reject("Aplicativo financeiro não reconhecido."); return;
+                }
+                packages.add(pkg);
+            }
+            WalletBankNotificationStore.markSourcesSeen(getContext(), packages);
+            call.resolve();
+        } catch (Exception error) { call.reject("Não foi possível registrar a dispensa."); }
     }
 
     @PluginMethod

@@ -24,15 +24,36 @@ import org.json.JSONObject;
  * system access grant are all necessary before capture.
  */
 final class WalletBankNotificationStore {
+    // Catálogo de fontes financeiras reconhecíveis (item 37): pacotes
+    // conferidos nas listagens oficiais da Play Store em 26/12/2026.
+    // Estar no catálogo NÃO liga leitura nenhuma: captura exige
+    // permissão do Android + captura ligada + fonte marcada por ele.
+    // Fonte instalada e não marcada é sinalizada na tela (nunca lida
+    // em silêncio); o <queries> do manifesto espelha esta lista para a
+    // detecção de instalados funcionar no Android 11+.
     static final String[] PACKAGE_IDS = {
         "com.bradesco", "com.nu.production", "com.c6bank.app", "br.com.intermedium",
         "com.picpay", "com.mercadopago.wallet", "com.pay99.wallet",
         "io.cloudwalk.infinitepaydash", "com.recarga.recarga", "br.com.bradesco.cartoes",
-        "com.samsung.android.spay", "com.samsung.android.spayfw", "com.ubercab", "com.taxis99"
+        "com.samsung.android.spay", "com.samsung.android.spayfw", "com.ubercab", "com.taxis99",
+        "com.itau", "br.com.bb.android", "br.com.gabba.Caixa", "br.gov.caixa.tem",
+        "com.santander.app", "br.com.uol.ps.myaccount", "br.com.sicoobnet",
+        "br.com.sicredimobi.smart", "br.com.banrisul", "br.com.neon",
+        "br.com.bradesco.next", "br.com.digio", "br.livetouch.safra.net",
+        "br.com.bancopan.cartoes", "br.com.bancobmg.bancodigital",
+        "com.btg.pactual.digital.mobile", "br.com.xp.carteira",
+        "co.stone.banking.mobile.flagship", "com.google.android.apps.walletnfcrel"
     };
     static final String[] PACKAGE_LABELS = {
         "Bradesco", "Nubank", "C6 Bank", "Inter", "PicPay", "Mercado Pago",
-        "99Pay", "InfinitePay", "RecargaPay", "Bradesco Cartões", "Samsung Pay", "Samsung Pay", "Uber", "99 (corridas)"
+        "99Pay", "InfinitePay", "RecargaPay", "Bradesco Cartões", "Samsung Pay", "Samsung Pay", "Uber", "99 (corridas)",
+        "Itaú", "Banco do Brasil", "CAIXA", "CAIXA Tem",
+        "Santander", "PagBank", "Sicoob",
+        "Sicredi", "Banrisul", "Neon",
+        "next", "Digio", "Safra",
+        "Banco PAN", "Banco BMG",
+        "BTG Pactual", "XP",
+        "Stone", "Google Carteira"
     };
     private static final String PREFS = "cf_bank_notification_settings";
     private static final String KEY_ALIAS = "capitalflow_bank_notice_v1";
@@ -44,13 +65,19 @@ final class WalletBankNotificationStore {
     private static final int MAX_ITEMS = 300;
     private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*([0-9]{1,3}(?:\\.[0-9]{3})*(?:,[0-9]{2})?|[0-9]+(?:,[0-9]{2})?)(?![0-9])", Pattern.CASE_INSENSITIVE);
     private static final Pattern PURCHASE = Pattern.compile(
-        "compra|comprou|transa[çc][aã]o (aprovada|conclu[ií]da|confirmada)|pagamento (efetuado|realizado|aprovado|conclu[ií]do|confirmado|via pix|no d[eé]bito|no cr[eé]dito)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado|de|no cart[aã]o)|voc[eê] pagou|pagou|transferiu|recibo (da|de) (viagem|corrida)|corrida (conclu[ií]da|finalizada|paga)|viagem (conclu[ií]da|finalizada)|total (da viagem|da corrida|pago)",
+        "compra|comprou|transa[çc][aã]o (aprovada|conclu[ií]da|confirmada)|pagamento (efetuado|realizado|aprovado|conclu[ií]do|confirmado|via pix|no d[eé]bito|no cr[eé]dito)|pix (enviado|realizado)|transfer[eê]ncia (enviada|realizada)|d[eé]bito (realizado|efetuado|de|no cart[aã]o|autom[aá]tico)|voc[eê] pagou|pagou|transferiu|recibo (da|de) (viagem|corrida)|corrida (conclu[ií]da|finalizada|paga)|viagem (conclu[ií]da|finalizada)|total (da viagem|da corrida|pago)|saque (realizado|efetuado)|boleto (pago|quitado)|conta paga|tarifa (cobrada|de)|juros (cobrados|do rotativo)|iof (cobrado|de)|recarga (realizada|efetuada|de celular)|voc[eê] fez um pix|pix feito",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern INCOME = Pattern.compile(
-        "pix recebido|transfer[eê]ncia recebida|voc[eê] recebeu|recebimento (de|via|pix)|dep[oó]sito recebido|venda (aprovada|realizada)|pagamento recebido|recebeu (um )?(pix|pagamento|transfer[eê]ncia)|cr[eé]dito recebido|entrou (um )?pix",
+        "pix recebido|transfer[eê]ncia recebida|voc[eê] recebeu|recebimento (de|via|pix)|dep[oó]sito recebido|venda (aprovada|realizada)|pagamento recebido|recebeu (um )?(pix|pagamento|transfer[eê]ncia)|cr[eé]dito recebido|entrou (um )?pix|sal[aá]rio (creditado|depositado|recebido)|proventos (creditados|depositados)|benef[ií]cio (creditado|depositado|liberado)|estorno (recebido|realizado|de)|reembolso (recebido|realizado|de)|devolu[çc][aã]o (recebida|de)|caiu na (sua )?conta|cr[eé]dito em conta",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // Aviso de fatura (fechou/vence/disponível) NÃO é gasto nem
+    // pagamento: vira sugestão própria "aviso de fatura" para ele
+    // conferir/pagar — nunca lança despesa sozinho (item 37).
+    private static final Pattern INVOICE_NOTICE = Pattern.compile(
+        "fatura (fechada|fechou|dispon[ií]vel|vence|vencendo|em aberto)|sua fatura|vencimento da fatura|pagamento m[ií]nimo|fatura do cart[aã]o (fecha|vence)",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BLOCKED = Pattern.compile(
-        "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|estorno|reembolso|devolu|fatura fechada|oferta|promo[cç][aã]o|parcela venc|vence em|pontos|rewards|cashback|cart[aã]o adicionado|pronto para uso|adicione|ative|a caminho|chegando|avalie|estimativa|pre[cç]o estimado",
+        "c[oó]digo|autentica|token|senha|pin\\b|cvv|verifica|login|acesso|oferta|promo[cç][aã]o|pontos|rewards|cashback|cart[aã]o adicionado|pronto para uso|adicione|ative|a caminho|chegando|avalie|estimativa|pre[cç]o estimado|agendad[oa]|limite (aprovado|aumentou)|empr[eé]stimo (aprovado|pr[eé]-aprovado)",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     // Structured hints for cross-app duplicate detection. Only the card's
     // last four digits and a short merchant label are kept (encrypted queue);
@@ -90,6 +117,22 @@ final class WalletBankNotificationStore {
         "(?<![0-9/])(\\d{1,2})\\s*/\\s*(\\d{1,2})(?![0-9/])");
     private static final Pattern INSTALLMENT_LOOSE_X = Pattern.compile(
         "\\b(\\d{1,2})\\s*x\\b", Pattern.CASE_INSENSITIVE);
+    // Quem recebeu o valor na saída (Pix/transferência): só o nome
+    // curto fica, igual ao pagador da entrada. Texto bruto nunca.
+    private static final Pattern RECIPIENT_LABEL = Pattern.compile(
+        "(?:destinat[aá]rio|favorecido|recebedor|benefici[aá]rio)\\s*:?\\s+([^.,;0-9]{3,48})",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern RECIPIENT_AFTER_PARA = Pattern.compile(
+        "(?:pix|transfer[eê]ncia|pagamento|enviado|transferiu)[^.]{0,60}?\\bpara\\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{2,47}?)(?:\\.|,|;| via| pelo| no |$)",
+        Pattern.UNICODE_CASE);
+    // Conta × cartão explícito no texto; sem pista, o modo é chute
+    // sinalizado (modeKnown=false), nunca certeza silenciosa.
+    private static final Pattern CARD_EXPLICIT = Pattern.compile(
+        "cart[aã]o de cr[eé]dito|no cr[eé]dito|compra no cart[aã]o|final\\s*:?\\s*\\d{4}",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern ACCOUNT_EXPLICIT = Pattern.compile(
+        "pix|transfer[eê]ncia|d[eé]bito|conta corrente|conta digital|boleto|saque|tarifa|sal[aá]rio|benef[ií]cio",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern INVOICE_HINT = Pattern.compile(
         "pagamento de fatura|fatura (do cart[aã]o )?(paga|pago|quitada)|pagou a fatura|quitou a fatura|baixa de fatura",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -159,6 +202,7 @@ final class WalletBankNotificationStore {
     static synchronized void setPackages(Context context, java.util.Set<String> packages) {
         java.util.Set<String> safe = new java.util.HashSet<>();
         for (String pkg : packages) if (label(pkg) != null) safe.add(pkg);
+        markSourcesSeen(context, safe);
         SharedPreferences.Editor editor = prefs(context).edit().putStringSet("packages", safe);
         if (safe.isEmpty()) editor.putBoolean("enabled", false);
         editor.apply();
@@ -166,6 +210,22 @@ final class WalletBankNotificationStore {
 
     static synchronized java.util.Set<String> packages(Context context) {
         return new java.util.HashSet<>(prefs(context).getStringSet("packages", java.util.Collections.emptySet()));
+    }
+
+    /**
+     * Fontes já apresentadas a ele (marcadas ou dispensadas no aviso de
+     * fonte nova). Instalada fora desta lista e não marcada = fonte
+     * nova sinalizada na tela; nunca entra na leitura em silêncio.
+     */
+    static synchronized java.util.Set<String> seenSources(Context context) {
+        return new java.util.HashSet<>(prefs(context)
+            .getStringSet("seen_sources", java.util.Collections.emptySet()));
+    }
+
+    static synchronized void markSourcesSeen(Context context, java.util.Set<String> packages) {
+        java.util.Set<String> seen = seenSources(context);
+        for (String pkg : packages) if (label(pkg) != null) seen.add(pkg);
+        prefs(context).edit().putStringSet("seen_sources", seen).apply();
     }
 
     private static SecretKey key() throws Exception {
@@ -248,6 +308,38 @@ final class WalletBankNotificationStore {
         return new JSONObject().put("queue", queue).put("seen", seen);
     }
 
+    /**
+     * Tipo determinístico do aviso (item 37): separa gasto, recebimento,
+     * pagamento de fatura e aviso de fatura, e nomeia Pix/boleto/saque/
+     * tarifa/salário/estorno/corrida/venda quando o texto diz. Sem
+     * pista, cai em compra/pagamento ou recebimento genérico — a
+     * conferência sempre deixa corrigir, nada lança sozinho.
+     */
+    private static String noticeKind(String raw, String pkg, boolean income,
+                                     boolean invoiceHint, boolean invoiceNotice,
+                                     boolean wallet, String mode) {
+        String lower = raw.toLowerCase(Locale.ROOT);
+        if (invoiceNotice) return "INVOICE_NOTICE";
+        if (invoiceHint) return "INVOICE_PAYMENT";
+        if ("com.ubercab".equals(pkg) || "com.taxis99".equals(pkg)) return "RIDE";
+        if (income) {
+            if (lower.matches(".*(sal[aá]rio|proventos|benef[ií]cio).*")) return "SALARY";
+            if (lower.matches(".*(estorno|reembolso|devolu[çc][aã]o).*")) return "REFUND";
+            if (lower.contains("venda")) return "SALE";
+            if (lower.contains("pix")) return "PIX_IN";
+            if (lower.contains("transfer")) return "TRANSFER_IN";
+            return "OTHER_IN";
+        }
+        if (lower.contains("boleto")) return "BOLETO";
+        if (lower.contains("saque")) return "WITHDRAWAL";
+        if (lower.matches(".*(tarifa|juros|iof).*")) return "FEE";
+        if (lower.contains("recarga")) return "TOP_UP";
+        if (lower.contains("pix")) return "PIX_OUT";
+        if (lower.contains("transfer")) return "TRANSFER_OUT";
+        if (wallet || "CARD".equals(mode)) return "CARD_PURCHASE";
+        return "ACCOUNT_PAYMENT";
+    }
+
     static synchronized boolean capture(Context context, String pkg, String keyId,
                                         long timestamp, String title, String message) {
         try {
@@ -261,10 +353,18 @@ final class WalletBankNotificationStore {
             // ser curta — estabelecimento + valor, sem verbo de compra.
             // Com valor presente e nada bloqueado, vira sugestão de cartão.
             boolean wallet = "com.samsung.android.spay".equals(pkg)
-                || "com.samsung.android.spayfw".equals(pkg);
+                || "com.samsung.android.spayfw".equals(pkg)
+                || "com.google.android.apps.walletnfcrel".equals(pkg);
             boolean invoiceHint = !income && INVOICE_HINT.matcher(raw).find();
+            // Aviso de fatura só quando não é pagamento nem recebimento:
+            // "fatura fechada de R$ X, vence dia Y" entra como aviso,
+            // nunca como gasto (item 37).
+            boolean invoiceNotice = !income && !invoiceHint
+                && INVOICE_NOTICE.matcher(raw).find()
+                && !PURCHASE.matcher(raw).find();
             if (BLOCKED.matcher(raw).find()
-                || (!income && !wallet && !invoiceHint && !PURCHASE.matcher(raw).find())) return false;
+                || (!income && !wallet && !invoiceHint && !invoiceNotice
+                    && !PURCHASE.matcher(raw).find())) return false;
             Matcher match = AMOUNT.matcher(raw);
             if (!match.find()) return false;
             String amount = match.group(1);
@@ -272,7 +372,25 @@ final class WalletBankNotificationStore {
                 ? Long.parseLong(amount.replace(".", "").replace(",", ""))
                 : Long.parseLong(amount.replace(".", "")) * 100L;
             if (cents <= 0 || cents > MAX_AMOUNT_CENTS) return false;
-            String mode = !wallet && (income || raw.toLowerCase(Locale.ROOT).matches(".*(pix|transfer[eê]ncia|d[eé]bito).*")) ? "ACCOUNT" : "CARD";
+            // Conta × cartão: pista explícita vence; carteira é cartão
+            // de banco desconhecido; sem pista, chute sinalizado.
+            boolean cardExplicit = CARD_EXPLICIT.matcher(raw).find();
+            boolean accountExplicit = ACCOUNT_EXPLICIT.matcher(raw).find();
+            String mode;
+            boolean modeKnown;
+            if (wallet) { mode = "CARD"; modeKnown = false; }
+            else if (cardExplicit && !accountExplicit) { mode = "CARD"; modeKnown = true; }
+            else if (accountExplicit && !cardExplicit) { mode = "ACCOUNT"; modeKnown = true; }
+            else if (income || invoiceHint || invoiceNotice) {
+                mode = "ACCOUNT";
+                // Estorno sem pista pode voltar p/ conta ou p/ limite do
+                // cartão: sinaliza em vez de afirmar conta.
+                modeKnown = !invoiceNotice
+                    && !raw.toLowerCase(Locale.ROOT).matches(".*(estorno|reembolso|devolu[çc][aã]o).*");
+            }
+            else { mode = "CARD"; modeKnown = false; }
+            if (invoiceNotice) mode = "CARD";
+            String kind = noticeKind(raw, pkg, income, invoiceHint, invoiceNotice, wallet, mode);
             String cardLastFour = null;
             Matcher lastFour = CARD_LAST_FOUR.matcher(raw);
             if (lastFour.find()) cardLastFour = lastFour.group(1) != null ? lastFour.group(1) : lastFour.group(2);
@@ -288,11 +406,26 @@ final class WalletBankNotificationStore {
                 if (payerLabeled.find()) payer = cleanMerchant(payerLabeled.group(1));
                 else if (payerAfterDe.find()) payer = cleanMerchant(payerAfterDe.group(1));
             }
+            String counterparty = payer;
+            if (!income && counterparty == null) {
+                Matcher recipientLabeled = RECIPIENT_LABEL.matcher(raw);
+                Matcher recipientPara = RECIPIENT_AFTER_PARA.matcher(raw);
+                if (recipientLabeled.find()) counterparty = cleanMerchant(recipientLabeled.group(1));
+                else if (recipientPara.find()) counterparty = cleanMerchant(recipientPara.group(1));
+                // "para você/sua conta" não é pessoa.
+                if (counterparty != null) {
+                    String lower = counterparty.toLowerCase(Locale.ROOT);
+                    if (lower.startsWith("você") || lower.startsWith("voce")
+                        || lower.startsWith("sua conta") || lower.startsWith("conta")) {
+                        counterparty = null;
+                    }
+                }
+            }
             int installmentNumber = 0;
             int installmentTotal = 0;
             String installmentAmountKind = null;
             boolean installmentAmbiguous = false;
-            if (!income && !invoiceHint) {
+            if (!income && !invoiceHint && !invoiceNotice) {
                 // Todos os padrões explícitos são coletados: dois padrões
                 // distintos no mesmo texto = ambíguo (mesma regra do
                 // parser TypeScript), nunca o primeiro vence em silêncio.
@@ -414,10 +547,13 @@ final class WalletBankNotificationStore {
                 .put("direction", income ? "IN" : "OUT")
                 .put("status", "PENDING")
                 .put("at", timestamp);
+            notice.put("kind", kind).put("modeKnown", modeKnown);
             if (cardLastFour != null) notice.put("cardLastFour", cardLastFour);
             if (merchant != null) notice.put("merchant", merchant);
             if (payer != null) notice.put("payer", payer);
+            if (counterparty != null) notice.put("counterparty", counterparty);
             if (invoiceHint) notice.put("invoiceHint", true);
+            if (invoiceNotice) notice.put("invoiceNotice", true);
             if (installmentTotal >= 2) {
                 notice.put("installmentNumber", installmentNumber)
                     .put("installmentTotal", installmentTotal)

@@ -63,7 +63,7 @@ export type InvoiceCardLike = {
 export type InvoicePaymentSuggestion = {
   /** Classificação automática "Pagamento de fatura" na conferência. */
   classified: boolean;
-  reason: 'exact-amount' | 'invoice-text' | null;
+  reason: 'exact-amount' | 'invoice-text' | 'invoice-notice' | null;
   cardId: string | null;
   dueMonth: string | null;
   invoiceAmountCents: number | null;
@@ -111,7 +111,7 @@ const cardIsSameBank = (notice: BankNoticeForMatch, card: InvoiceCardLike): bool
  * nunca acontece sozinha.
  */
 export function suggestInvoicePayment(
-  notice: BankNoticeForMatch & { invoiceHint?: boolean },
+  notice: BankNoticeForMatch & { invoiceHint?: boolean; invoiceNotice?: boolean },
   cards: readonly InvoiceCardLike[],
   cycles: readonly InvoiceCycleOption[],
 ): InvoicePaymentSuggestion {
@@ -136,7 +136,10 @@ export function suggestInvoicePayment(
       aboveInvoice: false, ambiguous: exact.length > 1,
     };
   }
-  if (!notice.invoiceHint) return empty;
+  // Aviso de fatura (fechou/vence) também abre na classificação Fatura
+  // com cartão/fatura pré-selecionados — mas é aviso, não pagamento:
+  // a folha diz isso e só baixa se ele confirmar (item 37).
+  if (!notice.invoiceHint && !notice.invoiceNotice) return empty;
   // Texto indica fatura: pré-seleciona a fatura aberta do mesmo banco mais
   // próxima do valor (parcial ou acima); sem cartão do banco, a tela deixa
   // escolher qualquer cartão/fatura.
@@ -146,7 +149,7 @@ export function suggestInvoicePayment(
   // nenhuma comporta, pré-seleciona a mais antiga e avisa o excedente.
   const chosen = pool.find(cycle => cycle.amountCents >= notice.cents) || pool[0] || null;
   return {
-    classified: true, reason: 'invoice-text',
+    classified: true, reason: notice.invoiceNotice ? 'invoice-notice' : 'invoice-text',
     cardId: chosen?.cardId ?? null, dueMonth: chosen?.dueMonth ?? null,
     invoiceAmountCents: chosen?.amountCents ?? null,
     aboveInvoice: Boolean(chosen && notice.cents > chosen.amountCents),

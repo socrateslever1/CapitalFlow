@@ -23,7 +23,6 @@ import { WalletOverviewSummary } from '../components/WalletOverviewSummary';
 import { getWalletSpendingOverview } from '../domain/walletSpendingInsights';
 import { buildWalletTimeline, type WalletTimelineEvent } from '../domain/walletTimeline';
 import { CreateAccountModal } from '../components/CreateAccountModal';
-import { WalletSpendingPeriodCard } from '../components/WalletSpendingPeriodCard';
 import { SavingsGoalsSection } from '../components/SavingsGoalsSection';
 import { computeReturnablePosition } from '../domain/walletSpendingPeriod';
 import { ReturnablePositionCard } from '../components/ReturnablePositionCard';
@@ -318,14 +317,11 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
       accountBalance={overview.accountBalance}
       currentInvoiceTotal={overview.currentInvoiceTotal} credit={credit} onNavigate={onNavigate}/>
 
-    <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-stretch">
-      <WalletSpendingPeriodCard scope={{ kind: 'all' }} title="Consumo por período"
-        userId={activeUser?.id} showCap cardFundedLoanIds={snapshot?.cardFundedLoanIds || []}
-        returnableUnavailable={Boolean(snapshot?.returnableUnavailable)
-          || !Array.isArray(snapshot?.returnableOperations)}
-        expenses={snapshot?.expenses || []} operations={snapshot?.spendingOperations || []} />
-      <SavingsGoalsSection accounts={accounts} />
-    </div>
+    {/* Consumo por período saiu da frente (27/12/2026, paridade com o
+        SimpleCapital 1.5.55: a seção vazava por cima de folha lá e o
+        pedido foi tirar da frente e deixar dentro de uma tela onde não
+        atrapalha): o cartão inteiro vive no Relatório da Carteira. */}
+    <SavingsGoalsSection accounts={accounts} />
 
     <ReturnablePositionCard
       unavailable={Boolean(snapshot?.returnableUnavailable)

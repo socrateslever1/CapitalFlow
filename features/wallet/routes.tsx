@@ -38,7 +38,7 @@ export const WalletRouteView: React.FC<{ route: WalletRouteKey; activeUser?: Use
     : route === 'dividas' ? <WalletPayablesPage activeUser={activeUser} onNavigate={onNavigate}/>
     : route === 'receitas' ? <WalletIncomePage activeUser={activeUser} onNavigate={onNavigate}/>
     : route === 'cobranca' ? <WalletChargePage activeUser={activeUser}/>
-    : route === 'relatorio' ? <WalletReportPage onNavigate={onNavigate}/>
+    : route === 'relatorio' ? <WalletReportPage activeUser={activeUser} onNavigate={onNavigate}/>
     : route === 'integracoes' ? <WalletIntegrationsPage onNavigate={onNavigate}/>
     : route === 'notificacoes' ? <WalletBankNotificationsPage userId={activeUser?.id || ''} onNavigate={onNavigate}/>
     : <WalletOverviewPage activeUser={activeUser} onNavigate={onNavigate}/>;

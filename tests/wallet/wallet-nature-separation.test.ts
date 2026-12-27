@@ -296,7 +296,7 @@ test('A1: falha de funding marca indisponível e telas suprimem retornável', ()
     ['features/wallet/components/WalletSpendingPeriodCard.tsx', '!returnableUnavailable && result.returnableAmount'],
     ['features/wallet/pages/WalletReportPage.tsx', '!snapshot?.returnableUnavailable && report.spending.returnableAmount'],
     ['features/wallet/components/WalletInsightsPanel.tsx', '!returnableUnavailable && (summary.returnable'],
-    ['features/wallet/pages/WalletOverviewPage.tsx', 'returnableUnavailable={Boolean(snapshot?.returnableUnavailable)'],
+    ['features/wallet/pages/WalletReportPage.tsx', 'returnableUnavailable={Boolean(snapshot?.returnableUnavailable)'],
   ] as const) {
     assert.ok(readFileSync(file, 'utf8').includes(marker), file);
   }

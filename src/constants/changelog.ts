@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.26', codeOnly: true, date: '27/12/2026', title: 'Consumo por período saiu da frente e mora no relatório', summary: 'A seção Consumo por período não fica mais na frente da visão geral da Carteira: ela vive dentro do Relatório da Carteira, onde não atrapalha, com os mesmos períodos, separação consumo/retornável e teto.', items: [
+    { kind: 'CORRECAO', text: 'No SimpleCapital a seção vazava por cima da folha de empréstimo; nos dois aplicativos ela saiu da frente. Aqui, o cartão Consumo por período fica no Relatório da Carteira, no fluxo da tela, sem ficar sobreposto a folha nenhuma.' },
+    { kind: 'MELHORIA', text: 'Nada se perdeu: períodos Hoje/7/15/30 dias/Mês, consumo separado do retornável e o teto de consumo continuam iguais, só mudaram de lugar. O Cofrinho segue na visão geral.' },
+  ] },
   { version: '3.7.25', codeOnly: true, date: '26/12/2026', title: 'Recebimento de cliente com ferramentas na tela da notificação', summary: 'Ao conferir um Pix recebido, a folha já sugere o cliente pelo nome de quem mandou e traz modalidade, forma, conta e encargos na mesma tela — inclusive pagar só os juros renovando o contrato.', items: [
     { kind: 'CORRECAO', text: 'A folha de conferência ficou simples: quem mandou, valor, instituição e conta reconhecidas no topo, sem textos longos e sem botão cortado.' },
     { kind: 'NOVIDADE', text: 'Se o aviso traz o nome de quem mandou, o cliente já vem sugerido (nome abreviado vem sinalizado para conferir; se houver dois clientes com o mesmo nome, você escolhe). O contrato que casa com o valor também pode vir sugerido.' },

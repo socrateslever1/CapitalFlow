@@ -9,6 +9,7 @@ const legacy = read('features/agreements/services/agreementService.legacy.ts');
 const modal = read('features/agreements/components/RenegotiationModal.tsx');
 const overview = read('features/wallet/pages/WalletOverviewPage.tsx');
 const panel = read('features/wallet/components/WalletInsightsPanel.tsx');
+const report = read('features/wallet/pages/WalletReportPage.tsx');
 
 test('cofrinho: tabelas com RLS por dono e RPCs idempotentes', () => {
   assert.match(savings, /create table if not exists public\.personal_wallet_savings_goals/);
@@ -34,8 +35,10 @@ test('acordo atomico: RPC unica, entrada credita conta e auditoria capital/juros
   assert.match(modal, /downPaymentAccountId/);
 });
 
-test('gasto por periodo e cofrinho na secao inicial, conta e cartao', () => {
-  assert.match(overview, /WalletSpendingPeriodCard scope=\{\{ kind: 'all' \}\}/);
+test('consumo por periodo fora da frente: mora no relatorio, cofrinho na visao geral (27/12/2026)', () => {
+  assert.doesNotMatch(overview, /WalletSpendingPeriodCard/);
+  assert.match(report, /WalletSpendingPeriodCard scope=\{\{ kind: 'all' \}\}/);
+  assert.match(report, /title="Consumo por período"/);
   assert.match(overview, /SavingsGoalsSection/);
   assert.match(panel, /kind: 'account', accountId: scope\.accountId/);
   assert.match(panel, /kind: 'card', cardId: scope\.cardId/);

@@ -11,6 +11,8 @@ import { CategoryGaugeIcon } from '../../../components/wallet/CategoryGaugeIcon'
 import { CategoryEntriesTrail, TrailChevron } from '../../../components/wallet/CategoryEntriesTrail';
 import { CategoryDonut } from '../../../components/wallet/CategoryDonut';
 import { getWalletCategoryVisual } from '../domain/walletCategoryVisual';
+import { WalletSpendingPeriodCard } from '../components/WalletSpendingPeriodCard';
+import type { UserProfile } from '../../../types';
 
 const localDate = (): string => businessDateInManaus();
 
@@ -20,7 +22,7 @@ const DateOfCommitment: React.FC<{ value: string }> = ({ value }) => {
   return <>{new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(date)}</>;
 };
 
-export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> = ({ onNavigate }) => {
+export const WalletReportPage: React.FC<{ activeUser?: UserProfile | null; onNavigate: (path: string) => void }> = ({ activeUser, onNavigate }) => {
   const privacyHidden = useFinancialPrivacy();
   const [snapshot, setSnapshot] = useState<WalletOverviewSnapshot | null>(null);
   const [today, setToday] = useState(localDate);
@@ -111,6 +113,13 @@ export const WalletReportPage: React.FC<{ onNavigate: (path: string) => void }> 
           Não equivale ao saldo bancário nem ao lucro de empréstimos.
         </p>
       </section>
+      {/* Consumo por período dentro do relatório (27/12/2026): fora da
+          frente da visão geral, no fluxo desta tela, onde não atrapalha */}
+      <WalletSpendingPeriodCard scope={{ kind: 'all' }} title="Consumo por período"
+        userId={activeUser?.id} showCap cardFundedLoanIds={snapshot?.cardFundedLoanIds || []}
+        returnableUnavailable={Boolean(snapshot?.returnableUnavailable)
+          || !Array.isArray(snapshot?.returnableOperations)}
+        expenses={snapshot?.expenses || []} operations={snapshot?.spendingOperations || []} />
       <section aria-label="Entenda a sobra prevista" className="rounded-xl border border-slate-800 bg-slate-900">
         <button type="button" aria-expanded={showProjectionDetails}
           onClick={() => setShowProjectionDetails(value => !value)}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 27/12/2026 — Chip de conta compacto: nome em cima, valor embaixo
+- Pedido do proprietário 27/12/2026 18:29 Manaus (print do chip com nome e valor lado a lado: "dava pra ficar o nome em cima e o valor embaixo. Ai diminuia o tamanho do botão"), em paridade com o SimpleCapital 1.5.57. Seletor compartilhado (`SelectOptionList`): valor embaixo do nome no gatilho e nas opções (subtítulo e valor na mesma linha abaixo), nome sem truncar. Destino de recebimento (`ReceiptDestinationSelector`, contas e fontes): linhas de largura total viram chips que quebram de linha, da largura da linha mais larga, nome sobre valor. Visão geral (`AccountCardStack` compacto e completo): saldo embaixo do nome, subtítulo ao lado do nome, previsão abaixo do saldo. Cobrança Pix: saldo em linha própria embaixo do nome. Padrão travado em `tests/architecture/account-chip-compact.test.mjs` (no `test:architecture`). Harness com componentes reais e dados fictícios em 360/393/412px e texto 1.3x: overflow horizontal 0, screenshots fora do repo. Sem migration/RPC/dado real; nenhuma baixa real; homologação no aparelho pendente; rollback por revert.
+
 ## 27/12/2026 — Conexão de IA nova nasce sem dinheiro direto (decisões de 27/12)
 - Revert cirúrgico do padrão perigoso: nova conexão de IA nasce com `money` (pagar/transferir/receber COM aprovação no app), não mais `money_direct` pré-marcado. `money_direct` continua existindo como opção manual explícita na tela, nunca padrão. Token antigo com `money_direct` deve ser revogado na tela Integrações pelo proprietário (ou pelo SQL de revogação preparado); nenhum token foi revogado por código.
 

@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.28', codeOnly: true, date: '27/12/2026', title: 'Conta com nome em cima e valor embaixo', summary: 'Nos chips e seletores de conta, o nome fica em cima e o saldo embaixo, então o botão fica mais estreito e cabem mais contas na tela, sem cortar nome nem valor.', items: [
+    { kind: 'MELHORIA', text: 'Seletor de conta, destino de recebimento, lista de contas da visão geral e cobrança Pix seguem o mesmo desenho: nome em cima, valor embaixo.' },
+    { kind: 'MELHORIA', text: 'No destino de recebimento, as contas viraram chips lado a lado que quebram de linha, em vez de uma linha larga para cada conta.' },
+  ] },
   { version: '3.7.27', codeOnly: true, date: '27/12/2026', title: 'Conexão de IA nova nasce pedindo aprovação para mexer em dinheiro', summary: 'Ao criar uma conexão de IA, o padrão agora é pagar, transferir e receber somente com a sua aprovação no app. Dinheiro direto, sem aprovação, só se você marcar de propósito.', items: [
     { kind: 'CORRECAO', text: 'Antes, a nova conexão já nascia com dinheiro direto pré-marcado. Agora nasce no modo com aprovação; a opção direta continua na tela, mas nunca vem marcada sozinha.' },
   ] },

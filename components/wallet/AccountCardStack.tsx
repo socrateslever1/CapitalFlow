@@ -75,17 +75,15 @@ export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = 
                         <Wallet size={compact ? 18 : 20} className="text-amber-950" />
                       </span>
                     : <BankLogo name={account.bank_name} alternateName={account.nickname} size={compact ? 'card' : 'md'} />}
+                  {/* Nome em cima, valor embaixo (27/12/2026): o saldo não
+                      fica mais à direita disputando largura com o nome. */}
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-sm sm:text-base font-semibold text-white">{account.nickname}</strong>
-                    <span className="mt-0.5 block truncate text-xs text-slate-400">
-                      {bankSubtitle}
-                    </span>
-                  </span>
-                </span>
-                <span className="ml-auto flex shrink-0 items-center gap-2.5 text-right">
-                  <span className="min-w-0 text-right">
-                    {!compact && <span className="block text-[11px] font-medium text-slate-400">Saldo disponível</span>}
+                    <strong className="block break-words text-sm sm:text-base font-semibold text-white">
+                      {account.nickname}
+                      <span className="ml-1.5 text-xs font-normal text-slate-400">{bankSubtitle}</span>
+                    </strong>
                     <strong className={`block break-words font-bold tabular-nums ${compact ? 'text-sm sm:text-base' : 'text-sm sm:text-base'} ${privacyHidden ? 'text-slate-300' : balanceValue < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
+                      {!compact && <span className="mr-1.5 text-[11px] font-medium text-slate-400">Saldo disponível</span>}
                       <PrivateMoney value={formatMoney(balanceValue)} />
                     </strong>
                     {!compact && forecast && forecast.byAccountId.has(account.id) && (() => {
@@ -95,8 +93,8 @@ export const AccountCardStack: React.FC<Props> = ({ accounts, onOpen, compact = 
                       </span>;
                     })()}
                   </span>
-                  <ArrowUpRight size={16} aria-hidden="true" className="shrink-0 text-slate-500 transition-colors group-hover:text-blue-300" />
                 </span>
+                <ArrowUpRight size={16} aria-hidden="true" className="shrink-0 text-slate-500 transition-colors group-hover:text-blue-300" />
               </button>
             );
           })}

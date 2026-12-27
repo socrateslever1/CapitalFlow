@@ -116,20 +116,23 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
           <span className="flex min-w-0 items-center gap-2">
             {selectedOption?.icon ?? triggerIcon}
             <span className="min-w-0">
-              <span className="block truncate">{selectedOption?.label || placeholder}</span>
-              {selectedOption?.group && selectedOption.subtitle && <span className="block truncate text-[11px] font-medium text-slate-400">{selectedOption.subtitle}</span>}
+              <span className="block break-words">{selectedOption?.label || placeholder}</span>
+              {/* Nome em cima, valor embaixo (27/12/2026): o valor não fica
+                  mais ao lado do nome disputando a largura do botão. */}
+              {(selectedOption?.subtitle || selectedOption?.rightValue) && (
+                <span className="block text-[11px] font-medium text-slate-400">
+                  {selectedOption.subtitle}
+                  {selectedOption.subtitle && selectedOption.rightValue ? ' · ' : ''}
+                  {selectedOption.rightValue && (
+                    <span className={`font-semibold tabular-nums ${rightValueTone(selectedOption)}`}>
+                      {displayRightValue(selectedOption.rightValue)}
+                    </span>
+                  )}
+                </span>
+              )}
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
-            {selectedOption?.rightValue && (
-              <span
-                className={`text-xs font-semibold tabular-nums ${
-                  rightValueTone(selectedOption)
-                }`}
-              >
-                {displayRightValue(selectedOption.rightValue)}
-              </span>
-            )}
             <ChevronDown
               size={16}
               className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -186,20 +189,19 @@ export const SelectOptionList: React.FC<SelectOptionListProps> = ({
               >
                 {option.icon && <span className="shrink-0">{option.icon}</span>}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold">{option.label}</span>
-                  {option.subtitle && (
-                    <span className="block text-[11px] text-slate-400">{option.subtitle}</span>
+                  <span className="block break-words text-xs font-semibold">{option.label}</span>
+                  {(option.subtitle || option.rightValue) && (
+                    <span className="block text-[11px] text-slate-400">
+                      {option.subtitle}
+                      {option.subtitle && option.rightValue ? ' · ' : ''}
+                      {option.rightValue && (
+                        <span className={`font-semibold tabular-nums ${rightValueTone(option)}`}>
+                          {displayRightValue(option.rightValue)}
+                        </span>
+                      )}
+                    </span>
                   )}
                 </span>
-                {option.rightValue && (
-                  <span
-                    className={`shrink-0 text-right text-xs font-semibold tabular-nums ${
-                      rightValueTone(option)
-                    }`}
-                  >
-                    {displayRightValue(option.rightValue)}
-                  </span>
-                )}
                 {selected && <Check size={15} className="shrink-0 text-blue-300" />}
               </button>
               </React.Fragment>

@@ -59,7 +59,7 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
         </button>}
       </div>
       {!value && !requiredSelection && <p className="text-[11px] text-slate-400">Sem seleção: mantém as fontes originais.</p>}
-      <div role="radiogroup" aria-label={label} className="grid gap-1.5">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
         {byBalanceDesc(sources, source => source.name).map(source => {
           const selected = value === source.id;
           return (
@@ -70,25 +70,26 @@ export const ReceiptSourceDestinationList: React.FC<SourceSelectorProps> = ({
               aria-checked={selected}
               disabled={disabled}
               onClick={() => onChange(source.id)}
-              className={`flex ${requiredSelection ? 'min-h-11' : 'min-h-9'} w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
+              className={`flex ${requiredSelection ? 'min-h-11' : 'min-h-9'} max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
                 selected
                   ? 'border-blue-500/70 bg-blue-500/15 text-white'
                   : 'border-slate-800 bg-slate-950/70 text-slate-200 hover:border-slate-700 hover:bg-slate-900'
               }`}
             >
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <Landmark size={14} className={selected ? 'shrink-0 text-blue-300' : 'shrink-0 text-slate-400'} />
-                <span className="min-w-0 flex-1 truncate font-semibold">
+              <Landmark size={14} className={selected ? 'shrink-0 text-blue-300' : 'shrink-0 text-slate-400'} />
+              {/* Nome em cima, valor embaixo: chip da largura da linha mais larga. */}
+              <span className="min-w-0">
+                <span className="block break-words font-semibold">
                   {source.name}
                   {source.id === contractSourceId && (
                     <span className="ml-1.5 text-[10px] font-normal text-slate-400">· contrato</span>
                   )}
                 </span>
+                {typeof source.balance === 'number' && Number.isFinite(source.balance) && (
+                  <span className="block tabular-nums text-[11px] font-semibold text-emerald-300">{formatMoney(source.balance, isStealthMode)}</span>
+                )}
               </span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                {typeof source.balance === 'number' && Number.isFinite(source.balance) && <span className="tabular-nums text-[11px] font-semibold text-emerald-300">{formatMoney(source.balance, isStealthMode)}</span>}
-                {selected && <Check size={14} className="text-blue-300" />}
-              </span>
+              {selected && <Check size={14} className="shrink-0 text-blue-300" />}
             </button>
           );
         })}
@@ -127,7 +128,7 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
       </button>}
     </div>
     {!value && !requiredSelection && <p className="text-[11px] text-slate-400">Sem seleção: nenhuma conta adicional.</p>}
-    <div role="radiogroup" aria-label={label} className="grid gap-1.5">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
       {byBalanceDesc(accounts, account => account.nickname).map(account => {
         const selected = value === account.id;
         const isCash = account.account_type === 'CASH';
@@ -139,29 +140,30 @@ export const ReceiptAccountDestinationList: React.FC<AccountSelectorProps> = ({
             aria-checked={selected}
             disabled={disabled}
             onClick={() => onChange(account.id)}
-            className={`flex ${requiredSelection ? 'min-h-11' : 'min-h-9'} w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
+            className={`flex ${requiredSelection ? 'min-h-11' : 'min-h-9'} max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
               selected
                 ? 'border-blue-500/70 bg-blue-500/15 text-white'
                 : 'border-slate-800 bg-slate-950/70 text-slate-200 hover:border-slate-700 hover:bg-slate-900'
             }`}
           >
-            <span className="flex min-w-0 flex-1 items-center gap-2">
-              {isCash ? (
-                <Wallet size={14} className="shrink-0 text-amber-300" />
-              ) : (
-                <BankLogo name={account.bank_name} alternateName={account.nickname} size="sm" />
-              )}
-              <span className="min-w-0 flex-1 truncate font-semibold">
+            {isCash ? (
+              <Wallet size={14} className="shrink-0 text-amber-300" />
+            ) : (
+              <BankLogo name={account.bank_name} alternateName={account.nickname} size="sm" />
+            )}
+            {/* Nome em cima, valor embaixo: chip da largura da linha mais larga. */}
+            <span className="min-w-0">
+              <span className="block break-words font-semibold">
                 {account.nickname}
                 {account.capital_source_id && (
                   <span className="ml-1.5 text-[10px] font-normal text-blue-300">· Capital</span>
                 )}
               </span>
+              {typeof account.balance === 'number' && Number.isFinite(account.balance) && (
+                <span className="block tabular-nums text-[11px] font-semibold text-emerald-300">{formatMoney(account.balance, isStealthMode)}</span>
+              )}
             </span>
-            <span className="flex shrink-0 items-center gap-1.5">
-              {typeof account.balance === 'number' && Number.isFinite(account.balance) && <span className="tabular-nums text-[11px] font-semibold text-emerald-300">{formatMoney(account.balance, isStealthMode)}</span>}
-              {selected && <Check size={14} className="text-blue-300" />}
-            </span>
+            {selected && <Check size={14} className="shrink-0 text-blue-300" />}
           </button>
         );
       })}

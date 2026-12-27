@@ -21,6 +21,9 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.27', codeOnly: true, date: '27/12/2026', title: 'Conexão de IA nova nasce pedindo aprovação para mexer em dinheiro', summary: 'Ao criar uma conexão de IA, o padrão agora é pagar, transferir e receber somente com a sua aprovação no app. Dinheiro direto, sem aprovação, só se você marcar de propósito.', items: [
+    { kind: 'CORRECAO', text: 'Antes, a nova conexão já nascia com dinheiro direto pré-marcado. Agora nasce no modo com aprovação; a opção direta continua na tela, mas nunca vem marcada sozinha.' },
+  ] },
   { version: '3.7.26', codeOnly: true, date: '27/12/2026', title: 'Consumo por período saiu da frente e mora no relatório', summary: 'A seção Consumo por período não fica mais na frente da visão geral da Carteira: ela vive dentro do Relatório da Carteira, onde não atrapalha, com os mesmos períodos, separação consumo/retornável e teto.', items: [
     { kind: 'CORRECAO', text: 'No SimpleCapital a seção vazava por cima da folha de empréstimo; nos dois aplicativos ela saiu da frente. Aqui, o cartão Consumo por período fica no Relatório da Carteira, no fluxo da tela, sem ficar sobreposto a folha nenhuma.' },
     { kind: 'MELHORIA', text: 'Nada se perdeu: períodos Hoje/7/15/30 dias/Mês, consumo separado do retornável e o teto de consumo continuam iguais, só mudaram de lugar. O Cofrinho segue na visão geral.' },

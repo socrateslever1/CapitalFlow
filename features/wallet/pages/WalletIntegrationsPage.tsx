@@ -43,7 +43,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
   const [notice, setNotice] = useState('');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money_direct', 'report_admin']);
+  const [scopes, setScopes] = useState<IntegrationScope[]>(['read', 'write', 'money', 'report_admin']);
   const [created, setCreated] = useState<{ secret: string; scopes: IntegrationScope[] } | null>(null);
   const [copied, setCopied] = useState('');
   const [showManualPrompt, setShowManualPrompt] = useState(false);
@@ -144,7 +144,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
           <h3 className="flex items-center gap-2 text-sm font-semibold text-white"><Link2 size={18} className="shrink-0 text-blue-400" aria-hidden="true" />Conexões ativas</h3>
           <p className="mt-1 text-xs tabular-nums text-slate-400">{activeTokens.length} de 10 em uso</p>
         </div>
-        <button type="button" disabled={busy || activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read', 'write', 'money_direct', 'report_admin']); setCreating(true); }}
+        <button type="button" disabled={busy || activeTokens.length >= 10} onClick={() => { setName('Assistente financeiro'); setScopes(['read', 'write', 'money', 'report_admin']); setCreating(true); }}
           className={`${actionClass} shrink-0 bg-blue-600 text-white hover:bg-blue-500`}><Plus size={17} aria-hidden="true" />Nova conexão</button>
       </div>
       {visibleTokens.length === 0 ? <div className="border-t border-slate-800 py-6 text-center">

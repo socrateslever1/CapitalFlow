@@ -1,5 +1,8 @@
 # Changelog
 
+## 27/12/2026 — Conexão de IA nova nasce sem dinheiro direto (decisões de 27/12)
+- Revert cirúrgico do padrão perigoso: nova conexão de IA nasce com `money` (pagar/transferir/receber COM aprovação no app), não mais `money_direct` pré-marcado. `money_direct` continua existindo como opção manual explícita na tela, nunca padrão. Token antigo com `money_direct` deve ser revogado na tela Integrações pelo proprietário (ou pelo SQL de revogação preparado); nenhum token foi revogado por código.
+
 ## 27/12/2026 — Consumo por período fora da frente, dentro do relatório (item 40)
 - Correção em paridade com o SimpleCapital 1.5.55 (print do proprietário 27/12/2026 08:15 Manaus da folha "Pegar dinheiro emprestado" do SC: a seção Consumo vazava por cima da folha sobrepondo "+ Adicionar taxas"; "remova da frente toda essa sessão, deixe dentro de alguma tela onde não atrapalhe"). No CapitalFlow o cartão já vivia no fluxo da página e os modais ficam acima da tela de trás (auditoria de camadas: modal 2000 > cabeçalho 1000 > FAB 500 > navegação 200), mas a seção saía na frente da visão geral — agora o cartão inteiro (Consumo por período, separação consumo/retornável/transferência e teto, mesmos valores e regras) mora dentro do Relatório da Carteira, no fluxo da tela; Cofrinho segue na visão geral. Teto segue persistido por usuário (relatório recebe o usuário ativo). Teste de colocação atualizado em `savings-goals-and-agreement-atomic`. Sem migration; nenhuma fatura real baixada; homologação no aparelho pendente; rollback por revert.
 

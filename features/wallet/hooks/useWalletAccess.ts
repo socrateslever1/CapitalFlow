@@ -61,7 +61,9 @@ export const useWalletAccess = (): WalletAccessState => {
             status: 'error', settings: {},
             message: network
               ? 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.'
-              : reason instanceof Error ? reason.message : 'Falha ao verificar o acesso à Carteira.',
+              : /sessão|sessao|entre novamente/i.test(String(reason?.message || ''))
+                ? 'Sua sessão expirou. Entre novamente para abrir a Carteira.'
+                : 'Não foi possível verificar o acesso à Carteira agora. Tente novamente em instantes.',
             retry,
           };
         });

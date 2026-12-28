@@ -462,6 +462,20 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
             />
         </label>
 
+        {filteredClients.filter((client) => client.registration_status !== 'REJECTED').length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/50 px-5 py-10 text-center">
+            <p className="text-sm font-bold text-white">{clientSearchTerm.trim() ? 'Nenhum cliente corresponde à busca' : 'Nenhum cliente cadastrado ainda'}</p>
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-400">
+              {clientSearchTerm.trim()
+                ? `Nada encontrado para "${clientSearchTerm.trim()}". Confira a grafia ou limpe a busca para ver todos os clientes.`
+                : 'Cadastre o primeiro cliente pelo botão Novo Cliente. Depois você poderá lançar contratos, acompanhar pagamentos e gerar documentos para ele.'}
+            </p>
+            {clientSearchTerm.trim() && (
+              <button type="button" onClick={() => setClientSearchTerm('')} className="mt-4 min-h-10 rounded-lg border border-blue-500/40 bg-blue-500/10 px-4 text-xs font-bold text-blue-200 hover:bg-blue-500/20">Limpar busca</button>
+            )}
+          </div>
+        )}
+
         {/* GRID COMPACTA E MODERNA DE CARDS DE CLIENTES */}
         <div className="grid grid-cols-1 items-start sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filteredClients.filter((client) => client.registration_status !== 'REJECTED').sort((a, b) => a.name.localeCompare(b.name)).map(client => {

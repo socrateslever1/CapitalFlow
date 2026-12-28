@@ -183,6 +183,13 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
     return () => { cancelled = true; };
   }, [ui.editingSource?.id, ui.editingSource?.logo_url]);
 
+  // Fonte excluída fecha a edição: nada de modal órfão sobre item que sumiu.
+  useEffect(() => {
+    if (ui.editingSource && sources.length && !sources.some(source => source.id === ui.editingSource.id)) {
+      ui.setEditingSource(null);
+    }
+  }, [sources, ui.editingSource?.id]);
+
   const handleAddFunds = (source: CapitalSource) => {
     onOpenPixDeposit(source);
   };
@@ -263,7 +270,9 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
       const previous = sources.find(source => source.id === ui.editingSource.id);
       const balanceChanged = previous && Number(previous.balance) !== Number(ui.editingSource.balance);
       const logoChanged = previous && String(previous.logo_url ?? '') !== String(ui.editingSource.logo_url ?? '');
-      if (balanceChanged || logoChanged) {
+      const nameChanged = previous && String(previous.name ?? '') !== String(ui.editingSource.name ?? '').trim();
+      if (nameChanged && !String(ui.editingSource.name ?? '').trim()) { toast.error('Informe o nome da fonte.'); return; }
+      if (balanceChanged || logoChanged || nameChanged) {
         await handleUpdateSourceBalance();
       } else {
         ui.setEditingSource(null);
@@ -424,6 +433,17 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
               <p className="text-[10px] text-amber-200 uppercase font-bold text-center">
                 Informe o saldo real da fonte quando não houver histórico confiável. A correção não cria movimentações anteriores nem altera contratos.
               </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] uppercase font-bold text-slate-500 ml-1">Nome da fonte</label>
+              <input
+                type="text"
+                value={ui.editingSource.name || ''}
+                onChange={e => ui.setEditingSource({ ...ui.editingSource, name: e.target.value })}
+                placeholder="Nome da fonte"
+                className="w-full bg-slate-950 p-3.5 rounded-lg text-white font-bold outline-none border border-slate-800 focus:border-blue-500 transition-colors"
+              />
             </div>
 
             <div className="space-y-1.5">

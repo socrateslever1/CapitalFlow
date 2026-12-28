@@ -89,7 +89,7 @@ export const LoanForm: React.FC<LoanFormProps> = (props) => {
                 </div>
             )}
 
-            <form id={formId} onSubmit={handleSubmit} className="space-y-10">
+            <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-10">
               {/* Anexos não são campos: expõe a contagem para a guarda anti-fechar. */}
               <span hidden data-dirty-key="attachments" data-dirty-value={`${attachments.length}:${customDocuments.length}`} />
               {formNotice && (

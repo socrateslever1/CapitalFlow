@@ -120,6 +120,13 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
   // empilhar Minha Carteira + abas + saldos acima comia metade da
   // tela antes do conteúdo (print do proprietário 24/12 13:46).
   const isSubSection = route === 'notificacoes' || route === 'relatorio' || route === 'integracoes';
+  // Demonstração não tem sessão real: a Carteira pessoal explica o vazio
+  // em vez de tentar o servidor e mostrar erro cru em inglês.
+  if (activeUser?.id === 'DEMO') return <section className="mx-auto mt-10 max-w-xl rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-white">
+    <LockKeyhole className="mx-auto mb-4 text-blue-300" size={34}/>
+    <h1 className="text-xl font-bold">Minha Carteira na demonstração</h1>
+    <p className="mt-2 text-sm leading-relaxed text-slate-400">Contas, cartões e lançamentos pessoais ficam guardados na sua conta, por isso não aparecem no Modo Demonstração. Aqui você ainda não tem nenhuma conta cadastrada. Crie sua conta gratuita ou entre com seu login para cadastrar contas e cartões e lançar gastos e recebimentos.</p>
+  </section>;
   if (access.status === 'loading') return <div aria-label="Carregando módulo Carteira" className="mx-auto mt-8 h-72 max-w-5xl animate-pulse rounded-xl bg-slate-900"/>;
   if (access.status === 'inactive') return <StateCard kind="inactive" message="Ative a Carteira no seu plano para acessar contas, cartões, dívidas e cobranças PIX."/>;
   if (access.status === 'error') return <StateCard kind="error" message={access.message} onRetry={access.retry}/>;

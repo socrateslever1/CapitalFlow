@@ -71,7 +71,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, availableMobileTabs, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, overlayOpen, addNotification, onCloseSupport, clients, onRefresh
 }) => {
   const remindersState = useReminders(activeUser?.id);
-  const [fabCollapsed, setFabCollapsed] = useState(false);
+  // Recolhido por padrão: atalho flutuante não cobre conteúdo (padrão SC).
+  const [fabCollapsed, setFabCollapsed] = useState(true);
   const [termsPending, setTermsPending] = useState(false);
   const [termsSubmitting, setTermsSubmitting] = useState(false);
 
@@ -279,7 +280,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {FLUX_ASSISTANT_ENABLED && !isSimulator && <MasterMascot activeUser={activeUser} notifications={notifications} />}
 
       <ApplePageBackBar onBack={onGoBack} isHome={activeTab === 'DASHBOARD'} />
-      <main ref={mainRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${isDashboard ? 'lg:overflow-hidden lg:pb-0' : ''} ${walletModuleRoute || isSimulator || isProfile || isProfileConnections ? 'pb-28 md:pb-12' : 'pb-28 md:pb-16'}`}>
+      <main ref={mainRef} className={`flex min-h-0 flex-1 flex-col overflow-y-auto touch-pan-y overflow-x-hidden [-webkit-overflow-scrolling:touch] overscroll-y-contain ${isDashboard ? 'lg:overflow-hidden lg:pb-0' : ''} ${walletModuleRoute || isSimulator || isProfile || isProfileConnections ? 'pb-40 md:pb-12' : 'pb-40 md:pb-16'}`}>
         <PullToRefreshIndicator pullDistance={pullDistance} isRefreshing={isRefreshing} isReady={isReady} />
         <div className={`w-full max-w-[93.75rem] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 ${isDashboard ? 'lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:pb-0 lg:[&>.cf-page-enter]:flex lg:[&>.cf-page-enter]:min-h-0 lg:[&>.cf-page-enter]:flex-1 lg:[&>.cf-page-enter]:flex-col' : ''}`}>
           {children}

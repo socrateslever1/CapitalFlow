@@ -158,6 +158,8 @@ export const useSourceController = (
     if (!activeUser || !ui.editingSource) return;
 
     const newBalance = parseCurrency(ui.editingSource.balance);
+    const newName = String(ui.editingSource.name || '').trim();
+    if (!newName) { showToast('Informe o nome da fonte.', 'error'); return; }
     const rawLogo = String(ui.editingSource.logo_url || '').trim();
     const logoUrl = rawLogo ? normalizeWalletImageReference(rawLogo) : null;
     if (rawLogo && !logoUrl) {
@@ -166,7 +168,7 @@ export const useSourceController = (
     }
 
     if (activeUser.id === 'DEMO') {
-      setSources(sources.map((s) => (s.id === ui.editingSource?.id ? { ...s, balance: newBalance, logo_url: logoUrl || undefined } : s)));
+      setSources(sources.map((s) => (s.id === ui.editingSource?.id ? { ...s, name: newName, balance: newBalance, logo_url: logoUrl || undefined } : s)));
       showToast('Carteira atualizada (Demo)', 'success');
       ui.setEditingSource(null);
       return;
@@ -184,16 +186,17 @@ export const useSourceController = (
         await syncService.enqueueOperation({
           table: 'fontes',
           operation: 'UPDATE',
-          data: { id: ui.editingSource.id, balance: newBalance, logo_url: logoUrl },
+          data: { id: ui.editingSource.id, name: newName, balance: newBalance, logo_url: logoUrl },
           id: ui.editingSource.id,
         });
-        setSources(sources.map((s) => (s.id === ui.editingSource?.id ? { ...s, balance: newBalance, logo_url: logoUrl || undefined } : s)));
+        setSources(sources.map((s) => (s.id === ui.editingSource?.id ? { ...s, name: newName, balance: newBalance, logo_url: logoUrl || undefined } : s)));
         showToast('Saldo atualizado offline. Sera sincronizado ao reconectar.', 'success');
         ui.setEditingSource(null);
         return;
       }
       // A atualização precisa confirmar a linha alterada: RLS pode afetar zero linhas sem erro.
       const { data: updated, error } = await supabase.from('fontes').update({
+        name: newName,
         balance: newBalance,
         logo_url: logoUrl
       }).eq('id', ui.editingSource.id)

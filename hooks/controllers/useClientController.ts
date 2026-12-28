@@ -120,7 +120,9 @@ export const useClientController = (
     if (ui.isSaving) return;
 
     if (activeUser.id === 'DEMO') {
-      demoService.handleSaveClient(ui.clientForm, ui.editingClient, clients, setClients, activeUser, showToast);
+      demoService.handleSaveClient(
+        { ...ui.clientForm, access_code: ui.editingClient?.access_code || ui.clientDraftAccessCode, client_number: ui.editingClient?.client_number || ui.clientDraftNumber },
+        ui.editingClient, clients, setClients, activeUser, showToast);
       ui.closeModal();
       return;
     }

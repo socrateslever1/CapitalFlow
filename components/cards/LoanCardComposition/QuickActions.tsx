@@ -78,7 +78,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
                     className={`${buttonClass} bg-purple-600/10 text-purple-500 hover:bg-purple-600 hover:text-white`}
                 >
                     <AppIcon name="promissory" size={22} />
-                    <span className={labelClass}>Promissoria</span>
+                    <span className={labelClass}>Promissória</span>
                 </button>
             )}
 

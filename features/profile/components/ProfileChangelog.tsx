@@ -96,7 +96,7 @@ export const ProfileChangelog: React.FC = () => {
       <div className="space-y-4">
         {visibleReleases.map((release, index) => (
           <article
-            key={`${release.version}-${release.date}-${release.commit || "release"}`}
+            key={`${release.version}-${release.date}-${index}-${release.title}`}
             className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 sm:p-5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">

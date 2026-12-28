@@ -40,6 +40,14 @@ export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, bran
     };
   }, [fabCollapsed, suspended, setFabCollapsed]);
 
+  // Rolar recolhe os atalhos: nada fica sobre o conteúdo em movimento.
+  useEffect(() => {
+    if (fabCollapsed) return;
+    const collapse = () => setFabCollapsed(true);
+    document.addEventListener('scroll', collapse, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', collapse, { capture: true });
+  }, [fabCollapsed, setFabCollapsed]);
+
   return (
     <div className="fab-action-container fixed bottom-22 md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col gap-2.5 items-center mb-safe">
           {/* Botão sutil para recolher/expandir botões flutuantes */}

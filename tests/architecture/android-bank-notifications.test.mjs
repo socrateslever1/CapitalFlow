@@ -397,9 +397,10 @@ test('redesign bonito 25/12: sub-seção sem pilha de cabeçalhos, voltar integr
     assert.match(sister, /onBack=/);
     assert.doesNotMatch(sister, /> Voltar|SystemBackButton/);
   }
-  // Barra inferior respirando: itens mais largos/altos, grip sem cobrir o topo.
-  assert.match(bottomNav, /min-h-16 min-w-\[84px\]/);
-  assert.match(bottomNav, /gap-2\.5 overflow-x-auto/);
+  // Barra inferior inteira na tela (maturação SC 28/12/2026): as 6 abas
+  // dividem a largura sem rolagem e o grip tem coluna própria, sem cobrir aba.
+  assert.match(bottomNav, /min-h-14 min-w-0 flex-1/);
+  assert.doesNotMatch(bottomNav, /overflow-x-auto/);
 });
 
 test('radar denso: linha compacta agrupada por dia, sem cartão nem botão gigante', () => {

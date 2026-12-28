@@ -21,6 +21,13 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.31', codeOnly: true, date: '28/12/2026', title: 'Maturação: nada cobre conteúdo, vazio explicado', summary: 'A solidez do SimpleCapital chegou ao CapitalFlow: a Carteira na demonstração explica por que está vazia em vez de mostrar erro em inglês, os atalhos flutuantes nascem recolhidos, a barra inferior mostra todas as abas sem rolagem e as validações falam português na própria tela.', items: [
+    { kind: 'CORRECAO', text: 'Minha Carteira no Modo Demonstração não mostra mais erro cru: ela explica que contas e cartões ficam na sua conta e que ali ainda não há nada cadastrado. Sessão expirada também avisa em português.' },
+    { kind: 'MELHORIA', text: 'Atalhos flutuantes recolhidos por padrão e recolhem ao rolar: nada fica sobre botões, busca ou detalhes. A barra inferior cabe inteira em qualquer largura, sem esconder Carteira e Chat e sem o botão de organizar cobrindo aba.' },
+    { kind: 'CORRECAO', text: 'Novo Contrato valida na própria tela, em português, sem o balão do navegador em inglês; o campo do cliente cabe inteiro com a explicação logo abaixo. O simulador usa o mesmo campo de valor do contrato: digitar vira o mesmo valor nos dois.' },
+    { kind: 'CORRECAO', text: 'Cliente sem CPF não ganha mais CPF de zeros nem código 0000 na edição, e o botão da edição diz Salvar alterações. Exclusões nomeiam o item, a lista de clientes vazia explica o próximo passo, o chat na demonstração abre na hora com o vazio explicado e a versão exibida acompanha o histórico.' },
+    { kind: 'CORRECAO', text: 'Nome da fonte não aparece cortado e pode ser editado; excluir a fonte fecha a edição junto. Promissória ganhou o acento e voltar de Criar Conta retorna ao login, sem página branca.' },
+  ] },
   { version: '3.7.30', codeOnly: true, date: '28/12/2026', title: 'Cliente reconhecido abre direto, sem botão a mais', summary: 'Quando o aviso já reconhece quem mandou o Pix, a conferência abre direto no recebimento do cliente, sem mostrar a escolha entre cliente e entrada comum. Se não for pagamento de cliente, dá para trocar dentro do botão Trocar.', items: [
     { kind: 'CORRECAO', text: 'Cliente reconhecido pelo nome de quem mandou: a tela abre no cliente sugerido, com modalidade e ferramentas, sem o alternador Cliente/Entrada comum ocupando espaço.' },
     { kind: 'MELHORIA', text: 'Não era pagamento de cliente? Dentro do Trocar existe a opção de registrar como entrada comum. Sem reconhecimento, ou com dois clientes de mesmo nome, a escolha continua aparecendo.' },

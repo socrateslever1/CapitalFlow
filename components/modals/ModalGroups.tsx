@@ -35,7 +35,7 @@ export const ClientModals = () => {
                 className={modalPrimaryActionClass}
                >
                    {ui.isSaving ? <Loader2 className="animate-spin" size={16}/> : <ShieldCheck size={16}/>}
-                   {ui.isSaving ? 'Processando...' : 'Finalizar Cadastro'}
+                   {ui.isSaving ? 'Processando...' : editingClient ? 'Salvar alterações' : 'Finalizar Cadastro'}
                </button>}>
            <div className="space-y-6 pb-4">
                {/* Header Section: Avatar + Credentials */}
@@ -52,11 +52,11 @@ export const ClientModals = () => {
                     <div className="flex-1 w-full space-y-3">
                         <div className="flex justify-between items-center bg-slate-900/50 px-4 py-2.5 rounded-lg border border-slate-800/30">
                             <span className="text-[9px] uppercase text-slate-500 font-black tracking-widest">Acesso</span>
-                            <span className="text-sm font-black text-white tracking-widest font-mono">{accessCode || '----'}</span>
+                            <span className="text-sm font-black text-white tracking-widest font-mono">{accessCode || 'Gerado ao salvar'}</span>
                         </div>
                         <div className="flex justify-between items-center bg-slate-900/50 px-4 py-2.5 rounded-lg border border-slate-800/30">
                             <span className="text-[9px] uppercase text-slate-500 font-black tracking-widest">Nº Cliente</span>
-                            <span className="text-sm font-black text-blue-500 font-mono">{clientNumber || '----'}</span>
+                            <span className="text-sm font-black text-blue-500 font-mono">{clientNumber || 'Gerado ao salvar'}</span>
                         </div>
                         {editingClient?.createdAt && (
                            <div className="flex justify-between items-center bg-slate-900/50 px-4 py-2.5 rounded-lg border border-slate-800/30">

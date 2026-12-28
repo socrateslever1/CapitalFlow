@@ -11,6 +11,7 @@ export const maskPhone = (value: string | undefined | null, isStealth: boolean =
 export const maskDocument = (value: string | undefined | null, isStealth: boolean = false) => {
   if (isStealth) return "•••.•••.•••-••";
   const clean = asString(value).replace(/\D/g, '');
+  if (!clean || /^0+$/.test(clean)) return '';
   if (clean.length <= 11) {
     return clean.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})/, '$1-$2').slice(0, 14);
   }
@@ -20,7 +21,7 @@ export const maskDocument = (value: string | undefined | null, isStealth: boolea
 export const maskDocumentPartial = (value: string | undefined | null, isStealth: boolean = false) => {
   if (isStealth) return "•••.•••.•••-••";
   const clean = asString(value).replace(/\D/g, '');
-  if (!clean) return '';
+  if (!clean || /^0+$/.test(clean)) return '';
   if (clean.length === 11) {
     return `•••.${clean.slice(3, 6)}.${clean.slice(6, 9)}-••`;
   }

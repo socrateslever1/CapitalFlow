@@ -245,6 +245,17 @@ export const useLoanController = (
   const openConfirmation = (config: any) => {
     // No implicit movement of cash when archiving or deleting a contract.
     ui.setRefundChecked(false);
+    // Confirmação sempre nomeia o item: ninguém exclui "isto" no escuro.
+    const target = config.target;
+    const targetId = typeof target === 'string' ? target : target?.id;
+    const itemName = target?.debtorName || target?.clientName || target?.name
+      || clients.find((c) => c.id === targetId)?.name
+      || sources.find((s) => s.id === targetId)?.name
+      || loans.find((l) => l.id === targetId)?.debtorName;
+    if (itemName && !String(config.message || '').includes(itemName)) {
+      const verb = String(config.type || '').includes('DELETE') ? 'Excluir' : 'Confirmar em';
+      config = { ...config, message: `${verb} ${itemName}? ${config.message || 'Esta ação não pode ser desfeita.'}` };
+    }
 
     // Exibe estorno por padrão em DELETE/ARCHIVE
     const shouldShowRefund = config.type === 'DELETE';

@@ -248,7 +248,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             ) : displayList.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-slate-500">
                 <Users size={32} className="mb-3 opacity-20"/>
-                <p className="text-xs font-bold uppercase">Nada encontrado</p>
+                <p className="text-xs font-bold uppercase">Nenhuma conversa ainda</p>
+                <p className="mt-1 max-w-[220px] text-center text-[11px] leading-relaxed">Quando um cliente escrever pelo portal, a conversa aparece aqui. Na demonstração não há conversas.</p>
               </div>
             ) : (
               displayList.map((item: any, index: number) => {

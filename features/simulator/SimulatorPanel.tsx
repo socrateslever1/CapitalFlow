@@ -12,6 +12,7 @@ import { calculateSimulatorQuote } from './calculateSimulatorQuote';
 import { ChevronDown, Loader2, ArrowRightLeft, ArrowRight, CalendarDays, CalendarRange, CalendarClock, ListChecks, Wallet, SlidersHorizontal } from 'lucide-react';
 import { Calendar as CalendarIcon, CheckCircle2, Clock3, Coins, Percent, UserRound } from '../../components/icons/brandIcons';
 import { formatMoney } from '../../utils/formatters';
+import { FinancialCalculatorInput } from '../../components/forms/FinancialCalculatorInput';
 import { useSimulatorContractIssuance } from './useSimulatorContractIssuance';
 import { LoanBillingModality, type CollectionDaysMode } from '../../types';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -90,7 +91,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   const dailyReference = dailyProjectionDate || (() => { try { return addCivilDays(startDateStr,30); } catch { return ''; } })();
   const [calculationMode, setCalculationMode] = useState<'NORMAL' | 'REVERSE'>('NORMAL');
   const [hasInteractedWithAmount, setHasInteractedWithAmount] = useState(false);
-  const [targetInstallment, , targetInstallmentDraft, changeTargetInstallmentDraft] = useNumericDraft('');
+  const [targetInstallment, setTargetInstallment, targetInstallmentDraft, changeTargetInstallmentDraft] = useNumericDraft('');
   const [fundingCalculationMode, setFundingCalculationMode] = useState<'TOTAL' | 'RATE' | 'INSTALLMENT'>('TOTAL');
   const [fundingInstallmentsCount, , fundingInstallmentsCountDraft, changeFundingInstallmentsCountDraft] = useNumericDraft('10', true);
   const [customerMarginPercent, , customerMarginPercentDraft, changeCustomerMarginPercentDraft] = useNumericDraft('30');
@@ -119,6 +120,31 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   ]);
 
 
+  // Mesmo campo de valor do Novo Contrato: digitar 100000 vira R$ 1.000,00
+  // nos dois lugares, sem máscara diferente entre simulador e contrato.
+  const parseDraftMoney = (draft: string) => {
+    const normalized = draft.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.');
+    const value = Number(normalized);
+    return Number.isFinite(value) ? value : 0;
+  };
+  const amountInput = (className: string) => (
+    <FinancialCalculatorInput
+      centsEntry
+      placeholder="Informe o valor"
+      fieldLabel={calculationMode === 'REVERSE' ? 'pagamento desejado' : 'valor do capital'}
+      value={calculationMode === 'REVERSE' ? (targetInstallment || '') : (principal || '')}
+      onDraftChange={(draft) => {
+        setHasInteractedWithAmount(true);
+        const value = parseDraftMoney(draft);
+        if (calculationMode === 'REVERSE') setTargetInstallment(value); else setPrincipal(value);
+      }}
+      onChange={(event) => {
+        const value = parseDraftMoney(event.target.value);
+        if (calculationMode === 'REVERSE') setTargetInstallment(value); else setPrincipal(value);
+      }}
+      className={className}
+    />
+  );
   const inputClass =
     'w-full min-w-0 h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 text-base font-medium text-white outline-none focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400/30';
   const labelClass = 'mb-1.5 block text-xs font-medium text-slate-300';
@@ -242,15 +268,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     </label>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-blue-500">R$</span>
-                      <input
-                        type="text" inputMode="decimal"
-                        placeholder="Informe o valor" value={calculationMode === 'REVERSE' ? targetInstallmentDraft : principalDraft}
-                        onChange={(event) => {
-                          setHasInteractedWithAmount(true);
-                          calculationMode === 'REVERSE' ? changeTargetInstallmentDraft(event.target.value) : changePrincipalDraft(event.target.value);
-                        }}
-                        className={`${inputClass} pl-11 text-base`}
-                      />
+                      {amountInput(`${inputClass} pl-11 text-base`)}
                     </div>
                   </div>
 
@@ -283,15 +301,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               <div className="space-y-3">
                 <div>
                   <label className={labelClass}>{calculationMode === 'REVERSE' ? 'Pagamento total desejado (R$)' : 'Valor do capital (R$)'}</label>
-                  <input
-                    type="text" inputMode="decimal"
-                    placeholder="Informe o valor" value={calculationMode === 'REVERSE' ? targetInstallmentDraft : principalDraft}
-                    onChange={(event) => {
-                      setHasInteractedWithAmount(true);
-                      calculationMode === 'REVERSE' ? changeTargetInstallmentDraft(event.target.value) : changePrincipalDraft(event.target.value);
-                    }}
-                    className={inputClass}
-                  />
+                  {amountInput(inputClass)}
                 </div>
                 {!originChoice && <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={previewCard} onChange={e=>setPreviewCard(e.target.checked)}/> Simular captação por cartão</label>}
                 <div className="grid grid-cols-2 gap-3">

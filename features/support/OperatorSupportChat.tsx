@@ -66,6 +66,11 @@ export default function OperatorSupportChat({ activeUser, onClose }: { activeUse
 
   const loadAllData = async (isInitialLoad = false) => {
     if (!activeUser) return;
+    if (activeUser.id === 'DEMO') {
+      // Demonstração não tem conversas nem sessão: vazio explicado, sem espera.
+      setActiveChats([]); setContracts([]); setLoadError(null); setIsLoadingLists(false);
+      return;
+    }
     if (isInitialLoad) {
       setIsLoadingLists(true);
       setLoadError(null);

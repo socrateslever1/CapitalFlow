@@ -72,7 +72,7 @@ export const LoanFormClientSection: React.FC<LoanFormClientSectionProps> = ({
               setTimeout(() => setFormData((prev: any) => ({ ...prev, debtorName: capitalizeName(raw) })), 200);
             }}
             className={`${inputClass} ${formData.debtorName ? 'pr-20' : 'pr-12'}`}
-            placeholder="Digite o nome ou selecione um cliente"
+            placeholder="Nome do cliente"
             autoComplete="off"
           />
 
@@ -147,6 +147,7 @@ export const LoanFormClientSection: React.FC<LoanFormClientSectionProps> = ({
             </div>
           )}
         </div>
+        <p className="px-1 text-[11px] leading-snug text-slate-500">Digite para buscar um cliente cadastrado ou escreva o nome de um cliente novo.</p>
         <div className="grid grid-cols-[minmax(0,1fr)_56px] gap-2">
           <div className="relative group">
             <Phone className={iconPosition} size={16} />

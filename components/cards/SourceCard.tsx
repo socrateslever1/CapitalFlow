@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { PlusCircle, Image as ImageIcon } from 'lucide-react';
 import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import { BankLogo } from '../wallet/BankLogo';
-import { MarqueeText } from '../ui/MarqueeText';
 import { CapitalSource, Loan } from '../../types';
 import { formatMoney } from '../../utils/formatters';
 import { Modal } from '../ui/Modal';
@@ -97,7 +96,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({ source, loans, onEdit, o
 
                         <div className="min-w-0 flex-1 pt-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <h3 className="min-w-0 pr-1" title={source.name}><MarqueeText text={source.name} className="text-[15px] font-bold text-white leading-tight" /></h3>
+                                <h3 className="min-w-0 flex-1 break-words pr-1 text-[15px] font-bold leading-tight text-white" title={source.name}>{source.name}</h3>
                                 {isTest && (
                                     <span className="shrink-0 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200">
                                         Fonte de teste

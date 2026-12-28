@@ -20,7 +20,7 @@ test('item 8: Simulador mantém estado neutro com dica antes da interação do u
   assert.match(simulator, /Informe o pagamento desejado para simular o capital liberável\./);
 });
 
-test('item 9: Chat exibe skeleton/carregamento e erro específico antes do estado vazio Nada encontrado', () => {
+test('item 9: Chat exibe skeleton/carregamento e erro específico antes do estado vazio Nenhuma conversa ainda', () => {
   const chat = readFileSync('features/support/OperatorSupportChat.tsx', 'utf8');
   const sidebar = readFileSync('features/support/components/ChatSidebar.tsx', 'utf8');
   assert.match(chat, /isLoadingLists/);
@@ -32,7 +32,7 @@ test('item 9: Chat exibe skeleton/carregamento e erro específico antes do estad
   assert.match(sidebar, /loadError && displayList\.length === 0/);
   assert.match(sidebar, /Tentar novamente/);
   assert.ok(sidebar.indexOf('Carregando conversas…') < sidebar.indexOf('loadError && displayList.length === 0'));
-  assert.ok(sidebar.indexOf('loadError && displayList.length === 0') < sidebar.indexOf('Nada encontrado'));
+  assert.ok(sidebar.indexOf('loadError && displayList.length === 0') < sidebar.indexOf('Nenhuma conversa ainda'));
 });
 
 test('item 4: Caixa Livre explica ausência de fonte, desabilita Resgatar sem saldo/fonte e Capital isola fonte de teste', () => {

@@ -659,6 +659,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     supportNumber
   );
 
+  // Criar conta e recuperar senha são telas: entram no histórico para o
+  // botão Voltar do navegador retornar ao login, nunca a uma página branca.
+  useEffect(() => {
+    if (!isCreatingProfile && !isRecoveringPassword) return;
+    window.history.pushState({ cfAuthView: isCreatingProfile ? 'create' : 'recover' }, '');
+    const onPopState = () => { setIsCreatingProfile(false); setIsRecoveringPassword(false); };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isCreatingProfile, isRecoveringPassword]);
+
   const handleDemoMode = () => {
     startDemoSession();
     window.location.reload();

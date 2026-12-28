@@ -1,6 +1,5 @@
 import { AppIcon } from '../components/icons/AppIcons';
 import React, { useEffect, useRef, useState } from 'react';
-import { MarqueeText } from '../components/ui/MarqueeText';
 import {
   LayoutDashboard, Users, Wallet, LayoutGrid, Calculator, ArrowRightLeft,
   Gavel, MessageSquare, CreditCard, GripVertical, Check, X,
@@ -164,13 +163,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             </button>
           </div>
         </div>
-      ) : (
-        <button type="button" aria-label="Organizar ordem dos botões"
-          title="Organizar barra" onClick={enterEdit}
-          className="absolute right-1 top-1/2 z-10 flex h-11 w-8 -translate-y-1/2 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/95 text-slate-400 shadow-sm">
-          <GripVertical size={14}/>
-        </button>
-      )}
+      ) : null}
+      <div className="flex items-stretch">
       <div
         ref={scrollRef}
         role="navigation" aria-label="Navegação principal"
@@ -178,7 +172,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         onPointerMove={onScrollPointerMove}
         onPointerUp={onScrollPointerUp}
         onPointerCancel={() => { scrollingRef.current = null; }}
-        className={'flex items-center gap-2.5 overflow-x-auto hide-scrollbar pl-3 pr-12 py-2.5 scroll-smooth ' +
+        className={'flex min-w-0 flex-1 items-stretch gap-1 py-2 pl-1.5 ' +
           (editing ? 'select-none' : 'cursor-grab')}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: editing ? 'none' : 'pan-x' }}
       >
@@ -194,7 +188,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               if (editing || scrollingRef.current?.moved) { event.preventDefault(); scrollingRef.current = null; return; }
               setActiveTab(tab);
             }}
-            className={'flex min-h-16 min-w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:active:scale-95 ' +
+            className={'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:active:scale-95 ' +
               (editing ? 'cursor-grab touch-none border border-dashed border-slate-600 active:bg-slate-800' :
                 activeTab === tab ? 'bg-blue-600/20 ring-1 ring-inset ring-blue-500/50 text-blue-100' : 'text-slate-300 hover:bg-slate-800 hover:text-white')}
             style={editing ? { touchAction: 'none' } : undefined}
@@ -202,10 +196,18 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <span data-cf-icon-active={activeTab === tab} className={`inline-flex items-center justify-center ${activeTab === tab ? '' : 'cf-icon-interactive'}`}>
               {iconFor(tab, activeTab === tab)}
             </span>
-            <MarqueeText text={labelFor(tab)} className={'w-full text-center text-[11.5px] font-semibold leading-tight transition-colors duration-200 ' +
-              (activeTab === tab ? 'text-blue-100' : '')} />
+            <span className={'w-full truncate text-center text-[10.5px] font-semibold leading-tight transition-colors duration-200 ' +
+              (activeTab === tab ? 'text-blue-100' : '')}>{labelFor(tab)}</span>
           </button>
         ))}
+      </div>
+      {!editing && (
+        <button type="button" aria-label="Organizar ordem dos botões"
+          title="Organizar barra" onClick={enterEdit}
+          className="flex w-5 shrink-0 items-center justify-center text-slate-500">
+          <GripVertical size={14}/>
+        </button>
+      )}
       </div>
       {notice && !editing && (
         <div role="status" className="border-t border-amber-900/50 px-3 py-1 text-center text-[10px] text-amber-200">

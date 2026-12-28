@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.32', codeOnly: true, date: '28/12/2026', title: 'Simplicidade: direção reconhecida e uma interrupção só', summary: 'Quando o aviso já diz o que é (Pix recebido, compra, boleto pago), a conferência não mostra mais o alternador Pagamento/Recebimento: só o caminho discreto para trocar se estiver errado. Ao abrir o app, no máximo uma interrupção: sugestões novas primeiro, lembrete vencido espera a próxima abertura.', items: [
+    { kind: 'MELHORIA', text: 'Direção reconhecida pelo tipo do aviso abre direto, igual ao cliente reconhecido. Não era pagamento ou recebimento? O caminho discreto no topo troca, sem botão grande ocupando a tela. Aviso genérico ou sem tipo mantém o alternador.' },
+    { kind: 'MELHORIA', text: 'Categoria continua pré-selecionada pela pista do aviso e, sem pista, cai em Outros sem travar a gravação. Ao abrir, sugestões e lembrete não empilham: um só interrompe, o resto fica no sino e nos atalhos.' },
+  ] },
   { version: '3.7.31', codeOnly: true, date: '28/12/2026', title: 'Maturação: nada cobre conteúdo, vazio explicado', summary: 'A solidez do SimpleCapital chegou ao CapitalFlow: a Carteira na demonstração explica por que está vazia em vez de mostrar erro em inglês, os atalhos flutuantes nascem recolhidos, a barra inferior mostra todas as abas sem rolagem e as validações falam português na própria tela.', items: [
     { kind: 'CORRECAO', text: 'Minha Carteira no Modo Demonstração não mostra mais erro cru: ela explica que contas e cartões ficam na sua conta e que ali ainda não há nada cadastrado. Sessão expirada também avisa em português.' },
     { kind: 'MELHORIA', text: 'Atalhos flutuantes recolhidos por padrão e recolhem ao rolar: nada fica sobre botões, busca ou detalhes. A barra inferior cabe inteira em qualquer largura, sem esconder Carteira e Chat e sem o botão de organizar cobrindo aba.' },

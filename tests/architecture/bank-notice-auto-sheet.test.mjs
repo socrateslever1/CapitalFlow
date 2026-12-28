@@ -20,7 +20,9 @@ test('folha automática é mobile-only: bridge, matchMedia <lg e lg:hidden', () 
 test('não abre sobre modal: AppShell bloqueia activeModal, termos, lembretes e overlay', () => {
   assert.match(shell, /<BankNoticeAutoSheet/);
   assert.match(shell, /blocked=\{!!activeModal \|\| termsPending \|\| remindersState\.isManagerOpen/);
-  assert.match(shell, /remindersState\.isFormOpen \|\| !!remindersState\.activeAlertReminder \|\| !!overlayOpen\}/);
+  assert.match(shell, /remindersState\.isFormOpen \|\| !!remindersState\.activeAlertReminder \|\| !!overlayOpen/);
+  // Uma interrupção só: lembrete já reivindicou a abertura, sugestões esperam.
+  assert.match(shell, /!openingInterruptionAllows\(openingClaim, 'bank'\)\}/);
   assert.match(app, /overlayOpen=\{ui\.showAppMenu \|\| showExitConfirm\}/);
   // Com modal aberto a folha nem renderiza; na página do radar é suprimida.
   assert.match(sheet, /open && !blocked && !review/);

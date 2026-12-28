@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  BANK_NOTICE_MOBILE_MAX_WIDTH, bankNoticeShownStorageKey, ignoreAllBankNotices,
-  markBankNoticesShown, parseBankNoticeShownRecord, shouldOpenBankNoticeSheet,
-  unseenBankNoticeIds,
+  BANK_NOTICE_MOBILE_MAX_WIDTH, bankNoticeShownStorageKey, claimOpeningInterruption,
+  ignoreAllBankNotices, markBankNoticesShown, openingInterruptionAllows,
+  parseBankNoticeShownRecord, shouldOpenBankNoticeSheet, unseenBankNoticeIds,
 } from '../../features/wallet/domain/bankNoticeAutoSheet';
 
 // Ids fictícios; dia civil de Manaus fictício.
@@ -98,4 +98,20 @@ test('ignorar tudo: falha num item não impede os demais', async () => {
     if (id === 'bbb') throw new Error('bridge indisponível');
   });
   assert.deepEqual(result, ['aaa', 'ccc']);
+});
+
+test('uma interrupção só ao abrir: sugestões primeiro, lembrete espera', () => {
+  // Janela de decisão: lembrete não sobe, sugestões podem.
+  assert.equal(openingInterruptionAllows('pending', 'reminder'), false);
+  assert.equal(openingInterruptionAllows('pending', 'bank'), true);
+  // Sugestões abriram: lembrete fica para a próxima abertura.
+  const bank = claimOpeningInterruption('pending', 'bank');
+  assert.equal(bank, 'bank');
+  assert.equal(openingInterruptionAllows(bank, 'reminder'), false);
+  assert.equal(claimOpeningInterruption(bank, 'reminder'), 'bank');
+  // Nada abriu na janela: lembrete pode, e aí as sugestões esperam.
+  assert.equal(openingInterruptionAllows('', 'reminder'), true);
+  const reminder = claimOpeningInterruption('', 'reminder');
+  assert.equal(openingInterruptionAllows(reminder, 'bank'), false);
+  assert.equal(claimOpeningInterruption(reminder, 'bank'), 'reminder');
 });

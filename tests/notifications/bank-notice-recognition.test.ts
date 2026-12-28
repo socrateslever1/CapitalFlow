@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CapturedBankNotice } from '../../features/wallet/bankNotificationsBridge';
 import {
-  bankNoticeKind, bankNoticeKindLabel, bankNoticeRecognitionParts,
-  probableBankNoticeCategory,
+  bankNoticeDirectionRecognized, bankNoticeKind, bankNoticeKindLabel,
+  bankNoticeRecognitionParts, probableBankNoticeCategory,
 } from '../../features/wallet/domain/bankNoticeRecognition';
 import { suggestInvoicePayment } from '../../features/wallet/domain/bankNoticeReview';
 
@@ -85,4 +85,20 @@ test('aviso de fatura abre na classificação Fatura sem ser pagamento', () => {
   assert.equal(noticeOnly.reason, 'invoice-notice');
   // Gasto comum sem pista de fatura continua despesa.
   assert.equal(suggestInvoicePayment(notice({ cents: 49900 }), cards, cycles).classified, false);
+});
+
+test('direção reconhecida dispensa alternador; genérica/sem tipo mantém', () => {
+  assert.equal(bankNoticeDirectionRecognized(notice({ kind: 'PIX_IN', direction: 'IN' })), true);
+  assert.equal(bankNoticeDirectionRecognized(notice({ kind: 'CARD_PURCHASE' })), true);
+  assert.equal(bankNoticeDirectionRecognized(notice({ kind: 'BOLETO' })), true);
+  assert.equal(bankNoticeDirectionRecognized(notice({ invoiceHint: true })), true);
+  assert.equal(bankNoticeDirectionRecognized(notice({ kind: 'OTHER_IN', direction: 'IN' })), false);
+  assert.equal(bankNoticeDirectionRecognized(notice({ kind: 'OTHER_OUT' })), false);
+  assert.equal(bankNoticeDirectionRecognized(notice({})), false);
+});
+
+test('categoria sem pista cai na neutra Outros, sem bloquear (item 4)', () => {
+  // A conferência pré-seleciona provável ou 'Outros'/'Outras receitas';
+  // sem pista determinística, provável é null e a neutra assume.
+  assert.equal(probableBankNoticeCategory(notice({ kind: 'CARD_PURCHASE', merchant: 'XYZ 123' })), null);
 });

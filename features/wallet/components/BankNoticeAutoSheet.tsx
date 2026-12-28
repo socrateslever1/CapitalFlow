@@ -92,7 +92,9 @@ export const BankNoticeAutoSheet: React.FC<{
   blocked: boolean;
   /** Já está na página do radar: marca como mostrado, sem abrir por cima. */
   suppressed?: boolean;
-}> = ({ userId, blocked, suppressed = false }) => {
+  /** Reivindica a interrupção da abertura (uma só; lembrete espera). */
+  onOpen?: () => void;
+}> = ({ userId, blocked, suppressed = false, onOpen }) => {
   const supported = bankNotificationsSupported();
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== 'undefined' && window.innerWidth <= BANK_NOTICE_MOBILE_MAX_WIDTH);
@@ -153,6 +155,7 @@ export const BankNoticeAutoSheet: React.FC<{
       persistShownRecord(userId, markBankNoticesShown(record, pending.map(i => i.id), today));
       setConfirmIgnoreAll(false);
       setError('');
+      onOpen?.();
       setOpen(true);
     }
   }, [supported, userId]);

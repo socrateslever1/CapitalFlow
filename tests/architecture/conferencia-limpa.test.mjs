@@ -96,3 +96,21 @@ test('cliente reconhecido: sem alternador, entrada comum pelo Trocar', () => {
   assert.match(income, /modeChosenRef\.current = true/);
   assert.match(income, /!modeChosenRef\.current && payerRecognition\.suggestsClient/);
 });
+
+test('direção reconhecida sem alternador, troca discreta (28/12/2026)', () => {
+  const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
+  assert.match(shared, /bankNoticeDirectionRecognized\(item\)/);
+  assert.match(shared, /Não é recebimento\? Registrar como pagamento/);
+  assert.match(shared, /Não é pagamento\? Registrar como recebimento/);
+  // Ambíguo/sem reconhecimento mantém o alternador.
+  assert.match(shared, /<Segmented label="Direção"/);
+});
+
+test('uma interrupção só ao abrir, sugestões primeiro (28/12/2026)', () => {
+  const shell = read('layout/AppShell.tsx');
+  assert.match(shell, /claimOpeningInterruption/);
+  assert.match(shell, /openingInterruptionAllows\(openingClaim, 'reminder'\)/);
+  assert.match(shell, /openingInterruptionAllows\(openingClaim, 'bank'\)/);
+  const reminders = read('features/reminders/hooks/useReminders.ts');
+  assert.match(reminders, /alertsBlockedRef\.current/);
+});

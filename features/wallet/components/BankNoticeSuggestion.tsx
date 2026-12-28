@@ -28,7 +28,7 @@ import {
 } from '../domain/bankNoticeReview';
 import { categoryFitsDirection } from '../domain/walletCategories';
 import {
-  bankNoticeKindLabel,
+  bankNoticeDirectionRecognized, bankNoticeKindLabel,
   bankNoticeRecognitionParts, probableBankNoticeCategory,
 } from '../domain/bankNoticeRecognition';
 import { suggestWalletAccountCategory } from '../domain/suggestWalletAccountCategory';
@@ -464,16 +464,28 @@ export const BankNoticeReview: React.FC<{
           <PrivateMoney value={formatMoney(item.cents / 100)}/>
         </strong>
       </div>
-      <Segmented label="Direção" value={direction}
-        options={[
-          ['IN', 'Recebimento', <ArrowDownToLine key="in" size={15}/>],
-          ['OUT', 'Pagamento', <ArrowUpFromLine key="out" size={15}/>],
-        ] as const}
-        onChange={next => {
-          setDirection(next); setFormError('');
-          // Pagamento invertido de recebimento é débito/Pix em conta.
-          if (next === 'OUT') setPaymentMode(next === (item.direction || 'OUT') ? item.mode : 'ACCOUNT');
-        }} />
+      {bankNoticeDirectionRecognized(item)
+        ? <button type="button"
+            className="min-h-11 text-left text-[13px] font-medium text-blue-300 underline-offset-2 hover:underline"
+            onClick={() => {
+              const next = direction === 'IN' ? 'OUT' : 'IN';
+              setDirection(next); setFormError('');
+              if (next === 'OUT') setPaymentMode(next === (item.direction || 'OUT') ? item.mode : 'ACCOUNT');
+            }}>
+            {direction === 'IN'
+              ? 'Não é recebimento? Registrar como pagamento'
+              : 'Não é pagamento? Registrar como recebimento'}
+          </button>
+        : <Segmented label="Direção" value={direction}
+            options={[
+              ['IN', 'Recebimento', <ArrowDownToLine key="in" size={15}/>],
+              ['OUT', 'Pagamento', <ArrowUpFromLine key="out" size={15}/>],
+            ] as const}
+            onChange={next => {
+              setDirection(next); setFormError('');
+              // Pagamento invertido de recebimento é débito/Pix em conta.
+              if (next === 'OUT') setPaymentMode(next === (item.direction || 'OUT') ? item.mode : 'ACCOUNT');
+            }} />}
       {direction === 'IN' ? <>
         <QuickIncomeForm
           key={item.id + direction}

@@ -4,7 +4,9 @@ import { reminderService, playReminderAlertSound, playThemeSound } from '../serv
 import { getThemeById } from '../themes/reminderThemes';
 import { notificationService } from '../../../services/notification.service';
 
-export const useReminders = (userId: string | undefined) => {
+export const useReminders = (userId: string | undefined, alertsBlocked = false) => {
+  const alertsBlockedRef = useRef(alertsBlocked);
+  alertsBlockedRef.current = alertsBlocked;
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const [isManagerOpen, setIsManagerOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -28,6 +30,9 @@ export const useReminders = (userId: string | undefined) => {
     if (!effectiveUserId) return;
 
     const checkScheduledReminders = () => {
+      // Uma interrupção só ao abrir: enquanto as sugestões decidem/abrem,
+      // o alerta espera sem marcar como alertado (fica no FAB/sino).
+      if (alertsBlockedRef.current) return;
       const now = Date.now();
       const currentList = reminderService.getReminders(effectiveUserId);
 

@@ -8,6 +8,31 @@
  * ignorar-tudo e não-abrir-sobre-modal.
  */
 
+/**
+ * Uma interrupção só ao abrir (28/12/2026, paridade SimpleCapital):
+ * sugestões novas têm prioridade; lembrete vencido espera a janela de
+ * decisão ('pending') e, se as sugestões abrirem, fica no sino/FAB até
+ * a próxima abertura. Quem chega primeiro reivindica; o outro não
+ * empilha na mesma abertura.
+ */
+export type OpeningInterruption = '' | 'pending' | 'bank' | 'reminder';
+
+export function claimOpeningInterruption(
+  current: OpeningInterruption,
+  who: 'bank' | 'reminder',
+): OpeningInterruption {
+  return current === '' || current === 'pending' || current === who ? who : current;
+}
+
+export function openingInterruptionAllows(
+  current: OpeningInterruption,
+  who: 'bank' | 'reminder',
+): boolean {
+  return who === 'bank'
+    ? current !== 'reminder'
+    : current === '' || current === 'reminder';
+}
+
 /** Abaixo do breakpoint `lg` do Tailwind (1024px): só mobile/tablet estreito. */
 export const BANK_NOTICE_MOBILE_MAX_WIDTH = 1023;
 

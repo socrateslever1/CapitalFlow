@@ -12,6 +12,9 @@ import { BottomNav } from './BottomNav';
 import { MasterMascot } from '../components/ai/MasterMascot';
 import { FLUX_ASSISTANT_ENABLED } from '../src/constants/featureFlags';
 import { bindBankNotificationsProfile } from '../features/wallet/bankNotificationsBridge';
+import {
+  claimOpeningInterruption, openingInterruptionAllows, type OpeningInterruption,
+} from '../features/wallet/domain/bankNoticeAutoSheet';
 // Folha do radar fora do bundle inicial: só mobile/APK a usa.
 const BankNoticeAutoSheet = lazy(() => import('../features/wallet/components/BankNoticeAutoSheet').then(m => ({ default: m.BankNoticeAutoSheet })));
 import { UserProfile, Client, AppTab } from '../types';
@@ -70,7 +73,28 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   children, toast, clearToast, activeTab, setActiveTab, activeUser, isLoadingData, onOpenNav, onNewLoan, isStealthMode, toggleStealthMode, onOpenSupport, navOrder, desktopNavOrder, saveDesktopNavOrder, mobileNavOrder, availableMobileTabs, saveMobileNavOrder, onGoBack, isInHub, title, subtitle, notifications, removeNotification, clearAllNotifications, onNavigate, activeModal, overlayOpen, addNotification, onCloseSupport, clients, onRefresh
 }) => {
-  const remindersState = useReminders(activeUser?.id);
+  // Uma interrupção só ao abrir: 'pending' dá prioridade às sugestões
+  // novas; se nada abrir na janela, o lembrete vencido pode subir.
+  const [openingClaim, setOpeningClaim] = useState<OpeningInterruption>('pending');
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setOpeningClaim(current => (current === 'pending' ? '' : current)), 3000);
+    const onVisibility = () => {
+      if (!document.hidden) setOpeningClaim('pending');
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [openingClaim === 'pending']);
+  const remindersState = useReminders(
+    activeUser?.id, !openingInterruptionAllows(openingClaim, 'reminder'));
+  useEffect(() => {
+    if (remindersState.activeAlertReminder) {
+      setOpeningClaim(current => claimOpeningInterruption(current, 'reminder'));
+    }
+  }, [remindersState.activeAlertReminder]);
   // Recolhido por padrão: atalho flutuante não cobre conteúdo (padrão SC).
   const [fabCollapsed, setFabCollapsed] = useState(true);
   const [termsPending, setTermsPending] = useState(false);
@@ -372,8 +396,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       <BankNoticeAutoSheet
         userId={activeUser?.id}
         blocked={!!activeModal || termsPending || remindersState.isManagerOpen
-          || remindersState.isFormOpen || !!remindersState.activeAlertReminder || !!overlayOpen}
+          || remindersState.isFormOpen || !!remindersState.activeAlertReminder || !!overlayOpen
+          || !openingInterruptionAllows(openingClaim, 'bank')}
         suppressed={location.pathname === '/carteira/notificacoes'}
+        onOpen={() => setOpeningClaim(current => claimOpeningInterruption(current, 'bank'))}
       />
       </Suspense>
 

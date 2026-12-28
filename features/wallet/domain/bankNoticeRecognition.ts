@@ -46,6 +46,19 @@ export function bankNoticeKind(item: CapturedBankNotice): BankNoticeKind {
 export const bankNoticeKindLabel = (item: CapturedBankNotice): string =>
   BANK_NOTICE_KIND_LABEL[bankNoticeKind(item)];
 
+/**
+ * Direção reconhecida pelo tipo do aviso (28/12/2026, paridade
+ * SimpleCapital): tipo específico (Pix recebido, Compra, Boleto pago…)
+ * ou sinal explícito de fatura dispensa o alternador
+ * Pagamento/Recebimento — trocar continua pelo caminho discreto.
+ * Tipo genérico (OTHER_IN/OTHER_OUT) ou fila antiga sem tipo mantém o
+ * alternador: ali a direção é chute, não reconhecimento.
+ */
+export function bankNoticeDirectionRecognized(item: CapturedBankNotice): boolean {
+  if (item.invoiceNotice || item.invoiceHint) return true;
+  return Boolean(item.kind) && item.kind !== 'OTHER_IN' && item.kind !== 'OTHER_OUT';
+}
+
 /** Carteira intermediária: o banco do cartão não vem no aviso. */
 export const bankNoticeIsWallet = (item: CapturedBankNotice): boolean =>
   ['Samsung Pay', 'Google Carteira'].includes(item.institution);

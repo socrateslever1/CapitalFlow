@@ -257,7 +257,7 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.match(shared, /classification === 'INVOICE'/);
   // 2. Direção trocável com veredito recalculado sobre a direção efetiva.
   assert.match(domain, /flipBankNoticeDirection/);
-  assert.match(shared, /useBankNoticeVerdicts\(\[effective\], data\)/);
+  assert.match(shared, /export function useBankNoticeVerdicts/);
   assert.match(shared, /label="Direção"/);
   // 3. Persistência: sair não apaga, outro usuário apaga; notificações
   // primeiro e checkboxes na configuração da seção.
@@ -266,8 +266,10 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.ok(page.indexOf('No radar — para conferir') < page.indexOf('Configuração da seção'));
   assert.ok(page.indexOf('Histórico de notificações') < page.indexOf('Configuração da seção'));
   assert.match(page, /Bancos e aplicativos monitorados/);
-  // 4. Folha automática ligável nas configurações, padrão ligada.
-  assert.match(page, /Folha automática “Possíveis gastos e ganhos”/);
+  // 4. Avisos ao abrir o app ligável nas configurações, padrão ligada
+  // (27/12/2026: "folha" sai do nome).
+  assert.match(page, /Avisos ao abrir o app/);
+  assert.doesNotMatch(page, /Folha automática/);
   assert.match(domain, /parseBankNoticeAutoSheetEnabled/);
   // 5. Cliente pelo pagador, parcela/acordo pela RPC oficial, destino.
   assert.match(store, /put\("payer", payer\)/);
@@ -288,8 +290,10 @@ test('seis ajustes do radar: fatura, inversão, persistência, folha, cliente e 
   assert.match(payment, /Conta que recebeu/);
   assert.match(payment, /Encargos e perdão/);
   assert.match(payment, /matchBankNoticeAccount\(/);
-  assert.match(income, /mais de um cliente com esse/);
-  assert.match(income, /cliente sugerido pelo nome/);
+  // 27/12/2026: sem banner de sugestão; selo + Trocar com busca.
+  assert.doesNotMatch(income, /mais de um cliente com esse/);
+  assert.doesNotMatch(income, /cliente sugerido pelo nome/);
+  assert.match(income, /Buscar cliente/);
   // Descrição também: sugerida (quem mandou + modalidade), editável,
   // gravada como motivo da operação oficial.
   assert.match(payment, /Descrição do recebimento/);

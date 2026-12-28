@@ -72,12 +72,13 @@ test('salvar sem conta/banco: erro no rodapé fixo e campo destacado', () => {
   assert.doesNotMatch(income, /disabled=\{!selected \|\| isLoadingData\}/);
 });
 
-test('origem identificada e pré-selecionada quando há correspondência', () => {
+test('conta pré-selecionada sem texto de origem/confiança (27/12/2026)', () => {
   const shared = read('features/wallet/components/BankNoticeSuggestion.tsx');
-  // Item 39: origem em uma linha (instituição · conta/cartão), sem textão.
-  assert.match(shared, /identifiedAccount/);
-  assert.match(shared, /conta não identificada/);
+  assert.doesNotMatch(shared, /conta não identificada/);
+  assert.doesNotMatch(shared, /contas desse banco — escolha a certa/);
   assert.doesNotMatch(shared, /Origem do aviso:/);
+  assert.match(shared, /matchBankNoticeAccount\(item, data\.accounts\)/);
+  assert.match(shared, /matchBankNoticeCard\(item, data\.cards\)/);
   assert.doesNotMatch(shared, /inverta aqui/);
   assert.match(shared, /matchBankNoticeAccountCandidates\(item, data\.accounts\)/);
   const income = read('features/wallet/components/QuickIncomeModal.tsx');

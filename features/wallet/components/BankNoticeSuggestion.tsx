@@ -28,7 +28,7 @@ import {
 } from '../domain/bankNoticeReview';
 import { categoryFitsDirection } from '../domain/walletCategories';
 import {
-  bankNoticeIsWallet, bankNoticeKindLabel,
+  bankNoticeKindLabel,
   bankNoticeRecognitionParts, probableBankNoticeCategory,
 } from '../domain/bankNoticeRecognition';
 import { suggestWalletAccountCategory } from '../domain/suggestWalletAccountCategory';
@@ -239,9 +239,6 @@ export const BankNoticeReview: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  const verdicts = useBankNoticeVerdicts([effective], data);
-  const verdict = verdicts.get(effective.id) || { duplicate: null, cross: null };
-
   const finishConfirmed = async () => {
     if (recordedRef.current) return;
     recordedRef.current = true;
@@ -277,11 +274,9 @@ export const BankNoticeReview: React.FC<{
     .sort((a, b) => a.dueMonth.localeCompare(b.dueMonth));
   const selectedCycle = cardCycles.find(cycle => cycle.dueMonth === dueMonth) || null;
   const aboveInvoice = Boolean(selectedCycle && amountCents > selectedCycle.amountCents);
-  // Origem identificada do aviso (banco/cartão), para a linha de origem
-  // e para ordenar as candidatas primeiro quando há ambiguidade.
+  // Candidatas do banco do aviso primeiro quando há ambiguidade; a
+  // sugestão segue pré-selecionada e corrigível, sem texto de origem.
   const accountCandidates = matchBankNoticeAccountCandidates(item, data.accounts);
-  const identifiedAccount = matchBankNoticeAccount(item, data.accounts);
-  const identifiedCard = matchBankNoticeCard(item, data.cards);
   const missing = (field: string, value: string, message: string) =>
     missingField === field && !value ? message : undefined;
 
@@ -469,46 +464,6 @@ export const BankNoticeReview: React.FC<{
           <PrivateMoney value={formatMoney(item.cents / 100)}/>
         </strong>
       </div>
-      {(verdict.duplicate || verdict.cross) && <p role="alert"
-        className={`rounded-lg border px-3 py-2 text-xs leading-snug ${verdict.duplicate
-          ? 'border-emerald-800/50 bg-emerald-950/30 text-emerald-200'
-          : 'border-amber-500/40 bg-amber-950/30 text-amber-200'}`}>
-        {verdict.duplicate
-          ? <>Já existe lançamento igual ({verdict.duplicate.entry.description}). Lançar mesmo assim continua possível.</>
-          : <>Provável duplicidade de outra fonte no radar — confirme uma só.</>}
-      </p>}
-      <p role="status" className="text-xs leading-relaxed text-slate-300">
-        <strong className="text-white">{bankNoticeKindLabel(item)}</strong>
-        {' · '}{item.institution}
-        {item.cardLastFour ? <> · final <strong className="text-white">{item.cardLastFour}</strong></> : null}
-        {identifiedCard
-          ? <> · cartão <strong className="text-white">{identifiedCard.nickname}</strong></>
-          : identifiedAccount
-            ? <> · conta <strong className="text-white">{identifiedAccount.nickname}</strong></>
-            : accountCandidates.length > 1
-              ? <> · <strong className="text-amber-300">{accountCandidates.length} contas desse banco — escolha a certa</strong></>
-              : <> · <strong className="text-amber-300">conta não identificada — escolha abaixo</strong></>}
-        {(item.counterparty || item.payer) && direction === 'IN' && <>
-          {' · de '}<strong className="text-white">{item.counterparty || item.payer}</strong>
-        </>}
-        {probableCategory && direction === 'OUT' && classification === 'EXPENSE' && <>
-          {' · provável: '}<strong className="text-white">{probableCategory.category}</strong>
-        </>}
-        {item.modeKnown === false && direction === 'OUT' && classification === 'EXPENSE' && <>
-          {' · '}<strong className="text-amber-300">
-            {bankNoticeIsWallet(item) ? 'banco do cartão a conferir' : 'conta ou cartão a conferir'}
-          </strong>
-        </>}
-        {recognizedInstallment && direction === 'OUT' && <>
-          {' · parcela '}<strong className="text-white">
-            {recognizedInstallment.number} de {recognizedInstallment.total}
-          </strong>
-          {recognizedInstallment.ambiguous
-            ? <> — <strong className="text-amber-300">confira se o valor é o da parcela ou o total</strong></>
-            : recognizedInstallment.amountKind === 'TOTAL'
-              ? <> (valor total da compra)</> : <> (valor de cada parcela)</>}
-        </>}
-      </p>
       <Segmented label="Direção" value={direction}
         options={[
           ['IN', 'Recebimento', <ArrowDownToLine key="in" size={15}/>],
@@ -558,15 +513,6 @@ export const BankNoticeReview: React.FC<{
                 ? 'Pagamento de fatura: a compra já contou como consumo quando foi feita.'
                 : 'Gasto de fato: entra no consumo do período e no teto.'}
         </p>
-        {invoiceSuggestion.classified && classification === 'INVOICE' && <p className="-mt-2 text-[11px] text-blue-200">
-          {invoiceSuggestion.reason === 'exact-amount'
-            ? 'Valor igual ao de uma fatura do mesmo banco.'
-            : invoiceSuggestion.reason === 'invoice-notice'
-              ? 'Isto é um aviso de fatura (fechou/vence), ainda não é pagamento. Confirmar aqui baixa a fatura pelo valor acima; se já pagou por outro caminho, ignore a sugestão.'
-              : 'O texto da notificação indica pagamento de fatura.'}
-          {invoiceSuggestion.ambiguous ? ' Há mais de uma fatura com esse valor — confira a escolhida.' : ''}
-        </p>}
-
         <div className="grid grid-cols-2 gap-3">
           <label className={labelClass}>Valor (R$)
             <FinancialCalculatorInput required centsEntry autoComplete="off"
@@ -692,7 +638,7 @@ export const BankNoticeReview: React.FC<{
             {recognizedInstallment?.ambiguous && !installmentStartConfirmed && (
               <button type="button" disabled={saving}
                 onClick={() => { setInstallmentStartConfirmed(true); setFormError(''); }}
-                className="w-full rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-left text-xs font-semibold text-amber-100">
+                className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-xs font-semibold text-slate-100">
                 Confirmar parcela atual {installmentStart} de {installmentCount}
               </button>
             )}
@@ -706,7 +652,6 @@ export const BankNoticeReview: React.FC<{
                 {' '}· {derived.remaining} parcela(s) restante(s) vinculadas à mesma compra
                 (<PrivateMoney value={formatMoney(derived.remainingCents / 100)}/>).
                 O gasto conta uma vez; as parcelas futuras entram nas faturas sem repetir o total.
-                {recognizedInstallment?.ambiguous && ' Reconhecimento ambíguo: confira número, total e sentido do valor antes de confirmar.'}
               </p>;
             })()}
           </div>}</> : <div>

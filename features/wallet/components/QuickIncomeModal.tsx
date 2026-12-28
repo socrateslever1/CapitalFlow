@@ -265,7 +265,9 @@ const ClientReceipt: React.FC<{
   const [receiptDate, setReceiptDate] = useState(notificationPrefill?.date || today());
   const [error, setError] = useState('');
   const [destinationError, setDestinationError] = useState('');
-  const [contractSuggestedByAmount, setContractSuggestedByAmount] = useState(false);
+  const [clientPickerOpen, setClientPickerOpen] = useState(false);
+  const [clientQuery, setClientQuery] = useState('');
+  const clientFieldId = useFieldErrorId();
   // Ferramentas do contrato embutidas: valor/modalidade locais, sem
   // sair para outra janela e sem sobrescrever o valor do aviso.
   const noticeAmount = notificationPrefill ? notificationPrefill.amountCents / 100 : null;
@@ -300,10 +302,7 @@ const ClientReceipt: React.FC<{
           || Math.abs((calc.interest || 0) - noticeAmount) <= 0.05;
       } catch { return false; }
     });
-    if (matches.length === 1) {
-      setLoanId(matches[0].id);
-      setContractSuggestedByAmount(true);
-    }
+    if (matches.length === 1) setLoanId(matches[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, loanId, selectedLoans]);
   const selectedLoan = selectedLoans.find(loan => loan.id === loanId);
@@ -398,48 +397,65 @@ const ClientReceipt: React.FC<{
       clientActionLabel,
     });
   }, [active, agreement, payingAgreement, toolsFooter, error, clientActionLabel, onFooterStateChange]);
-  const payerName = notificationPrefill?.payer;
   const chooseClient = (next: string) => {
     setClientId(next); setLoanId(''); setInstallmentId('');
-    setAgreementInstallmentId(''); setDestination(null);
-    setContractSuggestedByAmount(false); setError('');
+    setAgreementInstallmentId(''); setDestination(null); setError('');
   };
+  const foldName = (value: string) => value.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const orderedClients = suggestion.ambiguous
+    ? [...availableClients.filter(client => suggestion.candidateIds.includes(client.id)),
+      ...availableClients.filter(client => !suggestion.candidateIds.includes(client.id))]
+    : availableClients;
+  const visibleClients = orderedClients.filter(client =>
+    !clientQuery.trim() || foldName(client.name).includes(foldName(clientQuery.trim())));
+  const selectedClient = availableClients.find(client => client.id === clientId);
   return <div className="space-y-4">
-    {payerName && suggestedClientId && clientId === suggestedClientId && (
-      <p role="status" className="rounded-lg border border-blue-800/50 bg-blue-950/20 px-3 py-2 text-xs text-blue-200">
-        Quem mandou: <strong>{payerName}</strong> — cliente sugerido pelo nome
-        {suggestion.strength === 'weak' ? ' (nome abreviado, confira)' : ''}.
-      </p>)}
-    {payerName && suggestion.ambiguous && !clientId && (
-      <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2">
-        <p className="text-xs text-amber-200">
-          Quem mandou: <strong>{payerName}</strong> — mais de um cliente com esse
-          nome. Qual deles pagou?
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {availableClients.filter(client => suggestion.candidateIds.includes(client.id))
-            .map(client => <button key={client.id} type="button"
-              onClick={() => chooseClient(client.id)}
-              className="min-h-11 rounded-full border border-amber-400/50 px-3 py-2 text-xs font-semibold text-amber-100">
-              {client.name}
-            </button>)}
-        </div>
-      </div>)}
-    {payerName && !suggestedClientId && !suggestion.ambiguous && (
-      <p role="status" className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
-        Quem mandou: <strong className="text-white">{payerName}</strong> — nenhum
-        cliente com esse nome; escolha abaixo.
-      </p>)}
     <div className={labelClass}>
       <span className="block">Cliente</span>
-      <SelectOptionList
-        ariaLabel="Cliente"
-        error={!clientId && error ? 'Escolha o cliente.' : undefined}
-        value={clientId}
-        placeholder="Selecione um cliente"
-        options={availableClients.map((client) => ({ value: client.id, label: client.name }))}
-        onChange={chooseClient}
-      />
+      {/* Só o cliente sugerido/escolhido à mostra (27/12/2026); Trocar
+          abre busca + lista recolhida, escolher fecha. */}
+      <div className="mt-1 flex min-h-12 items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
+        <span className="min-w-0 flex-1 break-words text-sm font-semibold text-white">
+          {selectedClient ? selectedClient.name
+            : <span className="font-medium text-slate-400">Nenhum cliente escolhido</span>}
+        </span>
+        {selectedClient && clientId === suggestedClientId && (
+          <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-300">
+            Sugerido
+          </span>)}
+        <button type="button" aria-expanded={clientPickerOpen}
+          onClick={() => setClientPickerOpen(current => !current)}
+          className="min-h-11 shrink-0 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-blue-300">
+          {selectedClient ? 'Trocar' : 'Escolher'}
+        </button>
+      </div>
+      {clientPickerOpen && <div className="mt-2 space-y-2">
+        <input type="search" aria-label="Buscar cliente" placeholder="Buscar cliente"
+          autoComplete="off" value={clientQuery}
+          onChange={event => setClientQuery(event.target.value)}
+          className={inputClass + ' mt-0'}/>
+        <div role="group" aria-label="Cliente"
+          className="grid max-h-64 gap-1.5 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60 p-2">
+          {visibleClients.map(client => (
+            <button key={client.id} type="button" aria-pressed={client.id === clientId}
+              onClick={() => { chooseClient(client.id); setClientPickerOpen(false); setClientQuery(''); }}
+              className={'flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-semibold '
+                + (client.id === clientId
+                  ? 'border-blue-500/70 bg-blue-500/15 text-white'
+                  : 'border-slate-800 bg-slate-950 text-slate-200')}>
+              <span className="min-w-0 flex-1 break-words">{client.name}</span>
+              {client.id === suggestedClientId && (
+                <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-300">
+                  Sugerido
+                </span>)}
+            </button>))}
+          {!visibleClients.length && (
+            <p className="px-2 py-1 text-xs text-slate-400">Nenhum cliente encontrado.</p>)}
+        </div>
+      </div>}
+      <FieldError id={clientFieldId + '-client'}
+        message={!clientId && error ? 'Escolha o cliente.' : undefined}/>
     </div>
     <div className={labelClass}>
       <span className="block">Contrato</span>
@@ -455,11 +471,8 @@ const ClientReceipt: React.FC<{
           subtitle: `Principal · ${loan.billingCycle}`,
           rightValue: formatMoney(loan.principal, privacyHidden),
         }))}
-        onChange={(next) => { setLoanId(next); setInstallmentId(''); setAgreementInstallmentId(''); setDestination(null); setContractSuggestedByAmount(false); setError(''); }}
+        onChange={(next) => { setLoanId(next); setInstallmentId(''); setAgreementInstallmentId(''); setDestination(null); setError(''); }}
       />
-      {contractSuggestedByAmount && loanId && <p role="status" className="mt-1 text-[11px] text-blue-300">
-        Contrato sugerido pelo valor do aviso — confira.
-      </p>}
     </div>
     {agreement ? <>
       <div className={labelClass}>

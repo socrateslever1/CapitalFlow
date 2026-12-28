@@ -276,8 +276,8 @@ export const WalletBankNotificationsPage: React.FC<{
               onChange={e => toggleAutoSheet(e.target.checked)}
               className="size-5 accent-blue-500"/>
             <span>
-              Folha automática “Possíveis gastos e ganhos” ao abrir o app
-              <span className="block text-[11px] text-slate-400">Só no celular e só itens dos últimos 7 dias. Desligar não apaga o radar.</span>
+              Avisos ao abrir o app
+              <span className="block text-[11px] text-slate-400">Mostra “Possíveis gastos e ganhos” só no celular e só itens dos últimos 7 dias. Desligar não apaga o radar.</span>
             </span>
           </label>
           <fieldset className="space-y-2">

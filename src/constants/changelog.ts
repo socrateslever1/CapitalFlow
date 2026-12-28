@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.30', codeOnly: true, date: '28/12/2026', title: 'Cliente reconhecido abre direto, sem botão a mais', summary: 'Quando o aviso já reconhece quem mandou o Pix, a conferência abre direto no recebimento do cliente, sem mostrar a escolha entre cliente e entrada comum. Se não for pagamento de cliente, dá para trocar dentro do botão Trocar.', items: [
+    { kind: 'CORRECAO', text: 'Cliente reconhecido pelo nome de quem mandou: a tela abre no cliente sugerido, com modalidade e ferramentas, sem o alternador Cliente/Entrada comum ocupando espaço.' },
+    { kind: 'MELHORIA', text: 'Não era pagamento de cliente? Dentro do Trocar existe a opção de registrar como entrada comum. Sem reconhecimento, ou com dois clientes de mesmo nome, a escolha continua aparecendo.' },
+  ] },
   { version: '3.7.29', codeOnly: true, date: '27/12/2026', title: 'Conferência limpa, sem textos de aviso e sem grade de clientes', summary: 'A configuração agora se chama Avisos ao abrir o app. Na conferência de notificação, os textos de aviso sobre origem e confiança saíram da tela: a conta e o cliente sugeridos continuam pré-selecionados e dá para trocar. O cliente aparece numa linha só, com selo de sugerido e botão Trocar que abre a busca.', items: [
     { kind: 'MELHORIA', text: 'Sem textos vermelhos ou âmbar explicando origem, banco, conta sugerida ou confiança na conferência. Erro de verdade continua aparecendo, como valor maior que o saldo da fatura ou campo faltando.' },
     { kind: 'MELHORIA', text: 'Cliente sugerido ou escolhido numa linha só, com selo Sugerido quando é sugestão. Trocar abre busca e lista recolhida; escolher fecha. Sem cliente sugerido, o campo abre recolhido com busca, e os candidatos de nome repetido vêm primeiro.' },

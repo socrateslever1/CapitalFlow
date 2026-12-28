@@ -68,3 +68,31 @@ test('cliente numa linha só: selo Sugerido, Trocar com busca recolhida', () => 
   assert.match(income, /suggestClientByPayer\(/);
   assert.match(income, /suggestion\.candidateIds\.includes\(client\.id\)/);
 });
+
+/**
+ * Cliente reconhecido, sem alternador (pedido do proprietário
+ * 28/12/2026 00:31 Manaus: "Se ja reconheceu qual a necessidade de um
+ * botao aleatório?"): sugestão única abre direto como entrada de
+ * cliente sem mostrar Cliente/Entrada comum; trocar para entrada
+ * comum continua possível dentro do Trocar, e o alternador só aparece
+ * sem reconhecimento ou com ambiguidade (ou após a troca manual).
+ */
+test('cliente reconhecido: sem alternador, entrada comum pelo Trocar', () => {
+  const income = read('features/wallet/components/QuickIncomeModal.tsx');
+  // Reconhecido = sugestão única; ambíguo não conta como reconhecido.
+  assert.match(income, /recognizedUnique: Boolean\(result\.clientId\) && !result\.ambiguous/);
+  assert.match(income, /suggestsClient: Boolean\(result\.clientId \|\| result\.ambiguous\)/);
+  // Alternador só renderiza fora do reconhecimento em modo cliente.
+  assert.match(income, /const hideModeToggle = payerRecognition\.recognizedUnique && mode === 'CLIENT'/);
+  assert.match(income, /\{!hideModeToggle && <div[^>]*role="tablist" aria-label="Origem do recebimento">/);
+  // Caminho discreto dentro do Trocar, só quando o alternador some.
+  assert.match(income, /onUseCommonEntry=\{hideModeToggle \? \(\) => setMode\('COMMON'\) : undefined\}/);
+  assert.match(income, /Não é pagamento de cliente\? Registrar como entrada comum/);
+  const picker = income.slice(income.indexOf('clientPickerOpen &&'),
+    income.indexOf("message={!clientId && error"));
+  assert.match(picker, /onUseCommonEntry &&/);
+  // Reconhecimento tardio (clientes carregando) abre em Cliente sem
+  // desfazer escolha manual.
+  assert.match(income, /modeChosenRef\.current = true/);
+  assert.match(income, /!modeChosenRef\.current && payerRecognition\.suggestsClient/);
+});

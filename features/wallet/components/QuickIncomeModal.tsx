@@ -236,7 +236,9 @@ const ClientReceipt: React.FC<{
   active: boolean;
   onFooterStateChange?: Props['onFooterStateChange'];
   clientActionRef?: Props['clientActionRef'];
-}> = ({ onClose, notificationPrefill, onSaved, active, onFooterStateChange, clientActionRef }) => {
+  /** Cliente já reconhecido: caminho discreto p/ entrada comum (28/12). */
+  onUseCommonEntry?: () => void;
+}> = ({ onClose, notificationPrefill, onSaved, active, onFooterStateChange, clientActionRef, onUseCommonEntry }) => {
   const privacyHidden = useFinancialPrivacy();
   const { clients, loans, paymentCtrl, isLoadingData, ui } = useModal();
   const availableClients = useMemo(() => clients
@@ -453,6 +455,13 @@ const ClientReceipt: React.FC<{
           {!visibleClients.length && (
             <p className="px-2 py-1 text-xs text-slate-400">Nenhum cliente encontrado.</p>)}
         </div>
+        {/* Reconhecido o cliente, o alternador some da tela (28/12);
+            trocar para entrada comum continua possível daqui, discreto. */}
+        {onUseCommonEntry && (
+          <button type="button" onClick={onUseCommonEntry}
+            className="min-h-11 w-full rounded-lg px-3 text-left text-xs font-semibold text-slate-400 underline decoration-slate-600 underline-offset-2">
+            Não é pagamento de cliente? Registrar como entrada comum
+          </button>)}
       </div>}
       <FieldError id={clientFieldId + '-client'}
         message={!clientId && error ? 'Escolha o cliente.' : undefined}/>
@@ -606,7 +615,7 @@ export const QuickIncomeForm: React.FC<Props> = ({
   onClose, notificationPrefill, onSaved, onFooterStateChange, clientActionRef,
 }) => {
   const { clients, loans } = useModal();
-  const payerSuggestsClient = useMemo(() => {
+  const payerRecognition = useMemo(() => {
     const available = clients
       .filter(client => loans.some(loan => loan.clientId === client.id && !isLoanArchived(loan)));
     const result = suggestClientByPayer(notificationPrefill?.payer,
@@ -615,12 +624,30 @@ export const QuickIncomeForm: React.FC<Props> = ({
         aliases: loans.filter(loan => loan.clientId === client.id)
           .map(loan => loan.debtorName).filter(Boolean),
       })));
-    // Único ou ambíguo: abre em Cliente (ambíguo pede a escolha lá).
-    return Boolean(result.clientId || result.ambiguous);
+    return {
+      // Único ou ambíguo: abre em Cliente (ambíguo pede a escolha lá).
+      suggestsClient: Boolean(result.clientId || result.ambiguous),
+      // Reconhecido (sugestão única, 28/12): sem alternador na tela.
+      recognizedUnique: Boolean(result.clientId) && !result.ambiguous,
+    };
   }, [notificationPrefill?.payer, clients, loans]);
-  const [mode, setMode] = useState<ReceiveMode>(payerSuggestsClient ? 'CLIENT' : 'COMMON');
+  const [mode, setModeState] = useState<ReceiveMode>(
+    payerRecognition.suggestsClient ? 'CLIENT' : 'COMMON');
+  const modeChosenRef = useRef(false);
+  const setMode = (next: ReceiveMode) => {
+    modeChosenRef.current = true;
+    setModeState(next);
+  };
+  // Clientes podem chegar depois da abertura: reconhecido abre direto
+  // em Cliente, sem desfazer uma escolha manual do usuário.
+  useEffect(() => {
+    if (!modeChosenRef.current && payerRecognition.suggestsClient) {
+      setModeState('CLIENT');
+    }
+  }, [payerRecognition.suggestsClient]);
+  const hideModeToggle = payerRecognition.recognizedUnique && mode === 'CLIENT';
   return <>
-    <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Origem do recebimento">
+    {!hideModeToggle && <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1" role="tablist" aria-label="Origem do recebimento">
       <button type="button" role="tab" aria-selected={mode==='COMMON'} onClick={() => setMode('COMMON')}
         className={'min-h-11 rounded-lg px-2 text-xs font-semibold ' + (mode==='COMMON'?'bg-blue-600 text-white':'text-slate-300 hover:bg-slate-800')}>
         <Landmark className="mx-auto mb-1" size={17}/>Entrada comum
@@ -629,14 +656,15 @@ export const QuickIncomeForm: React.FC<Props> = ({
         className={'min-h-11 rounded-lg px-2 text-xs font-semibold ' + (mode==='CLIENT'?'bg-blue-600 text-white':'text-slate-300 hover:bg-slate-800')}>
         <Building2 className="mx-auto mb-1" size={17}/>Cliente CapitalFlow
       </button>
-    </div>
+    </div>}
     {/* As duas abas ficam montadas: trocar de aba não descarta o preenchido. */}
     <div className={mode==='COMMON' ? undefined : 'hidden'}><OrdinaryReceipt key={notificationPrefill?.requestId || 'manual'} active={mode==='COMMON'} onClose={onClose} notificationPrefill={notificationPrefill} onSaved={onSaved} onFooterStateChange={onFooterStateChange}/></div>
     <div className={mode==='CLIENT' ? undefined : 'hidden'}><ClientReceipt
       active={mode==='CLIENT'}
       onClose={onClose}
       notificationPrefill={notificationPrefill} onSaved={onSaved}
-      onFooterStateChange={onFooterStateChange} clientActionRef={clientActionRef}/></div>
+      onFooterStateChange={onFooterStateChange} clientActionRef={clientActionRef}
+      onUseCommonEntry={hideModeToggle ? () => setMode('COMMON') : undefined}/></div>
   </>;
 };
 

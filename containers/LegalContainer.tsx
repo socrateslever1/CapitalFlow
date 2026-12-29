@@ -5,6 +5,7 @@ import React from 'react';
 import { LegalPage } from '../pages/LegalPage';
 import { Loan, CapitalSource, UserProfile, Agreement, AgreementInstallment } from '../types';
 import { agreementService } from '../features/agreements/services/agreementService';
+import { serverErrorMessage } from '../i18n';
 
 interface LegalContainerProps {
   loans: Loan[];
@@ -34,7 +35,7 @@ export const LegalContainer: React.FC<LegalContainerProps> = ({
           onRefresh();
       return true;
                       } catch (e: any) {
-          showToast("Erro ao processar pagamento: " + e.message, "error");
+          showToast(serverErrorMessage(e), "error");
                       return false;
       }
   };

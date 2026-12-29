@@ -35,6 +35,10 @@ export const ptBR = {
   'errors.invalidData': 'Algum dado informado é inválido. Revise os campos.',
   'errors.rateLimit': 'Muitas tentativas seguidas. Aguarde um pouco e tente novamente.',
   'errors.server': 'O servidor não conseguiu concluir a operação. Tente novamente em instantes.',
+  'errors.weakPassword': 'A senha é curta ou fraca demais. Escolha uma senha maior.',
+  'errors.invalidEmail': 'E-mail inválido. Confira o endereço digitado.',
+  'errors.signupClosed': 'Cadastro novo está fechado no servidor no momento.',
+  'errors.unavailable': 'Este recurso ainda não está disponível no servidor. Tente mais tarde.',
   'errors.generic': 'Não foi possível concluir a operação. Tente novamente.',
 
   'language.choose': 'Escolher idioma',

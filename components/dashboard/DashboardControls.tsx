@@ -7,6 +7,7 @@ import { translateFilter } from '../../utils/translationHelpers';
 import { exportLoansToExcel, exportLoansToCSV } from '../../utils/loanExport';
 import { filterLoans } from '../../domain/filters/loanFilters';
 import { SelectOptionList } from '../ui/SelectOptionList';
+import { serverErrorMessage } from '../../i18n';
 
 interface DashboardControlsProps {
     statusFilter: string;
@@ -96,7 +97,7 @@ export const DashboardControls: React.FC<DashboardControlsProps> = ({
             setIsExportOpen(false);
         } catch (error: any) {
             console.error('[DashboardControls] Erro ao exportar:', error);
-            showToast('Erro ao exportar: ' + (error?.message || 'Falha inesperada'), 'error');
+            showToast('Erro ao exportar: ' + (serverErrorMessage(error, 'Falha inesperada')), 'error');
         } finally {
             setIsExporting(false);
         }

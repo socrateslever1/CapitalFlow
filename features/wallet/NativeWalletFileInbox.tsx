@@ -8,6 +8,7 @@ import type { PersonalWalletAccount, PersonalWalletCard } from '../../services/p
 import { getCardCreditPosition } from '../../components/wallet/invoiceStatementDomain';
 import { SelectOptionList } from '../../components/ui/SelectOptionList';
 import { WalletAccountLogo, WalletCardLogo } from '../../components/wallet/WalletAccountLogo';
+import { serverErrorMessage } from '../../i18n';
 
 const StatementImporter = React.lazy(() => import('../../components/wallet/WalletStatementImport')
   .then(module => ({ default: module.WalletStatementImport })));
@@ -132,7 +133,7 @@ export const NativeWalletFileInbox: React.FC = () => {
         const document = await consumeIncomingWalletFile();
         if (live) { setFile(document); setReadError(''); }
       } catch (reason) {
-        if (live) setReadError(reason instanceof Error ? reason.message : 'Não foi possível abrir a fatura.');
+        if (live) setReadError(serverErrorMessage(reason, 'Não foi possível abrir a fatura.'));
       } finally { inFlight = false; }
     };
     void check();

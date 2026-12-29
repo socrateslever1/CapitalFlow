@@ -31,6 +31,7 @@ import {
 import {
   PaymentManagerModal, type PaymentManagerFooterState,
 } from '../../../components/modals/PaymentManagerModal';
+import { serverErrorMessage } from '../../../i18n';
 
 type ReceiveMode = 'COMMON' | 'CLIENT';
 export type QuickIncomeNotificationPrefill = {
@@ -158,7 +159,7 @@ const OrdinaryReceipt: React.FC<Props & { active: boolean }> = ({
     } catch (cause) {
       if(cause instanceof ManualIncomeValidationError){setFieldError(cause);return;}
       localDiagnostics.record('interface', cause);
-      setError(cause instanceof Error ? cause.message : 'Não foi possível registrar o recebimento.');
+      setError(serverErrorMessage(cause, 'Não foi possível registrar o recebimento.'));
       // Preserve request ID on failure; retries must be idempotent.
     } finally { setSaving(false); }
   };
@@ -366,7 +367,7 @@ const ClientReceipt: React.FC<{
       if (!done) { setError('Recebimento do acordo não confirmado. Confira e tente de novo.'); return; }
       if (onSaved) await onSaved(); else onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível baixar a parcela do acordo.');
+      setError(serverErrorMessage(cause, 'Não foi possível baixar a parcela do acordo.'));
     } finally { setPayingAgreement(false); }
   };
   const contractReady = Boolean(selected && calculations

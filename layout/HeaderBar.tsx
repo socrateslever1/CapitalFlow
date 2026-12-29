@@ -534,16 +534,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
   return (
     <header id="app-header" className="sticky top-0 z-[1000] shrink-0 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
-      <div id="header-container" className="max-w-[93.75rem] mx-auto px-3 sm:px-6 min-h-[3.75rem] sm:min-h-[4.25rem] py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-y-2 sm:gap-y-3">
-        <div id="header-main-row" className="flex flex-wrap items-center justify-between w-full gap-2 sm:gap-6">
-          <div id="header-left-section" className="flex items-center gap-3 sm:gap-6 order-1">
+      <div id="header-container" className="max-w-[1500px] mx-auto px-[12px] sm:px-[24px] min-h-[60px] sm:min-h-[68px] py-[8px] sm:py-[10px] flex flex-wrap items-center justify-between gap-y-[8px] sm:gap-y-[12px]">
+        <div id="header-main-row" className="flex flex-wrap items-center justify-between w-full gap-[8px] sm:gap-[24px] min-w-0">
+          <div id="header-left-section" className="flex items-center gap-[12px] sm:gap-[24px] order-1 min-w-0">
             <div id="menu-button-container" className="flex items-center">
               <button
                 id="btn-open-nav"
                 type="button"
                 aria-label="Abrir menu principal"
                 onClick={onOpenNav}
-                className="h-11 w-11 flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg transition-colors"
+                className="h-[44px] w-[44px] shrink-0 flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg transition-colors"
               >
                 <Menu size={20} />
               </button>
@@ -551,12 +551,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
             <div
               id="brand-container"
-              className="flex items-center gap-1.5 sm:gap-2 cursor-pointer"
+              className="flex items-center gap-[6px] sm:gap-[8px] cursor-pointer min-w-0"
               onClick={() => setActiveTab('DASHBOARD')}
             >
               <div
                 id="logo-wrapper"
-                className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg flex items-center justify-center flex-shrink-0"
+                className="w-[32px] h-[32px] sm:w-[44px] sm:h-[44px] rounded-lg flex items-center justify-center flex-shrink-0"
                 style={{ backgroundColor: activeUser?.logoUrl ? primaryColor : 'transparent' }}
               >
                 {activeUser?.logoUrl ? (
@@ -564,7 +564,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 ) : <LogoCF className="h-full w-full scale-[1.22]" />}
               </div>
               <div id="title-wrapper">
-                <h1 id="app-title" className="text-base sm:text-xl font-semibold tracking-tight leading-none text-white">
+                <h1 id="app-title" className="text-[16px] sm:text-[20px] font-semibold tracking-tight leading-none text-white whitespace-nowrap">
                   Capital<span style={{ color: primaryColor }}>Flow</span>
                 </h1>
               </div>
@@ -754,8 +754,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             )}
           </div>
 
-          <div id="header-right-section" className="flex items-center gap-1.5 sm:gap-3 order-2 lg:order-3 shrink-0">
-            <div id="mobile-actions" className="flex items-center gap-1.5 sm:gap-2 md:hidden">
+          <div id="header-right-section" className="flex items-center gap-[6px] sm:gap-[12px] order-2 lg:order-3 shrink-0">
+            <div id="mobile-actions" className="flex items-center gap-[6px] sm:gap-[8px] md:hidden">
               <div className="relative" ref={mobileNotificationRef}>
                 <button
                   id="btn-notifications-mobile"
@@ -765,7 +765,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     : 'Abrir ou fechar a Central de Alertas'}
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications((open) => !open)}
-                      className={`h-11 w-11 rounded-lg flex items-center justify-center border transition-colors relative ${
+                      className={`h-[44px] w-[44px] shrink-0 rounded-lg flex items-center justify-center border transition-colors relative ${
                     showNotifications
                           ? 'bg-blue-700 border-blue-600 text-white'
                       : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
@@ -790,7 +790,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 onClick={toggleStealthMode}
                 aria-label={isStealthMode ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}
                 aria-pressed={isStealthMode}
-                  className={`h-11 w-11 rounded-lg flex items-center justify-center border transition-colors ${
+                  className={`h-[44px] w-[44px] shrink-0 rounded-lg flex items-center justify-center border transition-colors ${
                   isStealthMode
                       ? 'bg-blue-700 border-blue-600 text-white'
                     : 'bg-slate-900 border-slate-700 text-slate-400'
@@ -802,7 +802,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <button
                 id="btn-profile-mobile"
                 onClick={() => setActiveTab('PROFILE')}
-                className="h-11 w-11 rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center"
+                className="h-[44px] w-[44px] shrink-0 rounded-lg bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center"
               >
                 {activeUser?.photo ? (
                   <img src={activeUser.photo} className="w-full h-full object-cover" referrerPolicy="no-referrer" />

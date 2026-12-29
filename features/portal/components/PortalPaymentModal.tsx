@@ -10,6 +10,7 @@ import { resolvePaymentOptions, debugDebtCheck, type PaymentOptions } from '../m
 import { BillingView, NotifyingView, SuccessView } from './payment/PaymentViews';
 import { AsaasCheckoutModal } from './AsaasCheckoutModal';
 import { formatMoney } from '../../../utils/formatters';
+import { serverErrorMessage } from '../../../i18n';
 
 interface PortalPaymentModalProps {
   portalToken: string;
@@ -203,7 +204,7 @@ export const PortalPaymentModal: React.FC<PortalPaymentModalProps> = ({
         setUploadStatus('ERROR');
         setUploadMessage('Falha ao carregar o comprovante.');
       }
-      setError(e?.message || 'Erro ao notificar operador.');
+      setError(serverErrorMessage(e, 'Erro ao notificar operador.'));
       setStep('BILLING');
     } finally {
       setIsProcessing(false);
@@ -238,7 +239,7 @@ export const PortalPaymentModal: React.FC<PortalPaymentModalProps> = ({
          throw new Error('QR Code não retornado');
       }
     } catch (e: any) {
-      setError(e?.message || 'Falha ao gerar o PIX automático.');
+      setError(serverErrorMessage(e, 'Falha ao gerar o PIX automático.'));
       setIsProcessingOnline(false);
     }
   };
@@ -267,7 +268,7 @@ export const PortalPaymentModal: React.FC<PortalPaymentModalProps> = ({
         throw new Error('URL de checkout não retornada');
       }
     } catch (e: any) {
-      setError(e?.message || 'Falha ao iniciar pagamento online.');
+      setError(serverErrorMessage(e, 'Falha ao iniciar pagamento online.'));
       setIsProcessingOnline(false);
     }
   };
@@ -297,7 +298,7 @@ export const PortalPaymentModal: React.FC<PortalPaymentModalProps> = ({
         throw new Error('URL de checkout não retornada');
       }
     } catch (e: any) {
-      setError(e?.message || 'Falha ao gerar checkout InfinitePay.');
+      setError(serverErrorMessage(e, 'Falha ao gerar checkout InfinitePay.'));
       setIsProcessingInfinitePay(false);
     }
   };

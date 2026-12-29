@@ -6,6 +6,7 @@ import { formatMoney } from '../../../utils/formatters';
 import { isTestSource } from '../../../utils/testSource';
 import { localAccountingMonth, buildMonthlyBalances, type MonthlyBalance } from '../../../domain/finance/monthlyBalance';
 import { loadFinancialMovements } from '../../../services/finance/monthlyBalance.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface Props {
   profileId: string;
@@ -64,7 +65,7 @@ export const MonthlyBalanceReport: React.FC<Props> = ({profileId,loans,sources,i
       setStatus('ready');
     }).catch((failure: unknown)=>{
       if (controller.signal.aborted) return;
-      setError(failure instanceof Error ? failure.message : 'Erro ao consultar o histórico.');
+      setError(serverErrorMessage(failure, 'Erro ao consultar o histórico.'));
       setStatus('error');
     });
     return () => controller.abort();

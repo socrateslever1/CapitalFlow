@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { serverErrorMessage } from '../i18n';
 
 /**
  * Destino do link de recuperação de senha (resetPasswordForEmail com
@@ -68,7 +69,7 @@ export const ResetPasswordPage = () => {
       setDone(true);
       window.setTimeout(() => window.location.replace('/'), 1200);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Não foi possível trocar a senha. Tente de novo.');
+      setError(serverErrorMessage(failure, 'Não foi possível trocar a senha. Tente de novo.'));
     } finally {
       setSaving(false);
     }

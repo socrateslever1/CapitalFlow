@@ -86,20 +86,51 @@ const SERVER_MESSAGE_RULES: ReadonlyArray<[RegExp, MessageKey]> = [
   [/violates (?:check|not-null) constraint|invalid input syntax|invalid input value/i, 'errors.invalidData'],
   [/rate limit|too many requests/i, 'errors.rateLimit'],
   [/edge function|internal server error|bad gateway|service unavailable|gateway timeout/i, 'errors.server'],
+  // Paridade com o SimpleCapital 1.5.64: mesmos casos conhecidos do Supabase/Auth.
+  [/password should be at least|weak password|password.*too (short|weak)/i, 'errors.weakPassword'],
+  [/unable to validate email|invalid email|email address.*invalid/i, 'errors.invalidEmail'],
+  [/signup.*disabled|signups not allowed|email.*disabled|provider.*not enabled/i, 'errors.signupClosed'],
+  [/does not exist|schema cache|could not find the function/i, 'errors.unavailable'],
+  [/not authenticated/i, 'errors.sessionExpired'],
+  [/user already registered|already been registered/i, 'errors.duplicate'],
 ];
 
-const PORTUGUESE_MARKERS = /[áàâãéêíóôõúç]|\b(não|nao|para|com|sem|uma?|dos?|das?|que|erro|falha|conta|valor|tente)\b/i;
-const ENGLISH_MARKERS = /\b(the|failed|failure|error|invalid|cannot|can't|unable|could not|not found|is not|does not|unexpected|missing|required|must|exception|undefined|null)\b/i;
+const PORTUGUESE_MARKERS = /[áàâãéêíóôõúç]|\b(não|nao|você|voce|para|com|sem|uma?|dos?|das?|pelo|pela|que|erro|falha|falhou|conta|valor|tente|novamente|saldo|contrato|cliente|parcela|pagamento|recebimento|vencimento|insuficiente|encontrad[oa]|permitido|obrigat[óo]rio|inv[áa]lido|sincronize|confira|revise|digite|escolha|pode|deve)\b/i;
+const ENGLISH_MARKERS = /\b(the|and|you|your|this|that|with|from|will|would|can|cannot|can't|not|are|is|was|were|been|have|has|please|enter|select|choose|required|invalid|error|failed|failure|try|again|account|amount|date|name|value|found|missing|unable|could not|not found|is not|does not|unexpected|must|should|only|when|before|after|between|already|exists|denied|expired|unknown|exception|undefined|null|user|password)\b/i;
 
 /**
  * Converte mensagens técnicas (geralmente em inglês, vindas do Supabase, da rede ou do navegador)
  * em texto compreensível no idioma escolhido. Mensagens já em português passam sem alteração.
  */
 export const translateServerMessage = (message: unknown, lang: TranslationLanguage = current): string => {
-  const raw = message instanceof Error ? message.message : typeof message === 'string' ? message : '';
+  const raw = message instanceof Error ? message.message
+    : typeof message === 'string' ? message
+    : message && typeof message === 'object' && typeof (message as { message?: unknown }).message === 'string'
+      ? (message as { message: string }).message : '';
   const text = raw.trim();
   if (!text) return translate('errors.generic', undefined, lang);
   for (const [pattern, key] of SERVER_MESSAGE_RULES) if (pattern.test(text)) return translate(key, undefined, lang);
   if (lang === 'pt-BR' && !PORTUGUESE_MARKERS.test(text) && ENGLISH_MARKERS.test(text)) return translate('errors.generic', undefined, lang);
+  return text;
+};
+
+/**
+ * Mensagem de erro para diálogo/aviso/campo, com texto de reserva da tela.
+ * Paridade com o SimpleCapital 1.5.64 (`sbErrorMessage`): caso conhecido vira
+ * português, português da RPC passa como veio, inglês desconhecido vira a
+ * reserva — nunca inglês cru na tela com o app em pt-BR. Outros idiomas
+ * mantêm o comportamento anterior (mensagem como veio).
+ */
+export const serverErrorMessage = (error: unknown, fallback?: string): string => {
+  const raw = error instanceof Error ? error.message
+    : typeof error === 'string' ? error
+    : error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+      ? (error as { message: string }).message : '';
+  const text = raw.trim();
+  if (!text) return fallback || translate('errors.generic');
+  for (const [pattern, key] of SERVER_MESSAGE_RULES) if (pattern.test(text)) return translate(key);
+  if (current === 'pt-BR' && !PORTUGUESE_MARKERS.test(text) && ENGLISH_MARKERS.test(text)) {
+    return fallback || translate('errors.generic');
+  }
   return text;
 };

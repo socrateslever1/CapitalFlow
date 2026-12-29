@@ -25,6 +25,7 @@ import { platformAdminService, PlatformProfileSummary } from '../services/platfo
 import { PlatformAdminMfaEnrollment } from '../features/auth/PlatformAdminMfa';
 import { PageHeader } from '../components/ui/PageHeader';
 import { AppIcon } from '../components/icons/AppIcons';
+import { serverErrorMessage } from '../i18n';
 
 type AdminTab = 'USERS' | 'STORE' | 'DIAGNOSTICS';
 
@@ -80,7 +81,7 @@ export const PlatformAdminPage: React.FC = () => {
       }
       setFeatureState(resolved);
     } catch (reason: any) {
-      setError(String(reason?.message || reason));
+      setError(serverErrorMessage(reason));
     }
   };
 
@@ -112,7 +113,7 @@ export const PlatformAdminPage: React.FC = () => {
       await platformAdminService.setFeature(profileId, featureKey, !featureState[key]);
       setFeatureState((current) => ({ ...current, [key]: !current[key] }));
     } catch (reason: any) {
-      setError(String(reason?.message || reason));
+      setError(serverErrorMessage(reason));
     } finally {
       setBusy('');
     }
@@ -135,7 +136,7 @@ export const PlatformAdminPage: React.FC = () => {
       setSuccessMsg(`Conta ${isCurrentlyBlocked ? 'desbloqueada' : 'bloqueada'} com sucesso.`);
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (reason: any) {
-      setError(String(reason?.message || reason));
+      setError(serverErrorMessage(reason));
     } finally {
       setBusy('');
     }
@@ -174,7 +175,7 @@ export const PlatformAdminPage: React.FC = () => {
       setConfirmPassword('');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (reason: any) {
-      setError(String(reason?.message || reason));
+      setError(serverErrorMessage(reason));
     } finally {
       setIsChangingPassword(false);
     }

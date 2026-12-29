@@ -4,6 +4,7 @@ import { isAppleMobile } from '../../../utils/appleMobile';
 import { FileText, Printer, ShieldCheck, RefreshCw } from 'lucide-react';
 import { portalService } from '../../../services/portal.service';
 import { mapLoanFromDB } from '../../../services/adapters/loanAdapter';
+import { serverErrorMessage } from '../../../i18n';
 
 const receiptCss = `
   .receipt-container {
@@ -239,7 +240,7 @@ export const PortalReceiptViewer: React.FC = () => {
         });
       } catch (err: any) {
         console.error('Erro ao carregar comprovante:', err);
-        setError(err.message || 'Erro ao carregar comprovante.');
+        setError(serverErrorMessage(err, 'Erro ao carregar comprovante.'));
       } finally {
         setLoading(false);
       }

@@ -11,6 +11,7 @@ import {
   extraTermService,
 } from '../../../services/extraTerm.service';
 import { addEventToSystemCalendar } from '../../../utils/systemCalendar';
+import { serverErrorMessage } from '../../../i18n';
 
 interface ExtraTermModalProps {
   loan: Loan;
@@ -62,7 +63,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
       await onSaved();
       setDoneStep({ kind: 'saved', until });
     } catch (reason: any) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível salvar o prazo extra. Tente novamente.');
+      setError(serverErrorMessage(reason, 'Não foi possível salvar o prazo extra. Tente novamente.'));
     } finally {
       setIsSaving(false);
     }
@@ -76,7 +77,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
       await onSaved();
       setDoneStep({ kind: 'cancelled' });
     } catch (reason: any) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível cancelar o prazo extra.');
+      setError(serverErrorMessage(reason, 'Não foi possível cancelar o prazo extra.'));
     } finally {
       setIsSaving(false);
     }
@@ -100,7 +101,7 @@ export const ExtraTermModal: React.FC<ExtraTermModalProps> = ({ loan, onClose, o
       });
       onClose();
     } catch (reason: any) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível abrir a agenda do sistema.');
+      setError(serverErrorMessage(reason, 'Não foi possível abrir a agenda do sistema.'));
     } finally {
       setIsAddingToCalendar(false);
     }

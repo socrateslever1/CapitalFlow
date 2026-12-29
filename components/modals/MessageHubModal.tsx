@@ -14,6 +14,7 @@ import { manualCollectionService } from '../../services/manualCollection.service
 import { contractsService } from '../../services/contracts.service';
 import { ScopedCollectionAutomation } from '../../features/collections/components/ScopedCollectionAutomation';
 import { formatMoney } from '../../utils/formatters';
+import { serverErrorMessage } from '../../i18n';
 
 // Função auxiliar de saudação
 const getGreeting = (): string => {
@@ -56,7 +57,7 @@ export const MessageHubModal = ({ loan, client, onClose }: { loan: Loan, client?
             await navigator.clipboard.writeText(portalLink);
             showToast('Link do portal copiado.', 'success');
         } catch (error: any) {
-            showToast(error.message || 'Não foi possível acessar o portal.', 'error');
+            showToast(serverErrorMessage(error, 'Não foi possível acessar o portal.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -70,7 +71,7 @@ export const MessageHubModal = ({ loan, client, onClose }: { loan: Loan, client?
             showToast('Cobrança validada e adicionada à fila do WhatsApp.', 'success');
             onClose();
         } catch (error: any) {
-            showToast(error.message || 'Não foi possível enviar a cobrança automática.', 'error');
+            showToast(serverErrorMessage(error, 'Não foi possível enviar a cobrança automática.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -89,7 +90,7 @@ export const MessageHubModal = ({ loan, client, onClose }: { loan: Loan, client?
             showToast('Mensagem personalizada adicionada à fila do WhatsApp.', 'success');
             onClose();
         } catch (error: any) {
-            showToast(error.message || 'Não foi possível enviar a mensagem personalizada.', 'error');
+            showToast(serverErrorMessage(error, 'Não foi possível enviar a mensagem personalizada.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -119,7 +120,7 @@ export const MessageHubModal = ({ loan, client, onClose }: { loan: Loan, client?
             showToast('Mensagem validada e adicionada à fila do WhatsApp.', 'success');
             onClose();
         } catch (error: any) {
-            showToast(error.message || 'Não foi possível enviar a mensagem automática.', 'error');
+            showToast(serverErrorMessage(error, 'Não foi possível enviar a mensagem automática.'), 'error');
         } finally {
             setLoading(false);
         }

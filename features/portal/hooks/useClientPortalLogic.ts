@@ -5,6 +5,7 @@ import { Loan } from '../../../types';
 import { resolveDebtSummary } from '../mappers/portalDebtRules';
 import { fetchWithRetry } from '../../../utils/fetchWithRetry';
 import { assemblePortalContracts } from '../mappers/portalContractHydration';
+import { serverErrorMessage } from '../../../i18n';
 
 export const useClientPortalLogic = (initialToken: string, initialCode: string) => {
   const [isLoading, setIsLoading] = useState(true);
@@ -156,7 +157,7 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
       // Never mask a server-side integrity error with a cached financial snapshot.
       if (typeof navigator !== 'undefined' && navigator.onLine) {
         setClientContracts([]);
-        setPortalError(err?.message || 'Não foi possível conferir os contratos.');
+        setPortalError(serverErrorMessage(err, 'Não foi possível conferir os contratos.'));
         return;
       }
       try {
@@ -173,10 +174,10 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
           setPortalDocuments(Array.isArray(snapshot.payload.documents) ? snapshot.payload.documents : []);
           setPortalError(null);
         } else {
-          setPortalError(err?.message || 'Nao foi possivel carregar os dados do portal.');
+          setPortalError(serverErrorMessage(err, 'Nao foi possivel carregar os dados do portal.'));
         }
       } catch {
-        setPortalError(err?.message || 'Nao foi possivel carregar os dados do portal.');
+        setPortalError(serverErrorMessage(err, 'Nao foi possivel carregar os dados do portal.'));
       }
     } finally {
       setIsLoading(false);
@@ -269,7 +270,7 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
       alert('Documento assinado com sucesso!');
     } catch (err: any) {
       console.error('Erro ao assinar:', err);
-      alert('Falha ao assinar documento: ' + err.message);
+      alert(serverErrorMessage(err));
     } finally {
       setIsSigning(false);
     }
@@ -293,7 +294,7 @@ export const useClientPortalLogic = (initialToken: string, initialCode: string) 
       await loadFullPortalData();
     } catch (err: any) {
       console.error('Erro ao excluir documento:', err);
-      alert('Falha ao excluir documento: ' + err.message);
+      alert(serverErrorMessage(err));
     }
   };
 

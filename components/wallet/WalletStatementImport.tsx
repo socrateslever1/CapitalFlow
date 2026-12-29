@@ -36,6 +36,8 @@ import {
   parseSmartFinancialDocument,
   SmartStatementParseResult,
 } from '../../utils/statementSmartReader';
+import { serverErrorMessage } from '../../i18n';
+import { MonthSelectPt } from '../ui/MonthSelectPt';
 
 type Props = {
   kind: 'ACCOUNT' | 'CARD';
@@ -263,7 +265,7 @@ export const WalletStatementImport: React.FC<Props> = ({
       setResult(null);
       setRows([]);
       if (reason?.code === 'PDF_PASSWORD_REQUIRED' || reason?.code === 'PDF_PASSWORD_INCORRECT') setPdfPasswordRequired(true);
-      setError(reason?.message || 'Não foi possível ler o documento.');
+      setError(serverErrorMessage(reason, 'Não foi possível ler o documento.'));
     } finally {
       setBusy(false);
     }
@@ -410,13 +412,13 @@ export const WalletStatementImport: React.FC<Props> = ({
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
           <label className="block text-xs text-slate-300 font-medium">
             Mês de vencimento (pagamento)
-            <input
+            <MonthSelectPt
               required
-              type="month"
+              ariaLabel="Mês de vencimento (pagamento)"
               value={dueMonth}
               disabled={busy}
-              onChange={(event) => changeDueMonth(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
+              onChange={changeDueMonth}
+              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white focus-within:border-cyan-500"
             />
             {(() => {
               if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(dueMonth) || (!closingDay && !dueDay)) return null;

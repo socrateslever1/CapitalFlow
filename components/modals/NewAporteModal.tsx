@@ -16,6 +16,7 @@ import { formatMoney, cleanNumberStr, parseCurrency } from '../../utils/formatte
 import { canReceiveCapitalAdvance, calculateAdvanceCycleInterest } from '../../domain/finance/capitalAdvance';
 import { notifyFinancialDataChanged } from '../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../utils/businessDate';
+import { serverErrorMessage } from '../../i18n';
 
 type Props = {
   open: boolean;
@@ -171,7 +172,7 @@ export const NewAporteModal: React.FC<Props> = ({
         installmentId: target, notes, activeUser,
       });
     } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : 'Falha ao aplicar aporte.');
+      setErr(serverErrorMessage(e, 'Falha ao aplicar aporte.'));
       submitting.current = false;
       setLoading(false);
       return;

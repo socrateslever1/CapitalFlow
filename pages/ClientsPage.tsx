@@ -18,6 +18,7 @@ import { copyToClipboard } from '../utils/clipboard';
 import { Tooltip } from '../components/ui/Tooltip';
 import { ClientLegalDocumentsPanel } from '../features/legal/components/ClientLegalDocumentsPanel';
 import { PageHeader } from '../components/ui/PageHeader';
+import { serverErrorMessage } from '../i18n';
 
 interface ClientsPageProps {
   profileId: string;
@@ -143,7 +144,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
       showToast(status === 'APPROVED' ? 'Cliente aprovado.' : 'Cadastro negado e removido da carteira.', 'success');
       await onRefresh();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Falha ao concluir análise.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao concluir análise.'), 'error');
     } finally {
       setReviewingClientId(null);
     }
@@ -169,7 +170,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
       setRegistrationLink(result.url);
       await copyRegistrationLink(result.url);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Falha ao criar link.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao criar link.'), 'error');
     } finally { setCreatingLink(false); }
   };
 
@@ -212,7 +213,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
         throw new Error('Link não disponível para este cliente.');
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Falha ao obter link do cliente.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao obter link do cliente.'), 'error');
     }
   };
 
@@ -224,7 +225,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
       setRegistrationDocuments(documents);
       if (!documents.length) showToast('Esta inscrição não possui documentos.', 'info');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Falha ao abrir documentos.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao abrir documentos.'), 'error');
     } finally {
       setLoadingDocuments(false);
     }
@@ -320,7 +321,7 @@ export const ClientsPage: React.FC<ClientsPageProps & { isStealthMode?: boolean 
       setPreContractResult({ portalUrl: result.portalUrl, signUrl: result.signUrl });
       showToast('Pré-contrato criado com sucesso.', 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Falha ao criar pré-contrato.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao criar pré-contrato.'), 'error');
     } finally {
       setPreContractBusy(false);
     }

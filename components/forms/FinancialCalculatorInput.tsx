@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FieldError, invalidFieldClass, useFieldErrorId } from './FieldError';
 import { parseWalletMoney, parseWalletRate, parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { formatLiveBrazilianMoney, formatLiveBrazilianCents, backspaceLiveBrazilianCents, formatPastedBrazilianMoney, formatLiveBrazilianSignedCents, backspaceLiveBrazilianSignedCents, formatMoneyExpressionOperand, insertMoneyExpressionOperator, backspaceMoneyExpressionOperand, normalizePastedMoneyExpression, isAllowedFinancialInputDraft } from '../../features/wallet/utils/liveBrazilianMoneyInput';
+import { serverErrorMessage } from '../../i18n';
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'type'> & {
   value: string | number | null | undefined;
@@ -82,7 +83,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
       setEditing(false);
       setOperatorsOpen(false);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Confira o cálculo.';
+      const message = serverErrorMessage(cause, 'Confira o cálculo.');
       setError(message);
       ref.current?.setCustomValidity(message);
       // Não fecha nem registra um valor inválido.

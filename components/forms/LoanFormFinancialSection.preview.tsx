@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AppIcon } from '../icons/AppIcons';
-import { formatMoney, cleanNumberStr, parseCurrency } from '../../utils/formatters';
+import { formatMoney, parseCurrency } from '../../utils/formatters';
 import { FinancialCalculatorInput } from './FinancialCalculatorInput';
 import type { Loan } from '../../types';
 import { getDisplayedLoanBalance } from '../../domain/finance/displayedBalance';
@@ -31,10 +31,10 @@ export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: an
 
   const setInterestByValue = (raw: string) => {
     setValueInput(raw);
-    const normalized = cleanNumberStr(raw);
-    const value = Number(normalized || 0);
+    const value = parseCurrency(raw);
     const nextRate = principal > 0 ? (value / principal) * 100 : 0;
-    setFormData({ ...formData, interestRate: Number.isFinite(nextRate) ? String(Number(nextRate.toFixed(6))) : '0' });
+    const interestRate = Number.isFinite(nextRate) ? String(Number(nextRate.toFixed(6))) : '0';
+    if (interestRate !== formData.interestRate) setFormData({ ...formData, interestRate });
   };
 
   const switchMode = (nextMode: 'RATE' | 'VALUE') => {
@@ -90,8 +90,9 @@ export const LoanTotalPreview: React.FC<{ formData: any; setFormData: (value: an
                 inputMode="decimal"
                 value={valueInput}
                 placeholder="0,00"
-                onChange={(e) => setInterestByValue(e.target.value.replace(/[^0-9.,]/g, ''))}
-                centsEntry className="w-full bg-transparent outline-none text-white font-black"
+                onDraftChange={(draft) => setInterestByValue(draft)}
+                onChange={(e) => setInterestByValue(e.target.value)}
+                centsEntry={false} className="w-full bg-transparent outline-none text-white font-black"
               />
             </div>
           </div>

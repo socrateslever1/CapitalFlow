@@ -19,6 +19,7 @@ import {walletOriginOptions} from './WalletAccountLogo';
 import {Modal,modalPrimaryActionClass} from '../ui/Modal';
 import {CategoryPickerField} from './CategoryIconPicker';
 import {UnsavedChangesConfirm,useBackdropCloseHandlers,useGuardedSheetClose,useUnsavedCloseGuard} from '../ui/unsavedChangesGuard';
+import { serverErrorMessage } from '../../i18n';
 type Props={
  payables:PersonalWalletPayable[];accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];
  recurringObligationsByPayable?:ReadonlyMap<string,WalletRecurringObligation>;
@@ -77,7 +78,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
    !historyPayments.some(p=>p.id===reversePaymentId&&!p.reversed_at))return;
   historyLock.current=true;setHistoryBusy(true);setHistoryError('');setHistorySuccess('');
   try{await onReversePayment(reversePaymentId);setReversePaymentId(null);setHistorySuccess('Pagamento estornado.');}
-  catch(cause){setHistoryError(cause instanceof Error?cause.message:'Não foi possível confirmar o estorno.');}
+  catch(cause){setHistoryError(serverErrorMessage(cause, 'Não foi possível confirmar o estorno.'));}
   finally{historyLock.current=false;setHistoryBusy(false);}
  };
  const revisionSupported=Boolean(onRevise);
@@ -113,7 +114,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
    if(patch&&(!Number.isFinite(patch.total_amount)||patch.total_amount<=Number(p.total_amount)-Number(p.outstanding_balance)))throw new Error('O novo total deve ser maior que o valor já pago.');
    await onRevise({payableId:p.id,action:revision.action,expectedUpdatedAt:p.updated_at,requestId:revision.requestId,patch});
    setRevision(null);
-  }catch(cause){setRevisionError(cause instanceof Error?cause.message:'Não foi possível confirmar a alteração.');}
+  }catch(cause){setRevisionError(serverErrorMessage(cause, 'Não foi possível confirmar a alteração.'));}
   finally{revisionLock.current=false;setRevisionBusy(false);}
  };
  const [selected,setSelected]=useState<PersonalWalletPayable|null>(null);
@@ -184,7 +185,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
     });
     reset();
    } catch (reason) {
-    setError(reason instanceof Error ? reason.message : 'Falha ao agendar pagamento.');
+    setError(serverErrorMessage(reason, 'Falha ao agendar pagamento.'));
    } finally { setBusy(false); }
    return;
   }
@@ -198,7 +199,7 @@ export const WalletPayablesPanel:React.FC<Props>=({payables,accounts,cards,savin
   try{
    await onPay({payableId:selected.id,accountId:splitMode ? null : (kind==='account'?id:null),cardId:splitMode ? null : (kind==='card'?id:null),amount,receipt,requestId:request.current,paymentDate,split: split ? {sources:split} : undefined});
    reset();
-  }catch(reason){setError(reason instanceof Error?reason.message:'Falha ao registrar pagamento.');}
+  }catch(reason){setError(serverErrorMessage(reason, 'Falha ao registrar pagamento.'));}
   finally{setBusy(false);}
  };
  return <div className="space-y-2">

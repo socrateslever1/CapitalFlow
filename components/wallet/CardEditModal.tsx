@@ -12,6 +12,7 @@ import {FinancialCalculatorInput} from '../forms/FinancialCalculatorInput';
 import {SelectOptionList} from '../ui/SelectOptionList';
 import {WalletAccountLogo} from './WalletAccountLogo';
 import {notifyFinancialDataChanged} from '../../utils/appSyncEvents';
+import { serverErrorMessage } from '../../i18n';
 type Props={card:PersonalWalletCard;accounts:PersonalWalletAccount[];onClose:()=>void;onSaved:()=>Promise<void>};
 const field='mt-1 min-h-12 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white';
 export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
@@ -29,7 +30,7 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
   if(Boolean(form.expiry_month)!==Boolean(form.expiry_year)){setError('Informe mês e ano da validade juntos.');return;}
   let limit: number;
   try { limit = parseWalletMoney(form.credit_limit, 'limite de crédito'); }
-  catch (reason) { setError(reason instanceof Error ? reason.message : 'Limite inválido.'); return; }
+  catch (reason) { setError(serverErrorMessage(reason, 'Limite inválido.')); return; }
   if (Math.round(limit * 100) < Math.round(Number(card.used_limit) * 100) && limit < Number(card.credit_limit)) { setError('Não reduza o limite enquanto o cartão está excedido.'); return; }
   const dynamicClosing=form.closing_mode==='DAYS_BEFORE_DUE';
   const daysBefore=Number(form.closing_days_before_due);
@@ -61,21 +62,21 @@ export const CardEditModal:React.FC<Props>=({card,accounts,onClose,onSaved})=>{
     await personalWalletService.setCardPushReminders(card.id,form.push_reminders==='yes');
    }
    notifyFinancialDataChanged({wallet:true,sourceOrigins:true});await onSaved();onClose();
- }catch(reason){setError(reason instanceof Error?reason.message:'Erro ao salvar');}
+ }catch(reason){setError(serverErrorMessage(reason, 'Erro ao salvar'));}
  finally{setSaving(false);}
  };
  const remove=async()=>{
   if(saving)return;
   setSaving(true);setError('');
   try{await personalWalletService.deleteCard(card.id);await onSaved();onClose();}
-  catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível excluir o cartão.');}
+  catch(reason){setError(serverErrorMessage(reason, 'Não foi possível excluir o cartão.'));}
   finally{setSaving(false);setDeleteConfirm(false);}
  };
  const archive=async()=>{
   if(saving)return;
   setSaving(true);setError('');
   try{await personalWalletService.archiveCard(card.id);await onSaved();onClose();}
-  catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível arquivar o cartão.');}
+  catch(reason){setError(serverErrorMessage(reason, 'Não foi possível arquivar o cartão.'));}
   finally{setSaving(false);setArchiveConfirm(false);}
  };
  return <><Modal title="Editar cartão" subtitle={card.nickname} icon={<AppIcon name="walletGreen" size={18}/>} onClose={onClose} busy={saving} guardUnsavedChanges guardResetKey={card.id}

@@ -6,6 +6,7 @@ import { CheckCircle2, Copy, RefreshCw, AlertCircle } from "lucide-react";
 import { fetchChargeById } from "../../services/pix.service";
 import type { CapitalSource } from "../../types";
 import { SourceWalletReferencePanel } from "../sources/SourceWalletReferencePanel";
+import { serverErrorMessage } from '../../i18n';
 
 type PixDepositModalProps = {
   isOpen: boolean;
@@ -117,7 +118,7 @@ export default function PixDepositModal({ isOpen, onClose, source, sourceId, act
         qr_code_base64: data.qr_code_base64 ?? null,
       });
     } catch (e: any) {
-      setErr(e?.message || "Erro desconhecido ao criar PIX.");
+      setErr(serverErrorMessage(e, "Erro desconhecido ao criar PIX."));
     } finally {
       setLoading(false);
     }

@@ -36,6 +36,7 @@ import { formatMoney } from '../../utils/formatters';
 import { legalDocumentService } from '../../services/legalDocument.service';
 import { portalService } from '../../services/portal.service';
 import { translateBillingCycle, translateDocumentType } from '../../utils/translationHelpers';
+import { serverErrorMessage } from '../../i18n';
 
 interface ClientPortalViewProps {
   initialPortalToken: string;
@@ -421,7 +422,7 @@ const ClientPortalViewContent: React.FC<ClientPortalViewProps> = ({ initialPorta
       setDocList(docs);
     } catch (e: any) {
       setDocList([]);
-      setLegalDocsError(e?.message || 'Falha ao carregar documentos jurídicos.');
+      setLegalDocsError(serverErrorMessage(e, 'Falha ao carregar documentos jurídicos.'));
     } finally {
       setLoadingDocs(false);
     }
@@ -527,7 +528,7 @@ const ClientPortalViewContent: React.FC<ClientPortalViewProps> = ({ initialPorta
 
       window.location.assign(checkout.checkoutUrl);
     } catch (error: any) {
-      setPaymentError(error?.message || 'Falha ao gerar pagamento InfinitePay.');
+      setPaymentError(serverErrorMessage(error, 'Falha ao gerar pagamento InfinitePay.'));
       setProcessingPaymentLoanId(null);
     }
   }, [initialPortalCode, initialPortalToken, loggedClient, paymentSelections, clientContracts]);

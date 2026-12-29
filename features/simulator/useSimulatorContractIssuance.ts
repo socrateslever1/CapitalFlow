@@ -6,6 +6,7 @@ import { contractsService } from '../../services/contracts.service';
 import { safeUUID } from '../../utils/uuid';
 import { isLegacySimulatorModality } from './simulatorIntegrity';
 import { prepareSimulatorContract, type SimulatorContractInput } from './prepareSimulatorContract';
+import { serverErrorMessage } from '../../i18n';
 
 interface SimulatorIssuanceInput extends Omit<SimulatorContractInput, 'client' | 'pixKey' | 'selectedWallet' | 'selectedSource'> {
   selectedWallet: CapitalAdvanceOrigin | undefined;
@@ -65,7 +66,7 @@ export function useSimulatorContractIssuance(input: SimulatorIssuanceInput) {
       console.error('Falha ao criar contrato', error);
       if (committed) return;
       if (pendingIssue.current) setIssueUncertain(true);
-      showToast(pendingIssue.current ? 'Não foi possível confirmar a emissão. Confira seus contratos; repetir os mesmos dados reutiliza o identificador.' : error instanceof Error ? error.message : 'Não foi possível concluir a operação.', 'error');
+      showToast(pendingIssue.current ? 'Não foi possível confirmar a emissão. Confira seus contratos; repetir os mesmos dados reutiliza o identificador.' : serverErrorMessage(error, 'Não foi possível concluir a operação.'), 'error');
     } finally {
       savingRef.current = false;
       setIsSavingContract(false);

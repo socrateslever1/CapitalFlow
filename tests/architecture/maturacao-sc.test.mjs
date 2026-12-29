@@ -22,7 +22,7 @@ test('Carteira no demo explica o vazio, sem erro cru em inglês', () => {
 test('atalhos flutuantes recolhidos por padrão e ao rolar', () => {
   assert.match(read('layout/AppShell.tsx'), /useState\(true\)/);
   assert.match(read('layout/AppShell.tsx'), /pb-40/);
-  assert.match(read('layout/QuickActionsFab.tsx'), /addEventListener\('scroll', collapse/);
+  assert.match(read('layout/QuickActionsFab.tsx'), /addEventListener\('scroll', onScroll/);
 });
 
 test('barra inferior cabe inteira, sem rolagem nem grip cobrindo aba', () => {

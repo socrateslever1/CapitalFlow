@@ -23,6 +23,7 @@ import type { WalletReference } from '../../domain/sources/sourceWalletReference
 import type { FundingCalculationMode } from '../../domain/finance/installmentFunding';
 import { parseFundingInput, formatMoneyInput, formatRateInput, getFundingSourceValue, synchronizeFundingValues, calculateLoanFundingDisplay } from '../../features/loans/domain/loanFundingDraft';
 import { usesSingleCardSource } from '../../features/loans/domain/cardFundingSource';
+import { parseWalletMoney, parseWalletRate } from '../../features/wallet/utils/parseWalletMoney';
 
 const MULTI_SOURCE_CREATION_ENABLED = false;
 
@@ -226,6 +227,30 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
 
   const fixedInstallmentDisplay = useMemo(() => calculateLoanFundingDisplay(formData, fundingPaymentMethod, interestFreeInstallment), [formData.principal, formData.fundingInstallmentsCount, formData.fundingTotalPayable, formData.fundingMonthlyRate, formData.fundingInstallmentValue, formData.customerMarginPercent, formData.fundingCalculationMode, formData.fundingOperatorAbsorbsInterest, interestFreeInstallment, fundingPaymentMethod]);
 
+  // Principal em inteiro (paridade SimpleCapital: digitar 1000 = R$ 1.000,00,
+  // não centavos) e prévia ao vivo: rascunho e commit passam por aqui.
+  const applyPrincipal = (principal: string) => {
+              setFormData((current: any) => {
+                if (isEditing) return { ...current, principal };
+                if (current.billingCycle === 'INSTALLMENT_FIXED' && (current.fundingPaymentMethod || 'CREDIT_CARD') === 'CREDIT_CARD') {
+                  const mode = (current.fundingCalculationMode || 'TOTAL') as FundingCalculationMode;
+                  return synchronizeFundingValues(current, mode, getFundingSourceValue(current, mode), { principal });
+                }
+                // Quando o capital muda, conserva o custo absoluto que o usuário informou.
+                if (isCardSource && current.fundingTotalPayable !== '' && current.fundingTotalPayable != null) {
+                  const oldPrincipal = parseFundingInput(current.principal);
+                  const oldCost = Math.max(0, parseFundingInput(current.fundingTotalPayable) - oldPrincipal);
+                  const newPrincipal = parseFundingInput(principal);
+                  return {
+                    ...current, principal,
+                    fundingTotalPayable: formatMoneyInput(newPrincipal + oldCost),
+                    fundingFeePercent: newPrincipal > 0 ? formatRateInput(oldCost / newPrincipal * 100) : '',
+                  };
+                }
+                return { ...current, principal };
+              });
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-100"><AppIcon name="calendar" size={22} /> Condições</h3>
@@ -376,32 +401,31 @@ export const LoanFormFinancialSection: React.FC<LoanFormFinancialSectionProps> =
         <div className={`grid ${isInstallmentFixed ? 'grid-cols-1' : 'grid-cols-1 min-[360px]:grid-cols-2'} gap-3 sm:gap-4`}>
           <div className="min-w-0 space-y-1">
             <label className="ml-1 text-xs font-medium text-slate-300">{isEditing ? 'Capital cadastrado' : 'Principal'}</label>
-            <FinancialCalculatorInput required type="text" min="0.01" step="0.01" value={formData.principal || ''} onChange={e => {
-              const principal = cleanNumberStr(e.target.value);
-              setFormData((current: any) => {
-                if (isEditing) return { ...current, principal };
-                if (current.billingCycle === 'INSTALLMENT_FIXED' && (current.fundingPaymentMethod || 'CREDIT_CARD') === 'CREDIT_CARD') {
-                  const mode = (current.fundingCalculationMode || 'TOTAL') as FundingCalculationMode;
-                  return synchronizeFundingValues(current, mode, getFundingSourceValue(current, mode), { principal });
-                }
-                // Quando o capital muda, conserva o custo absoluto que o usuário informou.
-                if (isCardSource && current.fundingTotalPayable !== '' && current.fundingTotalPayable != null) {
-                  const oldPrincipal = parseFundingInput(current.principal);
-                  const oldCost = Math.max(0, parseFundingInput(current.fundingTotalPayable) - oldPrincipal);
-                  const newPrincipal = parseFundingInput(principal);
-                  return {
-                    ...current, principal,
-                    fundingTotalPayable: formatMoneyInput(newPrincipal + oldCost),
-                    fundingFeePercent: newPrincipal > 0 ? formatRateInput(oldCost / newPrincipal * 100) : '',
-                  };
-                }
-                return { ...current, principal };
-              });
-            }} centsEntry currencyIndicator className="w-full border rounded-lg px-3 sm:px-5 py-4 font-bold tabular-nums outline-none transition-all bg-slate-950/50 border-slate-800/80 text-white focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10" />
+            <FinancialCalculatorInput required type="text" min="0.01" step="0.01" value={formData.principal || ''}
+              onDraftChange={draft => {
+                // Prévia ao vivo (juros previstos) sem esperar sair do campo:
+                // o rascunho formatado vira valor normalizado; expressão
+                // incompleta mantém o último valor até o commit no blur.
+                if (!draft.trim()) { if (formData.principal) applyPrincipal(''); return; }
+                try {
+                  const principal = parseWalletMoney(draft, 'principal').toFixed(2);
+                  if (principal !== formData.principal) applyPrincipal(principal);
+                } catch { /* expressão em digitação */ }
+              }}
+              onChange={e => applyPrincipal(cleanNumberStr(e.target.value))}
+              centsEntry={false} currencyIndicator className="w-full border rounded-lg px-3 sm:px-5 py-4 font-bold tabular-nums outline-none transition-all bg-slate-950/50 border-slate-800/80 text-white focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10" />
           </div>
           {!isInstallmentFixed && <div className="min-w-0 space-y-1">
             <label className="ml-1 text-xs font-medium text-slate-300">{periodicRateLabel}</label>
-            <FinancialCalculatorInput rate required type="text" step="0.01" value={formData.interestRate || ''} onChange={e => setFormData({ ...formData, interestRate: cleanNumberStr(e.target.value) })} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-3 sm:px-5 py-4 text-white font-bold tabular-nums outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
+            <FinancialCalculatorInput rate required type="text" step="0.01" value={formData.interestRate || ''}
+              onDraftChange={draft => {
+                if (!draft.trim()) { setFormData((current: any) => ({ ...current, interestRate: '' })); return; }
+                try {
+                  const interestRate = String(parseWalletRate(draft, 'juros'));
+                  setFormData((current: any) => current.interestRate === interestRate ? current : { ...current, interestRate });
+                } catch { /* expressão em digitação: prévia mantém o último valor */ }
+              }}
+              onChange={e => { const interestRate = cleanNumberStr(e.target.value); setFormData((current: any) => ({ ...current, interestRate })); }} centsEntry className="w-full bg-slate-950/50 border border-slate-800/80 rounded-lg px-3 sm:px-5 py-4 text-white font-bold tabular-nums outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 transition-all" />
           </div>}
           {isEditing && capitalAdvance && capitalAdvance.profileId && (() => {
             const requested = Number(String(formData.principal || '').replace(',', '.')) || 0;

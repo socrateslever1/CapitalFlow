@@ -10,6 +10,7 @@ import { Printer, Scale, FileSignature, Loader2, ShieldCheck, Check, FileText, A
 import { LegalReportView } from './LegalReportView';
 import { AppIcon } from '../../../components/icons/AppIcons';
 import { buildPublicAppUrl } from '../../../utils/publicAppUrl';
+import { serverErrorMessage } from '../../../i18n';
 
 interface LegalDocumentModalProps {
     agreement: Agreement;
@@ -65,7 +66,7 @@ export const LegalDocumentModal: React.FC<LegalDocumentModalProps> = ({ agreemen
             }, 'CREDOR');
             await loadData();
         } catch (e: any) {
-            alert(e.message);
+            alert(serverErrorMessage(e));
         } finally {
             setIsSigning(false);
         }

@@ -5,6 +5,7 @@ import {
   type IntegrationAdminReport,
   type IntegrationAdminReportStatus,
 } from '../../services/chatIntegration.service';
+import { serverErrorMessage } from '../../i18n';
 
 const STATUS_LABEL: Record<IntegrationAdminReportStatus, string> = {
   OPEN: 'Aberta',
@@ -32,7 +33,7 @@ export const AdminAiReportsPanel: React.FC = () => {
     try {
       setReports(await chatIntegrationService.listAdminReports(40));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar ocorrências da IA.');
+      setError(serverErrorMessage(cause, 'Não foi possível carregar ocorrências da IA.'));
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,7 @@ export const AdminAiReportsPanel: React.FC = () => {
       await chatIntegrationService.updateAdminReport(reportId, status);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a ocorrência.');
+      setError(serverErrorMessage(cause, 'Não foi possível atualizar a ocorrência.'));
     } finally {
       setBusyId(null);
     }

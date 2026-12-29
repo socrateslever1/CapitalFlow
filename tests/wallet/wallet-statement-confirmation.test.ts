@@ -147,8 +147,9 @@ function readerHarness(isFlat: boolean) {
     },
     async save() { await button('Confirmar').props.onClick(); render(); },
     setMonth(month: string) {
-      find(node => node.type === 'input' && node.props.type === 'month')
-        .props.onChange({ target: { value: month } }); render();
+      // Seletor de mês em português (MonthSelectPt), sem campo nativo.
+      find(node => node.props?.ariaLabel === 'Mês de vencimento (pagamento)' && typeof node.props.onChange === 'function')
+        .props.onChange(month); render();
     },
     setMode(mode: string) {
       // Seletor padronizado (SelectOptionList) no lugar do <select> nativo.

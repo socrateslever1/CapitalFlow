@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Loan } from '../../../types';
 import { RiskProfile } from '../../../domain/finance/riskAnalysis';
-import { formatMoney, formatShortName } from '../../../utils/formatters';
+import { capitalizeName, formatMoney } from '../../../utils/formatters';
 import { getDueBadgeLabel, getDueBadgeStyle } from './helpers';
 import { translateBillingCycle } from '../../../utils/translationHelpers';
 import { rebuildLoanStateFromLedger, ZERO_BALANCE_THRESHOLD } from '../../../domain/finance/calculations';
@@ -319,8 +319,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           <div className="min-w-0 flex flex-col flex-1 justify-center">
-            <h3 className="client-name font-black text-white uppercase leading-tight w-full truncate">
-              {formatShortName(debtorNameSafe)}
+            <h3 title={capitalizeName(debtorNameSafe)} className="client-name font-black text-white uppercase leading-tight w-full truncate">
+              {capitalizeName(debtorNameSafe)}
             </h3>
 
             <div className="mt-1 flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-hidden pr-1">

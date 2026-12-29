@@ -13,6 +13,7 @@ import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon, type AppIconName } from '../icons/AppIcons';
 import { WalletAccountLogo, WalletOptionGlyph } from './WalletAccountLogo';
 import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { serverErrorMessage } from '../../i18n';
 
 export type InvoiceRemainderAction =
   | { mode: 'KEEP_IN_CURRENT' }
@@ -154,7 +155,7 @@ export const PayInvoiceModal: React.FC<PayInvoiceModalProps> = ({
       }
       onClose();
     } catch (cause: any) {
-      setError(cause?.message || 'Não foi possível registrar o pagamento.');
+      setError(serverErrorMessage(cause, 'Não foi possível registrar o pagamento.'));
     } finally {
       setLoading(false);
     }

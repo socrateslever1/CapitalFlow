@@ -17,6 +17,7 @@ import { calculateAdditionalCapital, isPrincipalReduction } from '../../../domai
 import { EMPTY_CAPITAL_ADVANCE_DRAFT, validateAdvanceOrigin, type CapitalAdvanceDraft } from '../../../domain/finance/capitalAdvanceOrigins';
 import { DEFAULT_FUNDING_ORIGIN, projectedAvailability } from '../../../domain/finance/contractFundingOrigin';
 import { deriveFundingValues, FundingCalculationMode } from '../../../domain/finance/installmentFunding';
+import { serverErrorMessage } from '../../../i18n';
 
 interface UseLoanFormProps {
   onAdd: (loan: Loan) => void | Promise<void>;
@@ -200,7 +201,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
       }));
     } catch (error) {
       if (scope === contactFormScope.current) {
-        setFormNotice({ type: 'error', message: error instanceof Error ? error.message : 'Não foi possível importar o contato.' });
+        setFormNotice({ type: 'error', message: serverErrorMessage(error, 'Não foi possível importar o contato.') });
       }
     }
   };
@@ -223,7 +224,7 @@ export const useLoanForm = ({ onAdd, initialData, clients, sources, userProfile 
               }
               const newDoc: LoanDocument = { id: generateUUID(), url: publicUrl, name: file.name, type: fileType as any, visibleToClient: false, uploadedAt: new Date().toISOString() };
               setCustomDocuments([...customDocuments, newDoc]);
-          } catch (err: any) { alert("Erro ao enviar arquivo: " + err.message); } finally { setIsUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
+          } catch (err: any) { alert(serverErrorMessage(err)); } finally { setIsUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
       }
   };
 

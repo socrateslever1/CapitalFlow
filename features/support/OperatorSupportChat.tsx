@@ -8,7 +8,7 @@ import { ChatSidebar } from './components/ChatSidebar';
 import { UnifiedChat } from '../../components/chat/UnifiedChat';
 import { createSupportAdapter } from '../../components/chat/adapters/supportAdapter';
 import { useModal } from '../../contexts/ModalContext';
-import { translateServerMessage } from '../../i18n';
+import { serverErrorMessage, translateServerMessage } from '../../i18n';
 
 function diffLabel(ts: string | number | Date) {
   if (!ts) return '';
@@ -55,7 +55,7 @@ export default function OperatorSupportChat({ activeUser, onClose }: { activeUse
                 loadAllData();
                 showToast('Histórico apagado com sucesso!', 'success');
             } catch (e: any) {
-                showToast('Erro ao apagar histórico: ' + e.message, 'error');
+                showToast(serverErrorMessage(e), 'error');
             }
         }
     });
@@ -136,7 +136,7 @@ export default function OperatorSupportChat({ activeUser, onClose }: { activeUse
                   }
                   showToast('Conversas apagadas com sucesso!', 'success');
               } catch (e: any) {
-                  showToast("Erro ao apagar chats: " + e.message, 'error');
+                  showToast(serverErrorMessage(e), 'error');
               }
           }
       });

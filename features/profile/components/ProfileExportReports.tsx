@@ -19,6 +19,7 @@ import { exportLoansToExcel, exportLoansToCSV } from '../../../utils/loanExport'
 import { resolveLoanVisualClassification } from '../../../utils/loanFilterResolver';
 import { formatMoney } from '../../../utils/formatters';
 import { usePWAInstall } from '../../../hooks/usePWAInstall';
+import { serverErrorMessage } from '../../../i18n';
 
 interface ProfileExportReportsProps {
   loans: Loan[];
@@ -79,7 +80,7 @@ export const ProfileExportReports: React.FC<ProfileExportReportsProps> = ({
         await exportLoansToExcel(filteredLoans, sources, scopeLabel);
         showToast(`Relatório Excel (.xlsx) exportado com sucesso! (${filteredLoans.length} contratos)`, 'success');
       } catch (err: any) {
-        showToast(`Erro ao exportar Excel: ${err?.message || 'Falha na geração'}`, 'error');
+        showToast(`Erro ao exportar Excel: ${serverErrorMessage(err, 'Falha na geração')}`, 'error');
       } finally {
         setIsExportingExcel(false);
       }
@@ -89,7 +90,7 @@ export const ProfileExportReports: React.FC<ProfileExportReportsProps> = ({
         exportLoansToCSV(filteredLoans, sources, scopeLabel);
         showToast(`Arquivo CSV (.csv) exportado com sucesso! (${filteredLoans.length} contratos)`, 'success');
       } catch (err: any) {
-        showToast(`Erro ao exportar CSV: ${err?.message || 'Falha na geração'}`, 'error');
+        showToast(`Erro ao exportar CSV: ${serverErrorMessage(err, 'Falha na geração')}`, 'error');
       } finally {
         setIsExportingCSV(false);
       }

@@ -11,6 +11,7 @@ import {
   type IntegrationAuditEntry, type IntegrationPending, type IntegrationScope, type IntegrationToken,
 } from '../../../services/chatIntegration.service';
 import { resolveIntegrationAuditConnectionName, resolveIntegrationLastUsedAt } from '../domain/integrationActivity';
+import { serverErrorMessage } from '../../../i18n';
 
 const shortDate = (value: string | null) => value
   ? new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
@@ -57,7 +58,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     try {
       const [t, p, a] = await Promise.all([chatIntegrationService.listTokens(), chatIntegrationService.listPending(), chatIntegrationService.listAudit()]);
       setTokens(t); setPending(p); setAudit(a); setError('');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível carregar.'); }
+    } catch (cause) { setError(serverErrorMessage(cause, 'Não foi possível carregar.')); }
     finally { setLoading(false); }
   }, []);
 
@@ -72,7 +73,7 @@ export const WalletIntegrationsPage: React.FC<{ onNavigate: (path: string) => vo
     if (busy) return;
     setBusy(true); setError(''); setNotice('');
     try { await action(); setNotice(success); await load(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível concluir.'); }
+    catch (cause) { setError(serverErrorMessage(cause, 'Não foi possível concluir.')); }
     finally { setBusy(false); }
   };
 

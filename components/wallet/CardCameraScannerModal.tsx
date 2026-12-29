@@ -11,6 +11,7 @@ import {
   ScanLine,
 } from 'lucide-react';
 import { recognizeCardFromImage, RecognizedCardData } from '../../utils/cardVisionRecognizer';
+import { serverErrorMessage } from '../../i18n';
 
 interface Props {
   onClose: () => void;
@@ -106,7 +107,7 @@ export const CardCameraScannerModal: React.FC<Props> = ({ onClose, onCardRecogni
         onClose();
       }, 1200);
     } catch (err: any) {
-      setError(err?.message || 'Erro ao identificar o cartão.');
+      setError(serverErrorMessage(err, 'Erro ao identificar o cartão.'));
     } finally {
       setBusy(false);
     }
@@ -127,7 +128,7 @@ export const CardCameraScannerModal: React.FC<Props> = ({ onClose, onCardRecogni
         onClose();
       }, 1200);
     } catch (err: any) {
-      setError(err?.message || 'Erro ao identificar o cartão.');
+      setError(serverErrorMessage(err, 'Erro ao identificar o cartão.'));
     } finally {
       setBusy(false);
     }

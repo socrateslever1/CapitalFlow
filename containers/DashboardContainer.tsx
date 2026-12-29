@@ -12,6 +12,7 @@ import { isCapitalOnlyRecoveryLoan } from '../utils/capitalOnlyRecovery';
 import { calculateTotalDue } from '../domain/finance/calculations';
 import { manualCollectionService } from '../services/manualCollection.service';
 import type { FinancialOperationResult, FinancialPaymentMethod } from '../services/payments/paymentEngineV4';
+import { serverErrorMessage } from '../i18n';
 
 interface DashboardContainerProps {
   loans: Loan[];
@@ -85,7 +86,7 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
           onRefresh();
       return true;
                       } catch (e: any) {
-          showToast("Erro ao processar pagamento: " + e.message, "error");
+          showToast(serverErrorMessage(e), "error");
                       return false;
       }
   };
@@ -97,7 +98,7 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
           showToast("Pagamento estornado com sucesso!", "success");
           onRefresh();
       } catch (e: any) {
-          showToast("Erro ao estornar pagamento: " + e.message, "error");
+          showToast(serverErrorMessage(e), "error");
       }
   };
 
@@ -171,7 +172,7 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
           onRefresh();
           return true;
       } catch (e: any) {
-          showToast(e?.message || 'Não foi possível registrar o recebimento. Tente novamente.', 'error');
+          showToast(serverErrorMessage(e, 'Não foi possível registrar o recebimento. Tente novamente.'), 'error');
           return false;
       }
   };
@@ -222,7 +223,7 @@ export const DashboardContainer: React.FC<DashboardContainerProps> = ({
       showToast('Cobrança validada e adicionada à fila do WhatsApp.', 'success');
       onRefresh();
     } catch (e: any) {
-      showToast(`Não foi possível enviar a cobrança: ${e.message}`, 'error');
+      showToast(serverErrorMessage(e), 'error');
       throw e;
     }
   };

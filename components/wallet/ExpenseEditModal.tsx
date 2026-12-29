@@ -8,6 +8,8 @@ import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { CategoryPickerField } from './CategoryIconPicker';
 import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 import { ModalDisabledReason } from '../ui/Modal';
+import { serverErrorMessage } from '../../i18n';
+import { MonthSelectPt } from '../ui/MonthSelectPt';
 
 type ExpenseEditModalProps = {
   expense: PersonalWalletExpense;
@@ -35,7 +37,7 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
     if (!description.trim()) return setError('Informe a descrição do lançamento.');
     let parsedAmount: number;
     try { parsedAmount = parseWalletMoney(amount, 'valor do lançamento'); }
-    catch (reason) { return setError(reason instanceof Error ? reason.message : 'Valor inválido.'); }
+    catch (reason) { return setError(serverErrorMessage(reason, 'Valor inválido.')); }
     if (parsedAmount <= 0) return setError('Informe um valor maior que zero.');
     setSaving(true);
     setError('');
@@ -51,7 +53,7 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
       }, requestId.current);
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o lançamento.');
+      setError(serverErrorMessage(cause, 'Não foi possível salvar o lançamento.'));
     } finally {
       setSaving(false);
     }
@@ -86,7 +88,7 @@ export const ExpenseEditModal: React.FC<ExpenseEditModalProps> = ({ expense, com
               <span className="relative mt-1.5 block"><CalendarDays className="pointer-events-none absolute left-3 top-3 text-slate-500" size={15} /><input type="date" required value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} className={`${fieldClass} pl-9`} /></span>
             </label>
             {compact ? <label className="block text-xs font-bold text-slate-300">Mês da fatura
-              <input type="month" required value={dueDate.slice(0, 7)} onChange={(e) => setDueDate(e.target.value ? e.target.value + '-01' : '')} className={`${fieldClass} mt-1.5`} />
+              <MonthSelectPt required ariaLabel="Mês da fatura" value={dueDate.slice(0, 7)} onChange={(next) => setDueDate(next ? next + '-01' : '')} className={`${fieldClass} mt-1.5`} />
             </label> : <label className="block text-xs font-bold text-slate-300">Primeiro vencimento
               <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={`${fieldClass} mt-1.5`} />
             </label>}

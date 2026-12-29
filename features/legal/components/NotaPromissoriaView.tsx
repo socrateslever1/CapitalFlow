@@ -10,6 +10,7 @@ import { DocumentTemplates } from '../templates/DocumentTemplates';
 import { buildCapitalOnlyLegalTerms } from '../domain/capitalOnlyLegalTerms';
 import { formatBRDate } from '../../../utils/dateHelpers';
 import { getLoanNextDueDate } from '../../../utils/loanFilterResolver';
+import { serverErrorMessage } from '../../../i18n';
 
 interface NotaPromissoriaViewProps {
   loans: Loan[];
@@ -111,7 +112,7 @@ export const NotaPromissoriaView: React.FC<NotaPromissoriaViewProps> = ({
       await onGenerate(selectedLoan);
       setSelectedLoanId('');
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível gerar a nota promissória.'); }
+    catch (cause) { setError(serverErrorMessage(cause, 'Não foi possível gerar a nota promissória.')); }
     finally { setGenerating(false); }
   };
 

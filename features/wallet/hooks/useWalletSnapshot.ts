@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { walletRepository, type WalletSnapshot } from '../services/walletRepository';
+import { serverErrorMessage } from '../../../i18n';
 
 /** A shared data boundary; financial writes remain in the canonical service/RPCs. */
 export function useWalletSnapshot() {
@@ -24,7 +25,7 @@ export function useWalletSnapshot() {
       return snapshot;
     } catch (cause) {
       if (mountedRef.current && request === generation.current) {
-        setError(cause instanceof Error ? cause.message : 'Falha ao carregar a carteira.');
+        setError(serverErrorMessage(cause, 'Falha ao carregar a carteira.'));
         setLoading(false);
       }
       throw cause;
@@ -44,7 +45,7 @@ export function useWalletSnapshot() {
       if (active && request === generation.current) { setData(result); setError(''); }
     }).catch(cause => {
       if (active && request === generation.current) {
-        setError(cause instanceof Error ? cause.message : 'Falha ao carregar a carteira.');
+        setError(serverErrorMessage(cause, 'Falha ao carregar a carteira.'));
       }
     }).finally(() => { if (active && request === generation.current) setLoading(false); });
     const onChange = () => {

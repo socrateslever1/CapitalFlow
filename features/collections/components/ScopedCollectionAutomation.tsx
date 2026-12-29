@@ -5,6 +5,7 @@ import {
   DEFAULT_COLLECTION_POLICY,
   collectionAutomationService,
 } from '../../../services/collectionAutomation.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface Props {
   profileId: string;
@@ -55,7 +56,7 @@ export const ScopedCollectionAutomation: React.FC<Props> = ({
       setInherited(globalPolicy);
       setPolicy(scopedPolicy);
     } catch (error: any) {
-      showToast(error.message || 'Falha ao carregar a recorrência.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao carregar a recorrência.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -88,7 +89,7 @@ export const ScopedCollectionAutomation: React.FC<Props> = ({
       setPolicy(saved);
       showToast(`Recorrência personalizada de ${label} salva.`, 'success');
     } catch (error: any) {
-      showToast(error.message || 'Falha ao salvar a recorrência.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao salvar a recorrência.'), 'error');
     } finally {
       setSaving(false);
     }
@@ -120,7 +121,7 @@ export const ScopedCollectionAutomation: React.FC<Props> = ({
       setPolicy(null);
       showToast(`${label} voltou a usar a configuração global.`, 'success');
     } catch (error: any) {
-      showToast(error.message || 'Falha ao restaurar a configuração global.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao restaurar a configuração global.'), 'error');
     } finally {
       setSaving(false);
     }

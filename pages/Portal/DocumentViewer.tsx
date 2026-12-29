@@ -13,6 +13,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { maskDocument } from '../../utils/formatters';
+import { serverErrorMessage } from '../../i18n';
 
 interface DocumentViewerProps {
   token: string;
@@ -61,7 +62,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
       setMissingFields(check?.missing || []);
       setCanSign(!!check?.can_sign);
     } catch (err: any) {
-      setError(err?.message || 'Erro ao carregar documento.');
+      setError(serverErrorMessage(err, 'Erro ao carregar documento.'));
     } finally {
       setLoading(false);
     }
@@ -77,7 +78,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
 
       alert('Dados atualizados com sucesso.');
     } catch (err: any) {
-      alert(err?.message || 'Erro ao atualizar dados.');
+      alert(serverErrorMessage(err, 'Erro ao atualizar dados.'));
     } finally {
       setSigning(false);
     }
@@ -110,7 +111,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
       alert('Documento assinado com sucesso!');
       onSigned();
     } catch (err: any) {
-      alert(err?.message || 'Erro ao assinar.');
+      alert(serverErrorMessage(err, 'Erro ao assinar.'));
     } finally {
       setSigning(false);
     }
@@ -277,7 +278,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
                     alert('Solicitação de ajustes enviada com sucesso ao responsável!');
                     onSigned();
                   } catch (e: any) {
-                    alert(e.message || 'Erro ao enviar solicitação.');
+                    alert(serverErrorMessage(e, 'Erro ao enviar solicitação.'));
                   } finally {
                     setSigning(false);
                   }
@@ -298,7 +299,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
                     alert('Contrato recusado. O responsável foi notificado.');
                     onSigned();
                   } catch (e: any) {
-                    alert(e.message || 'Erro ao recusar documento.');
+                    alert(serverErrorMessage(e, 'Erro ao recusar documento.'));
                   } finally {
                     setSigning(false);
                   }

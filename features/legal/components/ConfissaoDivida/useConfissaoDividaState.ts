@@ -15,6 +15,7 @@ import { legalService } from '../../services/legalService';
 import { buildCapitalOnlyLegalTerms } from '../../domain/capitalOnlyLegalTerms';
 import { witnessService } from '../../services/witness.service';
 import { toast } from 'sonner';
+import { serverErrorMessage } from '../../../../i18n';
 
 interface UseConfissaoDividaStateProps {
     loans: Loan[];
@@ -378,7 +379,7 @@ export const useConfissaoDividaState = ({ loans, initialLoanId, activeUser, show
 
         } catch (e: any) {
             console.error(e);
-            toast.error(e?.message || "Erro ao registrar documento.");
+            toast.error(serverErrorMessage(e, "Erro ao registrar documento."));
         } finally {
             setIsGenerating(false);
         }
@@ -418,7 +419,7 @@ export const useConfissaoDividaState = ({ loans, initialLoanId, activeUser, show
             setSelectedDocIds(prev => prev.filter(id => id !== doc.id));
         } catch (e: any) {
             console.error(e);
-            toast.error(e?.message || 'Erro ao remover o registro antigo.');
+            toast.error(serverErrorMessage(e, 'Erro ao remover o registro antigo.'));
         } finally {
             setActiveDocumentActionId(null);
         }
@@ -440,7 +441,7 @@ export const useConfissaoDividaState = ({ loans, initialLoanId, activeUser, show
             await refreshLoanDocuments(selectedLoan.id);
             setSelectedDocIds([]);
         } catch (e: any) {
-            toast.error(e?.message || "Erro ao remover alguns registros.");
+            toast.error(serverErrorMessage(e, "Erro ao remover alguns registros."));
         } finally {
             setIsLoadingDocuments(false);
         }
@@ -462,7 +463,7 @@ export const useConfissaoDividaState = ({ loans, initialLoanId, activeUser, show
             await refreshLoanDocuments(selectedLoan.id);
             setSelectedDocIds([]);
         } catch (e: any) {
-            toast.error(e?.message || 'Erro ao limpar historico.');
+            toast.error(serverErrorMessage(e, 'Erro ao limpar historico.'));
         } finally {
             setIsLoadingDocuments(false);
         }

@@ -43,6 +43,8 @@ import {
 } from '../../features/wallet/domain/installmentRecognition';
 import { walletRepository } from '../../features/wallet/services/walletRepository';
 import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { serverErrorMessage } from '../../i18n';
+import { MonthSelectPt } from '../ui/MonthSelectPt';
 
 export function resolveQuickExpenseDescription(
   rawDescription: string,
@@ -475,7 +477,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
         walletRepository.rollbackOptimisticExpense(activeRequestId);
       }
       localDiagnostics.record('interface', cause);
-      setError(cause instanceof Error ? cause.message : 'Não foi possível registrar a despesa.');
+      setError(serverErrorMessage(cause, 'Não foi possível registrar a despesa.'));
     } finally {
       setSaving(false);
     }
@@ -790,17 +792,14 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
                       }} className="shrink-0 rounded-lg p-1.5 text-slate-300 hover:bg-slate-800">
                         <ChevronLeft size={15}/>
                       </button>
-                      <label className="relative min-w-0 flex-1 cursor-pointer rounded-md px-1 text-center focus-within:ring-2 focus-within:ring-blue-400">
-                        <span className="block truncate text-xs font-bold text-cyan-200">{resolvedCycle.label}</span>
-                        <input type="month" aria-label="Selecionar mês de pagamento da fatura"
-                          value={resolvedCycle.monthInputValue}
-                          onChange={event => {
-                            resetIdempotencyKey();
-                            setFirstInvoiceMonth(event.target.value);
-                          }}
-                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                        />
-                      </label>
+                      <MonthSelectPt ariaLabel="Selecionar mês de pagamento da fatura"
+                        value={resolvedCycle.monthInputValue}
+                        onChange={next => {
+                          resetIdempotencyKey();
+                          setFirstInvoiceMonth(next);
+                        }}
+                        className="min-w-0 flex-1 rounded-md px-1 text-xs font-bold text-cyan-200 focus-within:ring-2 focus-within:ring-blue-400"
+                      />
                       <button type="button" aria-label="Próxima fatura" onClick={() => {
                         resetIdempotencyKey();
                         setFirstInvoiceMonth(stepInvoiceMonth(resolvedCycle.monthInputValue, 1).monthInputValue);

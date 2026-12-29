@@ -13,6 +13,8 @@ import {businessDateInManaus} from '../../utils/businessDate';
 import {parseWalletMoney} from '../../features/wallet/utils/parseWalletMoney';
 import {SelectOptionList} from '../ui/SelectOptionList';
 import {walletOriginOptions} from './WalletAccountLogo';
+import { serverErrorMessage } from '../../i18n';
+import { MonthSelectPt } from '../ui/MonthSelectPt';
 
 type Props={accounts:PersonalWalletAccount[];cards:PersonalWalletCard[];items:WalletRecurringObligation[];onSaved:()=>Promise<void>;showCreateButton?:boolean;createRequest?:number;visible?:boolean;compactHeader?:boolean;monthStatusById?:ReadonlyMap<string,'PAID'|'OPEN'|'OVERDUE'>};
 const field='mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white';
@@ -36,7 +38,7 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
  const [issues,setIssues]=useState<WalletRecurringIssue[]>([]),[issuesLoading,setIssuesLoading]=useState(false);
  const [form,setForm]=useState({kind:'EXPENSE',description:'',creditor_name:'',creditor_type:'COMPANY',category:'Moradia',amount:'',due_day:'10',origin:''});
  const update=(key:keyof typeof form,value:string)=>setForm(old=>({...old,[key]:value}));
- const run=async(action:()=>Promise<unknown>,msg:string)=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await action();await onSaved();setNotice(msg);}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir');}finally{setBusy(false);}};
+ const run=async(action:()=>Promise<unknown>,msg:string)=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await action();await onSaved();setNotice(msg);}catch(e){setError(serverErrorMessage(e, 'Não foi possível concluir'));}finally{setBusy(false);}};
  const emptyForm={kind:'EXPENSE',description:'',creditor_name:'',creditor_type:'COMPANY',category:'Moradia',amount:'',due_day:'10',origin:''};
  const closeForm=()=>{setOpen(false);setEditingId(null);setLateChoice('NEXT');setForm(emptyForm);};
  const startEdit=(item:WalletRecurringObligation)=>{
@@ -69,14 +71,14 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
    initialized.current=true;
    personalWalletService.generateRecurringObligations(month(),3)
      .then(n=>{if(n>0)onSaved().catch(()=>setError('Vencimentos criados; atualize a carteira para visualizar.'));})
-     .catch(e=>setError(e instanceof Error?e.message:'Falha ao atualizar os vencimentos.'));
+     .catch(e=>setError(serverErrorMessage(e, 'Falha ao atualizar os vencimentos.')));
  },[items,onSaved]);
  useEffect(()=>{if(createRequest!==undefined)setOpen(true);},[createRequest]);
  const visibleItems=items.filter(x=>!x.archived_at||showArchived);
  const archivedItems=items.filter(x=>x.archived_at);
  const managed=items.find(x=>x.id===manageId)||null;
  const openManage=(id:string,{confirmDelete=false}:{confirmDelete?:boolean}={})=>{setManageId(id);setConfirmDelete(confirmDelete);setEndingOpen(false);setEndMonthDraft('');setIssues([]);setIssuesLoading(true);
-  personalWalletService.listRecurringObligationIssues(id).then(setIssues).catch(e=>setError(e instanceof Error?e.message:'Não foi possível listar os vencimentos.')).finally(()=>setIssuesLoading(false));};
+  personalWalletService.listRecurringObligationIssues(id).then(setIssues).catch(e=>setError(serverErrorMessage(e, 'Não foi possível listar os vencimentos.'))).finally(()=>setIssuesLoading(false));};
  const reloadIssues=(id:string)=>personalWalletService.listRecurringObligationIssues(id).then(setIssues);
  // Mantém a geração inicial mesmo quando outra aba de Compromissos está aberta.
  if(!visible)return null;
@@ -153,7 +155,7 @@ export const RecurringObligationsPanel:React.FC<Props>=({accounts,cards,items,on
     <button type="button" disabled={busy||Boolean(managed.archived_at)} onClick={()=>run(()=>personalWalletService.setRecurringObligationActive(managed.id,!managed.active),managed.active?'Recorrência pausada.':'Recorrência reativada.')} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-sm font-semibold text-white disabled:opacity-50">{managed.active?<PauseCircle size={17} className="text-amber-300"/>:<PlayCircle size={17} className="text-emerald-300"/>}{managed.active?'Pausar (não gera novos vencimentos)':'Reativar'}</button>
     <button type="button" disabled={busy} onClick={()=>setEndingOpen(value=>!value)} aria-expanded={endingOpen} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-sm font-semibold text-white"><CalendarX2 size={17} className="text-rose-300"/>{managed.end_month?`Encerrar serviço (hoje: até ${monthLabel(managed.end_month)})`:'Encerrar serviço'}</button>
     {endingOpen&&<div className="space-y-2 rounded-xl border border-slate-700 bg-slate-950/60 p-3 text-xs">
-     <label className="block">Último mês a cobrar<input type="month" className={field} value={endMonthDraft} min={month().slice(0,7)} onChange={e=>setEndMonthDraft(e.target.value)}/></label>
+     <label className="block">Último mês a cobrar<MonthSelectPt ariaLabel="Último mês a cobrar" className={field} value={endMonthDraft} min={month().slice(0,7)} onChange={setEndMonthDraft}/></label>
      {!endMonthDraft&&<p role="status" data-modal-disabled-reason className="text-xs font-medium text-amber-200">Informe o último mês a cobrar para encerrar.</p>}
      <div className="flex gap-2"><button type="button" disabled={busy||!endMonthDraft} onClick={()=>run(async()=>{const removed=await personalWalletService.endRecurringObligation(managed.id,endMonthDraft+'-01');setEndingOpen(false);await reloadIssues(managed.id);if(removed>=0)setNotice(removed>0?`Serviço encerrado; ${removed} vencimento(s) futuro(s) sem pagamento removido(s).`:'Serviço encerrado.');},'')} className="flex-1 rounded-lg bg-rose-600 px-3 py-2 font-bold text-white disabled:opacity-50">Encerrar</button>
      {managed.end_month&&<button type="button" disabled={busy} onClick={()=>run(async()=>{await personalWalletService.endRecurringObligation(managed.id,null);setEndingOpen(false);},'Serviço reaberto.')} className="rounded-lg border border-slate-600 px-3 py-2 font-semibold text-slate-200">Reabrir</button>}</div></div>}

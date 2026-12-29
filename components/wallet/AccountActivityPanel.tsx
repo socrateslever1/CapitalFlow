@@ -25,6 +25,7 @@ import { suggestWalletAccountCategory } from '../../features/wallet/domain/sugge
 import { categoriesForDirection, categoryFitsDirection, categoryForDirection } from '../../features/wallet/domain/walletCategories';
 import { withWalletOperationDeadline, WalletOperationTimeoutError } from '../../features/wallet/utils/operationConfirmation';
 import { accountInstitutionLabel } from '../../features/wallet/domain/installmentRecognition';
+import { serverErrorMessage } from '../../i18n';
 
 type Props = {
   account: PersonalWalletAccount;
@@ -161,7 +162,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
         setSuccess('Receita fixa cadastrada.');
         notifyFinancialDataChanged({ wallet: true });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Não foi possível cadastrar a receita fixa.');
+        setError(serverErrorMessage(err, 'Não foi possível cadastrar a receita fixa.'));
       } finally { setSaving(false); }
       return;
     }
@@ -182,7 +183,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
         setSuccess('Recorrência cadastrada. Para criar os vencimentos, use Gerar vencimentos em Despesas recorrentes.');
         notifyFinancialDataChanged({ wallet: true });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Não foi possível salvar a recorrência.');
+        setError(serverErrorMessage(err, 'Não foi possível salvar a recorrência.'));
       } finally { setSaving(false); }
       return;
     }
@@ -230,7 +231,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
       setSuccess('Movimentação registrada. O extrato e o saldo serão atualizados automaticamente.');
       notifyFinancialDataChanged({ wallet: true, capital: Boolean(account.capital_source_id) });
     }catch(err:unknown){
-      setError(err instanceof Error ? err.message : 'Não foi possível registrar a operação.');
+      setError(serverErrorMessage(err, 'Não foi possível registrar a operação.'));
     }finally{setSaving(false);}
   };
   const submitOpening=async(e:React.FormEvent)=>{
@@ -249,7 +250,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
       await onSaved();
       openingRef.current={signature:'',id:generateUUID()};setOpeningAmount('');setOpeningModalOpen(false);
       setSuccess('Saldo inicial registrado.');
-    }catch(err:any){setError(err?.message||'Não foi possível registrar o saldo inicial.');}
+    }catch(err:any){setError(serverErrorMessage(err, 'Não foi possível registrar o saldo inicial.'));}
     finally{setOpeningSaving(false);}
   };
   const startEditing = (operation: WalletAccountOperation) => {
@@ -266,7 +267,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
     if (!editTarget || editSaving) return;
     let value: number;
     try { value = parseWalletMoney(editAmount,'valor da movimentação'); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Valor inválido.'); return; }
+    catch (cause) { setError(serverErrorMessage(cause, 'Valor inválido.')); return; }
     if (value <= 0 || !editDescription.trim() || editDescription.trim().length > 240 ||
         editCategory.trim().length > 100 || !editDate) {
       setError('Confira o valor, descrição, categoria e data.');
@@ -287,7 +288,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
       editRequestRef.current={signature:'',id:generateUUID()};
       setSuccess('Lançamento atualizado e saldo confirmado. A revisão ficou registrada para auditoria.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível atualizar o lançamento.');
+      setError(serverErrorMessage(err, 'Não foi possível atualizar o lançamento.'));
     } finally { setEditSaving(false); }
   };
   const confirmVoidManual = async (operation: WalletAccountOperation) => {
@@ -303,7 +304,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
       setVoidTarget(null);
       setSuccess('Lançamento apagado e saldo corrigido.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível excluir o lançamento.');
+      setError(serverErrorMessage(err, 'Não foi possível excluir o lançamento.'));
     } finally {
       setVoidingId(null);
     }
@@ -340,7 +341,7 @@ export const AccountActivityPanel: React.FC<Props> = ({account,accounts,operatio
       try { await onSaved(); }
       catch { setError('Estorno confirmado. Atualize o extrato para consultar o saldo atualizado.'); }
     } catch (cause) {
-      setReverseError(cause instanceof Error ? cause.message : 'Não foi possível confirmar o estorno. Confira o extrato antes de tentar novamente.');
+      setReverseError(serverErrorMessage(cause, 'Não foi possível confirmar o estorno. Confira o extrato antes de tentar novamente.'));
     } finally {
       reverseLock.current = false; setReverseBusy(false);
     }

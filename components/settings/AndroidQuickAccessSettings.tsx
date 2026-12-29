@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { quickAccessSupported, walletQuickAccess, type QuickAccessStatus } from '../../services/walletQuickAccess';
+import { serverErrorMessage } from '../../i18n';
 
 export function AndroidQuickAccessSettings() {
   const [status, setStatus] = useState<QuickAccessStatus | null>(null);
@@ -45,7 +46,7 @@ export function AndroidQuickAccessSettings() {
     try {
       await walletQuickAccess.openNotificationSettings();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível abrir as configurações do Android.');
+      setError(serverErrorMessage(cause, 'Não foi possível abrir as configurações do Android.'));
     } finally {
       setBusy(false);
     }
@@ -59,7 +60,7 @@ export function AndroidQuickAccessSettings() {
       lastStatusRequest.current += 1;
       setStatus(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível alterar o destaque.');
+      setError(serverErrorMessage(cause, 'Não foi possível alterar o destaque.'));
     } finally {
       setBusy(false);
     }
@@ -73,7 +74,7 @@ export function AndroidQuickAccessSettings() {
       lastStatusRequest.current += 1;
       setStatus(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível alterar a notificação.');
+      setError(serverErrorMessage(cause, 'Não foi possível alterar a notificação.'));
     } finally {
       setBusy(false);
     }

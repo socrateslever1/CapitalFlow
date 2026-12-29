@@ -50,6 +50,7 @@ import {
 import {
   buildCardExpenseNotes, resolveCardInstallmentPlan,
 } from '../utils/cardInstallmentPlan';
+import { serverErrorMessage } from '../../../i18n';
 
 /**
  * Peças compartilhadas do radar de notificações: o cartão de sugestão com
@@ -400,7 +401,7 @@ export const BankNoticeReview: React.FC<{
       notifyFinancialDataChanged({ wallet: true, capital: paymentMode === 'ACCOUNT' });
       await finishAndClose();
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : 'Não foi possível confirmar o lançamento.');
+      setFormError(serverErrorMessage(cause, 'Não foi possível confirmar o lançamento.'));
     } finally {
       setSaving(false);
     }

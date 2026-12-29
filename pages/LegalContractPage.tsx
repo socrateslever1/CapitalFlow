@@ -24,6 +24,7 @@ import { legalService } from '../features/legal/services/legalService';
 import { formatMoney } from '../utils/formatters';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+import { serverErrorMessage } from '../i18n';
 
 interface LegalContractPageProps {
   loanId?: string | null;
@@ -134,7 +135,7 @@ export const LegalContractPage: React.FC<LegalContractPageProps> = ({
       await loadData();
       if (onRefresh) onRefresh();
     } catch (e: any) {
-      toast.error(`Erro ao gerar documento: ${e.message}`);
+      toast.error(serverErrorMessage(e));
     } finally {
       setIsGenerating(null);
     }
@@ -148,7 +149,7 @@ export const LegalContractPage: React.FC<LegalContractPageProps> = ({
       await loadData();
       if (onRefresh) onRefresh();
     } catch (e: any) {
-      toast.error(`Erro ao excluir: ${e.message}`);
+      toast.error(serverErrorMessage(e));
     }
   };
 

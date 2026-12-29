@@ -2,7 +2,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AuthScreen } from '../features/auth/AuthScreen';
 import { isTransientConnectionMessage } from '../features/auth/authResilience';
-import { translateServerMessage } from '../i18n';
+import { serverErrorMessage, translateServerMessage } from '../i18n';
 import { Lock, Loader2 } from 'lucide-react';
 import { AlertTriangle } from 'lucide-react';
 import { LoadingScreen } from './ui/LoadingScreen';
@@ -123,7 +123,7 @@ export const AppGate: React.FC<AppGateProps> = ({
       setReauthPass('');
       onReauthSuccess();
     } catch (e: any) {
-      showToast(e?.message || 'Senha incorreta.', 'error');
+      showToast(serverErrorMessage(e, 'Senha incorreta.'), 'error');
     } finally {
       setIsReauthing(false);
     }

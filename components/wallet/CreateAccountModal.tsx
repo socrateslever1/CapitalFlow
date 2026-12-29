@@ -16,6 +16,7 @@ import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { AppIcon } from '../icons/AppIcons';
 import { SourceOptionLogo, WalletOptionGlyph } from './WalletAccountLogo';
+import { serverErrorMessage } from '../../i18n';
 
 export interface CreateAccountModalProps {
   capitalSources?: CapitalSource[];
@@ -192,7 +193,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
     try {
       parsedBalance = parseWalletMoney(initialBalance.trim() || '0', 'saldo inicial');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Informe um saldo inicial válido.');
+      setError(serverErrorMessage(cause, 'Informe um saldo inicial válido.'));
       return;
     }
 
@@ -302,7 +303,7 @@ export const CreateAccountModal: React.FC<CreateAccountModalProps> = ({
       await onSaved();
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Falha ao criar conta ou carteira.');
+      setError(serverErrorMessage(cause, 'Falha ao criar conta ou carteira.'));
     } finally {
       setSaving(false);
     }

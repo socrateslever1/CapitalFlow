@@ -26,6 +26,7 @@ import { CreateAccountModal } from '../components/CreateAccountModal';
 import { SavingsGoalsSection } from '../components/SavingsGoalsSection';
 import { computeReturnablePosition } from '../domain/walletSpendingPeriod';
 import { ReturnablePositionCard } from '../components/ReturnablePositionCard';
+import { serverErrorMessage } from '../../../i18n';
 
 type Props = {
   activeUser?: UserProfile | null;
@@ -249,7 +250,7 @@ export const WalletOverviewPage: React.FC<Props> = ({ activeUser, onNavigate }) 
     setRefreshing(true);
     try { await refresh(); }
     catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível atualizar.');
+      setError(serverErrorMessage(reason, 'Não foi possível atualizar.'));
     } finally { setRefreshing(false); }
   };
   const go = (route: 'contas' | 'cartoes' | 'dividas') => onNavigate(route);

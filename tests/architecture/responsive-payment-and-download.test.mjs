@@ -95,7 +95,7 @@ test('support chat and app menu cannot remain open together', () => {
   const ui = readFileSync('hooks/useUiState.ts', 'utf8');
   const app = readFileSync('App.tsx', 'utf8');
   assert.match(ui, /if \(type === 'SUPPORT_CHAT'\) setShowAppMenu\(false\);\s*setActiveModal/);
-  assert.match(app, /const openAppMenu = useCallback\(\(\) => \{\s*if \(ui\.activeModal\?\.type === 'SUPPORT_CHAT'\) ui\.closeModal\(\);\s*ui\.setShowAppMenu\(true\)/);
+  assert.match(app, /const openAppMenu = useCallback\(\(\) => \{\s*if \(ui\.activeModal\?\.type === 'SUPPORT_CHAT'\) ui\.closeModal\(\);[\s\S]*?else if \(ui\.activeModal\) return;\s*ui\.setShowAppMenu\(true\)/);
   assert.match(app, /onOpenNav=\{openAppMenu\}/);
   assert.match(app, /ui\.showAppMenu && ui\.activeModal\?\.type !== 'SUPPORT_CHAT'/);
   assert.match(app, /onNavigate=\{\(tab\) => \{ ui\.setShowAppMenu\(false\); handleSetActiveTab\(tab\); \}\}/);

@@ -23,6 +23,8 @@ import { buildFundingCostReport } from '../domain/finance/fundingCostReport';
 import { summarizeFinancialMovements } from '../domain/finance/financialStatementTotals';
 import type { FinancialMovement } from '../domain/finance/monthlyBalance';
 import { createFinancialSearchMatcher } from '../features/wallet/utils/financialSearch';
+import { serverErrorMessage } from '../i18n';
+import { MonthSelectPt } from '../components/ui/MonthSelectPt';
 
 interface FinancialStatementPageProps {
   profileId: string;
@@ -216,7 +218,7 @@ export const FinancialStatementPage: React.FC<FinancialStatementPageProps> = ({
 
     if (error) {
       console.error('[FinancialStatement] Falha ao estornar recebimento:', error);
-      alert(error.message || 'Erro ao estornar recebimento.');
+      alert(serverErrorMessage(error, 'Erro ao estornar recebimento.'));
       return;
     }
 
@@ -488,12 +490,11 @@ export const FinancialStatementPage: React.FC<FinancialStatementPageProps> = ({
             />
           )}
           {periodMode === 'MONTH' && (
-            <input
-              type="month"
+            <MonthSelectPt
               value={selectedMonth}
-              onChange={(event) => setSelectedMonth(event.target.value)}
-              className="h-8 min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-[11px] font-bold text-white outline-none focus:border-blue-500 md:h-10 md:flex-none md:px-3 md:text-xs"
-              aria-label="Mês do extrato"
+              onChange={setSelectedMonth}
+              className="h-8 min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-[11px] font-bold text-white focus-within:border-blue-500 md:h-10 md:flex-none md:px-3 md:text-xs"
+              ariaLabel="Mês do extrato"
             />
           )}
           {periodMode === 'RANGE' && (

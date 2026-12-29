@@ -17,6 +17,7 @@ import { paymentConfigService } from '../../services/paymentConfig.service';
 import { safeUUID } from '../../utils/uuid';
 import { toast } from 'sonner';
 import { escapeHtml, openPrintableDocument } from '../../utils/safeDocument';
+import { serverErrorMessage } from '../../i18n';
 
 export type PixPaymentMode = 'DIRECT' | 'INFINITEPAY';
 
@@ -188,7 +189,7 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
       toast.success('Link de checkout InfinitePay gerado com sucesso!');
     } catch (err: any) {
       console.warn('[InstallmentPixModal] Falha InfinitePay:', err);
-      setInfinitePayError(err?.message || 'Erro ao gerar checkout InfinitePay.');
+      setInfinitePayError(serverErrorMessage(err, 'Erro ao gerar checkout InfinitePay.'));
     } finally {
       setInfinitePayLoading(false);
     }
@@ -207,7 +208,7 @@ export const InstallmentPixModal: React.FC<InstallmentPixModalProps> = ({
         toast.success(`InfiniteTag $${clean} salva com sucesso!`);
         setIsEditingHandle(false);
       } catch (e: any) {
-        toast.error('Erro ao salvar tag: ' + e?.message);
+        toast.error(serverErrorMessage(e));
       }
     } else {
       setIsEditingHandle(false);

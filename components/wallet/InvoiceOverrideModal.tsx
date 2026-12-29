@@ -12,6 +12,8 @@ import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { calculateBalanceAdjustment } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { UnsavedChangesConfirm, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
+import { serverErrorMessage } from '../../i18n';
+import { MonthSelectPt } from '../ui/MonthSelectPt';
 
 type Props = {
   card: PersonalWalletCard;
@@ -108,7 +110,7 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
       setSaving(true);
       await onSave(month+'-01',parsed,dueDate,request.current.id);
       onClose();
-    }catch(cause){setError(cause instanceof Error?cause.message:'Falha ao corrigir a fatura.');}
+    }catch(cause){setError(serverErrorMessage(cause, 'Falha ao corrigir a fatura.'));}
     finally{setSaving(false);}
   };
   const field='mt-1.5 w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
@@ -163,9 +165,9 @@ export const InvoiceOverrideModal: React.FC<Props> = ({
       <div className="mt-4 grid grid-cols-2 gap-3">
         <label className="min-w-0 text-xs font-semibold text-slate-200">Mês de pagamento
           <span className="relative block"><CalendarDays className="pointer-events-none absolute left-3 top-4 text-slate-400" size={15}/>
-            <input name="wallet-invoice-payment-month" type="month" required value={month} disabled={saving||savingFacts}
-              onChange={event=>{
-                const next=event.target.value;setMonth(next);
+            <MonthSelectPt name="wallet-invoice-payment-month" ariaLabel="Mês de pagamento" required value={month} disabled={saving||savingFacts}
+              onChange={next=>{
+                setMonth(next);
                 if(/^\d{4}-\d{2}$/.test(next)){
                   const summary=invoiceFactsSummaryForMonth(next);
                   setDueDate(summary.dueDate || getInvoiceCycleDates(next+'-01', card.closing_day, card.due_day, null, card).dueDate);

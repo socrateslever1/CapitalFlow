@@ -8,6 +8,7 @@ import type { WalletIssuerInvoiceCommit } from '../../services/personalWallet.se
 import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { formatMoney } from '../../utils/formatters';
+import { serverErrorMessage } from '../../i18n';
 
 type NumericKey = 'invoiceTotal' | 'minimumPayment' | 'creditLimit' |
   'usedLimit' | 'availableLimit' | 'futureInstallments';
@@ -138,7 +139,7 @@ export const CardInvoiceSummaryPreview: React.FC<{
       const confirmed = await onSave({ ...resolvedSummary, ...parsed, dueDate: submittedForm.dueDate || null });
       setSaved(confirmed);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível salvar os valores.');
+      setError(serverErrorMessage(reason, 'Não foi possível salvar os valores.'));
     } finally { setSaving(false); onSavingChange?.(false); }
   };
   const renderAmountField = ({ key, label }: { key: NumericKey; label: string }) => (

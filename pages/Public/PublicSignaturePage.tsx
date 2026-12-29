@@ -9,6 +9,7 @@ import { legalPublicService } from '../../features/legal/services/legalPublic.se
 import { generateConfissaoDividaHTML } from '../../features/legal/templates/ConfissaoDividaTemplate';
 import { fetchWithRetry } from '../../utils/fetchWithRetry';
 import { maskDocument } from '../../utils/formatters';
+import { serverErrorMessage } from '../../i18n';
 
 const SignatureCanvasAny: any = SignatureCanvas;
 
@@ -226,7 +227,7 @@ export const PublicSignaturePage = () => {
 
                 setStatus('READY');
             } catch (e: any) {
-                setErrorMessage(e.message);
+                setErrorMessage(serverErrorMessage(e));
                 setStatus('ERROR');
             }
         };
@@ -353,7 +354,7 @@ export const PublicSignaturePage = () => {
             setStatus('SUCCESS');
         } catch (e: any) {
             console.error("Erro na assinatura:", e);
-            setErrorMessage(e.message || "Ocorreu um erro inesperado ao processar sua assinatura.");
+            setErrorMessage(serverErrorMessage(e, "Ocorreu um erro inesperado ao processar sua assinatura."));
             setStatus('ERROR');
         }
     };
@@ -372,7 +373,7 @@ export const PublicSignaturePage = () => {
             setActionSuccessMsg('Sua solicitação de ajustes foi enviada com sucesso! O responsável legal revisará seu contrato.');
             setStatus('SUCCESS');
         } catch (err: any) {
-            setLocalError(err.message || 'Falha ao enviar solicitação de ajustes.');
+            setLocalError(serverErrorMessage(err, 'Falha ao enviar solicitação de ajustes.'));
             setStatus('READY');
         }
     };
@@ -391,7 +392,7 @@ export const PublicSignaturePage = () => {
             setActionSuccessMsg('Contrato recusado com sucesso. As informações foram enviadas de volta ao responsável.');
             setStatus('SUCCESS');
         } catch (err: any) {
-            setLocalError(err.message || 'Falha ao recusar contrato.');
+            setLocalError(serverErrorMessage(err, 'Falha ao recusar contrato.'));
             setStatus('READY');
         }
     };

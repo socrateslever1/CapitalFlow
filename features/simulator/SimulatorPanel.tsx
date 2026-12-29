@@ -120,8 +120,8 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   ]);
 
 
-  // Mesmo campo de valor do Novo Contrato: digitar 100000 vira R$ 1.000,00
-  // nos dois lugares, sem máscara diferente entre simulador e contrato.
+  // Mesmo campo de valor do Novo Contrato e do SimpleCapital: digitar 1000
+  // vira R$ 1.000,00 (inteiro, não centavos) nos dois lugares.
   const parseDraftMoney = (draft: string) => {
     const normalized = draft.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.');
     const value = Number(normalized);
@@ -129,7 +129,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
   };
   const amountInput = (className: string) => (
     <FinancialCalculatorInput
-      centsEntry
+      centsEntry={false}
       placeholder="Informe o valor"
       fieldLabel={calculationMode === 'REVERSE' ? 'pagamento desejado' : 'valor do capital'}
       value={calculationMode === 'REVERSE' ? (targetInstallment || '') : (principal || '')}

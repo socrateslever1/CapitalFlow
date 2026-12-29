@@ -47,6 +47,7 @@ import { RecurringObligationsPanel } from './RecurringObligationsPanel';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { CapitalSourceTransferModal } from '../../features/wallet/components/CapitalSourceTransferModal';
 import { getMovableCapitalTotal } from '../../features/wallet/domain/capitalSourceTransfer';
+import { serverErrorMessage } from '../../i18n';
 
 type Props = {
   account: PersonalWalletAccount;
@@ -198,7 +199,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
       setEditing(false);
       setSuccess('Dados da conta atualizados. O saldo permaneceu inalterado.');
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível atualizar a conta.');
+      setError(serverErrorMessage(err, 'Não foi possível atualizar a conta.'));
     } finally {
       setSaving(false);
     }
@@ -214,7 +215,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
       await onSaved();
       onBack();
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível excluir a conta.');
+      setError(serverErrorMessage(err, 'Não foi possível excluir a conta.'));
     } finally {
       setDeleting(false);
     }
@@ -230,7 +231,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
       await onSaved();
       onBack();
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível arquivar a conta.');
+      setError(serverErrorMessage(err, 'Não foi possível arquivar a conta.'));
     } finally {
       setArchiving(false);
     }
@@ -324,7 +325,7 @@ export const AccountDetailsPage: React.FC<Props> = ({ account, accounts, cards, 
         }
       }).catch(() => { /* O refresh da carteira continua independente. */ });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Não foi possível reajustar o saldo da conta.');
+      setError(serverErrorMessage(err, 'Não foi possível reajustar o saldo da conta.'));
     } finally {
       adjustmentBusy.current = false;
       setSaving(false);

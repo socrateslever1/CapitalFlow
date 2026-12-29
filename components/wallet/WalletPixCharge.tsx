@@ -14,6 +14,7 @@ import { FieldError, invalidFieldClass, useFieldErrorId } from '../forms/FieldEr
 import { buildPersistedPixCharge, PersistedWalletChargePreview } from './walletChargeDomain';
 import { UnsavedChangesConfirm, useBackdropCloseHandlers, useGuardedSheetClose, useUnsavedCloseGuard } from '../ui/unsavedChangesGuard';
 import { businessDateInManaus } from '../../utils/businessDate';
+import { serverErrorMessage } from '../../i18n';
 
 type Props = {
   accounts: PersonalWalletAccount[];
@@ -100,7 +101,7 @@ export const WalletPixCharge: React.FC<Props> = ({
       }));
       setConfirmingSettlement(false); setSettled(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível criar a cobrança PIX.');
+      setError(serverErrorMessage(cause, 'Não foi possível criar a cobrança PIX.'));
     } finally {
       setGenerating(false);
     }
@@ -150,7 +151,7 @@ export const WalletPixCharge: React.FC<Props> = ({
         setError('Recebimento confirmado, mas não foi possível atualizar os saldos na tela. Recarregue a Carteira.');
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível baixar a cobrança.');
+      setError(serverErrorMessage(cause, 'Não foi possível baixar a cobrança.'));
     } finally {
       setSettling(false);
     }

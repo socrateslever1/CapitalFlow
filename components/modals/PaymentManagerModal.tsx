@@ -25,6 +25,7 @@ import { ReceiptAccountDestinationList, ReceiptSourceDestinationList } from '../
 import { SelectOptionList } from '../ui/SelectOptionList';
 import { FormErrorSummary } from '../forms/FieldError';
 import { WalletOptionGlyph } from '../wallet/WalletAccountLogo';
+import { serverErrorMessage } from '../../i18n';
 
 export type PaymentManagerFooterState = {
     /** Rótulo curto do único botão primário (Revisar/Registrar). */
@@ -263,7 +264,7 @@ export const PaymentManagerModal: React.FC<PaymentManagerModalProps> = ({
                 });
                 setBackendPreview(preview);
             } catch (error: any) {
-                setPreviewError(error?.message || 'Não foi possível revisar este recebimento. Tente novamente.');
+                setPreviewError(serverErrorMessage(error, 'Não foi possível revisar este recebimento. Tente novamente.'));
             } finally {
                 setIsPreviewing(false);
             }

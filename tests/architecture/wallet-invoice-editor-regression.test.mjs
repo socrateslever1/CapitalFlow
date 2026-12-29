@@ -17,7 +17,7 @@ test('vencimento exato tem precedência sem mover silenciosamente o ciclo financ
  assert.match(pay,/Vencimento:/);
 });
 test('edição de compras expõe mês do ciclo e valida valor',()=>{
- assert.match(edit,/type="month" required value=\{dueDate\.slice\(0, 7\)\}/);
+ assert.match(edit,/MonthSelectPt required ariaLabel="Mês da fatura" value=\{dueDate\.slice\(0, 7\)\}/);
  assert.match(edit,/parseWalletMoney\(amount, 'valor do lançamento'\)/);
  assert.match(edit,/>Observações/);
  assert.match(statement,/onSave=\{onEdit\}/);

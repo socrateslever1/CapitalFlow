@@ -14,6 +14,7 @@ import {
   type PaymentOfferHistoryItem,
   type PaymentOfferInput,
 } from '../../../services/paymentOffers.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface PaymentOfferModalProps {
   loan: Loan;
@@ -79,7 +80,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
         if (alive) setHistory(items);
       })
       .catch((reason: any) => {
-        if (alive) setHistoryError(reason?.message || 'Nao foi possivel carregar o historico.');
+        if (alive) setHistoryError(serverErrorMessage(reason, 'Nao foi possivel carregar o historico.'));
       });
     return () => {
       alive = false;
@@ -124,7 +125,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
       await onSaved();
       onClose();
     } catch (reason: any) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível salvar a condição. Tente novamente.');
+      setError(serverErrorMessage(reason, 'Não foi possível salvar a condição. Tente novamente.'));
     } finally {
       setIsSaving(false);
     }
@@ -138,7 +139,7 @@ export const PaymentOfferModal: React.FC<PaymentOfferModalProps> = ({ loan, inst
       await onSaved();
       onClose();
     } catch (reason: any) {
-      setError(reason?.message || 'Falha ao cancelar condição.');
+      setError(serverErrorMessage(reason, 'Falha ao cancelar condição.'));
     } finally {
       setIsSaving(false);
     }

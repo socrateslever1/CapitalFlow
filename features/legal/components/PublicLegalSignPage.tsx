@@ -6,6 +6,7 @@ import { legalPublicService } from '../services/legalPublic.service';
 import { generateConfissaoDividaHTML } from '../templates/ConfissaoDividaTemplate';
 import { maskDocument } from '../../../utils/formatters';
 import { fetchWithRetry } from '../../../utils/fetchWithRetry';
+import { serverErrorMessage } from '../../../i18n';
 
 interface PublicLegalSignPageProps {
     token: string;
@@ -62,7 +63,7 @@ export const PublicLegalSignPage: React.FC<PublicLegalSignPageProps> = ({ token 
                 setHtmlContent(html);
                 setStatus('READY');
             } catch (e: any) {
-                setErrorMessage(e.message);
+                setErrorMessage(serverErrorMessage(e));
                 setStatus('ERROR');
             }
         };
@@ -106,7 +107,7 @@ export const PublicLegalSignPage: React.FC<PublicLegalSignPageProps> = ({ token 
             setStatus('SUCCESS');
         } catch (e: any) {
             console.error("Erro na assinatura:", e);
-            setErrorMessage(e.message || "Ocorreu um erro inesperado ao processar sua assinatura.");
+            setErrorMessage(serverErrorMessage(e, "Ocorreu um erro inesperado ao processar sua assinatura."));
             setStatus('ERROR');
         }
     };

@@ -47,7 +47,7 @@ test('FAB restaura o conjunto circular anterior e deixa apenas o pequeno mais qu
   // Maturação SC 28/12/2026: recolhido por padrão, nada cobre conteúdo.
   assert.match(shell, /const \[fabCollapsed, setFabCollapsed\] = useState\(true\)/);
   assert.match(shell, /fabCollapsed=\{fabCollapsed\}/);
-  assert.match(fab, /w-7 h-7 rounded-full bg-slate-900\/90/);
+  assert.match(fab, /w-\[28px\] h-\[28px\] rounded-full bg-slate-900\/85/);
   assert.match(fab, /\{fabCollapsed \? <Plus size=\{14\} \/> : <X size=\{12\} \/>\}/);
   assert.match(fab, /\{!fabCollapsed && \(/);
   const conditional = fab.slice(fab.indexOf('{!fabCollapsed && ('));

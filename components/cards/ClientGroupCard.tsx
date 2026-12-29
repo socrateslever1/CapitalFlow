@@ -16,7 +16,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { ClientGroup, isLoanArchivedForDashboard } from '../../domain/dashboard/loanGrouping';
-import { formatMoney, formatShortName } from '../../utils/formatters';
+import { capitalizeName, formatMoney, formatShortName } from '../../utils/formatters';
 import { parseDateOnlyUTC, todayDateOnlyUTC } from '../../utils/dateHelpers';
 import { LoanCard } from './LoanCard';
 import { ExtraTermModal } from './components/ExtraTermModal';
@@ -280,8 +280,8 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                         </div>
 
                         <div className="min-w-0 flex flex-col flex-1 justify-center">
-                            <h3 className="client-name font-black text-white uppercase leading-tight truncate w-full">
-                                {formatShortName(group.clientName)}
+                            <h3 title={capitalizeName(group.clientName)} className="client-name font-black text-white uppercase leading-tight truncate w-full">
+                                {capitalizeName(group.clientName)}
                             </h3>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1 min-w-0">
                                 <span className={`text-[7px] font-black uppercase px-1.5 py-0.5 rounded border bg-slate-950/50 ${statusTextColor} border-current opacity-80 whitespace-nowrap`}>

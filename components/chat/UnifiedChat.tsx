@@ -8,6 +8,7 @@ import { ChatInput } from '../../features/support/components/ChatInput';
 import { Loader2, Lock, Unlock, Trash2, ChevronLeft } from 'lucide-react';
 import { MessageCircle, ShieldCheck } from '../../components/icons/brandIcons';
 import { useModal } from '../../contexts/ModalContext';
+import { serverErrorMessage } from '../../i18n';
 
 export interface UnifiedChatProps<TContext> {
   adapter: ChatAdapter<TContext>;
@@ -155,7 +156,7 @@ export function UnifiedChat<TContext>({
                   console.log('[UnifiedChat] Message sent successfully');
                 } catch (e: any) {
                   console.error('[UnifiedChat] Send message failed:', e);
-                  showToast(e.message || 'Erro ao enviar mensagem', 'error');
+                  showToast(serverErrorMessage(e, 'Erro ao enviar mensagem'), 'error');
                   throw e;
                 }
             }}

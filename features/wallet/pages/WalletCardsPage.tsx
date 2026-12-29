@@ -47,6 +47,7 @@ import { CategoryBreakdownPanel } from '../../../components/wallet/CategoryBreak
 import { WalletInsightsSection } from '../components/WalletInsightsButton';
 import { getCardInvoiceCategoryBreakdown } from '../domain/walletCategoryBreakdown';
 import { getInvoiceSelectorOptions } from '../domain/invoiceSelector';
+import { serverErrorMessage } from '../../../i18n';
 
 /** Fatura identificada pelo mês de vencimento, como o banco a chama (ex.: "dez/2026"). */
 const invoiceDueMonthLabel = (dueDate: string): string => {
@@ -194,7 +195,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
     }).catch(cause => {
       if (active && generation === invoiceFactsRequestGeneration.current) {
         setFetchedInvoiceFacts({ cardId, source, outcome: 'ERROR', facts: [] });
-        setInvoiceFactsError(cause instanceof Error ? cause.message : 'Não foi possível consultar os dados bancários.');
+        setInvoiceFactsError(serverErrorMessage(cause, 'Não foi possível consultar os dados bancários.'));
       }
     });
     return () => {
@@ -220,7 +221,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       // A rejected request from an older generation cannot revive a stale error.
       if (generation !== invoiceFactsRequestGeneration.current) return;
       setFetchedInvoiceFacts({ cardId, source, outcome: 'ERROR', facts: [] });
-      setInvoiceFactsError(cause instanceof Error ? cause.message : 'Não foi possível consultar os dados bancários.');
+      setInvoiceFactsError(serverErrorMessage(cause, 'Não foi possível consultar os dados bancários.'));
       throw cause;
     }
   };
@@ -618,7 +619,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       await refresh();
       setClearInvoiceConfirm(null);
     } catch (cause) {
-      setClearInvoiceError(cause instanceof Error ? cause.message : 'Não foi possível cancelar a fatura.');
+      setClearInvoiceError(serverErrorMessage(cause, 'Não foi possível cancelar a fatura.'));
     } finally { setClearingInvoice(false); }
   };
   const mayInitializeExisting = Boolean(selected && data && Number(selected.used_limit) === 0
@@ -695,7 +696,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
         due_day: '', closing_day: '', account_id: '', cardholder_name: '', expiry_month: '', expiry_year: '',
       });
       setNewLinkedAccountNickname('');
-    } catch (cause) { setCreateError(cause instanceof Error ? cause.message : 'Falha ao cadastrar cartão.'); }
+    } catch (cause) { setCreateError(serverErrorMessage(cause, 'Falha ao cadastrar cartão.')); }
     finally { setSaving(false); }
   };
   const initializeExisting = async (event: React.FormEvent) => {
@@ -712,7 +713,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       setInitializing(false);
       setExistingOpening(freshCardOpening());
     } catch (cause) {
-      setNotice(cause instanceof Error ? cause.message : 'Falha ao registrar a situação inicial.');
+      setNotice(serverErrorMessage(cause, 'Falha ao registrar a situação inicial.'));
     } finally { setSaving(false); }
   };
 
@@ -1060,7 +1061,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     await refresh();
                     setReopenOpen(false);
                   } catch (cause) {
-                    setReopenError(cause instanceof Error ? cause.message : 'Não foi possível reabrir a fatura.');
+                    setReopenError(serverErrorMessage(cause, 'Não foi possível reabrir a fatura.'));
                   } finally { setReopenSaving(false); }
                 }} className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{reopenSaving ? 'Reabrindo…' : 'Reabrir fatura'}</button>
               </div>}>
@@ -1073,7 +1074,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                     onClick={async () => {
                       setClosingEditSaving(true); setClosingEditError('');
                       try { await personalWalletService.setInvoiceClosingDate(selected.id, closingEditMonth, null); await refresh(); setClosingEditOpen(false); }
-                      catch (cause) { setClosingEditError(cause instanceof Error ? cause.message : 'Não foi possível remover.'); }
+                      catch (cause) { setClosingEditError(serverErrorMessage(cause, 'Não foi possível remover.')); }
                       finally { setClosingEditSaving(false); }
                     }}
                     className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-slate-200">Voltar ao dia habitual</button>}
@@ -1089,7 +1090,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                   await refresh();
                   setClosingEditOpen(false);
                 } catch (cause) {
-                  setClosingEditError(cause instanceof Error ? cause.message : 'Não foi possível salvar o fechamento.');
+                  setClosingEditError(serverErrorMessage(cause, 'Não foi possível salvar o fechamento.'));
                 } finally { setClosingEditSaving(false); }
               }}>
                 <label className="block text-xs text-slate-300">Data do fechamento

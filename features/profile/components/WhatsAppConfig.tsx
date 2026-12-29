@@ -6,6 +6,7 @@ import {
   withDefaultWhatsAppTemplates,
 } from '../../../services/whatsappConfig.service';
 import { CollectionAutomation } from './CollectionAutomation';
+import { serverErrorMessage } from '../../../i18n';
 
 interface WhatsAppConfigProps {
   profileId: string;
@@ -96,7 +97,7 @@ export const WhatsAppConfig: React.FC<WhatsAppConfigProps> = ({ profileId, showT
       });
       showToast('Configuracoes do WhatsApp salvas com sucesso!', 'success');
     } catch (err: any) {
-      showToast('Erro ao salvar: ' + (err.message || 'Erro desconhecido'), 'error');
+      showToast('Erro ao salvar: ' + (serverErrorMessage(err, 'Erro desconhecido')), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -117,7 +118,7 @@ export const WhatsAppConfig: React.FC<WhatsAppConfigProps> = ({ profileId, showT
         showToast('Falha no teste: ' + (res.message || ''), 'error');
       }
     } catch (err: any) {
-      showToast('Erro ao testar envio: ' + (err.message || ''), 'error');
+      showToast('Erro ao testar envio: ' + (serverErrorMessage(err, '')), 'error');
     } finally {
       setIsTesting(false);
     }

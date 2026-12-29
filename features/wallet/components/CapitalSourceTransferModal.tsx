@@ -14,6 +14,7 @@ import { BankLogo } from '../../../components/wallet/BankLogo';
 import { canMoveCapitalSource, getMovableCapitalTotal, validateCapitalMovement } from '../domain/capitalSourceTransfer';
 import { notifyFinancialDataChanged } from '../../../utils/appSyncEvents';
 import { businessDateInManaus } from '../../../utils/businessDate';
+import { serverErrorMessage } from '../../../i18n';
 
 type Props = {
   profileId: string;
@@ -53,7 +54,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
         setDestinationAccounts(snapshot.accounts.filter(account => !account.archived_at));
         setReady(true);
       } catch (cause) {
-        if (mounted) setError(cause instanceof Error ? cause.message : 'Não foi possível conferir suas contas.');
+        if (mounted) setError(serverErrorMessage(cause, 'Não foi possível conferir suas contas.'));
       } finally { if (mounted) setLoading(false); }
     };
     void initialize();
@@ -98,7 +99,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
     let amount: number;
     try { amount = parseWalletMoney(amountText, 'valor da transferência'); }
     catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Informe um valor válido.'); return;
+      setError(serverErrorMessage(cause, 'Informe um valor válido.')); return;
     }
     const issue = validateCapitalMovement(amount, source, account, destinationAccounts);
     if (issue) { setError(issue); return; }
@@ -118,7 +119,7 @@ export const CapitalSourceTransferModal: React.FC<Props> = ({
       onClose();
     } catch (cause) {
       // Em falha de rede, preservar a chave: repetir não pode debitar novamente.
-      setError(cause instanceof Error ? cause.message : 'Não foi possível confirmar a transferência.');
+      setError(serverErrorMessage(cause, 'Não foi possível confirmar a transferência.'));
     } finally { busyRef.current = false; setWorking(false); }
   };
 

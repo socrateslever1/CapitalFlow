@@ -8,6 +8,7 @@ import { supabase } from '../../../lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
 import { sanitizeRichHtml } from '../../../utils/sanitizeHtml';
 import { buildPublicAppUrl } from '../../../utils/publicAppUrl';
+import { serverErrorMessage } from '../../../i18n';
 
 interface LegalDocumentViewerProps {
   documentId: string;
@@ -69,7 +70,7 @@ export const LegalDocumentViewer: React.FC<LegalDocumentViewerProps> = ({
       });
     } catch (err: any) {
       console.error('Erro ao carregar documento:', err);
-      setError(err.message || 'Falha ao carregar o documento jurídico.');
+      setError(serverErrorMessage(err, 'Falha ao carregar o documento jurídico.'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ export const LegalDocumentViewer: React.FC<LegalDocumentViewerProps> = ({
       if (onSigned) onSigned();
     } catch (err: any) {
       console.error('Erro ao assinar:', err);
-      alert('Erro ao processar assinatura digital: ' + err.message);
+      alert(serverErrorMessage(err));
     } finally {
       setSigning(false);
     }

@@ -5,6 +5,7 @@ import { personalWalletService, type PersonalWalletCard } from '../../services/p
 import { validateCardNumber } from '../../features/wallet/domain/cardVault';
 import { CardProtectedFields, emptyProtectedCard } from './CardProtectedFields';
 import { copyCardFieldToClipboard } from '../../utils/cardClipboard';
+import { serverErrorMessage } from '../../i18n';
 
 /** Full PAN access uses the authenticated session; CVC/CVV is never stored. */
 export const CardVaultModal: React.FC<{
@@ -36,7 +37,7 @@ export const CardVaultModal: React.FC<{
       setLoaded(true);
     }).catch(reason => {
       if (operation.current !== generation) return;
-      setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os dados protegidos.');
+      setError(serverErrorMessage(reason, 'Não foi possível carregar os dados protegidos.'));
     });
     return () => { operation.current++; };
   }, [card.id, retry]);
@@ -72,7 +73,7 @@ export const CardVaultModal: React.FC<{
       await onSaved(number.slice(-4));
     } catch (reason) {
       if (operation.current === generation)
-        setError(reason instanceof Error ? reason.message : 'Não foi possível salvar os dados protegidos.');
+        setError(serverErrorMessage(reason, 'Não foi possível salvar os dados protegidos.'));
     } finally { setBusy(false); }
   };
 

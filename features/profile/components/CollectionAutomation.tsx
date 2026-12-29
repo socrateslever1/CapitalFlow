@@ -6,6 +6,7 @@ import {
   CollectionTone,
   collectionAutomationService,
 } from '../../../services/collectionAutomation.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface Props {
   profileId: string;
@@ -36,7 +37,7 @@ export const CollectionAutomation: React.FC<Props> = ({ profileId, showToast }) 
       ]);
       setPolicy(loadedPolicy);
       setHistory(loadedHistory);
-    }).catch((error) => showToast(error.message || 'Falha ao carregar a régua.', 'error'));
+    }).catch((error) => showToast(serverErrorMessage(error, 'Falha ao carregar a régua.'), 'error'));
   }, [profileId, showToast]);
 
   const preview = useMemo(() => {
@@ -71,7 +72,7 @@ export const CollectionAutomation: React.FC<Props> = ({ profileId, showToast }) 
       setPolicy(saved);
       showToast(saved.enabled ? 'Régua de cobrança ativada.' : 'Configuração salva; envios automáticos permanecem desligados.', 'success');
     } catch (error: any) {
-      showToast(error.message || 'Falha ao salvar a régua.', 'error');
+      showToast(serverErrorMessage(error, 'Falha ao salvar a régua.'), 'error');
     } finally { setSaving(false); }
   };
 

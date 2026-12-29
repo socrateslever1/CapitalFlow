@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { ExternalLink, Save, ShieldCheck, Zap, Copy, CheckCircle2, AlertCircle } from 'lucide-react';
 import { paymentConfigService } from '../../../services/paymentConfig.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface AsaasConfigProps {
   profileId: string;
@@ -45,7 +46,7 @@ export const AsaasConfig: React.FC<AsaasConfigProps> = ({ profileId, showToast }
       await paymentConfigService.saveAsaasConfig(profileId, apiKey.trim());
       showToast('Configurações Asaas salvas!', 'success');
     } catch (err: any) {
-      showToast('Erro ao salvar: ' + (err.message || 'Erro desconhecido'), 'error');
+      showToast('Erro ao salvar: ' + (serverErrorMessage(err, 'Erro desconhecido')), 'error');
     } finally {
       setIsSaving(false);
     }

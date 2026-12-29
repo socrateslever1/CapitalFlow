@@ -144,6 +144,12 @@ export const App: React.FC = () => {
   const handleSetActiveTab = useCallback((tab: any) => {
     // Abas antigas salvas migram para a tela real; nenhuma aba exige "instalar" módulo.
     const resolvedTab = tab === 'SETTINGS' ? 'PROFILE' : tab === 'EXTRATO' ? 'DOSSIER' : tab === 'MODULE_STORE' ? 'DASHBOARD' : tab === 'REPORTS' || tab === 'FLOW' ? 'DOSSIER' : tab;
+    // Navegar fecha folha/modal aberto: nada fica órfão sobre a página nova
+    // (reteste full 28/12: Novo Contrato atrás ao ir para Jurídico/Simulador).
+    if (resolvedTab !== activeTab) {
+      if (ui.activeModal) ui.closeModal();
+      ui.setShowAppMenu(false);
+    }
     const appTabRoute = getAppTabRoute(resolvedTab as AppTab);
     if (appTabRoute) {
       if (window.location.pathname !== appTabRoute || window.location.search) {
@@ -165,13 +171,15 @@ export const App: React.FC = () => {
       routerNavigate('/', { replace: true });
     }
     setActiveTab(resolvedTab);
-  }, [setActiveTab, routerNavigate]);
+  }, [setActiveTab, routerNavigate, activeTab, ui.activeModal, ui.closeModal, ui.setShowAppMenu]);
 
   ui.setActiveTab = handleSetActiveTab;
   const openAppMenu = useCallback(() => {
     if (ui.activeModal?.type === 'SUPPORT_CHAT') ui.closeModal();
+    // Menu não abre sobre modal: a folha continua dona da tela até fechar.
+    else if (ui.activeModal) return;
     ui.setShowAppMenu(true);
-  }, [ui.activeModal?.type, ui.closeModal, ui.setShowAppMenu]);
+  }, [ui.activeModal, ui.closeModal, ui.setShowAppMenu]);
   const { goBack: goBackStack, goBackPage, canGoBackPage, isInHub } = useNavigationStack(activeTab, handleSetActiveTab, openAppMenu);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const goBack = isAppleMobile() || isNativeAndroid ? goBackPage : goBackStack;

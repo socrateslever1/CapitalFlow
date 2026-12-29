@@ -25,6 +25,7 @@ import { WalletMonthSelector } from '../components/WalletMonthSelector';
 import { WalletMonthlyDueList, WalletMonthlyPaidSection, resolveMonthDueItemAction } from '../components/WalletMonthlyDueList';
 import { useWalletSelectedMonth } from '../hooks/useWalletSelectedMonth';
 import { resolveWalletPayablesTab, walletPayablesTabParams } from '../domain/walletPayablesNavigation';
+import { serverErrorMessage } from '../../../i18n';
 
 const emptyPayableForm = {
   description: '', creditor_name: '', creditor_type: 'COMPANY' as 'COMPANY' | 'PERSON',
@@ -196,7 +197,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
       const next = walletPayablesTabParams(searchParams, 'dividas');
       next.set('divida', payable.id);
       setSearchParams(next);
-    } catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Falha ao cadastrar compromisso.'); }
+    } catch (cause) { setNotice(serverErrorMessage(cause, 'Falha ao cadastrar compromisso.')); }
     finally { setSaving(false); }
   };
   return <WalletPageFrame loading={loading} error={error || notice} onRefresh={() => { void refresh().catch(() => { }); }}>
@@ -284,7 +285,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
                 setNotice('Pagamento agendado. Atualize a página para consultar os valores atualizados.');
               }
             } catch (cause) {
-              setNotice(cause instanceof Error ? cause.message : 'Não foi possível agendar o pagamento.');
+              setNotice(serverErrorMessage(cause, 'Não foi possível agendar o pagamento.'));
               throw cause;
             } finally { setSaving(false); }
           }}
@@ -314,7 +315,7 @@ export const WalletPayablesPage: React.FC<{ activeUser?: UserProfile | null; onN
                 setNotice('Pagamento confirmado. Atualize a página para consultar os valores atualizados.');
               }
             } catch (cause) {
-              setNotice(cause instanceof Error ? cause.message : 'Pagamento não realizado.');
+              setNotice(serverErrorMessage(cause, 'Pagamento não realizado.'));
               throw cause;
             } finally { setSaving(false); }
           }} />

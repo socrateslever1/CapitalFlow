@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { parseWalletMoney, parseWalletRate, parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { buildSourceReferenceDisplay } from '../../domain/sources/sourceReferenceDisplay';
-import { formatLiveBrazilianCents, isAllowedFinancialInputDraft } from '../../features/wallet/utils/liveBrazilianMoneyInput';
+import { formatLiveBrazilianCents, formatLiveBrazilianMoney, isAllowedFinancialInputDraft } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 
 test('principal, custos e juros calculam expressões sem arredondamento prematuro', () => {
   const examples: Array<[string, number]> = [
@@ -138,7 +138,7 @@ test('indicadores acompanham valor confirmado sem alterar rascunho ou escala fin
   assert.ok(!component.includes('right-11 top-1/2'));
   assert.ok(!component.includes('pr-20'));
   assert.ok(section.includes('grid-cols-1 min-[360px]:grid-cols-2'));
-  assert.ok(section.includes('centsEntry currencyIndicator'));
+  assert.ok(section.includes('centsEntry={false} currencyIndicator')); // principal em inteiro, paridade SimpleCapital
   for (const [raw, expected] of [['30','30%'],['30,5%','30,5%'],['0,5','0,5%'],['25.555','25,555%'],['1234','1234%'],['4,999999','4,999999%']] as const) {
     const formatted = parseWalletRate(raw).toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 6 });
     assert.equal(formatted + '%', expected);
@@ -146,4 +146,5 @@ test('indicadores acompanham valor confirmado sem alterar rascunho ou escala fin
     assert.equal(parseWalletRate(formatted + '%'), parseWalletRate(raw));
   }
   assert.equal(formatLiveBrazilianCents('200')?.value, '2,00');
+  assert.equal(formatLiveBrazilianMoney('1000', 4)?.value, '1.000,00');
 });

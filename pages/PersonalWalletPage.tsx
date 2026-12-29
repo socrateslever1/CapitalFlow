@@ -50,6 +50,7 @@ import { CardInvoiceStatement } from '../components/wallet/CardInvoiceStatement'
 import { getCardCreditPosition, getEffectiveInvoiceCycles } from '../components/wallet/invoiceStatementDomain';
 import { WalletStatementImport } from '../components/wallet/WalletStatementImport';
 import { AccountCardStack } from '../components/wallet/AccountCardStack';
+import { serverErrorMessage } from '../i18n';
 
 type WalletData = {
   accounts: PersonalWalletAccount[];
@@ -287,7 +288,7 @@ export const PersonalWalletPage: React.FC<PersonalWalletPageProps> = ({ activeUs
       await refresh();
       setSuccess(message);
     } catch (reason: any) {
-      setError(reason?.message || 'Não foi possível concluir a operação.');
+      setError(serverErrorMessage(reason, 'Não foi possível concluir a operação.'));
     } finally {
       setSaving(false);
     }
@@ -571,7 +572,7 @@ export const PersonalWalletPage: React.FC<PersonalWalletPageProps> = ({ activeUs
               {!data.accounts.length ? <EmptyState text="Nenhuma conta cadastrada." actionLabel="Cadastrar conta" onAction={() => openForm('ACCOUNT')}/> : <AccountCardStack accounts={data.accounts} onOpen={account => openAccountDetails(account.id)}/>}
             </div>}
 
-            {activeTab === 'dividas' && <div className="space-y-4 animate-in fade-in"><RecurringObligationsPanel accounts={data.accounts} cards={data.cards} items={data.recurringObligations} onSaved={refresh}/><WalletPayablesPanel payables={data.payables} accounts={data.accounts} cards={data.cards} saving={saving} onCreate={() => openForm('PAYABLE')} payments={data.payablePayments} paymentSources={data.payablePaymentSources} onReversePayment={async id=>{setSaving(true);try{await personalWalletService.reversePayablePayment(id);try{await refresh();}catch{setError('Estorno confirmado. Atualize a página.');}}finally{setSaving(false);}}} onRevise={async input=>{setSaving(true);try{await personalWalletService.revisePayable(input);try{await refresh();}catch{setError('Alteração confirmada. Atualize a página.');}}finally{setSaving(false);}}} onPay={async input => { setSaving(true); setError(''); try { await personalWalletService.payPayable(input); await refresh(); setSuccess('Pagamento registrado e passivo atualizado.'); } catch (reason) { const message = reason instanceof Error ? reason.message : 'Pagamento não realizado'; setError(message); throw new Error(message); } finally { setSaving(false); } }}/></div>}
+            {activeTab === 'dividas' && <div className="space-y-4 animate-in fade-in"><RecurringObligationsPanel accounts={data.accounts} cards={data.cards} items={data.recurringObligations} onSaved={refresh}/><WalletPayablesPanel payables={data.payables} accounts={data.accounts} cards={data.cards} saving={saving} onCreate={() => openForm('PAYABLE')} payments={data.payablePayments} paymentSources={data.payablePaymentSources} onReversePayment={async id=>{setSaving(true);try{await personalWalletService.reversePayablePayment(id);try{await refresh();}catch{setError('Estorno confirmado. Atualize a página.');}}finally{setSaving(false);}}} onRevise={async input=>{setSaving(true);try{await personalWalletService.revisePayable(input);try{await refresh();}catch{setError('Alteração confirmada. Atualize a página.');}}finally{setSaving(false);}}} onPay={async input => { setSaving(true); setError(''); try { await personalWalletService.payPayable(input); await refresh(); setSuccess('Pagamento registrado e passivo atualizado.'); } catch (reason) { const message = serverErrorMessage(reason, 'Pagamento não realizado'); setError(message); throw new Error(message); } finally { setSaving(false); } }}/></div>}
 
             {activeTab === 'receitas' && (
               <RecurringIncomePanel accounts={data.accounts} incomes={data.recurringIncomes}

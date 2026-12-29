@@ -6,6 +6,7 @@ import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/
 import { generateUUID } from '../../utils/generators';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { PrivateMoney } from '../../contexts/FinancialPrivacyContext';
+import { serverErrorMessage } from '../../i18n';
 
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -34,7 +35,7 @@ export const AccountPendingOperations: React.FC<{
   const run = async (action: () => Promise<void>) => {
     setBusy(true); setError('');
     try { await action(); await onSaved(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível concluir.'); }
+    catch (cause) { setError(serverErrorMessage(cause, 'Não foi possível concluir.')); }
     finally { setBusy(false); }
   };
 

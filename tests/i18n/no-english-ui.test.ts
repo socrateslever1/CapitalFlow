@@ -8,7 +8,7 @@ import { englishWordsIn, findEnglishUiText, findHardcodedUiText, TRANSLATED_FILE
 import { ptBR } from '../../i18n/locales/pt-BR';
 import { en } from '../../i18n/locales/en';
 import { es } from '../../i18n/locales/es';
-import { navLabel, translate, translateServerMessage } from '../../i18n';
+import { navLabel, serverErrorMessage, translate, translateServerMessage } from '../../i18n';
 
 test('nenhum texto visível em inglês nas telas em português', () => {
   const found = findEnglishUiText();
@@ -57,6 +57,13 @@ test('erros técnicos em inglês viram mensagens claras no idioma escolhido', ()
   assert.equal(translateServerMessage('Unexpected error while processing', 'pt-BR'), translate('errors.generic', undefined, 'pt-BR'));
   assert.equal(translateServerMessage('Saldo insuficiente na conta.', 'pt-BR'), 'Saldo insuficiente na conta.');
   assert.equal(translateServerMessage('', 'pt-BR'), translate('errors.generic', undefined, 'pt-BR'));
+  // Paridade SimpleCapital 1.5.64: conhecidos em PT, PT da RPC como veio,
+  // inglês desconhecido vira a reserva da tela, objeto do Supabase idem.
+  assert.equal(serverErrorMessage(new Error('Password should be at least 6 characters'), 'reserva'), translate('errors.weakPassword', undefined, 'pt-BR'));
+  assert.equal(serverErrorMessage({ message: 'Unable to validate email address: invalid format' }, 'reserva'), translate('errors.invalidEmail', undefined, 'pt-BR'));
+  assert.equal(serverErrorMessage(new Error('Saldo insuficiente na conta.'), 'reserva'), 'Saldo insuficiente na conta.');
+  assert.equal(serverErrorMessage(new Error('Something unexpected happened with your account'), 'Não foi possível concluir.'), 'Não foi possível concluir.');
+  assert.equal(serverErrorMessage(null, 'Não foi possível concluir.'), 'Não foi possível concluir.');
 });
 
 test('avisos de erro passam pelo tradutor e o idioma está congelado em PT-BR', () => {

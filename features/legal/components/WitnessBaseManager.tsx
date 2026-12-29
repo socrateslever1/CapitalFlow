@@ -3,6 +3,7 @@ import { AlertCircle, Check, Loader2, Pencil, Trash2, UserPlus, Users, X } from 
 import { LegalWitness } from '../../../types';
 import { maskDocument } from '../../../utils/formatters';
 import { witnessService } from '../services/witness.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface WitnessBaseManagerProps {
   profileId: string;
@@ -27,7 +28,7 @@ export const WitnessBaseManager: React.FC<WitnessBaseManagerProps> = ({ profileI
     try {
       setWitnesses(await witnessService.list(profileId));
     } catch (e: any) {
-      setError(e.message || 'Não foi possível conectar ao banco de dados.');
+      setError(serverErrorMessage(e, 'Não foi possível conectar ao banco de dados.'));
     } finally {
       setIsLoading(false);
     }
@@ -51,7 +52,7 @@ export const WitnessBaseManager: React.FC<WitnessBaseManagerProps> = ({ profileI
       onRefresh?.();
       return true;
     } catch (e: any) {
-      setError(e.message || 'Não foi possível salvar a testemunha.');
+      setError(serverErrorMessage(e, 'Não foi possível salvar a testemunha.'));
       return false;
     } finally {
       setIsSaving(false);
@@ -88,7 +89,7 @@ export const WitnessBaseManager: React.FC<WitnessBaseManagerProps> = ({ profileI
       await loadWitnesses();
       onRefresh?.();
     } catch (e: any) {
-      setError(e.message || 'Não foi possível excluir a testemunha.');
+      setError(serverErrorMessage(e, 'Não foi possível excluir a testemunha.'));
     }
   };
 

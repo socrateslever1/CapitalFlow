@@ -78,7 +78,7 @@ test('primeira fatura permite mês manual sem fatura preexistente nem limite dis
   assert.match(page, /initialDueMonth=\{creatingInvoice \? suggestedNewInvoiceMonth/);
   assert.match(page, /dueMonth:\s*confirmedDueMonth/);
   assert.match(page, /availableLimit: editedInvoiceFacts\?\.available_limit \?\? null/);
-  assert.match(modal, /type="month" required/);
+  assert.match(modal, /MonthSelectPt name="wallet-invoice-payment-month" ariaLabel="Mês de pagamento" required/);
   assert.match(modal, /setMonth\(next\)/);
   assert.match(modal, /form id="invoice-override-adjustment-form"/);
   assert.match(modal, /formId="wallet-invoice-override-facts-form"/);

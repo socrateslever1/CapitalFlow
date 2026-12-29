@@ -32,6 +32,7 @@ import { useConfissaoDividaState } from './ConfissaoDivida/useConfissaoDividaSta
 import { SigningLinkCard } from './ConfissaoDivida/SigningLinkCard';
 import { LegalDocumentHistory } from './ConfissaoDivida/LegalDocumentHistory';
 import { legalService } from '../services/legalService';
+import { serverErrorMessage } from '../../../i18n';
 
 interface ConfissaoDividaViewProps {
     loans: Loan[];
@@ -165,7 +166,7 @@ export const ConfissaoDividaView: React.FC<ConfissaoDividaViewProps> = ({
                 await refreshLoanDocuments(selectedLoan.id, null, selectedLoan.debtorDocument, selectedLoan.debtorName);
             }
         } catch (e: any) {
-            showToast(e.message || "Erro ao reenviar minuta.", "error");
+            showToast(serverErrorMessage(e, "Erro ao reenviar minuta."), "error");
         }
     };
 

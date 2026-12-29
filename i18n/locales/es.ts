@@ -33,6 +33,10 @@ export const es: Record<MessageKey, string> = {
   'errors.invalidData': 'Algún dato informado no es válido. Revise los campos.',
   'errors.rateLimit': 'Demasiados intentos seguidos. Espere un momento e intente nuevamente.',
   'errors.server': 'El servidor no pudo completar la operación. Intente nuevamente en unos instantes.',
+  'errors.weakPassword': 'La contraseña es demasiado corta o débil. Elija una contraseña más larga.',
+  'errors.invalidEmail': 'Correo no válido. Verifique la dirección ingresada.',
+  'errors.signupClosed': 'Los registros nuevos están cerrados en el servidor por el momento.',
+  'errors.unavailable': 'Esta función aún no está disponible en el servidor. Intente más tarde.',
   'errors.generic': 'No fue posible completar la operación. Intente nuevamente.',
 
   'language.choose': 'Elegir idioma',

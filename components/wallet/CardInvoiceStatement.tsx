@@ -13,6 +13,7 @@ import { formatWalletMoneyInput, parseWalletMoney } from '../../features/wallet/
 import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liveBrazilianMoneyInput';
 import { calculateInstallmentAdvancement } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { createFinancialSearchMatcher } from '../../features/wallet/utils/financialSearch';
+import { serverErrorMessage } from '../../i18n';
 
 export type InstallmentDeleteScope = 'ALL' | 'CURRENT_AND_NEXT' | 'ONLY_CURRENT';
 
@@ -191,7 +192,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
       }
       deleteRequestIds.current.delete(deleteKey);
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível excluir o lançamento.'); }
+    catch (cause) { setError(serverErrorMessage(cause, 'Não foi possível excluir o lançamento.')); }
     finally { setDeletingId(null); }
   };
 
@@ -215,7 +216,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
       setAdvancingExpense(null);
       setAdvanceDiscount('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível antecipar as parcelas.');
+      setError(serverErrorMessage(cause, 'Não foi possível antecipar as parcelas.'));
     } finally {
       setAdvancingBusy(false);
     }
@@ -233,7 +234,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
       consolidationRequests.current.delete(month);
       setConfirmingConsolidation(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível cancelar a consolidação.');
+      setError(serverErrorMessage(cause, 'Não foi possível cancelar a consolidação.'));
       setConfirmingConsolidation(null);
     } finally { setCancelingConsolidation(false); }
   };
@@ -411,7 +412,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                       onClick={async () => {
                         setLimitBusyId(expense.id); setError('');
                         try { await onToggleAffectsLimit(expense, expense.affects_limit === false); }
-                        catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível alterar o limite.'); }
+                        catch (cause) { setError(serverErrorMessage(cause, 'Não foi possível alterar o limite.')); }
                         finally { setLimitBusyId(null); }
                       }}
                       aria-pressed={expense.affects_limit === false}
@@ -543,7 +544,7 @@ export const CardInvoiceStatement: React.FC<CardInvoiceStatementProps> = ({
                 manyRequest.current = null;
                 setConfirmingMany(false); setSelecting(false); setSelectedIds(new Set());
               } catch (cause) {
-                setError(cause instanceof Error ? cause.message : 'Não foi possível excluir os lançamentos.');
+                setError(serverErrorMessage(cause, 'Não foi possível excluir os lançamentos.'));
               } finally { setDeletingMany(false); }
             }}><Trash2 size={14} /> {deletingMany ? 'Excluindo…' : 'Excluir selecionados'}</button>
             <button type="button" disabled={deletingMany} onClick={() => setConfirmingMany(false)} className={modalSecondaryActionClass}>Manter</button>

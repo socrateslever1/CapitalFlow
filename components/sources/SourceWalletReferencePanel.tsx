@@ -12,6 +12,7 @@ import {
   type WalletReferenceKind,
   type WalletResource,
 } from '../../domain/sources/sourceWalletReference';
+import { serverErrorMessage } from '../../i18n';
 
 type Props = {
   saveRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
@@ -131,7 +132,7 @@ export const SourceWalletReferencePanel: React.FC<Props> = ({ sources, activeUse
         });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Confira os valores informados.');
+      setError(serverErrorMessage(cause, 'Confira os valores informados.'));
       return false;
     }
 
@@ -167,7 +168,7 @@ export const SourceWalletReferencePanel: React.FC<Props> = ({ sources, activeUse
       setMessage('Origens confirmadas e salvas.');
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as origens.');
+      setError(serverErrorMessage(cause, 'Não foi possível salvar as origens.'));
       return false;
     } finally {
       setSaving(false);

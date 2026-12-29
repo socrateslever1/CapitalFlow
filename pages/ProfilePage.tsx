@@ -58,6 +58,7 @@ import { filterOperationalSources, isTestSource } from '../utils/testSource';
 import { readLoanFundingCost } from '../domain/finance/fundingCost';
 import { parseDateOnlyUTC } from '../utils/dateHelpers';
 import { getInstallmentOpenAmount } from '../utils/loanStatus';
+import { serverErrorMessage } from '../i18n';
 
 interface ProfilePageProps {
   activeUser: UserProfile;
@@ -250,7 +251,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       }
       setIsExportOpen(false);
     } catch (err: any) {
-      showToast(`Erro ao exportar: ${err?.message || 'Falha na geração'}`, 'error');
+      showToast(`Erro ao exportar: ${serverErrorMessage(err, 'Falha na geração')}`, 'error');
     } finally {
       setIsExporting(false);
     }

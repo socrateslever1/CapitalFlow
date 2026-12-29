@@ -13,6 +13,7 @@ import {CategoryPickerField} from './CategoryIconPicker';
 import {SelectOptionList} from '../ui/SelectOptionList';
 import {walletOriginOptions} from './WalletAccountLogo';
 import {businessDateInManaus} from '../../utils/businessDate';
+import { serverErrorMessage } from '../../i18n';
 type Props={accounts:PersonalWalletAccount[];incomes:WalletRecurringIncome[];receivedIds:Set<string>;onSaved:()=>Promise<void>;showCreateButton?:boolean};
 const field='mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white';
 const month=()=>businessDateInManaus().slice(0,7)+'-01';
@@ -28,9 +29,9 @@ export const RecurringIncomePanel:React.FC<Props>=({accounts,incomes,receivedIds
   try{await personalWalletService.createRecurringIncome({
    description:form.description,category:form.category,amount:parseWalletMoney(form.amount,'valor mensal'),receipt_day:Number(form.receipt_day),destination_account_id:form.destination_account_id
   });await onSaved();closeCreate();setForm({description:'',category:'Salário',amount:'',receipt_day:'5',destination_account_id:accounts[0]?.id||''});}
-  catch(reason){setError(reason instanceof Error?reason.message:'Erro ao cadastrar');}finally{setBusy(false);}
+  catch(reason){setError(serverErrorMessage(reason, 'Erro ao cadastrar'));}finally{setBusy(false);}
  };
- const perform=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await action();await onSaved();}catch(reason){setError(reason instanceof Error?reason.message:'Falha na operação');}finally{setBusy(false);}};
+ const perform=async(action:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setError('');try{await action();await onSaved();}catch(reason){setError(serverErrorMessage(reason, 'Falha na operação'));}finally{setBusy(false);}};
  const active=incomes.filter(x=>x.active);
  const projected=active.reduce((sum,x)=>sum+Number(x.amount),0);
  const received=active.filter(x=>receivedIds.has(x.id)).reduce((sum,x)=>sum+Number(x.amount),0);

@@ -21,6 +21,7 @@ import { parseWalletMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { getQuickDateTag, resolveQuickDateShortcuts } from '../../features/wallet/utils/minhasFinancasWalletTools';
 import { businessDateInManaus } from '../../utils/businessDate';
 import { FinancialCalculatorInput } from '../forms/FinancialCalculatorInput';
+import { serverErrorMessage } from '../../i18n';
 
 type Tab = 'INTERNAL' | 'EXTERNAL' | 'INVOICE';
 type Props = {
@@ -150,7 +151,7 @@ export const AccountMovementModal: React.FC<Props> = ({
       setAmount(''); setDescription('');
       initialFormRef.current = formSnapshot('', '');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a movimentação.');
+      setError(serverErrorMessage(cause, 'Não foi possível concluir a movimentação.'));
     } finally {
       setSaving(false);
     }

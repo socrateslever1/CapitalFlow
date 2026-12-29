@@ -8,6 +8,8 @@ import { resolveLiveBrazilianCentsChange } from '../../features/wallet/utils/liv
 import { Modal, modalPrimaryActionClass } from '../ui/Modal';
 import { calculateCardOpening, calculateUsedFromAvailable } from './cardOpeningSummary';
 import { businessDateInManaus } from '../../utils/businessDate';
+import { serverErrorMessage } from '../../i18n';
+import { MonthSelectPt } from '../ui/MonthSelectPt';
 
 export interface CardInitialBalancesModalProps {
   card: PersonalWalletCard;
@@ -134,7 +136,7 @@ export const CardInitialBalancesModal: React.FC<CardInitialBalancesModalProps> =
       window.dispatchEvent(new Event('capitalflow:wallet-updated'));
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.');
+      setError(serverErrorMessage(cause, 'Não foi possível salvar.'));
     } finally {
       setSaving(false);
     }
@@ -226,8 +228,8 @@ export const CardInitialBalancesModal: React.FC<CardInitialBalancesModalProps> =
           </label>
           <label className="text-xs text-slate-300">
             Mês de pagamento (vencimento)
-            <input required type="month" min="2000-01" max="2100-12"
-              value={month} onChange={(e) => { changed(); setMonth(e.target.value); }}
+            <MonthSelectPt required min="2000-01" max="2100-12" ariaLabel="Mês de pagamento (vencimento)"
+              value={month} onChange={(next) => { changed(); setMonth(next); }}
               className={field} />
           </label>
           <div className="text-xs text-slate-300">

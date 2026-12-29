@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Modal, modalPrimaryActionClass } from '../../../components/ui/Modal';
 import { CreditCard, Lock, ShieldCheck, AlertCircle, Loader2, ChevronRight } from 'lucide-react';
 import { asaasService, AsaasPaymentInput } from '../../../services/asaas.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface AsaasCheckoutModalProps {
   loan: any;
@@ -169,7 +170,7 @@ export const AsaasCheckoutModal: React.FC<AsaasCheckoutModalProps> = ({
       await asaasService.createPaymentPortal(portalToken, portalCode, payload);
       onSuccess();
     } catch (err: any) {
-      setError(err.message || 'Falha ao processar pagamento');
+      setError(serverErrorMessage(err, 'Falha ao processar pagamento'));
     } finally {
       setIsProcessing(false);
     }

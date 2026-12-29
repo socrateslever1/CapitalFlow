@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CreditCard, ExternalLink, Save, ShieldCheck, AlertCircle, Copy, CheckCircle2 } from 'lucide-react';
 import { paymentConfigService } from '../../../services/paymentConfig.service';
+import { serverErrorMessage } from '../../../i18n';
 
 interface MercadoPagoConfigProps {
   profileId: string;
@@ -66,7 +67,7 @@ export const MercadoPagoConfig: React.FC<MercadoPagoConfigProps> = ({ profileId,
       );
       showToast('Configurações de pagamento salvas com sucesso!', 'success');
     } catch (err: any) {
-      showToast('Erro ao salvar: ' + (err.message || 'Erro desconhecido'), 'error');
+      showToast('Erro ao salvar: ' + (serverErrorMessage(err, 'Erro desconhecido')), 'error');
     } finally {
       setIsSaving(false);
     }

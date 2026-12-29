@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Plus, X } from 'lucide-react';
 import { ReminderFAB } from '../features/reminders/components/ReminderFAB';
 
@@ -17,6 +17,7 @@ interface QuickActionsFabProps {
 
 export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, brandColor, onNewLoan, onReminders, onSupport, remindersCount, overdueCount, unreadCount }: QuickActionsFabProps) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const [scrolling, setScrolling] = useState(false);
 
   useEffect(() => {
     if (fabCollapsed || suspended) return;
@@ -40,16 +41,25 @@ export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, bran
     };
   }, [fabCollapsed, suspended, setFabCollapsed]);
 
-  // Rolar recolhe os atalhos: nada fica sobre o conteúdo em movimento.
+  // Rolar recolhe os atalhos e some com o "+" recolhido: nada fica sobre
+  // DETALHES/busca em movimento; ele volta ao parar de rolar (reteste 28/12).
   useEffect(() => {
-    if (fabCollapsed) return;
-    const collapse = () => setFabCollapsed(true);
-    document.addEventListener('scroll', collapse, { capture: true, passive: true });
-    return () => document.removeEventListener('scroll', collapse, { capture: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      if (!fabCollapsed) setFabCollapsed(true);
+      setScrolling(true);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setScrolling(false), 650);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      if (timer) clearTimeout(timer);
+    };
   }, [fabCollapsed, setFabCollapsed]);
 
   return (
-    <div className="fab-action-container fixed bottom-22 md:bottom-8 right-6 z-[var(--z-fab)] flex flex-col gap-2.5 items-center mb-safe">
+    <div className={`fab-action-container fixed bottom-[88px] md:bottom-[32px] right-[6px] md:right-[24px] z-[var(--z-fab)] flex flex-col gap-[10px] items-center mb-safe transition-opacity duration-200 ${scrolling && fabCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
           {/* Botão sutil para recolher/expandir botões flutuantes */}
           <button
             type="button"
@@ -57,7 +67,7 @@ export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, bran
             onClick={() => setFabCollapsed(!fabCollapsed)}
             aria-expanded={!fabCollapsed}
             aria-label={fabCollapsed ? 'Expandir atalhos rápidos' : 'Recolher atalhos flutuantes'}
-            className="w-7 h-7 rounded-full bg-slate-900/90 border border-slate-700/80 text-slate-400 hover:text-white flex items-center justify-center text-[10px] shadow-lg transition-all"
+            className="w-[28px] h-[28px] rounded-full bg-slate-900/85 border border-slate-700/80 text-slate-400 hover:text-white flex items-center justify-center text-[10px] shadow-lg transition-all"
             title={fabCollapsed ? 'Expandir atalhos rápidos' : 'Recolher atalhos flutuantes'}
           >
             {fabCollapsed ? <Plus size={14} /> : <X size={12} />}
@@ -69,7 +79,7 @@ export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, bran
                 type="button"
                 aria-label="Novo Contrato"
                 onClick={onNewLoan}
-                className="w-12 h-12 relative flex items-center justify-center text-white rounded-full shadow-2xl hover:scale-110 transition-all active:scale-95 group"
+                className="w-[48px] h-[48px] relative flex items-center justify-center text-white rounded-full shadow-2xl hover:scale-110 transition-all active:scale-95 group"
                 style={{
                   background: `linear-gradient(135deg, ${brandColor || '#2563eb'}, ${brandColor || '#2563eb'}dd)`,
                   boxShadow: `0 10px 25px -5px ${brandColor || '#2563eb'}66`
@@ -91,7 +101,7 @@ export function QuickActionsFab({ fabCollapsed, suspended, setFabCollapsed, bran
                 type="button"
                 aria-label="Atendimento Online"
                 onClick={onSupport}
-                className="w-12 h-12 relative flex items-center justify-center text-white rounded-full shadow-2xl hover:scale-110 transition-all active:scale-95 group"
+                className="w-[48px] h-[48px] relative flex items-center justify-center text-white rounded-full shadow-2xl hover:scale-110 transition-all active:scale-95 group"
                 style={{
                   background: `linear-gradient(135deg, ${brandColor || '#2563eb'}, ${brandColor || '#2563eb'}dd)`,
                   boxShadow: `0 10px 25px -5px ${brandColor || '#2563eb'}66`

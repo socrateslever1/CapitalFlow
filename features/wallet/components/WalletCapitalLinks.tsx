@@ -5,6 +5,7 @@ import { personalWalletService } from '../../../services/personalWallet.service'
 import type { CapitalSource } from '../../../types';
 import { getCapitalLinkState, getAccountCapitalSourceChoices } from '../domain/capitalLink';
 import { SelectOptionList } from '../../../components/ui/SelectOptionList';
+import { serverErrorMessage } from '../../../i18n';
 
 type Props = {
   accounts: PersonalWalletAccount[];
@@ -55,7 +56,7 @@ export const WalletCapitalLinks: React.FC<Props> = ({
         setNotice({ error: false, message: 'Vínculo salvo. Reabra a Carteira para atualizar os dados exibidos.' });
       }
     } catch (error) {
-      setNotice({ error: true, message: error instanceof Error ? error.message : 'Falha na vinculação.' });
+      setNotice({ error: true, message: serverErrorMessage(error, 'Falha na vinculação.') });
     } finally {
       lock.current = false;
       setSavingId(null);

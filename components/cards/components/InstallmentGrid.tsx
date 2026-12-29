@@ -25,6 +25,7 @@ import { suggestRenewalDueDate } from '../../../services/payments/paymentRenewal
 import { walletRepository } from '../../../features/wallet/services/walletRepository';
 import type { PersonalWalletAccount } from '../../../services/personalWallet.service';
 import { filterOperationalSources } from '../../../utils/testSource';
+import { serverErrorMessage } from '../../../i18n';
 
 interface InstallmentGridProps {
     loan: Loan;
@@ -343,7 +344,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                             }
                                             setIsReviewReady(true);
                                         } catch (error: any) {
-                                            setReceiptError(error?.message || 'Não foi possível revisar este recebimento. Tente novamente.');
+                                            setReceiptError(serverErrorMessage(error, 'Não foi possível revisar este recebimento. Tente novamente.'));
                                         } finally {
                                             setIsPreparingReview(false);
                                         }
@@ -367,7 +368,7 @@ export const InstallmentGrid: React.FC<InstallmentGridProps> = (props) => {
                                         const succeeded = await onInstallmentPayment?.(loan, selectedInst, selectedDebt, amount, paymentOptions);
                                         if (succeeded !== false) resetSelection();
                                     } catch (error: unknown) {
-                                        setReceiptError(error instanceof Error ? error.message : 'Não foi possível registrar. Confira o histórico antes de tentar novamente.');
+                                        setReceiptError(serverErrorMessage(error, 'Não foi possível registrar. Confira o histórico antes de tentar novamente.'));
                                     } finally {
                                         setIsSubmittingReceipt(false);
                                     }

@@ -36,6 +36,7 @@ import { safeUUID } from '../utils/uuid';
 import { toast } from 'sonner';
 import { translateBillingCycle } from '../utils/translationHelpers';
 import { supabase } from '../lib/supabase';
+import { serverErrorMessage } from '../i18n';
 
 if (typeof window !== 'undefined') {
   (window as any).tinymce = tinymce;
@@ -156,7 +157,7 @@ export const LegalDocumentEditorPage: React.FC<Props> = ({ loanId: propLoanId, l
           setSavedContent(canonical);
         }
       } catch (error: any) {
-        if (!cancelled) toast.error(error?.message || 'Não foi possível carregar a minuta jurídica.');
+        if (!cancelled) toast.error(serverErrorMessage(error, 'Não foi possível carregar a minuta jurídica.'));
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -257,7 +258,7 @@ export const LegalDocumentEditorPage: React.FC<Props> = ({ loanId: propLoanId, l
       toast.success(`Minuta unificada salva como versão ${saved.document_version || 1}.`);
     } catch (error: any) {
       console.error(error);
-      toast.error(`Erro ao salvar: ${error?.message || 'falha desconhecida'}`);
+      toast.error(`Erro ao salvar: ${serverErrorMessage(error, 'falha desconhecida')}`);
     } finally {
       setIsSaving(false);
     }

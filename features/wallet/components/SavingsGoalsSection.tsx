@@ -6,6 +6,7 @@ import { generateUUID } from '../../../utils/generators';
 import { parseAgreementMoney } from '../../agreements/logic/agreementInputs';
 import { savingsGoalsService, savingsProgress, type SavingsGoal } from '../services/savingsGoalsService';
 import type { PersonalWalletAccount } from '../../../services/personalWallet.service';
+import { serverErrorMessage } from '../../../i18n';
 
 const fieldClass = 'h-10 w-full min-w-0 rounded-lg border border-slate-700/70 bg-slate-950/60 px-2.5 text-sm font-semibold text-slate-100 outline-none transition-colors focus:border-blue-400';
 
@@ -26,7 +27,7 @@ export function SavingsGoalsSection({ accounts }: { accounts: PersonalWalletAcco
 
   const load = useCallback(async () => {
     try { setGoals(await savingsGoalsService.list()); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível carregar o cofrinho.'); }
+    catch (reason) { setError(serverErrorMessage(reason, 'Não foi possível carregar o cofrinho.')); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -52,7 +53,7 @@ export function SavingsGoalsSection({ accounts }: { accounts: PersonalWalletAcco
       await load();
       window.dispatchEvent(new Event('capitalflow:wallet-updated'));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Não foi possível concluir. Confira antes de tentar de novo.');
+      setError(serverErrorMessage(reason, 'Não foi possível concluir. Confira antes de tentar de novo.'));
     } finally { setBusy(false); }
   };
   const create = () => {

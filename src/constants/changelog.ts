@@ -21,6 +21,11 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.33', codeOnly: true, date: '29/12/2026', title: 'Português em todo diálogo e reteste full fechado', summary: 'Erro do servidor não aparece mais em inglês: vira português ou o aviso da própria tela. O mês do Extrato fala português, os juros previstos recalculam enquanto digita e o valor do contrato é digitado em inteiro, igual ao SimpleCapital.', items: [
+    { kind: 'CORRECAO', text: 'Diálogos, avisos e campos de erro traduzem a mensagem crua do servidor (senha fraca, e-mail inválido, sessão expirada e demais casos conhecidos); mensagem em português do servidor passa como veio e inglês desconhecido vira o aviso da tela, nunca inglês na tela.' },
+    { kind: 'CORRECAO', text: 'Novo Contrato não fica aberto atrás ao navegar; devedor novo não perde telefone/CPF sob a sugestão; Extrato mostra dezembro de 2026 em português; card mostra o nome completo do cliente.' },
+    { kind: 'MELHORIA', text: 'Principal digitado em inteiro (1000 vira R$ 1.000,00) no contrato e no simulador, juros previstos ao vivo, atalho flutuante menor que some ao rolar sem cobrir botões e cabeçalho firme com fonte grande.' },
+  ] },
   { version: '3.7.32', codeOnly: true, date: '28/12/2026', title: 'Simplicidade: direção reconhecida e uma interrupção só', summary: 'Quando o aviso já diz o que é (Pix recebido, compra, boleto pago), a conferência não mostra mais o alternador Pagamento/Recebimento: só o caminho discreto para trocar se estiver errado. Ao abrir o app, no máximo uma interrupção: sugestões novas primeiro, lembrete vencido espera a próxima abertura.', items: [
     { kind: 'MELHORIA', text: 'Direção reconhecida pelo tipo do aviso abre direto, igual ao cliente reconhecido. Não era pagamento ou recebimento? O caminho discreto no topo troca, sem botão grande ocupando a tela. Aviso genérico ou sem tipo mantém o alternador.' },
     { kind: 'MELHORIA', text: 'Categoria continua pré-selecionada pela pista do aviso e, sem pista, cai em Outros sem travar a gravação. Ao abrir, sugestões e lembrete não empilham: um só interrompe, o resto fica no sino e nos atalhos.' },

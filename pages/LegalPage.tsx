@@ -20,6 +20,7 @@ import { NotificacaoCobrancaView } from '../features/legal/components/Notificaca
 import { TermoQuitacaoView } from '../features/legal/components/TermoQuitacaoView';
 import { LegalProfileView } from '../features/legal/components/LegalProfileView';
 import { LegalDocumentEditorPage } from './LegalDocumentEditorPage';
+import { serverErrorMessage } from '../i18n';
 
 interface LegalPageProps {
   loans: Loan[];
@@ -77,7 +78,7 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
         setLegalDocsLoading(false);
       } catch (error) {
         if (!active) return;
-        setLegalLoadError(error instanceof Error ? error.message : 'Não foi possível consultar os documentos.');
+        setLegalLoadError(serverErrorMessage(error, 'Não foi possível consultar os documentos.'));
         setLegalDocsLoading(false);
       }
     };
@@ -168,7 +169,7 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
       setArchivedDocIds(prev => new Set([...prev, docId]));
       props.showToast('Documento arquivado. Os dados e assinaturas foram preservados.', 'success');
     } catch (error: any) {
-      props.showToast(error?.message || 'Não foi possível arquivar o documento.', 'error');
+      props.showToast(serverErrorMessage(error, 'Não foi possível arquivar o documento.'), 'error');
     } finally {
       setBusyDocumentId('');
     }
@@ -185,7 +186,7 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
       });
       props.showToast('Documento restaurado na lista ativa.', 'success');
     } catch (error: any) {
-      props.showToast(error?.message || 'Não foi possível restaurar.', 'error');
+      props.showToast(serverErrorMessage(error, 'Não foi possível restaurar.'), 'error');
     } finally {
       setBusyDocumentId('');
     }
@@ -206,7 +207,7 @@ export const LegalPage: React.FC<LegalPageProps> = (props) => {
       setLegalDocs(prev => prev.filter(item => item.id !== docId));
       props.showToast('Minuta pendente excluída e confirmada pelo banco.', 'success');
     } catch (error: any) {
-      props.showToast(error?.message || 'O banco não confirmou a exclusão.', 'error');
+      props.showToast(serverErrorMessage(error, 'O banco não confirmou a exclusão.'), 'error');
     } finally {
       setBusyDocumentId('');
     }

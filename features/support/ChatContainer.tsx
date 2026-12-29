@@ -5,6 +5,7 @@ import { ChatMessages } from './components/ChatMessages';
 import { ChatInput } from './components/ChatInput';
 import { useSupportRealtime } from './hooks/useSupportRealtime';
 import { useSupportCalls } from './hooks/useSupportCalls';
+import { serverErrorMessage } from '../../i18n';
 
 interface ChatContainerProps {
   loanId: string;
@@ -74,7 +75,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
       await sendMessage(text, type, fileUrl, meta);
     } catch (e: any) {
       console.error(e);
-      alert(e?.message || 'Falha ao enviar mensagem');
+      alert(serverErrorMessage(e, 'Falha ao enviar mensagem'));
     }
   };
 

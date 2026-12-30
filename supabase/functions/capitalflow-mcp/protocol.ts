@@ -418,10 +418,13 @@ export const TOKEN_PATTERN = /^cfk_[0-9a-f]{64}$/;
 export const OAUTH_TOKEN_PATTERN = /^cfo_[0-9a-f]{64}$/;
 
 /**
- * O link pessoal (cfk_) vem no caminho (/capitalflow-mcp/<link>) ou no Bearer;
- * o access token OAuth (cfo_) só no Bearer. Os dois resolvem no banco para o
- * dono e os escopos da conexão; token OAuth nunca tem mais poder que o link
- * que o autorizou.
+ * A chave (cfk_) vem no Bearer — é o único caminho das conexões novas, que
+ * nunca geram URL com chave. A aceitação da chave no caminho
+ * (/capitalflow-mcp/<chave>) é LEGADA: mantida só para não quebrar conexões
+ * antigas já configuradas com o endereço antigo; não gerar nem divulgar esse
+ * formato. O access token OAuth (cfo_) só no Bearer. Os dois resolvem no
+ * banco para o dono e os escopos da conexão; token OAuth nunca tem mais
+ * poder que a chave que o autorizou.
  */
 export function extractToken(pathname: string, authorization: string | null): string | null {
   const bearer = /^Bearer\s+(\S+)$/i.exec(authorization ?? '')?.[1];

@@ -24,3 +24,11 @@ export const resolveIntegrationAuditConnectionName = (
   if (!entry.token_id) return 'Conexão anterior não identificada';
   return tokens.find(token => token.id === entry.token_id)?.name || 'Conexão não encontrada';
 };
+
+/** Última chamada registrada desta chave (ferramenta + resultado), ou null. */
+export const resolveLatestIntegrationCall = (
+  audit: readonly IntegrationAuditEntry[],
+): IntegrationAuditEntry | null => {
+  const valid = audit.filter(entry => validTimestamp(entry.created_at) > 0);
+  return valid.sort((a, b) => validTimestamp(b.created_at) - validTimestamp(a.created_at))[0] || null;
+};

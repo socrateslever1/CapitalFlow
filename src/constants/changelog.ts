@@ -21,6 +21,11 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.35', codeOnly: true, date: '30/12/2026', title: 'Conector de IA sem chave no chat e botão Trocar chave', summary: 'As instruções para a IA não levam mais a sua chave: instruções e chave são copiadas separadas, a chave fica mascarada até você revelar e só vai no campo de autenticação da tela de conexão. Cada conexão mostra a última chamada e ganhou Trocar chave.', items: [
+    { kind: 'CORRECAO', text: 'Antes, o texto pronto para colar na IA levava a chave dentro dele e no endereço. Agora as instruções vão sem chave e a chave é copiada separada, mascarada até revelar, com o aviso: nunca cole a chave em chat, ela fica exposta no histórico da conversa.' },
+    { kind: 'MELHORIA', text: 'Botão Trocar chave em cada conexão: nasce uma chave nova com o mesmo nome e permissões e a anterior para de funcionar na hora. Se a chave vazar ou você perder, troque sem refazer a conexão.' },
+    { kind: 'MELHORIA', text: 'Cada conexão mostra a última chamada daquela chave, com a ferramenta e se foi ok ou recusada. E ao marcar dinheiro direto, sem aprovação, a tela avisa o risco antes de gerar: se a chave vazar, quem tiver a chave movimenta o seu dinheiro.' },
+  ] },
   { version: '3.7.34', codeOnly: true, date: '30/12/2026', title: 'Fatura fechada acompanha o novo vencimento do cartão', summary: 'Ao mudar o dia de vencimento ou de fechamento do cartão depois que a fatura já fechou, a fatura fechada que ainda não foi paga passa a mostrar o vencimento novo. Fatura já paga ou vencida continua como estava, sem reescrever histórico.', items: [
     { kind: 'CORRECAO', text: 'Antes, a mudança só valia da fatura seguinte: a fechada ficava com o vencimento antigo mesmo atualizando a tela. Agora ela acompanha a edição do cartão, igual nos dois aplicativos.' },
   ] },

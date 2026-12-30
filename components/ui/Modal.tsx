@@ -181,13 +181,13 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
         data-dialog-panel
         className={`cf-motion-dialog-panel group flex min-h-0 w-full min-w-0 flex-col overflow-hidden bg-slate-900 shadow-2xl ${isWalletVariant ? 'h-auto max-h-full rounded-2xl border border-slate-700/80 sm:max-h-[min(90dvh,960px)]' : 'h-full border-0 border-slate-800 sm:h-auto sm:max-h-[min(90dvh,960px)] sm:rounded-2xl sm:border'} motion-safe:transition-[transform,opacity] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none motion-reduce:transition-none ${isClosing && animateClose ? 'translate-y-2 scale-[0.98] opacity-0' : 'translate-y-0 scale-100 opacity-100'} ${isWalletVariant ? widths[size] : sheetWidths[size]} ${panelClassName}`}
       >
-        <header className="relative flex shrink-0 flex-col items-start gap-2 overflow-hidden border-b border-slate-800/80 bg-slate-900 px-4 sm:px-6 py-3.5 sm:py-4">
+        <header className="relative flex shrink-0 flex-col items-start gap-2 overflow-hidden border-b border-slate-800/80 bg-slate-900 px-[16px] sm:px-[24px] py-3.5 sm:py-4">
           {onBack && <SystemBackButton local onClick={back} disabled={busy} />}
-          <div className="flex w-full items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex w-full items-center justify-between gap-[12px]">
+            <div className="flex min-w-0 flex-1 items-center gap-[12px]">
               <HeaderIcon className="border-slate-700/70 bg-slate-950/70 text-blue-400 shadow-black/30">{icon || <AppIcon name="details" size={26} />}</HeaderIcon>
               <div className="min-w-0 text-left">
-                <h2 ref={titleRef} id={titleId} tabIndex={-1} className="page-header-title break-words text-balance leading-snug text-white outline-none">{title}</h2>
+                <h2 ref={titleRef} id={titleId} tabIndex={-1} className="page-header-title break-words leading-snug text-white outline-none">{title}</h2>
                 {subtitle && <p className="page-header-subtitle mt-0.5 line-clamp-2 text-slate-400">{subtitle}</p>}
               </div>
             </div>
@@ -196,7 +196,7 @@ export const Modal: React.FC<ModalProps> = ({ onClose, onBack, title, subtitle, 
               onClick={close}
               disabled={busy}
               aria-label="Fechar"
-              className="cf-motion-press grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg bg-slate-800/70 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-blue-400"
+              className="cf-motion-press grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-lg bg-slate-800/70 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-blue-400"
             >
               <XCircle size={18} />
             </button>

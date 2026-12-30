@@ -30,17 +30,17 @@ export const GeminiConnectionSection: React.FC<GeminiConnectionSectionProps> = (
     {!enabled ? (
       <div className="mt-2 space-y-2 text-xs leading-relaxed text-slate-300">
         <p>O Gemini conecta por um caminho próprio, sem colar chave em conversa. O servidor novo já está no ar e o cadastro está em correção final; por enquanto, ainda não dá para conectar. Quando fechar, esta seção libera o passo a passo completo.</p>
-        <p>O passo a passo vai ser: criar uma conexão aqui e guardar o link pessoal, abrir gemini.google.com/customize/connectors no navegador, tocar em + Personalizado, colar a URL do servidor e aprovar o consentimento com o link guardado.</p>
+        <p>O passo a passo vai ser: criar uma conexão aqui e guardar a chave, abrir gemini.google.com/customize/connectors no navegador, tocar em + Personalizado, colar a URL do servidor e aprovar o consentimento com a chave guardada.</p>
         <p className="text-slate-400">O cadastro é só pela web e a opção pode não aparecer conforme a conta, a região ou o idioma.</p>
       </div>
     ) : (
       <div className="mt-2 space-y-3 text-xs leading-relaxed text-slate-300">
         <ol className="list-decimal space-y-1.5 pl-5">
-          <li>Antes de sair daqui: crie uma conexão acima e guarde o link pessoal que aparece — ele só é mostrado uma vez e é ele que você vai colar no consentimento. Se já guardou o prompt completo de outra conexão, serve também: o consentimento aceita a URL inteira.</li>
+          <li>Antes de sair daqui: crie uma conexão acima e guarde a chave que aparece — ela só é mostrada uma vez e é ela que você vai colar no consentimento, nunca no chat.</li>
           <li>No navegador, abra <span className="font-semibold text-slate-100">gemini.google.com/customize/connectors</span> (cadastro só pela web; a opção pode não aparecer conforme a conta, a região ou o idioma).</li>
           <li>Toque em <span className="font-semibold text-slate-100">+ Personalizado</span>.</li>
           <li>No diálogo de conectar a um servidor que o Gemini abre, cole a URL do servidor abaixo e toque em <span className="font-semibold text-slate-100">Avançar</span>. A URL não contém chave nenhuma.</li>
-          <li>Aprove o consentimento no CapitalFlow: cole o link pessoal que você guardou no primeiro passo e escolha as permissões.</li>
+          <li>Aprove o consentimento no CapitalFlow: cole a chave que você guardou no primeiro passo e escolha as permissões.</li>
           <li>Depois de conectado, cole as instruções do Gemini na conversa para ele saber as regras.</li>
         </ol>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -57,7 +57,7 @@ export const GeminiConnectionSection: React.FC<GeminiConnectionSectionProps> = (
             <textarea readOnly autoComplete="off" spellCheck={false} className="mt-2 min-h-40 w-full select-all rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200" value={instructions} onFocus={event => event.currentTarget.select()} />
           </label>
         )}
-        <p className="flex items-start gap-2 text-slate-400"><LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span>A URL do servidor e as instruções não contêm chave. O link pessoal, esse sim, trate como senha: ele só vai na página de consentimento.</span></p>
+        <p className="flex items-start gap-2 text-slate-400"><LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><span className="min-w-0">A URL do servidor e as instruções não contêm chave. A chave, essa sim, trate como senha: ela só vai na página de consentimento, nunca no chat.</span></p>
       </div>
     )}
   </section>

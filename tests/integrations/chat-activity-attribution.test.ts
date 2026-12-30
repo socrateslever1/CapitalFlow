@@ -20,3 +20,16 @@ test('atividade identifica a conexão sem expor token ou credencial', () => {
     'Conexão anterior não identificada',
   );
 });
+
+test('última chamada da chave: ferramenta e resultado mais recentes', async () => {
+  const { resolveLatestIntegrationCall } = await import('../../features/wallet/domain/integrationActivity');
+  const audit = [
+    { id: 1, token_id: 'token-a', tool: 'listar_contas', ok: true, message: null, created_at: '2026-12-04T12:00:00.000Z' },
+    { id: 2, token_id: 'token-a', tool: 'transferir', ok: false, message: null, created_at: '2026-12-08T12:00:00.000Z' },
+    { id: 3, token_id: 'token-a', tool: 'resumo_carteira', ok: true, message: null, created_at: 'invalida' },
+  ];
+  const last = resolveLatestIntegrationCall(audit);
+  assert.equal(last?.tool, 'transferir');
+  assert.equal(last?.ok, false);
+  assert.equal(resolveLatestIntegrationCall([]), null);
+});

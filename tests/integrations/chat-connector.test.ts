@@ -217,12 +217,19 @@ test('MCP: limite por bytes reais, inclusive UTF-8 e corpo em fluxo; JSON invál
   assert.deepEqual(await readJsonBounded(fake, 10), { ok: false });
 });
 
-test('instruções prontas para a IA: levam o endereço, a chave e as regras de segurança', async () => {
+test('instruções prontas para a IA: endereço limpo, SEM chave, e regras de segurança', async () => {
   const { buildAssistantPrompt } = await import('../../features/wallet/domain/assistantConnectionPrompt');
-  const url = `https://x.supabase.co/functions/v1/capitalflow-mcp/${TOKEN}`;
-  const text = buildAssistantPrompt({ connectorUrl: url, permissions: ['Consultar conta pessoal'] });
-  assert.ok(text.includes(url));
-  assert.ok(text.includes(`Bearer ${TOKEN}`));
+  const clean = 'https://x.supabase.co/functions/v1/capitalflow-mcp';
+  const text = buildAssistantPrompt({ connectorUrl: clean, permissions: ['Consultar conta pessoal'] });
+  assert.ok(text.includes(clean));
+  assert.ok(!text.includes(TOKEN));
+  assert.doesNotMatch(text, /cfk_[0-9a-f]{64}/);
+  assert.match(text, /campo de autenticação \(Bearer\) da tela de conexão/);
+  assert.match(text, /colar a chave em chat a expõe no histórico da conversa/);
+  // Defesa: mesmo recebendo o endereço antigo com chave grudada, o texto sai limpo.
+  const legacy = buildAssistantPrompt({ connectorUrl: `${clean}/${TOKEN}`, permissions: [] });
+  assert.ok(!legacy.includes(TOKEN));
+  assert.doesNotMatch(legacy, /cfk_/);
   assert.ok(text.includes('https://x.supabase.co/functions/v1/capitalflow-mcp/openapi.json'));
   assert.match(text, /apenas na minha conta/);
   assert.match(text, /ok: true/);
@@ -230,8 +237,9 @@ test('instruções prontas para a IA: levam o endereço, a chave e as regras de 
   assert.match(text, /Consultar conta pessoal/);
   assert.match(text, /Não invente respostas/);
   const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
-  assert.match(page, /buildAssistantPrompt\(/);
-  assert.match(page, /Copiar prompt/);
+  assert.match(page, /buildAssistantPrompt\(\{ connectorUrl: cleanConnectorUrl\(\)/);
+  assert.match(page, /Copiar instruções \(sem chave\)/);
+  assert.match(page, /Copiar chave/);
   assert.match(page, /data-connection-prompt/);
   assert.match(page, /showManualPrompt &&/);
   assert.match(page, /const closeCreated =/);
@@ -241,9 +249,13 @@ test('instruções prontas para a IA: levam o endereço, a chave e as regras de 
   assert.match(page, /conversas comuns do ChatGPT não conseguem chamar o endereço sozinhas/i);
   assert.match(page, /Gemini \(Apps personalizados\)/);
   assert.match(page, /oauthConnectorUrl\(\)/);
-  assert.doesNotMatch(page, /Copiar só o endereço ou só a chave|Copiar endereço|Copiar chave|Copiar código/);
+  // Instruções e chave são botões/campos separados; chave mascarada até revelar.
   const createdDialog = page.slice(page.indexOf('{created && <Modal'), page.indexOf('    </Modal>}', page.indexOf('{created && <Modal')));
-  assert.equal((createdDialog.match(/onClick=\{\(\) => void copy/g) || []).length, 1);
+  assert.equal((createdDialog.match(/onClick=\{\(\) => void copy/g) || []).length, 2);
+  assert.match(createdDialog, /type=\{showSecret \? 'text' : 'password'\}/);
+  assert.match(createdDialog, /Revelar chave/);
+  assert.match(createdDialog, /Nunca cole a chave em chat: ela fica exposta no histórico da conversa/);
+  assert.doesNotMatch(createdDialog, /connectorUrl\(created\.secret\)|Copiar prompt/);
   assert.match(page, /const visibleTokens = tokens\.filter\(token => !token\.revoked_at\)/);
   assert.match(page, /visibleTokens\.map\(token/);
 });
@@ -268,16 +280,17 @@ test('Conector do Gemini: passo a passo, URL e instruções sem chave; estados a
   assert.doesNotMatch(text, /PERMISSÕES DESTA CONEXÃO:/);
   // URL do servidor é a do contrato OAuth da PR #182, sem segredo no caminho.
   const service = fs.readFileSync('services/chatIntegration.service.ts', 'utf8');
-  assert.match(service, /export const oauthConnectorUrl = \(\): string => \{[\s\S]*?return `\$\{base\}\/functions\/v1\/\$\{FUNCTION_NAME\}`;\r?\n\};/);
+  assert.match(service, /export const cleanConnectorUrl = \(\): string => \{[\s\S]*?return `\$\{base\}\/functions\/v1\/\$\{FUNCTION_NAME\}`;\r?\n\};/);
+  assert.match(service, /export const oauthConnectorUrl = cleanConnectorUrl;/);
   // Ativação ligada na consolidação de 14/12/2026 (OAuth DCR/https validado em produção, MCP v10).
   const flags = fs.readFileSync('src/constants/featureFlags.ts', 'utf8');
   assert.match(flags, /export const GEMINI_CONNECTOR_ENABLED = true;/);
   const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
   assert.match(page, /<GeminiConnectionSection enabled=\{GEMINI_CONNECTOR_ENABLED\} address=\{oauthConnectorUrl\(\)\}/);
   assert.match(page, /buildGeminiInstructions\(/);
-  // Fluxo de prompt GPT/Claude/Muse inalterado.
-  assert.match(page, /Copiar prompt/);
-  assert.match(page, /buildAssistantPrompt\(\{ connectorUrl: connectorUrl\(created\.secret\)/);
+  // Fluxo GPT/Claude/Muse: instruções sem chave + chave separada.
+  assert.match(page, /Copiar instruções \(sem chave\)/);
+  assert.match(page, /buildAssistantPrompt\(\{ connectorUrl: cleanConnectorUrl\(\)/);
 
   const React = (await import('react')).default;
   const { renderToStaticMarkup } = await import('react-dom/server');
@@ -306,10 +319,10 @@ test('Conector do Gemini: passo a passo, URL e instruções sem chave; estados a
   assert.match(after, /Avançar/);
   assert.match(after, /Aprove o consentimento no CapitalFlow/);
   // P2: criar a conexão e guardar o link pessoal vem antes de ir ao Gemini.
-  assert.match(after, /crie uma conexão acima e guarde o link pessoal/);
-  assert.match(after, /só é mostrado uma vez/);
-  assert.match(after, /consentimento aceita a URL inteira/);
-  assert.ok(after.indexOf('guarde o link pessoal') < after.indexOf('gemini.google.com/customize/connectors'));
+  assert.match(after, /crie uma conexão acima e guarde a chave/);
+  assert.match(after, /só é mostrada uma vez/);
+  assert.match(after, /nunca no chat/);
+  assert.ok(after.indexOf('guarde a chave') < after.indexOf('gemini.google.com/customize/connectors'));
   assert.match(after, /Copiar URL do servidor/);
   assert.match(after, /Copiar instruções para o Gemini/);
   assert.match(after, /só pela web/);
@@ -318,4 +331,102 @@ test('Conector do Gemini: passo a passo, URL e instruções sem chave; estados a
   assert.ok(after.includes(address));
   assert.doesNotMatch(after, /cfk_/i);
   assert.doesNotMatch(after, /Bearer/i);
+});
+
+test('correção 30/12: dinheiro direto nunca pré-marcado e aviso de risco ao marcar', () => {
+  const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
+  // Padrão de conexão nova: dinheiro COM aprovação, sem money_direct.
+  assert.match(page, /useState<IntegrationScope\[\]>\(\['read', 'write', 'money', 'report_admin'\]\)/);
+  assert.match(page, /setScopes\(\['read', 'write', 'money', 'report_admin'\]\)/);
+  assert.doesNotMatch(page, /setScopes\(\[[^\]]*'money_direct'/);
+  // Ao marcar manualmente, aviso claro antes de gerar.
+  assert.match(page, /scopes\.includes\('money_direct'\) && <p role="alert"/);
+  assert.match(page, /Dinheiro direto, sem aprovação:/);
+  assert.match(page, /Se a chave vazar, quem tiver a chave movimenta o seu dinheiro/);
+});
+
+test('correção 30/12: nenhuma URL nova leva chave; caminho antigo é só legado documentado', () => {
+  const service = fs.readFileSync('services/chatIntegration.service.ts', 'utf8');
+  assert.doesNotMatch(service, /connectorUrl = \(secret/);
+  assert.doesNotMatch(service, /\$\{FUNCTION_NAME\}\/\$\{secret\}/);
+  assert.match(service, /export const cleanConnectorUrl/);
+  const protocol = fs.readFileSync('supabase/functions/capitalflow-mcp/protocol.ts', 'utf8');
+  assert.match(protocol, /LEGADA/);
+  assert.match(protocol, /nunca geram URL com chave/);
+  // Servidor continua aceitando Bearer (e o caminho legado p/ conexões antigas).
+  assert.equal(extractToken('/functions/v1/capitalflow-mcp', `Bearer ${TOKEN}`), TOKEN);
+  assert.equal(extractToken(`/functions/v1/capitalflow-mcp/${TOKEN}`, null), TOKEN);
+});
+
+test('correção 30/12: trocar chave usa RPC transacional e fallback com aviso se revogação falhar', async () => {
+  const { rotateWithFallback, isMissingRotateRpc } = await import('../../services/chatIntegration.service');
+  const nova = { id: 'novo', secret: TOKEN, prefix: 'cfk_aaaa' };
+  // RPC presente: usa ela, sem criar/revogar pelo cliente.
+  let fallbackCalls = 0;
+  assert.deepEqual(await rotateWithFallback({
+    rotateRpc: async () => nova,
+    create: async () => { fallbackCalls++; return nova; },
+    revoke: async () => { fallbackCalls++; },
+  }), nova);
+  assert.equal(fallbackCalls, 0);
+  // Migration não aplicada: cria nova e revoga a anterior.
+  const order: string[] = [];
+  assert.deepEqual(await rotateWithFallback({
+    rotateRpc: async () => { throw { code: 'PGRST202', message: 'Could not find the function public.rotate_integration_token in the schema cache' }; },
+    create: async () => { order.push('create'); return nova; },
+    revoke: async () => { order.push('revoke'); },
+  }), nova);
+  assert.deepEqual(order, ['create', 'revoke']);
+  // Revogação falhou: chave nova volta COM aviso visível, nunca finge troca completa.
+  const comAviso = await rotateWithFallback({
+    rotateRpc: async () => { throw { code: '42883', message: 'function public.rotate_integration_token(uuid) does not exist' }; },
+    create: async () => nova,
+    revoke: async () => { throw new Error('falha fictícia'); },
+  });
+  assert.equal(comAviso.secret, TOKEN);
+  assert.match(comAviso.warning || '', /anterior NÃO foi revogada e continua ativa/);
+  // Erro real da RPC não vira fallback silencioso.
+  await assert.rejects(rotateWithFallback({
+    rotateRpc: async () => { throw { code: '42501', message: 'Acesso nao autorizado.' }; },
+    create: async () => nova,
+    revoke: async () => {},
+  }), /Acesso nao autorizado/);
+  assert.equal(isMissingRotateRpc({ code: 'PGRST202', message: 'x' }), true);
+  assert.equal(isMissingRotateRpc(new Error('outra falha')), false);
+  const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
+  assert.match(page, /Trocar chave/);
+  assert.match(page, /chatIntegrationService\.rotateToken\(token\)/);
+  assert.match(page, /a atual para de funcionar na hora/);
+});
+
+test('correção 30/12: migration 90 dias sem tocar existentes e rotate transacional', () => {
+  const sql = fs.readFileSync('supabase/migrations/20261230130000_integration_token_90d_e_trocar_chave.sql', 'utf8');
+  assert.match(sql, /alter column expires_at set default \(now\(\) \+ interval '90 days'\)/);
+  assert.doesNotMatch(sql, /update public\.integration_tokens set expires_at/);
+  assert.match(sql, /create or replace function public\.rotate_integration_token\(p_id uuid\)/);
+  assert.match(sql, /v_old\.name/);
+  assert.match(sql, /v_old\.scopes/);
+  assert.match(sql, /now\(\) \+ interval '90 days'\)\s*\n\s*returning id into v_id/);
+  assert.match(sql, /update public\.integration_tokens set revoked_at/);
+  assert.match(sql, /owner_user_id = v_user/);
+  assert.match(sql, /revoke all on function public\.rotate_integration_token\(uuid\) from public, anon/);
+  assert.match(sql, /grant execute on function public\.rotate_integration_token\(uuid\) to authenticated/);
+});
+
+test('correção 30/12: última chamada por conexão visível com ferramenta e resultado', () => {
+  const page = fs.readFileSync('features/wallet/pages/WalletIntegrationsPage.tsx', 'utf8');
+  assert.match(page, /resolveLatestIntegrationCall\(auditForToken\(token\.id\)\)/);
+  assert.match(page, /Última chamada:/);
+  assert.match(page, /lastCall\.ok \? 'ok' : 'recusada'/);
+  assert.match(page, /listAudit\(100\)/);
+});
+
+test('correção 30/12: título do modal não quebra palavra com fonte grande', () => {
+  const modal = fs.readFileSync('components/ui/Modal.tsx', 'utf8');
+  const css = fs.readFileSync('index.css', 'utf8');
+  assert.match(modal, /flex min-w-0 flex-1 items-center gap-\[12px\]/);
+  assert.match(modal, /min-h-\[44px\] min-w-\[44px\]/);
+  assert.doesNotMatch(modal, /page-header-title break-words text-balance/);
+  assert.match(css, /@utility page-header-title \{[\s\S]*?font-size: clamp\(20px, 1\.25rem, 28px\)/);
+  assert.match(css, /@utility page-header-icon \{[\s\S]*?width: 48px/);
 });

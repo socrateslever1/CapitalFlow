@@ -27,16 +27,18 @@ export type IntegrationAdminReport = {
 
 const FUNCTION_NAME = 'capitalflow-mcp';
 
-/** Endereço do conector (o link pessoal vai no final); o segredo nunca é guardado no navegador. */
-export const connectorUrl = (secret: string): string => {
-  const base = String((supabase as unknown as { supabaseUrl?: string }).supabaseUrl || '').replace(/\/$/, '');
-  return `${base}/functions/v1/${FUNCTION_NAME}/${secret}`;
-};
-/** Endereço OAuth do conector (sem segredo): é o que o Gemini pede em Apps personalizados. */
-export const oauthConnectorUrl = (): string => {
+/**
+ * Endereço limpo do conector, SEM chave: é o único endereço que a tela gera.
+ * A chave vai separada, só no campo de autenticação/Bearer da tela de conexão
+ * da IA. O servidor ainda aceita a chave no caminho apenas para conexões
+ * antigas já configuradas assim (legado); nenhuma URL nova leva chave.
+ */
+export const cleanConnectorUrl = (): string => {
   const base = String((supabase as unknown as { supabaseUrl?: string }).supabaseUrl || '').replace(/\/$/, '');
   return `${base}/functions/v1/${FUNCTION_NAME}`;
 };
+/** Endereço OAuth do conector (sem segredo): é o que o Gemini pede em Apps personalizados. */
+export const oauthConnectorUrl = cleanConnectorUrl;
 export const openApiUrl = (): string => {
   const base = String((supabase as unknown as { supabaseUrl?: string }).supabaseUrl || '').replace(/\/$/, '');
   return `${base}/functions/v1/${FUNCTION_NAME}/openapi.json`;
@@ -52,6 +54,24 @@ export const chatIntegrationService = {
       throw new Error(error.message);
     }
     return data as { id: string; secret: string; prefix: string };
+  },
+  /**
+   * Trocar chave: gera nova com mesmo nome/permissões e invalida a anterior.
+   * Caminho oficial é a RPC transacional rotate_integration_token; enquanto a
+   * migration não estiver aplicada no banco, cai para criar+revogar e, se a
+   * revogação falhar, devolve a chave nova COM aviso visível (a anterior
+   * continua ativa e precisa ser revogada na tela) — nunca finge que trocou.
+   */
+  async rotateToken(token: IntegrationToken): Promise<RotatedToken> {
+    return rotateWithFallback({
+      rotateRpc: async () => {
+        const { data, error } = await supabase.rpc('rotate_integration_token', { p_id: token.id });
+        if (error) throw error;
+        return data as { id: string; secret: string; prefix: string };
+      },
+      create: () => chatIntegrationService.createToken(token.name, token.scopes),
+      revoke: () => chatIntegrationService.revokeToken(token.id),
+    });
   },
   async revokeToken(id: string) {
     const { error } = await supabase.rpc('revoke_integration_token', { p_id: id });
@@ -101,6 +121,39 @@ export const chatIntegrationService = {
     return data as { id: string; status: IntegrationAdminReportStatus; resolved_at: string | null };
   },
 };
+
+export type RotatedToken = { id: string; secret: string; prefix: string; warning?: string };
+
+/** RPC ausente no banco (migration ainda não aplicada) permite o fallback; outro erro, não. */
+export const isMissingRotateRpc = (cause: unknown): boolean => {
+  const err = cause as { code?: string; message?: string } | null;
+  return err?.code === 'PGRST202' || err?.code === '42883'
+    || /rotate_integration_token/i.test(err?.message || '') && /does not exist|not found|schema cache/i.test(err?.message || '');
+};
+
+export async function rotateWithFallback(deps: {
+  rotateRpc: () => Promise<{ id: string; secret: string; prefix: string }>;
+  create: () => Promise<{ id: string; secret: string; prefix: string }>;
+  revoke: () => Promise<void>;
+}): Promise<RotatedToken> {
+  try {
+    return await deps.rotateRpc();
+  } catch (cause) {
+    if (!isMissingRotateRpc(cause)) {
+      throw new Error((cause as { message?: string })?.message || 'Não foi possível trocar a chave.');
+    }
+  }
+  const created = await deps.create();
+  try {
+    await deps.revoke();
+    return created;
+  } catch {
+    return {
+      ...created,
+      warning: 'Chave nova criada, mas a anterior NÃO foi revogada e continua ativa. Revogue a conexão antiga na lista assim que guardar a chave nova.',
+    };
+  }
+}
 
 export const toolLabel = (tool: string): string => ({
   registrar_despesa: 'Registrar despesa',

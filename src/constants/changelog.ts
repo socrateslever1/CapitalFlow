@@ -21,6 +21,9 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.34', codeOnly: true, date: '30/12/2026', title: 'Fatura fechada acompanha o novo vencimento do cartão', summary: 'Ao mudar o dia de vencimento ou de fechamento do cartão depois que a fatura já fechou, a fatura fechada que ainda não foi paga passa a mostrar o vencimento novo. Fatura já paga ou vencida continua como estava, sem reescrever histórico.', items: [
+    { kind: 'CORRECAO', text: 'Antes, a mudança só valia da fatura seguinte: a fechada ficava com o vencimento antigo mesmo atualizando a tela. Agora ela acompanha a edição do cartão, igual nos dois aplicativos.' },
+  ] },
   { version: '3.7.33', codeOnly: true, date: '29/12/2026', title: 'Português em todo diálogo e reteste full fechado', summary: 'Erro do servidor não aparece mais em inglês: vira português ou o aviso da própria tela. O mês do Extrato fala português, os juros previstos recalculam enquanto digita e o valor do contrato é digitado em inteiro, igual ao SimpleCapital.', items: [
     { kind: 'CORRECAO', text: 'Diálogos, avisos e campos de erro traduzem a mensagem crua do servidor (senha fraca, e-mail inválido, sessão expirada e demais casos conhecidos); mensagem em português do servidor passa como veio e inglês desconhecido vira o aviso da tela, nunca inglês na tela.' },
     { kind: 'CORRECAO', text: 'Novo Contrato não fica aberto atrás ao navegar; devedor novo não perde telefone/CPF sob a sugestão; Extrato mostra dezembro de 2026 em português; card mostra o nome completo do cliente.' },

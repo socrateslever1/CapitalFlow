@@ -16,6 +16,7 @@ const db = new PGlite();
 const user = '10000000-0000-4000-8000-000000000001';
 const card = '40000000-0000-4000-8000-000000000001';
 const MIGRATION = readFileSync('supabase/migrations/20261126160000_wallet_card_cycle_rules.sql', 'utf8');
+const MIGRATION_CLOSED_UNPAID = readFileSync('supabase/migrations/20261230120000_wallet_cycle_rule_closed_unpaid.sql', 'utf8');
 
 type Rules = { mode: 'FIXED_DAY' | 'DAYS_BEFORE_DUE'; closing: number | null; before: number | null; due: number; business: boolean };
 const setRules = async (rules: Rules) => {
@@ -64,6 +65,7 @@ before(async () => {
     await db.exec(source.slice(start, end));
   }
   await db.exec(MIGRATION.replace(/^\s*notify pgrst[^\n]*\n/m, '').replace(/^\s*create policy[\s\S]*?;\n/m, ''));
+  await db.exec(MIGRATION_CLOSED_UNPAID.replace(/^\s*notify pgrst[^\n]*\n/m, ''));
   await db.exec(`insert into public.personal_wallet_cards(id, owner_user_id, closing_day, due_day) values ('${card}', '${user}', 24, 5)`);
 });
 
@@ -175,14 +177,38 @@ test('cartão sem dia de fechamento ou vencimento mantém o ciclo pelo mês civi
   await db.exec(`update public.personal_wallet_cards set closing_day=24 where id='${card}'`);
 });
 
-test('o histórico novo começa na fatura aberta pela regra anterior', async () => {
+test('o histórico novo começa na fatura fechada não paga, senão na aberta', async () => {
   await db.exec(`update public.personal_wallet_cards set closing_mode='FIXED_DAY', closing_day=24, due_day=5,
     closing_days_before_due=null, due_business_days=false where id='${card}'`);
   await db.exec(`delete from public.personal_wallet_card_cycle_settings`);
+  await db.exec(`delete from public.personal_wallet_invoice_payments`);
   // Dia civil de Manaus (o mesmo do gatilho), não UTC: na virada os dois
   // divergem e a fatura aberta muda.
-  const open = await sqlMonthFor(businessDateInManaus());
+  const effective = (await db.query<{ m: string }>(
+    `select to_char(private.wallet_card_rule_effective_month(c, '${businessDateInManaus()}'),'YYYY-MM-DD') as m
+     from public.personal_wallet_cards c where c.id='${card}'`)).rows[0].m;
   await db.exec(`update public.personal_wallet_cards set closing_day = 20 where id='${card}'`);
   const row = (await db.query<{ m: string }>(`select to_char(effective_month,'YYYY-MM-DD') as m from public.personal_wallet_card_cycle_settings`)).rows;
-  assert.deepEqual(row.map(r => r.m), [open]);
+  assert.deepEqual(row.map(r => r.m), [effective]);
+});
+
+const effectiveMonthOn = async (day: string) => (await db.query<{ m: string }>(
+  `select to_char(private.wallet_card_rule_effective_month(c, '${day}'),'YYYY-MM-DD') as m
+   from public.personal_wallet_cards c where c.id='${card}'`)).rows[0].m;
+
+test('editar vence_dia depois do fechamento acompanha a fatura fechada não paga', async () => {
+  // Fecha 28, vence 5: em 30/12 a fatura de janeiro já fechou e não venceu.
+  await db.exec(`update public.personal_wallet_cards set closing_mode='FIXED_DAY', closing_day=28, due_day=5,
+    closing_days_before_due=null, due_business_days=false where id='${card}'`);
+  await db.exec(`delete from public.personal_wallet_invoice_payments`);
+  assert.equal(await effectiveMonthOn('2026-12-30'), '2027-01-01', 'fechada não paga acompanha');
+  assert.equal(await effectiveMonthOn('2026-12-20'), '2027-01-01', 'antes do fechamento: fatura aberta');
+  assert.equal(await effectiveMonthOn('2027-01-06'), '2027-02-01', 'já vencida é histórico, não muda');
+});
+
+test('fatura fechada já paga não acompanha a edição', async () => {
+  await db.exec(`insert into public.personal_wallet_invoice_payments(card_id, owner_user_id, due_month)
+    values ('${card}', '${user}', '2027-01-01')`);
+  assert.equal(await effectiveMonthOn('2026-12-30'), '2027-02-01', 'paga é histórico');
+  await db.exec(`delete from public.personal_wallet_invoice_payments`);
 });

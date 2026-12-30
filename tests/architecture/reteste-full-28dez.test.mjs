@@ -83,6 +83,12 @@ test('FAB recolhido menor na borda e some ao rolar; cabeçalho em px fixo', () =
   assert.match(header, /h-\[44px\] w-\[44px\] shrink-0 flex items-center justify-center bg-slate-900/);
 });
 
+test('conteúdo centrado: sem calha direita assimétrica recuando a tela', () => {
+  const shell = read('layout/AppShell.tsx');
+  assert.match(shell, /max-w-\[93\.75rem\] mx-auto px-3 sm:px-6 lg:px-8/);
+  assert.doesNotMatch(shell, /pr-\[44px\]/);
+});
+
 test('card mostra o nome completo, sem omitir o nome do meio', () => {
   assert.match(read('components/cards/LoanCardComposition/Header.tsx'), /\{capitalizeName\(debtorNameSafe\)\}/);
   assert.match(read('components/cards/ClientGroupCard.tsx'), /\{capitalizeName\(group\.clientName\)\}/);

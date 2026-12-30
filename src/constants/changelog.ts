@@ -21,6 +21,9 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.36', codeOnly: true, date: '30/12/2026', title: 'Tela centrada de novo, sem recuo para a esquerda', summary: 'Desfeita a calha direita que recuava o conteúdo para a esquerda no celular. A tela volta centrada, com a mesma margem dos dois lados.', items: [
+    { kind: 'CORRECAO', text: 'O conteúdo não fica mais deslocado para a esquerda com vão na lateral direita: margem igual dos dois lados em todas as telas.' },
+  ] },
   { version: '3.7.35', codeOnly: true, date: '30/12/2026', title: 'Conector de IA sem chave no chat e botão Trocar chave', summary: 'As instruções para a IA não levam mais a sua chave: instruções e chave são copiadas separadas, a chave fica mascarada até você revelar e só vai no campo de autenticação da tela de conexão. Cada conexão mostra a última chamada e ganhou Trocar chave.', items: [
     { kind: 'CORRECAO', text: 'Antes, o texto pronto para colar na IA levava a chave dentro dele e no endereço. Agora as instruções vão sem chave e a chave é copiada separada, mascarada até revelar, com o aviso: nunca cole a chave em chat, ela fica exposta no histórico da conversa.' },
     { kind: 'MELHORIA', text: 'Botão Trocar chave em cada conexão: nasce uma chave nova com o mesmo nome e permissões e a anterior para de funcionar na hora. Se a chave vazar ou você perder, troque sem refazer a conexão.' },

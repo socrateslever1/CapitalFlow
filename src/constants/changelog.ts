@@ -21,6 +21,9 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.39', codeOnly: true, date: '02/01/2027', title: 'Seletor de fatura não chama aberta de fechada', summary: 'Depois de pagar a fatura do mês, a fatura seguinte ainda aberta aparecia como Fechada e o mês depois dela como atual, um mês cedo. Agora Fechada ou Vencida só aparece depois do fechamento e antes do pagamento; sem fechada pendente, o seletor mostra só a Atual (aberta) e as parcelas dos meses seguintes ficam em Próximas faturas.', items: [
+    { kind: 'CORRECAO', text: 'O seletor conferia só os meses, sem conferir a situação da fatura: a atual aberta ganhava o rótulo Fechada e o próximo ciclo com parcela era promovido a atual. Agora a situação é conferida antes do rótulo, nos dois aplicativos, e nenhum lançamento foi alterado.' },
+  ] },
   { version: '3.7.38', codeOnly: true, date: '02/01/2027', title: 'Notificação dispensável: deslize, X ou limpar todas', summary: 'As notificações do sino não ficam mais presas: deslize para qualquer lado, toque no X de cada uma ou em Limpar todas. Dispensada não volta ao reabrir — só volta se houver fato novo, como o próximo marco da parcela. Nada é apagado nem baixado.', items: [
     { kind: 'NOVIDADE', text: 'Cada notificação ganhou um X grande e o deslize agora funciona para os dois lados, com limiar curto. O botão de limpar ganhou texto: Limpar todas.' },
     { kind: 'CORRECAO', text: 'Notificação dispensada de tipo antigo voltava depois de 48 horas sem nada ter mudado. Agora o recibo de dispensa dura toda a janela do aviso; só fato novo traz de volta. Dispensar não apaga parcela nem dá baixa — tocar na notificação continua abrindo o item.' },

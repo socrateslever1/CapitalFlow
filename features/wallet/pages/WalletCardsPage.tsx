@@ -411,15 +411,14 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
       dueMonth: currentInvoiceMonth, closingDay: selected.closing_day, dueDay: selected.due_day,
       outstanding: amount, hasCycle: true, paid, exactDueDate: fact?.due_date, card: selected,
     });
-    const next = invoiceCycles.find(cycle => cycle.dueMonth.slice(0, 7) > currentInvoiceMonth.slice(0, 7) && cycle.amount > 0) || null;
-    const nextFact = next ? invoiceFacts.find(item => item.card_id === selected.id && item.due_month.slice(0, 7) === next.dueMonth.slice(0, 7)) : null;
-    const nextDates = next ? getInvoiceCycleDates(next.dueMonth, selected.closing_day, selected.due_day, nextFact?.due_date, selected) : null;
-    return { amount, dates, state, next, nextDates };
+    return { amount, dates, state };
   })();
+  // A atual (aberta) é a fatura que recebe as compras de hoje; o próximo ciclo
+  // com parcela futura não é promovido a atual — fica em Próximas faturas.
   const invoiceSelectorOptions = currentInvoice ? getInvoiceSelectorOptions({
     payableMonth: currentInvoiceMonth,
     payableState: currentInvoice.state,
-    openMonth: suggestedNewInvoiceMonth > currentInvoiceMonth ? suggestedNewInvoiceMonth : (currentInvoice.next?.dueMonth || currentInvoiceMonth),
+    openMonth: suggestedNewInvoiceMonth,
   }).map(option => ({
     ...option,
     amount: option.dueMonth === currentInvoiceMonth ? currentInvoice.amount
@@ -806,7 +805,7 @@ export const WalletCardsPage: React.FC<{ activeUser?: UserProfile | null; onNavi
                 </div>
               </div>
               <div className="mt-3 border-t border-slate-800 pt-3">
-                <div role="group" aria-label="Selecionar fatura" className="grid grid-cols-[1fr_1fr_auto] gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1">
+                <div role="group" aria-label="Selecionar fatura" className={`grid ${invoiceSelectorOptions.length > 1 ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-[1fr_auto]'} gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1`}>
                   {invoiceSelectorOptions.map(option => {
                     const active = statementMonth === option.dueMonth;
                     return (

@@ -115,6 +115,45 @@ export const WalletSpendingGuide: React.FC<{
             Ainda não há despesas cadastradas neste mês para distribuir por categoria.
           </p>
         )}
+        {spending.byBucket && (spending.total > 0 || spending.returnableAmount > 0 || spending.byBucket.transferAmount > 0) && (() => {
+          const b = spending.byBucket;
+          const totalOut = b.dailyAmount + b.commitmentAmount + spending.returnableAmount + b.transferAmount;
+          const pct = (v: number) => (totalOut > 0 ? Math.round((v / totalOut) * 100) : 0);
+          return (
+            <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-200">Rumo do dinheiro</span>
+                <span className="text-[10px] text-slate-400">Fatura paga nunca dobra gasto</span>
+              </div>
+              {totalOut > 0 && (
+                <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-slate-800 gap-0.5" aria-hidden="true">
+                  {b.dailyAmount > 0 && <span className="h-full rounded-full bg-emerald-500" style={{ width: `${pct(b.dailyAmount)}%` }} />}
+                  {b.commitmentAmount > 0 && <span className="h-full rounded-full bg-amber-500" style={{ width: `${pct(b.commitmentAmount)}%` }} />}
+                  {spending.returnableAmount > 0 && <span className="h-full rounded-full bg-sky-400" style={{ width: `${pct(spending.returnableAmount)}%` }} />}
+                  {b.transferAmount > 0 && <span className="h-full rounded-full bg-slate-500" style={{ width: `${pct(b.transferAmount)}%` }} />}
+                </div>
+              )}
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
+                <div>
+                  <span className="flex items-center gap-1 text-slate-400"><span className="inline-block size-2 rounded-full bg-emerald-500" />Dia a dia</span>
+                  <span className="block font-semibold tabular-nums text-slate-100">{formatMoney(b.dailyAmount)}</span>
+                </div>
+                <div>
+                  <span className="flex items-center gap-1 text-slate-400"><span className="inline-block size-2 rounded-full bg-amber-500" />Compromissos</span>
+                  <span className="block font-semibold tabular-nums text-slate-100">{formatMoney(b.commitmentAmount)}</span>
+                </div>
+                <div>
+                  <span className="flex items-center gap-1 text-slate-400"><span className="inline-block size-2 rounded-full bg-sky-400" />Empréstimos</span>
+                  <span className="block font-semibold tabular-nums text-slate-100">{formatMoney(spending.returnableAmount)}</span>
+                </div>
+                <div>
+                  <span className="flex items-center gap-1 text-slate-400"><span className="inline-block size-2 rounded-full bg-slate-500" />Faturas/Transf.</span>
+                  <span className="block font-semibold tabular-nums text-slate-100">{formatMoney(b.transferAmount)}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         {spending.count > 0 && spending.byMethod && (
           <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-[11px]">
             <div>

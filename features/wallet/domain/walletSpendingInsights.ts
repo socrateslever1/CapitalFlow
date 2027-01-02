@@ -3,6 +3,7 @@ import { sortEntries } from './walletCategoryBreakdown';
 import type { PersonalWalletExpense, WalletAccountOperation } from '../../../services/personalWallet.service';
 import { previousSpendingWindow } from './walletSpendingReflection';
 import { natureEntries, spendingEntries } from './walletSpendingPeriod';
+import { classifySpendBucket } from './walletSpendingCanonical.mjs';
 
 /** Despesa paga direto da conta (débito, PIX, boleto), sem passar pelo cartão. */
 export type SpendingAccountOperation = Pick<WalletAccountOperation,
@@ -20,6 +21,13 @@ export type SpendingMethodSummary = {
   installmentAmount: number;
   installmentCount: number;
 };
+export type SpendingBucketSummary = {
+  dailyAmount: number;
+  dailyPercentage: number;
+  commitmentAmount: number;
+  commitmentPercentage: number;
+  transferAmount: number;
+};
 export type SpendingOverview = {
   total: number;
   count: number;
@@ -32,6 +40,7 @@ export type SpendingOverview = {
   unclassifiedAmount: number;
   categories: SpendingCategory[];
   byMethod?: SpendingMethodSummary;
+  byBucket?: SpendingBucketSummary;
 };
 
 const emptyOverview = (): SpendingOverview => ({
@@ -40,6 +49,9 @@ const emptyOverview = (): SpendingOverview => ({
   byMethod: {
     cardAmount: 0, cardPercentage: 0, accountAmount: 0, accountPercentage: 0,
     singleAmount: 0, installmentAmount: 0, installmentCount: 0,
+  },
+  byBucket: {
+    dailyAmount: 0, dailyPercentage: 0, commitmentAmount: 0, commitmentPercentage: 0, transferAmount: 0,
   },
 });
 
@@ -86,6 +98,7 @@ export function getWalletSpendingOverview(
     scope: { kind: 'all' },
   });
   let returnableCents = 0; let returnableCount = 0; let ambiguousCents = 0; let unclassifiedCents = 0;
+  let dailyCents = 0; let commitmentCents = 0; let transferCents = 0;
   for (const entry of natureEntries({
     expenses,
     operations: accountOperations.map(op => ({ ...op, to_account_id: null })),
@@ -95,6 +108,8 @@ export function getWalletSpendingOverview(
     if (entry.date < currentWindow.from || entry.date > currentWindow.to) continue;
     if (entry.direction === 'out' && entry.nature === 'returnable') {
       returnableCents += entry.cents; returnableCount += 1;
+    } else if (entry.direction === 'out' && entry.nature === 'transfer') {
+      transferCents += entry.cents;
     }
     if (entry.direction === 'out' && entry.unclassified) unclassifiedCents += entry.cents;
     else if (entry.direction === 'out' && entry.nature === 'consumption' && entry.ambiguous) {
@@ -128,6 +143,8 @@ export function getWalletSpendingOverview(
       current.set(key, { name: entry.category, amountCents: entry.cents, count: 1, entries: [categoryEntry] });
     }
     totalCents += entry.cents;
+    if (classifySpendBucket(entry.category, entry.kind) === 'commitment') commitmentCents += entry.cents;
+    else dailyCents += entry.cents;
     if (entry.kind === 'card') cardCents += entry.cents; else accountCents += entry.cents;
     if (entry.installmentCount > 1) {
       installmentCents += entry.cents;
@@ -171,6 +188,13 @@ export function getWalletSpendingOverview(
       singleAmount: singleCents / 100,
       installmentAmount: installmentCents / 100,
       installmentCount,
+    },
+    byBucket: {
+      dailyAmount: dailyCents / 100,
+      dailyPercentage: totalCents ? Math.round((dailyCents / totalCents) * 100) : 0,
+      commitmentAmount: commitmentCents / 100,
+      commitmentPercentage: totalCents ? Math.round((commitmentCents / totalCents) * 100) : 0,
+      transferAmount: transferCents / 100,
     },
   };
 }

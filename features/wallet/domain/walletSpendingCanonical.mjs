@@ -62,6 +62,17 @@ const RETURNABLE_CATEGORY = /^(emprestimo concedido|emprestimo a cliente|capital
 const TRANSFER_CATEGORY = /^(transferencia( interna| entre contas)?|pagamento de fatura|cartao de credito|cofrinho|movimentacao de capital|transferencia de capital)$/;
 const AMBIGUOUS_CATEGORY = /^(emprestimos?|financiamentos?)$/;
 const RETURN_IN_CATEGORY = /^(parcela recebida|recebimento de cliente|recebimento de contrato|pagamento de contrato|retorno de emprestimo)$/;
+const INVOICE_DESC = /\b(pagamento\s+(de\s+)?fatura|pgto\.?\s*fatura|pag\.?\s*fatura|fatura\s+(do\s+)?cartao|fatura\s+\d{2}\/\d{4}|quitacao\s+(de\s+)?fatura)\b/;
+const COMMITMENT_CATEGORY = /^(contas a pagar|aluguel|moradia|condominio|boletos?|contas|agua|luz|energia|internet|telefone|assinaturas?|impostos?|seguros?|financiamentos?|emprestimos?|parcelamento de fatura|juros( e encargos)?|encargos|tarifas?|dividas?|educacao|escola|faculdade|plano de saude)$/;
+
+export function isInvoicePaymentDescription(description) {
+  return INVOICE_DESC.test(normalize(description));
+}
+
+export function classifySpendBucket(category, kind) {
+  if (kind === 'payable') return 'commitment';
+  return COMMITMENT_CATEGORY.test(normalize(category)) ? 'commitment' : 'daily';
+}
 
 /** Natureza de uma saída pela categoria (sem origem mais forte). */
 export function natureFromCategory(category) {
@@ -224,25 +235,25 @@ export function collectNatureEntries(expenses, operations, scope) {
       else if (type === 'PAYMENT' && category === 'Contas a pagar') {
         entryKind = 'payable'; nature = 'consumption';
       } else if (type === 'PAYMENT') {
-        // Só é liquidação de fatura com categoria de fatura/cartão; os demais
-        // pagamentos seguem a categoria (retornável explícito ou consumo
-        // ambíguo sinalizado, nunca transferência em silêncio).
+        // Liquidação de fatura reconhecida pela categoria OU pela descrição explícita de fatura.
         ({ nature, ambiguous } = natureFromCategory(category));
-        if (nature === 'transfer') entryKind = 'transfer';
+        if (nature === 'transfer' || isInvoicePaymentDescription(op.description)) {
+          entryKind = 'transfer'; nature = 'transfer'; ambiguous = false;
+        }
         else if (nature === 'returnable') entryKind = 'loan';
         else if (/^(sem categoria|outros)$/.test(normalize(category))) {
-          // PAYMENT "Outros"/sem categoria: dinheiro saiu da conta sem prova
-          // de fatura/transferência/retornável, então é consumo sinalizado
-          // (unclassified) DENTRO do gasto e do teto — nunca some do total
-          // só por falta de categoria; o selo pede a conferência.
           entryKind = 'payable'; ambiguous = true; base.unclassified = true;
         } else { entryKind = 'payable'; ambiguous = true; }
       } else if (type === 'EXPENSE' || type === 'EXTERNAL_TRANSFER') {
         entryKind = type === 'EXPENSE' ? 'account' : 'external';
         ({ nature, ambiguous } = natureFromCategory(category));
+        if (nature === 'consumption' && isInvoicePaymentDescription(op.description)) {
+          entryKind = 'transfer'; nature = 'transfer'; ambiguous = false;
+        }
       }
       if (!entryKind) continue;
       entries.push({ ...base, kind: entryKind, nature, ambiguous, direction: 'out',
+        bucket: nature === 'consumption' ? classifySpendBucket(category, entryKind) : null,
         accountId: op.from_account_id });
     }
   }

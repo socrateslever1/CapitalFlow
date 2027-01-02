@@ -42,3 +42,13 @@ test('leitura da parcela não suprime marcos futuros e recibo local reconhece co
   assert.equal(isNotificationRead({}, item, now), false);
   assert.deepEqual(pruneNotificationReads({ 'id:bad': Infinity, 'id:future': now+1 }, now), {});
 });
+
+test('dispensada não volta só porque passaram 48h; volta com fato novo', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const legacy = { item_type: 'parcela', item_id: 'fixture-legacy' };
+  const receipts = { [notificationReadKey(legacy)!]: now - 49 * 3600000 };
+  assert.equal(isNotificationRead(receipts, legacy, now), true);
+  assert.deepEqual(pruneNotificationReads(receipts, now), receipts);
+  // Outro item (fato novo) não é suprimido pelo recibo do anterior.
+  assert.equal(isNotificationRead(receipts, { item_type: 'parcela', item_id: 'fixture-other' }, now), false);
+});

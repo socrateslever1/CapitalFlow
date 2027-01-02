@@ -25,16 +25,18 @@ export function isCurrentInvoiceNotification(item: NotificationIdentity, today: 
 }
 
 
-// A dated billing/invoice event has a finite life; keep its receipt beyond
-// the entire validity window. Other recurring item types retain the old 48h rule.
+// Dispensar é definitivo para aquele fato: o recibo local dura toda a janela
+// em que o evento poderia ser recriado (7 dias, igual à consulta de lidas no
+// servidor). Só fato novo volta — marco seguinte, outra fatura, outro item —
+// porque a chave muda. Antes, tipos legados expiravam em 48h e a notificação
+// dispensada reaparecia sem nada ter mudado.
 export const NOTIFICATION_READ_HISTORY_MS = 7 * 24 * 60 * 60 * 1000;
-const LEGACY_READ_MS = 48 * 60 * 60 * 1000;
 type ReadIdentity = NotificationIdentity & { id?: string | null; dbId?: string | null };
 export function notificationReadKey(item: ReadIdentity): string | null {
   return notificationEventKey(item) || (item.id ? 'id:' + item.id : item.dbId ? 'id:' + item.dbId : null);
 }
-function retention(key: string): number {
-  return key.startsWith('billing:') || key.startsWith('wallet:') || key.startsWith('id:') ? NOTIFICATION_READ_HISTORY_MS : LEGACY_READ_MS;
+function retention(_key: string): number {
+  return NOTIFICATION_READ_HISTORY_MS;
 }
 export function isNotificationRead(receipts: Record<string, number>, item: ReadIdentity, now = Date.now()): boolean {
   const keys = [notificationReadKey(item), item.dbId ? 'id:' + item.dbId : null];

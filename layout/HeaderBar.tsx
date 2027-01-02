@@ -75,35 +75,43 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
   getNotificationBg,
 }) => {
   const x = useMotionValue(0);
-  const deleteOpacity = useTransform(x, [-120, -60, 0], [1, 0.5, 0]);
-  const deleteScale = useTransform(x, [-120, -60, 0], [1, 0.9, 0.8]);
+  // Dispensar deslizando para qualquer lado: o fundo aparece do lado oposto ao
+  // arrasto. Limiar curto (72px ou gesto rápido) para não prender o item, e
+  // dragDirectionLock + touch-pan-y da lista deixam a rolagem vertical livre.
+  const dismissOpacity = useTransform(x, [-96, -48, 0, 48, 96], [1, 0.55, 0, 0.55, 1]);
+  const dismissScale = useTransform(x, [-96, -48, 0, 48, 96], [1, 0.92, 0.85, 0.92, 1]);
   const isDraggingRef = useRef(false);
   const tone = toneClasses[notificationTone(notif)];
   const toneDotClass = tone.dot;
+  const dismissBackdrop = (side: 'left' | 'right') => (
+    <motion.div
+      style={{ opacity: dismissOpacity, scale: dismissScale }}
+      aria-hidden="true"
+      className={`absolute inset-y-0 ${side}-0 w-20 flex flex-col items-center justify-center rounded-lg bg-rose-500/12 border border-rose-500/20`}
+    >
+      <X size={18} strokeWidth={2.2} className="text-rose-300" />
+      <span className="mt-1 text-[11px] font-semibold text-rose-300">
+        Dispensar
+      </span>
+    </motion.div>
+  );
 
   return (
     <div className="relative overflow-hidden rounded-lg">
-      <motion.div
-        style={{ opacity: deleteOpacity, scale: deleteScale }}
-        className="absolute inset-y-0 right-0 w-20 flex flex-col items-center justify-center rounded-lg bg-rose-500/12 border border-rose-500/20"
-      >
-        <AppIcon name="trash" size={18} />
-        <span className="mt-1 text-[11px] font-semibold text-rose-300">
-          Apagar
-        </span>
-      </motion.div>
+      {dismissBackdrop('left')}
+      {dismissBackdrop('right')}
 
       <motion.div
         drag="x"
         dragDirectionLock
-        dragConstraints={{ left: -120, right: 0 }}
+        dragConstraints={{ left: -120, right: 120 }}
         dragElastic={0.08}
         style={{ x }}
         onDragStart={() => {
           isDraggingRef.current = true;
         }}
         onDragEnd={(_, info) => {
-          const shouldRemove = info.offset.x <= -95 || info.velocity.x <= -500;
+          const shouldRemove = Math.abs(info.offset.x) >= 72 || Math.abs(info.velocity.x) >= 450;
           if (shouldRemove) {
             onRemove?.(notif.id);
           }
@@ -124,7 +132,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
           <NotificationAvatar notif={notif} />
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[12px] sm:text-[13px] font-black text-white tracking-tight leading-tight">
                   {notif.title}
@@ -133,33 +141,33 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                   {notif.message}
                 </p>
               </div>
-              <span className="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-400 font-medium whitespace-nowrap">
-                {new Date(notif.createdAt).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <span className="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-400 font-medium whitespace-nowrap">
+                  {new Date(notif.createdAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove?.(notif.id);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-slate-950/70 text-slate-300 transition-colors hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-200"
+                  aria-label="Dispensar notificação" title="Dispensar"
+                >
+                  <X size={18} strokeWidth={2.2} />
+                </button>
+              </div>
             </div>
 
-            <div className="mt-1.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className={`h-1.5 w-1.5 rounded-full ${toneDotClass}`} />
-                <span className="text-[11px] font-medium text-slate-400">
-                  {notif.isPersistent ? 'Pendente' : 'Novo'}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemove?.(notif.id);
-                }}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/5 bg-slate-950/70 transition-colors hover:border-rose-500/30 hover:bg-rose-500/15"
-                aria-label="Marcar notificação como lida" title="Marcar como lida"
-              >
-                <AppIcon name="trash" size={15} />
-              </button>
+            <div className="mt-1.5 flex items-center gap-2 min-w-0">
+              <span className={`h-1.5 w-1.5 rounded-full ${toneDotClass}`} />
+              <span className="text-[11px] font-medium text-slate-400">
+                {notif.isPersistent ? 'Pendente' : 'Novo'}
+              </span>
             </div>
           </div>
         </div>
@@ -453,10 +461,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     >
       <div className="relative shrink-0 border-b border-slate-800 bg-slate-900/95 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <AppIcon name="bell" size={26} />
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="truncate text-sm font-bold text-white">
                 Alertas
               </h3>
             </div>
@@ -464,7 +472,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             {notifications.length > 0 && (
               <>
-                <span className="min-w-7 rounded-full border border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-center text-[10px] font-black tabular-nums text-blue-300">
+                <span className="hidden min-w-7 rounded-full border border-blue-500/30 min-[400px]:inline-block bg-blue-500/15 px-2 py-0.5 text-center text-[10px] font-black tabular-nums text-blue-300">
                   {notifications.length}
                 </span>
                 <button
@@ -473,11 +481,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                     e.stopPropagation();
                     clearAllNotifications?.();
                   }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-900 transition-colors hover:border-rose-500/50 hover:bg-rose-500/10"
+                  className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900 px-2.5 text-[12px] font-semibold text-slate-200 transition-colors hover:border-rose-500/50 hover:bg-rose-500/10"
                   aria-label="Limpar todas as notificações"
-                  title="Limpar alertas"
+                  title="Limpar todas"
                 >
-                  <AppIcon name="trash" size={19} />
+                  <AppIcon name="trash" size={17} />
+                  Limpar todas
                 </button>
               </>
             )}
@@ -526,7 +535,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
       <div className="shrink-0 border-t border-white/5 bg-slate-900/72 px-4 py-2.5">
         <p className="text-[11px] text-slate-400 font-medium text-center">
-          Deslize para a esquerda para marcar como lida
+          Deslize para o lado ou toque no X para dispensar
         </p>
       </div>
     </motion.div>

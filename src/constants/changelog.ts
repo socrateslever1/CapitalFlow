@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.38', codeOnly: true, date: '02/01/2027', title: 'Notificação dispensável: deslize, X ou limpar todas', summary: 'As notificações do sino não ficam mais presas: deslize para qualquer lado, toque no X de cada uma ou em Limpar todas. Dispensada não volta ao reabrir — só volta se houver fato novo, como o próximo marco da parcela. Nada é apagado nem baixado.', items: [
+    { kind: 'NOVIDADE', text: 'Cada notificação ganhou um X grande e o deslize agora funciona para os dois lados, com limiar curto. O botão de limpar ganhou texto: Limpar todas.' },
+    { kind: 'CORRECAO', text: 'Notificação dispensada de tipo antigo voltava depois de 48 horas sem nada ter mudado. Agora o recibo de dispensa dura toda a janela do aviso; só fato novo traz de volta. Dispensar não apaga parcela nem dá baixa — tocar na notificação continua abrindo o item.' },
+  ] },
   { version: '3.7.37', codeOnly: true, date: '02/01/2027', title: 'Mudança de outro aparelho aparece na tela aberta', summary: 'O canal ao vivo agora cobre o app inteiro, não só a Carteira: lançamento feito em outro aparelho ou pela IA aparece na tela aberta, sem atualizar na mão. Se a conexão cair, ela volta sozinha e busca o que mudou.', items: [
     { kind: 'CORRECAO', text: 'Antes, fora da Carteira a mudança externa só aparecia depois de atualizar a tela, e clientes, contratos e acordos nunca chegavam ao vivo. Agora chegam em qualquer tela.' },
     { kind: 'CORRECAO', text: 'Se o canal ao vivo cair, ele reabre sozinho com espera crescente e, ao reconectar, busca o que mudou durante a queda. Nada duplica na tela: a leitura substitui a lista.' },

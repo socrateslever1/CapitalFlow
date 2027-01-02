@@ -222,7 +222,9 @@ test('Bradesco table groups wrapped history cells with the matching date and amo
     item('HIPER DB PARAIBA 8/8', 110.5, 526),
     item('52,49', 516, 526),
   ], 5);
-  const result = parseStatementLines(grouped, 'CARD');
+  // O caminho real (parseStatementPdf) sempre prepende a linha "Data:" do cabeçalho Bradesco;
+  // sem ela o ano inferido depende do ano corrente e o teste vira bomba-relógio na virada do ano.
+  const result = parseStatementLines([{ key: 'header', text: 'Data: 19/11/2026 - 17:58' }, ...grouped], 'CARD');
 
   assert.deepEqual(result.rows.map(row => ({ date: row.date, description: row.description, amount: row.amount,
     installmentNumber: row.installmentNumber, installmentTotal: row.installmentTotal })), [

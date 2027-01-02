@@ -297,7 +297,11 @@ export function parseStatementLines(lines: {key:string;text:string}[], kind: 'AC
   const hasHistoryMarker = combined.some(line => historyStartRx.test(normalizePdfLabel(line.text)));
   let inHistory = !hasHistoryMarker;
   let lastCardDate: string | null = null;
-  let dateUpperBound = statementReferenceDate(combined);
+  // Sem data de referência no PDF, nenhuma compra da fatura é posterior a hoje:
+  // sem esse teto, uma compra de maio lida em janeiro ganhava o ano corrente (futuro).
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  let dateUpperBound = statementReferenceDate(combined) ?? today;
   for (const line of combined) {
     let raw = line.text.replace(/\s+/g, ' ').trim();
     const normalized = normalizePdfLabel(raw);

@@ -12,8 +12,10 @@ test('wallet header does not expose realtime banner but retains live invalidatio
   assert(!moduleSource.includes('Sincronizado'));
   assert(!moduleSource.includes('Sem conexão ao vivo'));
   assert(!moduleSource.includes('realtimeStatus'));
-  assert(moduleSource.includes('useWalletRealtime('));
-  assert(moduleSource.includes("capitalflow:wallet-updated"));
+  assert(!moduleSource.includes('useWalletRealtime('));
+  const appSource = readFileSync('App.tsx', 'utf8');
+  assert(appSource.includes('useAppRealtime('));
+  assert(appSource.includes("capitalflow:wallet-updated"));
   assert(moduleSource.includes('<PageHeader'));
   assert(!moduleSource.includes('stackActionsUntilLg'));
 });

@@ -33,6 +33,7 @@ import { ModalHost } from './components/modals/ModalHost';
 import { filesService } from './services/files.service';
 import { contractsService } from './services/contracts.service';
 import { useWalletPreload } from './hooks/useWalletPreload';
+import { useAppRealtime } from './hooks/useAppRealtime';
 import { usePlatformAccess } from './hooks/usePlatformAccess';
 import { useMasterTools } from './hooks/useMasterTools';
 import { useNetworkSync } from './hooks/useNetworkSync';
@@ -328,6 +329,38 @@ const handleOpenClientFromDashboard = useCallback((clientId: string | null | und
 const handleNotificationDataChanged = useCallback(() => {
   if (activeProfileId) void fetchFullData(activeProfileId);
 }, [activeProfileId, fetchFullData]);
+
+// Canal único do app inteiro (Carteira + negócio): mudança de outro aparelho
+// ou do conector de IA reflete na tela aberta, sem atualização manual. A
+// leitura substitui o estado, então evento repetido não duplica lançamento.
+// Evento que chega durante uma leitura agenda uma leitura a mais ao final,
+// para a mudança não ficar para trás.
+const businessPullRef = useRef<{ running: boolean; queued: boolean }>({ running: false, queued: false });
+const handleBusinessRealtimeChange = useCallback(() => {
+  if (!activeProfileId || activeProfileId === 'DEMO') return;
+  const state = businessPullRef.current;
+  if (state.running) { state.queued = true; return; }
+  state.running = true;
+  void (async () => {
+    try {
+      do {
+        state.queued = false;
+        await fetchFullData(activeProfileId);
+      } while (state.queued);
+    } finally {
+      state.running = false;
+    }
+  })();
+}, [activeProfileId, fetchFullData]);
+const handleWalletRealtimeChange = useCallback(() => {
+  window.dispatchEvent(new Event('capitalflow:wallet-updated'));
+}, []);
+useAppRealtime({
+  enabled: !isPublicView && !!activeUser && activeUser.id !== 'DEMO',
+  ownerProfileId: activeUser?.supervisor_id || (activeUser as any)?.owner_profile_id || activeUser?.id,
+  onWalletChange: handleWalletRealtimeChange,
+  onBusinessChange: handleBusinessRealtimeChange,
+});
 
 const handleOpenSupport = useCallback(() => {
   ui.openModal('SUPPORT_CHAT');

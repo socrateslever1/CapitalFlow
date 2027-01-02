@@ -6,7 +6,6 @@ import { AccountsIcon, CardsIcon, OverviewIcon, PayablesIcon } from '../../compo
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { UserProfile } from '../../types';
 import { useWalletAccess } from './hooks/useWalletAccess';
-import { useWalletRealtime } from './hooks/useWalletRealtime';
 import { getWalletRoute, WALLET_ROUTES, WalletRouteView } from './routes';
 import { WalletExpenseFab } from './components/WalletExpenseFab';
 import { NativeWalletFileInbox } from './NativeWalletFileInbox';
@@ -40,9 +39,8 @@ const WalletModule: React.FC<{ activeUser?: UserProfile | null }> = ({ activeUse
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(false);
-  const invalidate = useCallback(() => window.dispatchEvent(new Event('capitalflow:wallet-updated')), []);
-  // Sincronização permanece automática; o status não ocupa espaço no cabeçalho.
-  useWalletRealtime(access.status === 'active' ? access.userId : null, invalidate);
+  // O canal ao vivo mora no App inteiro (useAppRealtime), não só nesta tela:
+  // mudança externa chega também com a Carteira fechada e invalida o cache.
   const route = getWalletRoute(location.pathname);
   // Abertura direta por cartão/conta deve preservar TODOS os níveis no histórico:
   // Painel → Visão geral → seção → detalhe.

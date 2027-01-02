@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_VERSION = {
-  version: '3.7.36',
+  version: '3.7.37',
   build: '2026.11.19.1930',
   environment: 'Production',
   logicalMotor: 'v4.0 (Carteira Geral + Leitor Local)',

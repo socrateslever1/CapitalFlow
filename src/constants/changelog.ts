@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.37', codeOnly: true, date: '02/01/2027', title: 'Mudança de outro aparelho aparece na tela aberta', summary: 'O canal ao vivo agora cobre o app inteiro, não só a Carteira: lançamento feito em outro aparelho ou pela IA aparece na tela aberta, sem atualizar na mão. Se a conexão cair, ela volta sozinha e busca o que mudou.', items: [
+    { kind: 'CORRECAO', text: 'Antes, fora da Carteira a mudança externa só aparecia depois de atualizar a tela, e clientes, contratos e acordos nunca chegavam ao vivo. Agora chegam em qualquer tela.' },
+    { kind: 'CORRECAO', text: 'Se o canal ao vivo cair, ele reabre sozinho com espera crescente e, ao reconectar, busca o que mudou durante a queda. Nada duplica na tela: a leitura substitui a lista.' },
+  ] },
   { version: '3.7.36', codeOnly: true, date: '30/12/2026', title: 'Tela centrada de novo, sem recuo para a esquerda', summary: 'Desfeita a calha direita que recuava o conteúdo para a esquerda no celular. A tela volta centrada, com a mesma margem dos dois lados.', items: [
     { kind: 'CORRECAO', text: 'O conteúdo não fica mais deslocado para a esquerda com vão na lateral direita: margem igual dos dois lados em todas as telas.' },
   ] },

@@ -6,7 +6,8 @@ const files = [
   'features/wallet/WalletModule.tsx',
   'features/wallet/routes.tsx',
   'features/wallet/hooks/useWalletAccess.ts',
-  'features/wallet/hooks/useWalletRealtime.ts',
+  'hooks/useAppRealtime.ts',
+  'hooks/appRealtimePolicy.ts',
   'features/wallet/services/walletRepository.ts',
   'features/wallet/pages/WalletOverviewPage.tsx',
   'features/wallet/pages/WalletCardsPage.tsx',
@@ -28,7 +29,8 @@ test('WalletModule possui limites arquiteturais e subpaginas navegaveis', () => 
 test('acesso modular e realtime possuem estados e cleanup deterministico', () => {
   const access = readFileSync('features/wallet/hooks/useWalletAccess.ts', 'utf8');
   const repository = readFileSync('features/wallet/services/walletRepository.ts', 'utf8');
-  const realtime = readFileSync('features/wallet/hooks/useWalletRealtime.ts', 'utf8');
+  const realtime = readFileSync('hooks/useAppRealtime.ts', 'utf8');
+  const policy = readFileSync('hooks/appRealtimePolicy.ts', 'utf8');
   assert.match(access, /loading/);
   assert.match(access, /inactive/);
   assert.match(access, /error/);
@@ -36,7 +38,10 @@ test('acesso modular e realtime possuem estados e cleanup deterministico', () =>
   assert.match(repository, /user_modulos/);
   assert.match(realtime, /removeChannel/);
   assert.match(realtime, /setTimeout/);
-  assert.match(realtime, /personal_wallet_/);
+  assert.match(policy, /personal_wallet_/);
+  assert.match(policy, /clientes/);
+  assert.match(realtime, /CHANNEL_ERROR/);
+  assert.match(realtime, /scheduleReconnect/);
   assert.doesNotMatch(realtime, /service_role/);
 });
 

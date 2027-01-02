@@ -20,11 +20,13 @@ test('pages use canonical RPC service, not direct financial mutations',()=>{
  for(const name of names) assert.doesNotMatch(read('features/wallet/pages/'+name+'.tsx'),/\.from\(['"]personal_wallet_/);
 });
 test('realtime correctly scopes income owner field',()=>{
- const src=read('features/wallet/hooks/useWalletRealtime.ts');
+ const src=read('hooks/appRealtimePolicy.ts');
+ const hook=read('hooks/useAppRealtime.ts');
  assert.match(src,/personal_wallet_recurring_incomes/);
  assert.match(src,/personal_wallet_recurring_receipts/);
- assert.match(src,/\? 'user_id' : 'owner_user_id'/);
- assert.match(src,/removeChannel/);
+ assert.match(src,/\? 'user_id'/);
+ assert.match(src,/'owner_user_id'/);
+ assert.match(hook,/removeChannel/);
 });
 test('module access remains admin-controlled',()=>{
  const sql=read('supabase/migrations/20261025201500_wallet_module_entitlements_hardening.sql');

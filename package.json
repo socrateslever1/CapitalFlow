@@ -125,7 +125,8 @@
     "uuid": "11.1.1",
     "archiver": "8.0.0",
     "unzipper": "0.12.5",
-    "minimatch": "11.0.11"
+    "minimatch": "11.0.33",
+    "ws": "8.23.4"
   },
   "optionalDependencies": {
     "@capacitor/app": "8.1.2",

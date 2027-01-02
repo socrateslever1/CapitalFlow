@@ -21,6 +21,10 @@ export interface ChangelogRelease {
  * Adicionar as atualizações mais recentes no topo, mesmo sem nova versão numerada.
  */
 export const SYSTEM_CHANGELOG: ChangelogRelease[] = [
+  { version: '3.7.40', codeOnly: true, date: '02/01/2027', title: 'Calculadora e botões do contrato arrumados', summary: 'A calculadora dos campos de valor não empurra mais os campos vizinhos nem quebra com botão sozinho: abre como painel flutuante numa linha só. Os botões do contrato (Novo aporte, Editar, Renegociar e Arquivar) dividem a largura por igual, sem vão vazio e sem o Arquivar escondido atrás do botão flutuante.', items: [
+    { kind: 'CORRECAO', text: 'Nas condições do parcelamento, abrir a calculadora na Taxa empurrava o Total no cartão para baixo e deixava o ) sozinho numa linha. Agora os operadores flutuam sobre a tela numa linha só, em qualquer largura e tamanho de fonte, e fecham com Esc ou ao sair do campo.' },
+    { kind: 'CORRECAO', text: 'Renegociar não fica mais sozinho em meia largura com vão ao lado, e Arquivar entrou na mesma grade dos outros botões em vez de faixa inteira sob o botão +. O resumo do custo no cartão ganhou respiro e divisórias, com os mesmos textos.' },
+  ] },
   { version: '3.7.39', codeOnly: true, date: '02/01/2027', title: 'Seletor de fatura não chama aberta de fechada', summary: 'Depois de pagar a fatura do mês, a fatura seguinte ainda aberta aparecia como Fechada e o mês depois dela como atual, um mês cedo. Agora Fechada ou Vencida só aparece depois do fechamento e antes do pagamento; sem fechada pendente, o seletor mostra só a Atual (aberta) e as parcelas dos meses seguintes ficam em Próximas faturas.', items: [
     { kind: 'CORRECAO', text: 'O seletor conferia só os meses, sem conferir a situação da fatura: a atual aberta ganhava o rótulo Fechada e o próximo ciclo com parcela era promovido a atual. Agora a situação é conferida antes do rótulo, nos dois aplicativos, e nenhum lançamento foi alterado.' },
   ] },

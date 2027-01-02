@@ -73,7 +73,7 @@ export const LoanFundingCostFields: React.FC<Props> = ({
   return (
     <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3">
       <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-200">
-        <span className="truncate leading-snug" title="Custo da operação (R$) · opcional">Custo (R$)</span>
+        <span className="leading-snug" title="Custo da operação (R$) · opcional">Custo (R$)</span>
         <FinancialCalculatorInput
           disabled={disabled} aria-label="Custo da operação em reais"
           value={editing === 'COST' ? costDraft : hasTotal ? cost.toFixed(2).replace('.', ',') : ''}
@@ -81,10 +81,10 @@ export const LoanFundingCostFields: React.FC<Props> = ({
           onBlur={() => setEditing(null)}
           onChange={event => { if (!/^[0-9.,]*$/.test(event.target.value)) return; setCostDraft(event.target.value); changeCost(event.target.value); }}
           placeholder="Ex.: 9,98"
-          centsEntry className="min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm sm:text-base font-semibold tabular-nums text-white outline-none focus:border-blue-400 disabled:opacity-50" />
+          centsEntry className="min-h-[44px] w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-[12px] py-[10px] text-[clamp(14px,1rem,20px)] font-semibold tabular-nums text-white outline-none focus:border-blue-400 disabled:opacity-50" />
       </label>
       <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-200">
-        <span className="truncate leading-snug" title="Taxa equivalente (%)">Taxa (%)</span>
+        <span className="leading-snug" title="Taxa equivalente (%)">Taxa (%)</span>
         <FinancialCalculatorInput rate
           disabled={disabled} aria-label="Taxa da operação em porcentagem"
           value={editing === 'RATE' ? rateDraft : hasTotal ? (feePercent || String(Number((cost / Math.max(principal,1) * 100).toFixed(6)))).replace('.', ',') : ''}
@@ -92,10 +92,10 @@ export const LoanFundingCostFields: React.FC<Props> = ({
           onBlur={() => setEditing(null)}
           onChange={event => { if (!/^[0-9.,]*$/.test(event.target.value)) return; setRateDraft(event.target.value); changePercent(event.target.value); }}
           placeholder="Ex.: 4,99"
-          centsEntry className="min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm sm:text-base font-semibold tabular-nums text-white outline-none focus:border-blue-400 disabled:opacity-50" />
+          centsEntry className="min-h-[44px] w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-[12px] py-[10px] text-[clamp(14px,1rem,20px)] font-semibold tabular-nums text-white outline-none focus:border-blue-400 disabled:opacity-50" />
       </label>
       <label className="col-span-2 sm:col-span-1 flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-200">
-        <span className="truncate leading-snug" title="Total cobrado no cartão (R$)">Total no cartão (R$)</span>
+        <span className="leading-snug" title="Total cobrado no cartão (R$)">Total no cartão (R$)</span>
         <FinancialCalculatorInput
           disabled={disabled} aria-label="Total cobrado no cartão em reais"
           value={editing === 'TOTAL' ? totalDraft : hasTotal ? (principal + cost).toFixed(2).replace('.', ',') : ''}
@@ -103,27 +103,31 @@ export const LoanFundingCostFields: React.FC<Props> = ({
           onBlur={() => setEditing(null)}
           onChange={event => { if (!/^[0-9.,]*$/.test(event.target.value)) return; setTotalDraft(event.target.value); changeTotal(event.target.value); }}
           placeholder={principal > 0 ? `Ex.: ${(principal * 1.05).toFixed(2).replace('.', ',')}` : 'Ex.: 209,98'}
-          centsEntry className="min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm sm:text-base font-semibold tabular-nums text-white outline-none focus:border-blue-400 disabled:opacity-50" />
+          centsEntry className="min-h-[44px] w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-[12px] py-[10px] text-[clamp(14px,1rem,20px)] font-semibold tabular-nums text-white outline-none focus:border-blue-400 disabled:opacity-50" />
       </label>
-      <div className="min-w-0 rounded-lg border border-slate-700/70 bg-slate-900/70 p-4 text-xs text-slate-300 space-y-2 col-span-full">
-        <div className="flex justify-between gap-3"><span>Principal disponibilizado</span><strong className="text-white tabular-nums">{formatMoney(principal)}</strong></div>
-        <div className="flex justify-between gap-3"><span>Total da compra no cartão</span><strong className="text-white tabular-nums">{formatMoney(principal + cost)}</strong></div>
+      <div className="min-w-0 rounded-lg border border-slate-700/70 bg-slate-900/70 p-[16px] text-[clamp(13px,0.8125rem,18px)] leading-relaxed text-slate-300 col-span-full">
+        <dl className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><dt>Principal disponibilizado</dt><dd className="font-bold text-white tabular-nums">{formatMoney(principal)}</dd></div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-slate-800 pt-2"><dt>Total da compra no cartão</dt><dd className="font-bold text-white tabular-nums">{formatMoney(principal + cost)}</dd></div>
+        </dl>
         {!disabled && onAdjustCustomerRate && effectiveRate > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
-            <span className="text-slate-300">
+          <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
+            <p>
               Deseja embutir a taxa do cartão ({effectiveRate.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%) nos juros cobrados do cliente?
-            </span>
+            </p>
             <button
               type="button"
               onClick={handleAddFeeToRate}
-              className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-200 transition-colors hover:bg-rose-500/25"
+              className="inline-flex min-h-[44px] items-center gap-[4px] rounded-md border border-rose-500/30 bg-rose-500/15 px-[12px] py-[8px] text-[clamp(12px,0.75rem,16px)] font-bold text-rose-200 transition-colors hover:bg-rose-500/25"
             >
-              <ArrowUpRight size={13} /> Somar +{effectiveRate.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% aos juros
+              <ArrowUpRight size={13} className="shrink-0" /> Somar +{effectiveRate.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% aos juros
             </button>
           </div>
         )}
-        <p className="text-slate-300">Sem juros ou tarifa do cartão? Deixe os campos vazios: o custo será R$ 0,00.</p>
-        <p className="text-slate-400">O principal entregue ao cliente permanece {formatMoney(principal)}. Quando não repassado aos juros, o custo do cartão reduz apenas a sua margem líquida.</p>
+        <ul className="mt-3 space-y-2 border-t border-slate-800 pt-3">
+          <li className="flex gap-2"><span aria-hidden="true" className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-slate-500" /><span>Sem juros ou tarifa do cartão? Deixe os campos vazios: o custo será R$ 0,00.</span></li>
+          <li className="flex gap-2"><span aria-hidden="true" className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-slate-500" /><span className="text-slate-400">O principal entregue ao cliente permanece <strong className="font-semibold text-slate-200 tabular-nums">{formatMoney(principal)}</strong>. Quando não repassado aos juros, o custo do cartão reduz apenas a sua margem líquida.</span></li>
+        </ul>
       </div>
     </div>
   );

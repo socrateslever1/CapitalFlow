@@ -175,13 +175,17 @@ test('archiving is a visibly actionable and accessible control on phones and des
   assert.ok(archive, 'archive action must be a real button');
   assert.match(archive, /onArchive\(\)/, 'do not replace archiving with a passive label');
   assert.match(archive, /type="button"/);
-  assert.match(archive, /min-h-(9|10|11|12)/);
-  assert.match(archive, /w-full/, 'mobile touch target must not collapse');
-  assert.match(archive, /sm:w-auto/, 'desktop width stays compact');
-  assert.match(archive, /border-amber-400/);
-  assert.match(archive, /bg-amber-500/);
-  assert.match(archive, /text-amber-100/);
-  assert.match(archive, /focus-visible:ring/);
+  // Arquivar vive na mesma grade simétrica das outras ações (02/01/2027):
+  // nada de faixa de largura total sob o botão flutuante nem vão vazio.
+  assert.match(archive, /className=\{contractActionArchive\}/);
+  assert.doesNotMatch(archive, /w-full/, 'archive is a grid cell, not a full-width strip');
+  const styles = readFileSync('components/cards/contractActionStyles.ts', 'utf8');
+  assert.match(styles, /contractActionArchive = contractActionButton \+ ' border-amber-400/);
+  assert.match(styles, /bg-amber-500/);
+  assert.match(styles, /text-amber-100/);
+  assert.match(styles, /min-h-\[48px\]/);
+  assert.match(styles, /flex-1 basis-\[calc\(50%-0\.25rem\)\]/);
+  assert.match(styles, /focus-visible:ring/);
   assert.doesNotMatch(archive, /className="section-title"/, 'do not style the action as a passive section heading');
   assert.match(footer, /!hasFinancialHistory &&/);
   assert.match(footer, /onRestore\(\)/);

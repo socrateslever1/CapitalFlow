@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FieldError, invalidFieldClass, useFieldErrorId } from './FieldError';
 import { parseWalletMoney, parseWalletRate, parseWalletSignedMoney } from '../../features/wallet/utils/parseWalletMoney';
 import { formatLiveBrazilianMoney, formatLiveBrazilianCents, backspaceLiveBrazilianCents, formatPastedBrazilianMoney, formatLiveBrazilianSignedCents, backspaceLiveBrazilianSignedCents, formatMoneyExpressionOperand, insertMoneyExpressionOperator, backspaceMoneyExpressionOperand, normalizePastedMoneyExpression, isAllowedFinancialInputDraft } from '../../features/wallet/utils/liveBrazilianMoneyInput';
@@ -31,7 +32,35 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [operatorsOpen, setOperatorsOpen] = useState(false);
+  const [operatorsDismissed, setOperatorsDismissed] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const operatorsId = useId();
+  // Painel de operadores flutuante (fixed): nunca empurra os campos vizinhos
+  // nem quebra em linhas com órfão, em qualquer largura de coluna/fonte.
+  const [panelPos, setPanelPos] = useState<{ left: number; top: number; width: number } | null>(null);
+  const showOperators = editing && !operatorsDismissed && (operatorsOpen || /[+\-×÷*/()%]/.test(draft));
+  useEffect(() => {
+    if (!showOperators) { setPanelPos(null); return; }
+    const place = () => {
+      const rect = wrapRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(window.innerWidth - 16, Math.max(336, Math.min(368, rect.width)));
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      const panelHeight = 58;
+      const top = rect.bottom + 6 + panelHeight <= window.innerHeight
+        ? rect.bottom + 6
+        : Math.max(8, rect.top - panelHeight - 6);
+      setPanelPos({ left, top, width });
+    };
+    place();
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, { capture: true });
+    };
+  }, [showOperators]);
   const errorId = useFieldErrorId();
   const visibleError = error || fieldError;
   const invalid = Boolean(visibleError) || externalInvalid === true || externalInvalid === 'true';
@@ -109,7 +138,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
     });
   };
   return (
-    <div className="relative min-w-0 w-full">
+    <div ref={wrapRef} className="relative min-w-0 w-full">
       <div className="relative">
         <input
           {...rest}
@@ -217,6 +246,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
             const current = displayValue();
             setDraft(current);
             setEditing(true);
+            setOperatorsDismissed(false);
             // Android and desktop: replacing an existing amount must not require
             // deleting separators or navigating through the fixed decimal part.
             requestAnimationFrame(() => {
@@ -227,6 +257,7 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
           onBlur={commit}
           onKeyDown={e => {
             if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+            if (e.key === 'Escape' && showOperators) { e.preventDefault(); setOperatorsOpen(false); setOperatorsDismissed(true); }
             if (!rate && centsEntry && e.key === 'Backspace') {
               const input = e.currentTarget;
               const start = input.selectionStart ?? 0;
@@ -277,25 +308,27 @@ export const FinancialCalculatorInput: React.FC<Props> = ({
           }}
           aria-invalid={invalid || externalInvalid}
           aria-describedby={[externalDescription,visibleError?errorId:undefined].filter(Boolean).join(' ')||undefined}
-          className={invalidFieldClass(className + ' pr-12 tabular-nums',invalid)}
+          className={invalidFieldClass(className + ' pr-[52px] tabular-nums',invalid)}
         />
         <button type="button" disabled={disabled} aria-label="Operadores de cálculo"
+          aria-expanded={showOperators} aria-controls={operatorsId}
           onPointerDown={e => e.preventDefault()}
-          onClick={() => { if (!editing) { setDraft(displayValue()); setEditing(true); } setOperatorsOpen(v => !v); ref.current?.focus(); }}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+          onClick={() => { if (!editing) { setDraft(displayValue()); setEditing(true); } setOperatorsDismissed(false); setOperatorsOpen(v => !v); ref.current?.focus(); }}
+          className="absolute right-2 top-1/2 flex h-[32px] w-[36px] -translate-y-1/2 items-center justify-center rounded-md text-[14px] font-semibold text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
         ><span aria-hidden="true">±</span></button>
       </div>
-      {editing && (operatorsOpen || /[+\-×÷*/()%]/.test(draft)) && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1" aria-label="Operadores matemáticos">
+      {showOperators && panelPos && typeof document !== 'undefined' && createPortal(
+        <div id={operatorsId} role="group" aria-label="Operadores matemáticos"
+          className="fixed z-[2600] grid grid-cols-7 gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl shadow-black/60"
+          style={{ left: panelPos.left, top: panelPos.top, width: panelPos.width }}>
           {['+', '−', '×', '÷', '%', '(', ')'].map(op => (
             <button key={op} type="button" aria-label={'Inserir ' + op}
               onPointerDown={e => e.preventDefault()}
               onClick={() => insert(op === '−' ? '-' : op)}
-              className="cf-motion-press min-h-9 min-w-9 rounded-md border border-slate-700/80 bg-slate-800/90 px-2 text-sm font-medium text-white transition-colors hover:border-blue-500/50 hover:bg-slate-700"
+              className="cf-motion-press flex h-[44px] min-w-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-800 text-[18px] font-medium leading-none text-white transition-colors hover:border-blue-500/50 hover:bg-slate-700"
             >{op}</button>
           ))}
-        </div>
-      )}
+        </div>, document.body)}
       <FieldError id={errorId} message={visibleError}/>
     </div>
   );

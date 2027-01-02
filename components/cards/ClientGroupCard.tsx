@@ -348,7 +348,7 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                     ))}
 
                     <div className="pt-3 border-t border-slate-800/60 space-y-3">
-                        <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -356,10 +356,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     handleOpenClient(e);
                                     closeActionPanels();
                                 }}
-                                className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-1.5 py-2 text-slate-400 transition-all hover:bg-slate-800 hover:text-white"
+                                className="flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border border-slate-800 bg-slate-900 px-[6px] py-[8px] text-slate-400 transition-all hover:bg-slate-800 hover:text-white"
                             >
                                 <User size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">Cliente</span>
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">Cliente</span>
                             </button>
                             <button
                                 onClick={(e) => {
@@ -371,10 +371,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowUnifyChoices(false);
                                     setShowExtraTermChoices(false);
                                 }}
-                                className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-blue-500/20 bg-blue-600/10 px-1.5 py-2 text-blue-400 transition-all hover:bg-blue-600 hover:text-white"
+                                className="flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border border-blue-500/20 bg-blue-600/10 px-[6px] py-[8px] text-blue-400 transition-all hover:bg-blue-600 hover:text-white"
                             >
                                 <LinkIcon size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">Portal</span>
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">Portal</span>
                             </button>
                             <button
                                 type="button"
@@ -388,10 +388,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowPortalChoices(false);
                                     setShowExtraTermChoices(false);
                                 }}
-                                className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${billFilter === 'ALL' ? 'border-emerald-400 bg-emerald-600 text-white' : 'border-emerald-500/20 bg-emerald-600/10 text-emerald-400 hover:bg-emerald-600 hover:text-white'}`}
+                                className={`flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border px-[6px] py-[8px] transition-all ${billFilter === 'ALL' ? 'border-emerald-400 bg-emerald-600 text-white' : 'border-emerald-500/20 bg-emerald-600/10 text-emerald-400 hover:bg-emerald-600 hover:text-white'}`}
                             >
                                 <MessageSquare size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">Cobrar</span>
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">Cobrar</span>
                             </button>
                             <button
                                 type="button"
@@ -405,10 +405,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowPortalChoices(false);
                                     setShowExtraTermChoices(false);
                                 }}
-                                className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${billFilter === 'OVERDUE' ? 'border-rose-400 bg-rose-600 text-white' : 'border-rose-500/20 bg-rose-600/10 text-rose-400 hover:bg-rose-600 hover:text-white'}`}
+                                className={`flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border px-[6px] py-[8px] transition-all ${billFilter === 'OVERDUE' ? 'border-rose-400 bg-rose-600 text-white' : 'border-rose-500/20 bg-rose-600/10 text-rose-400 hover:bg-rose-600 hover:text-white'}`}
                             >
                                 <AlertCircle size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">
                                     Vencidas{overdueLoans.length > 0 ? ` (${overdueLoans.length})` : ''}
                                 </span>
                             </button>
@@ -429,10 +429,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                         setShowExtraTermChoices((current) => !current);
                                     }
                                 }}
-                                className={`flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 transition-all ${showExtraTermChoices ? 'border-sky-400 bg-sky-600 text-white' : 'border-sky-500/20 bg-sky-600/10 text-sky-400 hover:bg-sky-600 hover:text-white'}`}
+                                className={`flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border px-[6px] py-[8px] transition-all ${showExtraTermChoices ? 'border-sky-400 bg-sky-600 text-white' : 'border-sky-500/20 bg-sky-600/10 text-sky-400 hover:bg-sky-600 hover:text-white'}`}
                             >
                                 <CalendarClock size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">Prazo extra</span>
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">Prazo extra</span>
                             </button>
                             <button
                                 onClick={(e) => {
@@ -444,10 +444,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowPortalChoices(false);
                                     setShowExtraTermChoices(false);
                                 }}
-                                className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-indigo-500/20 bg-indigo-600/10 px-1.5 py-2 text-indigo-400 transition-all hover:bg-indigo-600 hover:text-white"
+                                className="flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border border-indigo-500/20 bg-indigo-600/10 px-[6px] py-[8px] text-indigo-400 transition-all hover:bg-indigo-600 hover:text-white"
                             >
                                 <RefreshCcw size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">Unificar</span>
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">Unificar</span>
                             </button>
                             <button
                                 onClick={(e) => {
@@ -459,10 +459,10 @@ export const ClientGroupCard: React.FC<ClientGroupCardProps> = ({ group, passThr
                                     setShowPortalChoices(false);
                                     setShowExtraTermChoices(false);
                                 }}
-                                className="flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-1.5 py-2 text-slate-400 transition-all hover:bg-slate-800 hover:text-amber-400"
+                                className="flex min-h-[48px] min-w-0 flex-1 basis-[calc(25%-0.375rem)] flex-col items-center justify-center gap-[6px] rounded-lg border border-slate-800 bg-slate-900 px-[6px] py-[8px] text-slate-400 transition-all hover:bg-slate-800 hover:text-amber-400"
                             >
                                 <Archive size={15} className="shrink-0" />
-                                <span className="text-center text-[9px] font-black uppercase leading-3">Arquivar</span>
+                                <span className="break-words text-center text-[10px] font-black uppercase leading-tight">Arquivar</span>
                             </button>
                         </div>
 

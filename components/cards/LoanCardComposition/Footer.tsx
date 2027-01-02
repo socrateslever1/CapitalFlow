@@ -3,7 +3,7 @@ import { Upload, FileEdit, Handshake, Archive, RotateCcw, Trash2 } from 'lucide-
 import { Loan } from '../../../types';
 import { isCapitalOnlyRecoveryLoan } from '../../../utils/capitalOnlyRecovery';
 import { isLoanArchived } from '../../../utils/loanFilterResolver';
-import { contractActionGrid, contractActionNeutral } from '../contractActionStyles';
+import { contractActionArchive, contractActionDelete, contractActionGrid, contractActionNeutral, contractActionRestore } from '../contractActionStyles';
 
 interface FooterProps {
     loan: Loan;
@@ -40,111 +40,68 @@ export const Footer: React.FC<FooterProps> = ({
     const showRenegotiate = !isArchived && !isFullyFinalized && !hasActiveAgreement && isLate;
     const showCapitalOnly = !isArchived && !isFullyFinalized && !hasActiveAgreement && Boolean(onToggleCapitalOnly);
     const showExtraTerm = !isArchived && !isFullyFinalized && Boolean(onExtraTerm);
-    const hasPrimaryActions = showActivate || showNewAporte || showEdit || showRenegotiate || showCapitalOnly || showExtraTerm;
 
     const actionBtn = contractActionNeutral;
 
+    // Todas as ações (inclusive Arquivar/Restaurar/Excluir) vivem na mesma
+    // grade simétrica: Arquivar não é mais uma faixa de largura total sob o
+    // botão flutuante, e nenhuma linha termina com vão vazio.
     return (
         <div className="border-t border-slate-800/60 pt-3">
-            <div className="flex flex-col gap-2">
-                {hasPrimaryActions && (
-                    <div className={`${contractActionGrid} auto-rows-fr items-stretch`}>
-                        {showActivate && (
-                            <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onActivate(loan); }}
-                                className={actionBtn}
-                            >
-                                <RotateCcw size={14} className="shrink-0 text-emerald-400" />
-                                <span>Ativar contrato</span>
-                            </button>
-                        )}
-
-                        {showNewAporte && onNewAporte && (
-                            <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onNewAporte(loan); }}
-                                className={actionBtn}
-                            >
-                                <Upload size={14} className="shrink-0 text-blue-400" />
-                                <span>Novo aporte</span>
-                            </button>
-                        )}
-
-                        {showEdit && (
-                            <button
-                                type="button"
-                                onClick={onEdit}
-                                className={actionBtn}
-                            >
-                                <FileEdit size={14} className="shrink-0 text-slate-400" />
-                                <span>Editar</span>
-                            </button>
-                        )}
-
-                        {(showRenegotiate || showCapitalOnly || showExtraTerm) && (
-                            <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); onRenegotiate(loan); }}
-                                className={actionBtn}
-                            >
-                                <Handshake size={14} className="shrink-0 text-indigo-400" />
-                                <span>Renegociar</span>
-                            </button>
-                        )}
-
-                    </div>
+            <div className={contractActionGrid}>
+                {showActivate && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onActivate(loan); }} className={actionBtn}>
+                        <RotateCcw size={14} className="shrink-0 text-emerald-400" />
+                        <span>Ativar contrato</span>
+                    </button>
                 )}
-
-                <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-                    {!isArchived ? (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onArchive(); }}
-                            aria-label="Arquivar contrato"
-                            title="Arquivar contrato sem apagar o histórico."
-                            className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:border-amber-400/50 hover:bg-amber-500/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                        >
-                            <Archive size={14} aria-hidden="true" className="shrink-0 text-amber-400" />
-                            <span>Arquivar</span>
-                        </button>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onRestore(); }}
-                            aria-label="Restaurar contrato arquivado"
-                            title="Restaurar contrato arquivado"
-                            className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 transition-colors hover:bg-emerald-500/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-                        >
-                            <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-emerald-400" />
-                            <span>Restaurar</span>
-                        </button>
-                    )}
-
-                    {isArchived && (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onArchive(); }}
-                            className={actionBtn}
-                        >
-                            <FileEdit size={14} aria-hidden="true" className="shrink-0 text-slate-400" />
-                            <span>Classificar</span>
-                        </button>
-                    )}
-
-                    {!hasFinancialHistory && (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                            aria-label="Excluir contrato sem histórico"
-                            title="Excluir definitivamente contrato sem movimentações"
-                            className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
-                        >
-                            <Trash2 size={14} aria-hidden="true" className="shrink-0 text-rose-400" />
-                            <span>Excluir</span>
-                        </button>
-                    )}
-                </div>
+                {showNewAporte && onNewAporte && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onNewAporte(loan); }} className={actionBtn}>
+                        <Upload size={14} className="shrink-0 text-blue-400" />
+                        <span>Novo aporte</span>
+                    </button>
+                )}
+                {showEdit && (
+                    <button type="button" onClick={onEdit} className={actionBtn}>
+                        <FileEdit size={14} className="shrink-0 text-slate-400" />
+                        <span>Editar</span>
+                    </button>
+                )}
+                {(showRenegotiate || showCapitalOnly || showExtraTerm) && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onRenegotiate(loan); }} className={actionBtn}>
+                        <Handshake size={14} className="shrink-0 text-indigo-400" />
+                        <span>Renegociar</span>
+                    </button>
+                )}
+                {!isArchived ? (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onArchive(); }}
+                        aria-label="Arquivar contrato" title="Arquivar contrato sem apagar o histórico."
+                        className={contractActionArchive}>
+                        <Archive size={14} aria-hidden="true" className="shrink-0 text-amber-400" />
+                        <span>Arquivar</span>
+                    </button>
+                ) : (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onRestore(); }}
+                        aria-label="Restaurar contrato arquivado" title="Restaurar contrato arquivado"
+                        className={contractActionRestore}>
+                        <RotateCcw size={14} aria-hidden="true" className="shrink-0 text-emerald-400" />
+                        <span>Restaurar</span>
+                    </button>
+                )}
+                {isArchived && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onArchive(); }} className={actionBtn}>
+                        <FileEdit size={14} aria-hidden="true" className="shrink-0 text-slate-400" />
+                        <span>Classificar</span>
+                    </button>
+                )}
+                {!hasFinancialHistory && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }}
+                        aria-label="Excluir contrato sem histórico" title="Excluir definitivamente contrato sem movimentações"
+                        className={contractActionDelete}>
+                        <Trash2 size={14} aria-hidden="true" className="shrink-0 text-rose-400" />
+                        <span>Excluir</span>
+                    </button>
+                )}
             </div>
         </div>
     );

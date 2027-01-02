@@ -33,7 +33,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
     onOpenPix,
     onNavigate
 }) => {
-    const actionContentClass = 'inline-flex w-full min-h-9 min-w-0 max-w-full items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[8px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
+    const actionContentClass = 'inline-flex min-h-[36px] min-w-0 flex-1 basis-[calc(33.333%-0.375rem)] max-w-full items-center justify-center gap-[4px] overflow-hidden whitespace-nowrap rounded-lg border px-[6px] py-[6px] text-[8px] font-black uppercase leading-none text-center transition-colors focus-visible:outline-2 focus-visible:outline-blue-400';
     const isRenegotiated = originalInst.status === 'RENEGOCIADO';
     const isArchived = isLoanArchived(loan);
 
@@ -54,7 +54,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
 
         if (inlinePaymentEnabled && onPayInstallment) {
             return (
-                <div className="grid w-full min-w-0 grid-cols-3 gap-2">
+                <div className="flex w-full min-w-0 flex-wrap gap-2">
                     {onOpenPix && (
                         <button type="button"
                             onClick={(event) => {
@@ -86,7 +86,7 @@ export const InstallmentCardAction: React.FC<InstallmentCardActionProps> = ({
         }
 
         return (
-            <div className="flex w-full min-w-0 items-center gap-1.5">
+            <div className="flex w-full min-w-0 flex-wrap items-stretch gap-1.5">
                 {onOpenPix && (
                     <button type="button"
                         onClick={(event) => {

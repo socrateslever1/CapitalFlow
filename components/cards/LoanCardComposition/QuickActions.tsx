@@ -31,11 +31,12 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
     void onNavigate;
 
     const buttonClass =
-        'w-full min-h-16 overflow-hidden rounded-lg px-2 py-2.5 transition-all flex flex-col items-center justify-center gap-1.5';
-    const labelClass = 'w-full truncate text-center text-[8px] sm:text-[9px] font-black uppercase leading-tight';
+        'min-h-[64px] min-w-0 flex-1 basis-[calc(50%-0.25rem)] sm:basis-[calc(33.333%-0.375rem)] overflow-hidden rounded-lg px-[8px] py-[10px] transition-all flex flex-col items-center justify-center gap-[6px]';
+    const labelClass = 'w-full break-words text-center text-[10px] font-black uppercase leading-tight';
 
+    // flex-wrap + flex-1: a última linha cresce e fecha a largura, sem botão órfão com vão ao lado
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="flex flex-wrap gap-2">
             {canEdit && <button
                 onClick={(e) => {
                     e.stopPropagation();
